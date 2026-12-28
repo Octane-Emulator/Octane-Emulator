@@ -1,0 +1,478 @@
+//! What boxes give people, and take from them.
+
+use std::collections::HashMap;
+use std::collections::hash_map::Entry as Slot;
+use std::hash::{BuildHasher, RandomState};
+
+use polaris_game::furniture::wired::{Boon, Raffle};
+use polaris_game::{Command, ItemId, Pocket, VisitId, WiredCommand};
+
+use super::badges::ask_for_badge;
+use super::entrance::key;
+use super::ledger::MOVABLES;
+use super::rooms::Visit;
+use super::voucher::Means;
+use super::{Hotel, Message, Moment};
+use crate::furniture::StoredItem;
+use crate::furniture::packet::{items_are_new, out_of_date};
+use crate::prize::{Draw, Drawn, Winnings, packet};
+use crate::purse::{Booking, Currency, Verdict};
+use crate::shop::notice;
+use crate::store::{Desk, Store, StoreError};
+
+/// How often somebody can have tried their luck with a box and not know yet what came of it. Beyond that a box that goes
+/// off faster than the database can answer does nothing for them.
+const MOST_DRAWS: u8 = 8;
+
+/// Something has become of what a box gives.
+#[derive(Debug)]
+pub enum News {
+    /// Somebody has won something, or not.
+    Drawn {
+        /// The room the box is in.
+        room: i32,
+        /// Who, and out of what.
+        draw: Box<Draw>,
+        /// What comes of it.
+        drawn: Result<Drawn, StoreError>,
+    },
+    /// So much of something is written down as somebody's.
+    Given {
+        /// Who.
+        user: i32,
+        /// Of what.
+        what: Ware,
+        /// How much.
+        amount: i32,
+        /// What the books say of it, if they have anything to say.
+        given: Result<Option<Verdict>, StoreError>,
+    },
+}
+
+/// Something there can be more or less of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Ware {
+    /// A currency, and why somebody gets it, as it stands in the books.
+    Money(Currency, &'static str),
+    /// Respect.
+    Respect,
+    /// Points for what they have achieved.
+    Score,
+}
+
+/// What boxes are giving people that is not written down yet.
+///
+/// There is one errand at a time for each person and thing, however often a box goes off. What comes meanwhile is written
+/// down with the next.
+#[derive(Debug, Default)]
+pub(crate) struct Handouts {
+    /// How much of what is on its way to whom.
+    wares: HashMap<(i32, Ware), Sum>,
+    /// What is becoming of whose badges, by their codes in small letters.
+    badges: HashMap<(i32, String), Turn>,
+    /// Who is trying their luck with which box.
+    draws: HashMap<(i32, ItemId), Tries>,
+}
+
+/// How much of something is on its way to somebody.
+#[derive(Debug, Clone, Copy, Default)]
+struct Sum {
+    /// What is being written down.
+    written: i32,
+    /// What has come since.
+    more: i32,
+}
+
+/// What is becoming of a badge of somebody's: whether they get it, or else lose it.
+#[derive(Debug, Clone, Copy)]
+struct Turn {
+    /// What is being written down.
+    written: bool,
+    /// What is to become of it now.
+    wanted: bool,
+}
+
+/// How somebody tries their luck with a box.
+#[derive(Debug, Clone, Copy, Default)]
+struct Tries {
+    /// How many times it is not known yet what came of it.
+    open: u8,
+    /// Whether there are other prizes to win since. What was drawn before then is not given any more, if it was not yet.
+    is_void: bool,
+}
+
+impl Ware {
+    /// What a box gives, and how much of it, if there can be more or less of that. These are the diamonds of the hotel.
+    fn of(boon: &Boon, diamonds: Currency) -> Option<(Self, i32)> {
+        let other = |currency| Self::Money(currency, "economy.api.currency");
+        Some(match *boon {
+            Boon::Badge(_) | Boon::BadgeLost(_) => return None,
+            Boon::Credits(amount) => {
+                let what = Self::Money(Currency::CREDITS, "economy.api.credits");
+                (what, amount)
+            }
+            Boon::Duckets(amount) => {
+                let what = Self::Money(Currency::DUCKETS, "economy.api.pixels");
+                (what, amount)
+            }
+            Boon::Diamonds(amount) => (other(diamonds), amount),
+            Boon::Points { of, amount } => (other(Currency::new(of)), amount),
+            Boon::Respect(amount) => (Self::Respect, amount),
+            Boon::Score(amount) => (Self::Score, amount),
+        })
+    }
+
+    /// Writes down that somebody has more of it.
+    fn give(
+        self,
+        store: &dyn Store,
+        user: i32,
+        amount: i32,
+    ) -> Result<Option<Verdict>, StoreError> {
+        match self {
+            Self::Money(currency, why) => {
+                let booking = Booking::grant(user, currency, amount, why);
+                store.book(&[booking]).map(Some)
+            }
+            Self::Respect => store.add_respect(user, amount).map(|()| None),
+            Self::Score => store.add_score(user, amount).map(|()| None),
+        }
+    }
+}
+
+impl Handouts {
+    /// Somebody gets so much more of something.
+    fn give(&mut self, desk: &Desk, user: i32, (what, amount): (Ware, i32)) {
+        match self.wares.entry((user, what)) {
+            Slot::Occupied(mut sum) => {
+                let sum = sum.get_mut();
+                sum.more = sum.more.saturating_add(amount);
+            }
+            Slot::Vacant(slot) => {
+                slot.insert(Sum {
+                    written: amount,
+                    more: 0,
+                });
+                write_down(desk, user, what, amount);
+            }
+        }
+    }
+
+    /// Something is written down. Goes on with what has come since.
+    fn go_on(&mut self, desk: &Desk, user: i32, what: Ware) {
+        let sum = self.wares.remove(&(user, what)).unwrap_or_default();
+        if sum.more > 0 {
+            self.give(desk, user, (what, sum.more));
+        }
+    }
+
+    /// Somebody gets a badge, or loses it.
+    fn turn_badge(&mut self, desk: &Desk, user: i32, code: String, is_given: bool) {
+        match self.badges.entry((user, code.to_lowercase())) {
+            Slot::Occupied(mut turn) => turn.get_mut().wanted = is_given,
+            Slot::Vacant(slot) => {
+                slot.insert(Turn {
+                    written: is_given,
+                    wanted: is_given,
+                });
+                ask_for_badge(desk, user, code, is_given);
+            }
+        }
+    }
+
+    /// That is written down. Says whether nothing more is to become of the badge.
+    pub(super) fn badge_turned(&mut self, desk: &Desk, user: i32, code: &str) -> bool {
+        let turn = self.badges.remove(&(user, code.to_lowercase()));
+        let further = turn.filter(|turn| turn.wanted != turn.written);
+        if let Some(turn) = further {
+            self.turn_badge(desk, user, code.to_owned(), turn.wanted);
+        }
+        further.is_none()
+    }
+
+    /// Has a pocket know what is on its way to whoever it belongs to.
+    pub(crate) fn announce(&self, user: i32, pocket: &Pocket) {
+        for (&(whose, what), sum) in &self.wares {
+            if let Ware::Money(currency, _) = what
+                && whose == user
+            {
+                pocket.expect_money(currency.get(), sum.written.saturating_add(sum.more));
+            }
+        }
+        for ((whose, code), turn) in &self.badges {
+            if *whose == user {
+                pocket.expect_badge(code, turn.wanted);
+            }
+        }
+    }
+
+    /// Somebody tries their luck with a box. Says whether they may.
+    fn draw(&mut self, user: i32, item: ItemId) -> bool {
+        let tries = self.draws.entry((user, item)).or_default();
+        let may = tries.open < MOST_DRAWS;
+        if may {
+            tries.open = tries.open.saturating_add(1);
+        }
+        may
+    }
+
+    /// It is known what has come of that.
+    fn drawn(&mut self, user: i32, item: ItemId) {
+        if let Slot::Occupied(mut tries) = self.draws.entry((user, item)) {
+            tries.get_mut().open = tries.get().open.saturating_sub(1);
+            if tries.get().open == 0 {
+                tries.remove();
+            }
+        }
+    }
+
+    /// There are other prizes in a box now.
+    pub(super) fn void(&mut self, item: ItemId) {
+        for ((_, from), tries) in &mut self.draws {
+            tries.is_void |= *from == item;
+        }
+    }
+
+    fn is_void(&self, user: i32, item: ItemId) -> bool {
+        let tries = self.draws.get(&(user, item));
+        tries.is_some_and(|tries| tries.is_void)
+    }
+
+    /// Writes down what a box has given in a hotel that closes.
+    pub(super) fn give_last(&mut self, desk: &Desk, user: i32, boon: Boon, diamonds: Currency) {
+        if let Some(what) = Ware::of(&boon, diamonds) {
+            self.give(desk, user, what);
+        }
+        match boon {
+            Boon::Badge(code) => self.turn_badge(desk, user, code, true),
+            Boon::BadgeLost(code) => self.turn_badge(desk, user, code, false),
+            _ => {}
+        }
+    }
+
+    /// Writes down whatever is left to be, before the hotel closes.
+    pub(super) fn write_rest(self, desk: &Desk) {
+        for ((user, what), sum) in self.wares {
+            if sum.more > 0 {
+                write_down(desk, user, what, sum.more);
+            }
+        }
+        for ((user, code), turn) in self.badges {
+            if turn.wanted != turn.written {
+                ask_for_badge(desk, user, code, turn.wanted);
+            }
+        }
+    }
+}
+
+fn write_down(desk: &Desk, user: i32, what: Ware, amount: i32) {
+    desk.ask(
+        key(user),
+        move |store| what.give(store, user, amount),
+        move |given| {
+            Message::Prize(News::Given {
+                user,
+                what,
+                amount,
+                given,
+            })
+        },
+    );
+}
+
+impl Hotel {
+    /// A box gives somebody something, or takes it from them.
+    pub(super) fn endow_from_box(&mut self, visit: VisitId, boon: Boon) {
+        let Some(user) = self.visits.get(&visit).map(|visit| visit.user) else {
+            return;
+        };
+        let ware = Ware::of(&boon, self.house.money.diamonds);
+        match boon {
+            Boon::Badge(code) => self.handouts.turn_badge(&self.desk, user, code, true),
+            Boon::BadgeLost(code) => self.handouts.turn_badge(&self.desk, user, code, false),
+            Boon::Respect(amount) => self.respect(user, amount),
+            Boon::Score(amount) => {
+                if let Some(guest) = self.guest_called(user) {
+                    let score = &mut guest.account.achievement_score;
+                    *score = score.saturating_add(amount);
+                }
+            }
+            _ => {}
+        }
+        if let Some(ware) = ware {
+            self.handouts.give(&self.desk, user, ware);
+        }
+    }
+
+    /// Something has become of what a box gives.
+    pub(super) fn prize_moved(&mut self, news: News, now: Moment) {
+        match news {
+            News::Drawn { room, draw, drawn } => self.prize_drawn(room, *draw, drawn, now),
+            News::Given {
+                user,
+                what,
+                amount,
+                given,
+            } => self.handed_out(user, what, amount, given),
+        }
+    }
+
+    fn handed_out(
+        &mut self,
+        user: i32,
+        what: Ware,
+        amount: i32,
+        given: Result<Option<Verdict>, StoreError>,
+    ) {
+        self.handouts.go_on(&self.desk, user, what);
+        let line = match given {
+            Ok(Some(Verdict::Done(lines))) => lines.into_iter().next(),
+            Ok(_) => None,
+            Err(error) => {
+                tracing::error!(user, ?what, amount, %error, "somebody does not get what a box gives");
+                None
+            }
+        };
+        let Ware::Money(currency, _) = what else {
+            return;
+        };
+        if let Some(line) = line {
+            if let Some(guest) = self.guest_called(user) {
+                guest.account.purse.settle_gift(currency, &line, amount);
+            }
+            self.tell_balance(user, currency, amount);
+        } else if let Some(guest) = self.guest_called(user)
+            && let Some(pocket) = guest.account.purse.shown_in()
+        {
+            pocket.settle_money(currency.get(), amount, None);
+        }
+    }
+
+    fn respect(&mut self, user: i32, amount: i32) {
+        if let Some(guest) = self.guest_called(user) {
+            let received = &mut guest.account.respect.received;
+            *received = received.saturating_add(amount);
+        }
+    }
+
+    /// Somebody may win something out of a box.
+    pub(super) fn raffled(&mut self, visit: VisitId, item: ItemId, raffle: Raffle, now: Moment) {
+        let Some(&Visit { user, room, .. }) = self.visits.get(&visit) else {
+            return;
+        };
+        if !self.handouts.draw(user, item) {
+            return;
+        }
+        let luck = RandomState::new().hash_one(user).rem_euclid(100);
+        let draw = Draw {
+            user,
+            item,
+            raffle,
+            luck: i32::try_from(luck).unwrap_or_default(),
+            now: now.seconds(),
+            order: None,
+        };
+        self.draw(room, draw);
+    }
+
+    fn draw(&self, room: i32, draw: Draw) {
+        let fauna = self.fauna.clone();
+        let asked = Box::new(draw);
+        let draw = asked.clone();
+        self.desk.ask(
+            MOVABLES,
+            move |store| store.draw_prize(&asked, &fauna),
+            move |drawn| Message::Prize(News::Drawn { room, draw, drawn }),
+        );
+    }
+
+    /// The database has seen what somebody wins.
+    fn prize_drawn(
+        &mut self,
+        room: i32,
+        draw: Draw,
+        drawn: Result<Drawn, StoreError>,
+        now: Moment,
+    ) {
+        let user = draw.user;
+        let drawn = drawn.unwrap_or_else(|error| {
+            tracing::error!(user, item = draw.item.get(), %error, "nobody can win anything");
+            Drawn::Void
+        });
+        let id = self.connections.get(&user).copied();
+        if let Drawn::Offer(offer) = drawn
+            && draw.order.is_none()
+            && !self.handouts.is_void(user, draw.item)
+            && let Some(order) = id.and_then(|id| self.order_for(id, offer, Means::Luck, now))
+        {
+            let order = Some(order);
+            return self.draw(room, Draw { order, ..draw });
+        }
+        self.handouts.drawn(user, draw.item);
+        let told = match drawn {
+            Drawn::Won(winnings) => {
+                let told = packet::won(&winnings);
+                self.count_prize(room, &draw);
+                self.hand_winnings(&draw, winnings, now);
+                told
+            }
+            Drawn::Unlucky(why) => {
+                self.give_back(draw.order.as_ref());
+                packet::unlucky(why)
+            }
+            Drawn::Refused(refusal) => {
+                if let Some(order) = &draw.order {
+                    self.not_ordered(order, refusal);
+                }
+                return;
+            }
+            Drawn::Offer(_) | Drawn::Void => return self.give_back(draw.order.as_ref()),
+        };
+        if let Some(id) = id {
+            self.tell(id, told);
+        }
+    }
+
+    /// Has the room know that something has been won, if there is only so much.
+    fn count_prize(&self, room: i32, draw: &Draw) {
+        if draw.raffle.limit > 0 {
+            let raffle = Box::new(draw.raffle.clone());
+            let won = WiredCommand::CountPrize(draw.item, raffle);
+            self.tell_room(room, Command::Wired(won));
+        }
+    }
+
+    fn hand_winnings(&mut self, draw: &Draw, winnings: Winnings, now: Moment) {
+        let user = draw.user;
+        match winnings {
+            Winnings::Badge(badge) => self.badge_given(user, &badge),
+            Winnings::Money(currency, amount, line) => {
+                if let Some(guest) = self.guest_called(user) {
+                    guest.account.purse.settle(currency, &line);
+                }
+                self.tell_balance(user, currency, amount);
+            }
+            Winnings::Goods(receipt) => match &draw.order {
+                Some(order) => self.hand_over(order, *receipt, now),
+                None => self.hand_furniture(user, receipt.furniture, now),
+            },
+            Winnings::Respect(amount) => self.respect(user, amount),
+        }
+    }
+
+    fn hand_furniture(&mut self, user: i32, furniture: Vec<StoredItem>, now: Moment) {
+        let Some(&id) = self.connections.get(&user) else {
+            return;
+        };
+        let items = self.catalogue.items(furniture, now.seconds());
+        self.studio.show(items.iter().map(|item| &item.definition));
+        self.tell(id, items_are_new(items.iter().map(|item| item.id)));
+        self.tell(id, notice::done());
+        self.tell(id, out_of_date());
+        if let Some(guest) = self.guest_mut(id) {
+            for item in items {
+                guest.furniture.add(item);
+            }
+        }
+    }
+}

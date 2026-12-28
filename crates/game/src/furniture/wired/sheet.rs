@@ -5,6 +5,7 @@
 mod alias;
 mod bot;
 mod gauge;
+mod gift;
 mod link;
 mod shared;
 mod table;
@@ -20,7 +21,8 @@ use super::kind::{BoxKind, EffectKind, Family, PICKS};
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
+    Aspects, Beat, Check, Deed, Extra, Matching, Patrol, Physics, Quantifier, Setup, Snapshot,
+    Trigger,
 };
 use super::shared::Neighbour;
 use super::signal::Signal;
@@ -281,9 +283,9 @@ pub fn sheet(
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
     choices(&mut packet, kind);
-    if let BoxKind::Condition { is_negated, .. } = kind {
+    if let BoxKind::Condition { is_negated, what } = kind {
         packet.write_u8(traits.quantifier);
-        packet.write_bool(is_negated && traits.quantifier != 0);
+        packet.write_bool(is_negated && traits.quantifier != 0 && what.says_opposite());
     }
     match setup {
         Setup::Maker(maker) if maker.is_named() => {
@@ -543,6 +545,8 @@ impl Sheet {
             Deed::Message(letter) => Self::of_letter(letter),
             Deed::Frame(frame) => Self::of_frame(frame),
             Deed::Cue(cue) => Self::of_cue(cue),
+            Deed::Grant(gift) => Self::of_gift(gift),
+            Deed::Raffle(raffle) => Self::of_raffle(raffle),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -562,16 +566,7 @@ impl Sheet {
                 heading,
                 turn,
             } => Self::with(picks).and(&[heading.0, turn.0]),
-            Deed::Patrol(patrol) => Self {
-                picks: patrol.courses.iter().map(|course| course.id).collect(),
-                furni_sources: vec![patrol.source.number()],
-                ..Self::default()
-            }
-            .and(&[
-                patrol.start.rotation().into(),
-                patrol.detour.number(),
-                patrol.hits_people.into(),
-            ]),
+            Deed::Patrol(patrol) => Self::of_patrol(patrol),
             Deed::Join { picks, side, gap } => Self::with(picks).and(&[*side, (*gap).into()]),
             Deed::Shift {
                 picks,
@@ -633,6 +628,19 @@ impl Sheet {
                 }
             }
         }
+    }
+
+    fn of_patrol(patrol: &Patrol) -> Self {
+        Self {
+            picks: patrol.courses.iter().map(|course| course.id).collect(),
+            furni_sources: vec![patrol.source.number()],
+            ..Self::default()
+        }
+        .and(&[
+            patrol.start.rotation().into(),
+            patrol.detour.number(),
+            patrol.hits_people.into(),
+        ])
     }
 
     fn of_push(users: UserSource, push: Push, further: &[i32]) -> Self {
@@ -791,6 +799,12 @@ impl Sheet {
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
             Check::Survey(survey) => Self::of_survey(survey),
+            Check::Wealth {
+                has,
+                users,
+                quantifier,
+            } => Self::of_wealth(has, *users).for_all(*quantifier),
+            Check::Stock(stock) => Self::of_stock(stock),
             Check::Has {
                 what, quantifier, ..
             } => Self::of_subject(what)

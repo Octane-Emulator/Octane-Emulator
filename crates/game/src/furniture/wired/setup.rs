@@ -6,7 +6,9 @@
 use super::bot::{Cast, Cue};
 use super::catching::Catcher;
 use super::flight::{Curve, Throw};
+use super::form::FormLimits;
 use super::gauge::Gauge;
+use super::gift::{Gift, Raffle, Stock, Wealth};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::path::{Detour, Heading, Turn};
@@ -438,6 +440,10 @@ pub enum Deed {
     Frame(Frame),
     /// Bots do something, or pets.
     Cue(Box<Cue>),
+    /// People get something of the hotel's, or lose it.
+    Grant(Gift),
+    /// They get one of several prizes.
+    Raffle(Box<Raffle>),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -802,6 +808,17 @@ pub enum Check {
     Aged(Age),
     /// What is in tables is as it is to be.
     Survey(Box<Survey>),
+    /// People have something of the hotel's.
+    Wealth {
+        /// What, and how much of it.
+        has: Wealth,
+        /// The people.
+        users: UserSource,
+        /// Whether all of them have to have it.
+        quantifier: Quantifier,
+    },
+    /// Whoever set the trigger off has furniture like some other.
+    Stock(Stock),
 }
 
 /// Whether something has to be so for all or for any.
@@ -1039,6 +1056,41 @@ impl Tally {
 }
 
 impl Setup {
+    /// The prizes of a box, if it has any to be won.
+    const fn raffle(&self) -> Option<&Raffle> {
+        match self {
+            Self::Effect(Effect {
+                deed: Deed::Raffle(raffle),
+                ..
+            }) => Some(raffle),
+            _ => None,
+        }
+    }
+
+    /// Whether other prizes can be won than before.
+    pub(crate) fn has_other_prizes(&self, before: &Self) -> bool {
+        let both = self.raffle().zip(before.raffle());
+        both.is_some_and(|(now, before)| !now.goes_on(before))
+    }
+
+    /// The same with no more given than there may be.
+    #[must_use]
+    pub fn within(self, limits: &FormLimits) -> Self {
+        match self {
+            Self::Effect(Effect {
+                delay,
+                deed: Deed::Grant(gift),
+            }) => Self::Effect(Effect {
+                delay,
+                deed: Deed::Grant(Gift {
+                    what: gift.what.within(limits.gifts),
+                    ..gift
+                }),
+            }),
+            other => other,
+        }
+    }
+
     /// What a box is set to that nobody has set.
     #[must_use]
     pub fn fresh(kind: BoxKind) -> Self {
@@ -1112,15 +1164,18 @@ impl Setup {
                 Check::Alike { picks, others, .. } => has(picks) || has(others),
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
-                | Check::Covered { picks, .. } => has(picks),
+                | Check::Covered { picks, .. }
+                | Check::Stock(Stock { picks, .. }) => has(picks),
                 Check::Count { items, .. } => items.contains(&id),
                 Check::Has { what, .. } => has(&what.furni),
                 Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
                 Check::Aged(age) => has(&age.what.furni),
                 Check::Survey(survey) => survey.items.contains(&id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
-                    false
-                }
+                Check::Before(_)
+                | Check::After(_)
+                | Check::Crowd { .. }
+                | Check::Wealth { .. }
+                | Check::People { .. } => false,
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => has(picks),
@@ -1165,7 +1220,8 @@ impl Setup {
                 }
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
-                | Check::Covered { picks, .. } => drop_from(picks),
+                | Check::Covered { picks, .. }
+                | Check::Stock(Stock { picks, .. }) => drop_from(picks),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
                 Check::Has { what, .. } => drop_from(&mut what.furni),
                 Check::Compares { what, with, .. } => {
@@ -1177,8 +1233,11 @@ impl Setup {
                     drop_from(&mut age.time.what.furni);
                 }
                 Check::Survey(survey) => survey.items.retain(|item| *item != id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
-                }
+                Check::Before(_)
+                | Check::After(_)
+                | Check::Crowd { .. }
+                | Check::Wealth { .. }
+                | Check::People { .. } => {}
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => drop_from(picks),
@@ -1285,6 +1344,13 @@ impl Deed {
         }
     }
 
+    fn signal_nobody(is_negative: bool) -> Self {
+        Self::Signal {
+            signal: Signal::default(),
+            is_negative,
+        }
+    }
+
     fn fresh(kind: EffectKind) -> Self {
         let picks = Picks::default();
         let users = UserSource::Trigger;
@@ -1341,10 +1407,8 @@ impl Deed {
                 picks,
                 way: Direction::North,
             },
-            EffectKind::Signal | EffectKind::SignalOtherwise => Self::Signal {
-                signal: Signal::default(),
-                is_negative: kind == EffectKind::SignalOtherwise,
-            },
+            EffectKind::Signal => Self::signal_nobody(false),
+            EffectKind::SignalOtherwise => Self::signal_nobody(true),
             EffectKind::WalkTo => Self::WalkTo {
                 picks,
                 users,
@@ -1380,6 +1444,8 @@ impl Deed {
             EffectKind::Message => Self::Message(Letter::fresh()),
             EffectKind::Frame => Self::Frame(Frame::fresh()),
             EffectKind::Cue(kind) => Self::Cue(Box::new(Cue::fresh(kind))),
+            EffectKind::Grant(kind) => Self::Grant(Gift::fresh(kind)),
+            EffectKind::Raffle => Self::Raffle(Box::default()),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1437,6 +1503,25 @@ impl Deed {
             Self::Message(_) => EffectKind::Message,
             Self::Frame(_) => EffectKind::Frame,
             Self::Cue(cue) => EffectKind::Cue(cue.act.kind()),
+            Self::Grant(gift) => EffectKind::Grant(gift.what.kind()),
+            Self::Raffle(_) => EffectKind::Raffle,
+        }
+    }
+
+    /// The same after the box was set to something else. What was won counts on where it gives the same as before.
+    pub(super) fn after(self, before: &Setup) -> Self {
+        match (self, before) {
+            (
+                Self::Raffle(mut raffle),
+                Setup::Effect(Effect {
+                    deed: Self::Raffle(before),
+                    ..
+                }),
+            ) if raffle.goes_on(before) => {
+                raffle.won = before.won;
+                Self::Raffle(raffle)
+            }
+            (deed, _) => deed,
         }
     }
 
@@ -1476,6 +1561,8 @@ impl Deed {
             }
             Self::Tabulate(upkeep) => upkeep.needs_somebody(),
             Self::Cue(cue) => cue.needs_somebody(),
+            Self::Grant(gift) => matches!(gift.users, UserSource::Trigger),
+            Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
             _ => false,
         }
     }
@@ -1548,6 +1635,8 @@ impl Deed {
             | Self::Push { .. }
             | Self::PushFar { .. }
             | Self::Freeze { .. }
+            | Self::Grant(_)
+            | Self::Raffle(_)
             | Self::Thaw(_) => false,
         }
     }
@@ -1606,6 +1695,8 @@ impl Deed {
             | Self::Push { .. }
             | Self::PushFar { .. }
             | Self::Freeze { .. }
+            | Self::Grant(_)
+            | Self::Raffle(_)
             | Self::Thaw(_) => {}
         }
     }
@@ -1646,6 +1737,20 @@ impl Check {
                 quantifier: Quantifier::All,
             },
             CheckKind::Survey => Self::Survey(Box::default()),
+            CheckKind::Badge { is_worn } => Self::Wealth {
+                has: Wealth::badge(is_worn),
+                users: UserSource::Trigger,
+                quantifier: Quantifier::Any,
+            },
+            CheckKind::Fund(of) => Self::Wealth {
+                has: Wealth::fund(of),
+                users: UserSource::Trigger,
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Stock => Self::Stock(Stock {
+                quantifier: Quantifier::Any,
+                ..Stock::default()
+            }),
             CheckKind::Aged => Self::Aged(Age {
                 time: Operand::fresh(),
                 ..Age::default()
@@ -1715,6 +1820,15 @@ impl Check {
             Self::Compares { .. } => CheckKind::Compares,
             Self::Aged(_) => CheckKind::Aged,
             Self::Survey(_) => CheckKind::Survey,
+            Self::Wealth {
+                has: Wealth::Badge { is_worn, .. },
+                ..
+            } => CheckKind::Badge { is_worn: *is_worn },
+            Self::Wealth {
+                has: Wealth::Fund { of, .. },
+                ..
+            } => CheckKind::Fund(*of),
+            Self::Stock(_) => CheckKind::Stock,
             Self::People { are, .. } => match are {
                 Being::Frozen(_) => CheckKind::Frozen,
                 Being::Wearing(_) => CheckKind::Wearing,

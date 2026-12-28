@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Form, FormLimits, Message, Notice, Setup, Speech, StoredRows,
+    Bounty, Form, FormLimits, Message, Notice, Setup, Speech, StoredRows,
 };
 use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
@@ -25,8 +25,8 @@ use crate::chat::{Editor, shorten};
 use crate::furniture::StoredItem;
 use crate::room::{RoomRecord, Standing};
 
-/// Whoever holds this may have boxes say anything.
-const ANY_WORD: &str = "acc_superwired";
+/// Whoever holds this may have boxes say anything, and give people whatever there is.
+const SUPERWIRED: &str = "acc_superwired";
 
 /// Whoever holds this is shown out by nobody, boxes included.
 const UNKICKABLE: &str = "acc_unkickable";
@@ -59,6 +59,8 @@ pub struct WiredCare {
     pub networks: usize,
     /// How many boxes of a room may show what variables are beside whoever has them.
     pub gauges: usize,
+    /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
+    pub anybody_gives: bool,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,
@@ -79,6 +81,13 @@ impl WiredCare {
                 (true, true) => Sway::Everything,
             },
             is_unkickable: account.rank.holds(UNKICKABLE),
+            bounty: if account.rank.holds(SUPERWIRED) {
+                Bounty::Everything
+            } else if self.anybody_gives {
+                Bounty::Gifts
+            } else {
+                Bounty::Nothing
+            },
         }
     }
 
@@ -92,7 +101,7 @@ impl WiredCare {
         now: i64,
     ) {
         let censor = |text: &str| {
-            if author.rank.holds(ANY_WORD) {
+            if author.rank.holds(SUPERWIRED) {
                 text.to_owned()
             } else {
                 editor.censor(text)

@@ -8,6 +8,7 @@ use super::super::sanctions::Verdict;
 use super::super::{Hotel, Moment, chat};
 use super::{Act, FAILED, INVALID, NOBODY, NOT_HERE, Operator, TOO_HIGH, TOO_LONG, Task};
 use crate::account::packet as account_packet;
+use crate::badge;
 use crate::command::packet::alert;
 use crate::furniture::packet::{BADGE, things_are_new};
 use crate::housekeeping::records::{RankChange, RankTerm};
@@ -362,15 +363,20 @@ impl Hotel {
             return;
         };
         guest.closet.give_rank(rank.effect);
-        guest.account.rank = rank;
+        let before = std::mem::replace(&mut guest.account.rank, rank);
+        let has_lost_one = guest.lose_badge(&before.badge);
         if let Some(badge) = badge {
+            guest.gain_badge(badge.into());
             let received = self.texts.say(
                 "commands.generic.cmd_badge.received",
                 "Yahoooo! You've received a badge!",
             );
-            self.tell(id, notice::badge(badge));
+            self.tell(id, badge::packet::new(badge));
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
+        }
+        if has_lost_one {
+            self.show_badges(id);
         }
         if let Some(account) = self.guest(id).map(|guest| &guest.account) {
             self.tell(id, account_packet::permissions(account, now.seconds()));

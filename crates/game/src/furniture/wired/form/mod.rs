@@ -3,6 +3,7 @@
 mod alias;
 mod bot;
 mod gauge;
+mod gift;
 mod link;
 mod selector;
 mod shared;
@@ -16,6 +17,7 @@ pub use terms::Terms;
 
 use super::bot::CueFault;
 use super::flight::{Curve, Shape, Throw};
+use super::gift::{GiftFault, GiftLimits};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 use super::letters::length;
 use super::link::LinkFault;
@@ -103,6 +105,8 @@ pub struct FormLimits {
     pub lasting: Lastings,
     /// How much there may be of tables.
     pub tables: TableLimits,
+    /// How much boxes may give people at once.
+    pub gifts: GiftLimits,
 }
 
 /// How many variables a room may remember for good, by what has them.
@@ -134,6 +138,7 @@ impl Default for FormLimits {
             names: 100,
             lasting: Lastings::default(),
             tables: TableLimits::default(),
+            gifts: GiftLimits::default(),
         }
     }
 }
@@ -189,6 +194,8 @@ pub enum Fault {
     Link(LinkFault),
     /// Something about what bots or pets are to do.
     Cue(CueFault),
+    /// Something about what a box is to give people.
+    Gift(GiftFault),
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -284,6 +291,7 @@ impl Fault {
             Self::Insert(fault) => fault.text().to_owned(),
             Self::Link(fault) => fault.text().to_owned(),
             Self::Cue(fault) => fault.text().to_owned(),
+            Self::Gift(fault) => fault.text().to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -380,7 +388,7 @@ impl Form {
                 } else {
                     delay
                 };
-                let deed = reading.deed(kind, terms)?;
+                let deed = reading.deed(kind, terms)?.after(before);
                 // What the hotel does not let anybody wait for is cut short without a word.
                 let delay = delay.within(limits.delay);
                 // Those that send something through Links do not wait for less than half a second.
@@ -758,6 +766,8 @@ impl Reading<'_> {
             EffectKind::Change => self.change(terms)?,
             EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
             EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind, terms)?)),
+            EffectKind::Grant(kind) => Deed::Grant(self.gift(kind, terms)?),
+            EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
         })
     }
 
@@ -1024,6 +1034,9 @@ impl Reading<'_> {
                 Check::Survey(Box::new(survey))
             }
             CheckKind::Aged => self.aged()?,
+            CheckKind::Badge { is_worn } => self.has_badge(is_worn),
+            CheckKind::Fund(of) => self.has_fund(of),
+            CheckKind::Stock => self.has_stock(),
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
             CheckKind::Holding => self.people(Being::Holding(self.being()?)),

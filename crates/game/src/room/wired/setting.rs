@@ -175,10 +175,17 @@ impl<C: Client> Room<C> {
             return;
         };
         let terms = Terms::new(self.settings.wired.limits, pass.may_set == Sway::Everything);
+        let terms = terms.giving(pass.bounty);
         let before = self.wired.setup(id).map(Arc::clone);
         match self.read_form(id, family, form, terms.among(neighbours)) {
             Ok(Some(setup)) => {
                 self.wired.install(id, setup.clone(), false);
+                if before
+                    .as_deref()
+                    .is_some_and(|before| setup.has_other_prizes(before))
+                {
+                    self.ledger.enter(Entry::PrizesChanged(id));
+                }
                 self.ledger.enter(Entry::Wired(id, Box::new(setup)));
                 self.tell_one(visit, sheet::saved());
                 self.rest_selector(id);

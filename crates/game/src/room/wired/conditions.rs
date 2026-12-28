@@ -5,7 +5,7 @@ use super::stack::Scene;
 use crate::floor::Position;
 use crate::furniture::wired::{
     Aspects, Being, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, Source,
-    UserSource,
+    UserSource, Wealth,
 };
 use crate::furniture::{Item, ItemId};
 use crate::room::Room;
@@ -41,6 +41,26 @@ impl<C: Client> Room<C> {
                 quantifier,
             } => self.is_had(what, *by_row, *quantifier, scene) == wants,
             Check::Survey(survey) => self.surveys(survey, scene),
+            Check::Wealth {
+                has,
+                users,
+                quantifier,
+            } => {
+                let people = self.people_for(*users, scene);
+                match has {
+                    // Of nobody it is not so that they have it, be it any or all of them.
+                    Wealth::Badge { is_worn: false, .. } if !wants && people.is_empty() => true,
+                    // Nobody of them has it, or not all, where it is the opposite of any or of all.
+                    Wealth::Badge { .. } => {
+                        quantifier.holds(people, |who| self.is_wealthy(who, has, true)) == wants
+                    }
+                    // And here any or all of them have another amount.
+                    Wealth::Fund { .. } => {
+                        quantifier.holds(people, |who| self.is_wealthy(who, has, wants))
+                    }
+                }
+            }
+            Check::Stock(stock) => self.is_stocked(stock, scene, wants),
             Check::Compares {
                 what,
                 order,

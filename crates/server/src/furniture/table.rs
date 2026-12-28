@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, TxOpts, params};
+use mysql::{PooledConn, Transaction, TxOpts, params};
 use polaris_game::furniture::{
     Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Parcel,
     Record, Service, Shuffle, Spot,
@@ -126,6 +126,24 @@ pub(crate) fn mysteries(
          WHERE enabled = 1 AND (colour = ? OR colour = '')",
         (colour.unwrap_or_default(),),
     )?)
+}
+
+/// Makes a piece of furniture for somebody. `None` is when there is no such article.
+pub(crate) fn make(
+    work: &mut Prepared<Transaction<'_>>,
+    user: i32,
+    article: i32,
+) -> Result<Option<StoredItem>, StoreError> {
+    let known: Option<i32> =
+        work.exec_first("SELECT id FROM items_base WHERE id = ?", (article,))?;
+    if known.is_none() {
+        return Ok(None);
+    }
+    let id = id_of(&work.exec_iter(
+        "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
+        (user, article),
+    )?);
+    one(work, id)
 }
 
 /// Uses up a box and its key, and gives both people what they get, or nothing of it. `None` when one was gone already.

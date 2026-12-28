@@ -9,6 +9,7 @@
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
 mod adorning;
+mod badges;
 mod belongings;
 mod bots;
 mod bundles;
@@ -46,6 +47,7 @@ mod navigator;
 mod notes;
 mod parcels;
 mod pets;
+mod prizes;
 mod reception;
 mod regime;
 mod renting;
@@ -66,6 +68,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use commons::Commons;
+pub use links::LinkAsker;
 use links::Switchboard;
 use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
@@ -78,6 +81,7 @@ use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
+use crate::badge::Tally;
 use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
 use crate::clothing::Clothing;
@@ -117,6 +121,7 @@ use letters::{BETWEEN_CLEANINGS, BroughtAlong};
 use moderation::Watch;
 pub use money::{News, Remark, Sequel};
 use money::{Payday, paydays};
+pub(crate) use prizes::Handouts;
 pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
@@ -194,18 +199,7 @@ pub enum Message {
         belongings: Result<Belongings, StoreError>,
     },
     /// What somebody wanted with a Link has been seen to.
-    WishGranted {
-        /// Which connection.
-        id: ConnectionId,
-        /// Who wanted it.
-        user: i32,
-        /// The room they were in.
-        room: i32,
-        /// The Link.
-        link: ItemId,
-        /// What has become of it.
-        granted: Result<Box<Granted>, StoreError>,
-    },
+    WishGranted(LinkAsker, Result<Box<Granted>, StoreError>),
     /// The networks and Links of somebody have been looked up again.
     NetworksRead {
         /// Whose.
@@ -436,6 +430,10 @@ pub enum Message {
     Member(member::News),
     /// Something has become of a code somebody has handed in.
     Voucher(voucher::News),
+    /// Something has become of somebody's badges.
+    Badges(badges::News),
+    /// Something has become of what a box gives.
+    Prize(prizes::News),
     /// Something has become of a room that is sold.
     Bundle(Box<bundles::News>),
     /// Something has come of what somebody asked about groups, if anything has.
@@ -598,6 +596,10 @@ pub struct Hotel {
     tries: PasswordTries,
     searches: Searches,
     brought_along: BroughtAlong,
+    /// How many people have each badge.
+    badge_tally: Tally,
+    /// What boxes are giving people.
+    handouts: Handouts,
     /// Who waits for a place in which room.
     lines: Lines,
     /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
@@ -693,6 +695,8 @@ impl Hotel {
             tries: PasswordTries::default(),
             searches: Searches::new(),
             brought_along: BroughtAlong::new(),
+            badge_tally: Tally::default(),
+            handouts: Handouts::default(),
             turns: VecDeque::new(),
             switchboard: Switchboard::default(),
             commons: Commons::default(),
@@ -751,6 +755,16 @@ impl Hotel {
         // What was done in them up to the end counts.
         for message in messages.try_iter() {
             match message {
+                Message::Entered {
+                    entry: Entry::Granted(visit, boon),
+                    ..
+                } => {
+                    if let Some(visit) = self.visits.get(&visit) {
+                        let diamonds = self.house.money.diamonds;
+                        self.handouts
+                            .give_last(&self.desk, visit.user, boon, diamonds);
+                    }
+                }
                 Message::Entered { room, entry } => {
                     ledger::write_down(&self.desk, &mut self.commons.written, room, &entry);
                 }
@@ -762,6 +776,7 @@ impl Hotel {
                 _ => {}
             }
         }
+        self.handouts.write_rest(&self.desk);
         // The desk goes last, and only when everything it was given has been written down.
     }
 
@@ -810,13 +825,7 @@ impl Hotel {
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
-            Message::WishGranted {
-                id,
-                user,
-                room,
-                link,
-                granted,
-            } => self.wish_granted(id, user, (room, link), granted),
+            Message::WishGranted(by, granted) => self.wish_granted(by, granted),
             Message::NetworksRead { user, networks } => self.networks_read(user, networks),
             Message::LoanFound { room, asked, loan } => self.loan_found(room, &asked, loan, now),
             Message::NeighboursFound { room, neighbours } => {
@@ -885,6 +894,8 @@ impl Hotel {
             Message::Bundle(news) => self.bundle_moved(*news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
+            Message::Badges(news) => self.badges_moved(news),
+            Message::Prize(news) => self.prize_moved(news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
@@ -1060,6 +1071,7 @@ impl Hotel {
             Request::Shop(request) => self.serve_shop(id, request, now),
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
+            Request::Badges(request) => self.see_to_badges(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }

@@ -46,6 +46,7 @@ pub fn account(id: i32) -> Account {
         favourites: Vec::new(),
         clothing: Vec::new(),
         effects: Vec::new(),
+        badges: Vec::new(),
         has_seen_the_tour: true,
         backdrop: Backdrop::default(),
         pose: Pose::default(),

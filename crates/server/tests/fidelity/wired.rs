@@ -22,8 +22,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
-    BoxKind, Check, Deed, Described, Fault, FormLimits, Holder, Holdings, Lastings, Maker,
-    Neighbour, Offer, Offers, Setup, Terms, Trigger,
+    Bounty, BoxKind, Check, Deed, Described, EffectKind, Fault, FormLimits, Holder, Holdings,
+    Lastings, Maker, Neighbour, Offer, Offers, Setup, Terms, Trigger,
 };
 use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
@@ -47,6 +47,7 @@ const COMMON: &str = include_str!("../golden/wired_shared.txt");
 const TABLES: &str = include_str!("../golden/wired_tables.txt");
 const ALIASES: &str = include_str!("../golden/wired_aliases.txt");
 const BOTS: &str = include_str!("../golden/wired_bots.txt");
+const GIFTS: &str = include_str!("../golden/wired_gifts.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -229,7 +230,7 @@ fn neighbours(golden: &'static str) -> Vec<Neighbour> {
     neighbours.collect()
 }
 
-fn arrangement(boxes: &[Box]) -> Arrangement {
+pub(crate) fn arrangement(boxes: &[Box]) -> Arrangement {
     let floor = FLOOR.map(|(id, article, behaviour, state, square, z, rotation)| {
         floor_item(
             item(id, article, behaviour, state, Mount::Floor),
@@ -278,6 +279,8 @@ struct Bench {
     /// What the room has read of others, which is nothing.
     offers: Offers,
     limits: FormLimits,
+    /// What whoever sets the box may have it give people.
+    bounty: Bounty,
     /// What there is of the variable the box makes.
     holdings: Holdings,
     /// The number of it that something has been given, if there was one to it then.
@@ -308,6 +311,7 @@ impl Bench {
         Self {
             editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
             limits: house.wired.limits,
+            bounty: Bounty::Everything,
             house,
             author: author(),
             boxes: boxes.collect(),
@@ -338,14 +342,16 @@ impl Bench {
     fn compare_text(&mut self, line: usize, theirs: String) {
         let ours = stored::write(&self.setup);
         let has_it_twice = has_a_piece_twice(&theirs) && !has_a_piece_twice(&ours);
-        let ours = in_order(&ours);
+        // The emulator has what was picked for this one in no order.
+        let is_a_set = self.behaviour.contains("owns_furni");
+        let ours = in_order(&ours, is_a_set);
         let is_stray = keeps_stray_users(self.behaviour) && theirs.contains(STRAY_USERS);
         let theirs = if is_stray {
             theirs.replace(STRAY_USERS, r#""userSource":0"#)
         } else {
             theirs
         };
-        let theirs = in_order(&theirs);
+        let theirs = in_order(&theirs, is_a_set);
         self.compare(line, &ours, &theirs);
         // The emulator shows such a box with what is not there, or there twice.
         self.is_apart = is_stray || has_it_twice;
@@ -426,6 +432,10 @@ impl Bench {
             "wf_act_furni_to_user",
             "wf_act_user_to_furni",
         ];
+        let gives = matches!(
+            self.kind(),
+            BoxKind::Effect(EffectKind::Grant(_) | EffectKind::Raffle)
+        );
         // Those of an old text it keeps as well, however long they are.
         let keeps_any_delay = [
             "wf_act_sit",
@@ -440,7 +450,8 @@ impl Bench {
         self.is_apart = setup.is_none()
             // These two keep any number for a source, and then go by what set them off.
             || (is_group && text.contains("Source\":77"))
-            || (keeps_negative_delay.contains(&self.behaviour) && text.contains(r#""delay":-4"#))
+            || ((gives || keeps_negative_delay.contains(&self.behaviour))
+                && text.contains(r#""delay":-4"#))
             || (keeps_any_delay.contains(&self.behaviour)
                 && (text == "-3" || text.starts_with("4000\t")))
             // It keeps what is no direction and no detour.
@@ -452,7 +463,10 @@ impl Bench {
                 && [130, 132, 182].iter().any(|id| text.contains(&format!("custom:{id}"))))
             // It writes down the name of a variable that no box can make.
             || text.contains("custom:x");
-        self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
+        let setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
+        self.setup = setup.clone().within(&self.limits);
+        // It gives as much as an old text says, however much that is.
+        self.is_apart |= !text.starts_with('{') && self.setup != setup;
         self.is_fresh = false;
     }
 
@@ -467,7 +481,7 @@ impl Bench {
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            let terms = Terms::new(self.limits, true);
+            let terms = Terms::new(self.limits, true).giving(self.bounty);
             let own = self.shown.item.id;
             let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
             let terms = terms.beside(own, boxes.chain([(own, &self.setup)]));
@@ -501,7 +515,7 @@ impl Bench {
     /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
     /// no order, and it is put in one.
     fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
-        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir"];
+        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir", "owns_furni"];
         if has_recorded
             .iter()
             .any(|name| self.behaviour.contains(name))
@@ -533,7 +547,7 @@ impl Bench {
 /// What a box is written down as, without what makes no difference: the order of furniture that was
 /// recorded, a piece that is there twice, a text that is not there at all, and which way something goes that
 /// goes nowhere.
-fn in_order(text: &str) -> String {
+fn in_order(text: &str, is_a_set: bool) -> String {
     if text.is_empty() {
         return String::new();
     }
@@ -558,6 +572,9 @@ fn in_order(text: &str) -> String {
     for picks in PICKS {
         if let Some(Value::Array(ids)) = fields.get_mut(picks) {
             keep_once(ids);
+            if is_a_set {
+                ids.sort_by_key(Value::as_i64);
+            }
         }
     }
     if let Some(Value::Array(squares)) = fields.get_mut("tileOffsets") {
@@ -724,6 +741,11 @@ fn boxes_about_bots_and_pets_are_too() {
     replay(BOTS);
 }
 
+#[test]
+fn boxes_that_give_people_something_are_too() {
+    replay(GIFTS);
+}
+
 fn replay(golden: &'static str) {
     let mut bench = Bench::new(golden);
     let mut looked = None;
@@ -757,6 +779,12 @@ fn replay(golden: &'static str) {
                     room: 0,
                 };
             }
+            "may" => {
+                bench.bounty = match rest {
+                    "1" => Bounty::Everything,
+                    _ => Bounty::Nothing,
+                };
+            }
             "holds" => {
                 let (has_numbers, rows) = rest.split_once(' ').unwrap();
                 bench.hold(has_numbers == "1", rows.parse().unwrap());
@@ -777,7 +805,9 @@ fn replay(golden: &'static str) {
             ">" => bench.save(rest),
             "*" => {
                 let ours = bench.answer.clone();
-                bench.compare(line_number, &ours, rest);
+                // Whoever has typed prizes that are none is told twice there, the second time that something is wrong.
+                let theirs = rest.split(" ; ").next().unwrap();
+                bench.compare(line_number, &ours, theirs);
             }
             _ => panic!("what is this: {line}"),
         }

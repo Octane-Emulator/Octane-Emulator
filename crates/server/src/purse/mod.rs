@@ -61,8 +61,8 @@ struct Balance {
 #[derive(Debug, Clone, Default)]
 pub struct Purse {
     balances: BTreeMap<Currency, Balance>,
-    /// What rooms go by who say what they have, and the currency they mean by points.
-    pocket: Option<(Currency, Arc<Pocket>)>,
+    /// What rooms go by who say what they have.
+    pocket: Option<Arc<Pocket>>,
 }
 
 /// Two are the same if the same is in them, whoever looks.
@@ -90,21 +90,24 @@ impl Purse {
         }
     }
 
-    /// What a room goes by to say how much is in it, now and as long as they are there. By points it means this
-    /// currency.
-    pub fn pocket(&mut self, points: Currency) -> Arc<Pocket> {
-        let (_, pocket) = self.pocket.get_or_insert_with(|| (points, Arc::default()));
-        let pocket = Arc::clone(pocket);
-        self.count_out();
+    /// What a room goes by to say how much is in it, now and as long as they are there. By points and by
+    /// diamonds it means these currencies.
+    pub fn pocket(&mut self, points: Currency, diamonds: Currency) -> Arc<Pocket> {
+        if let Some(pocket) = &self.pocket {
+            return Arc::clone(pocket);
+        }
+        let pocket = Arc::new(Pocket::new(points.get(), diamonds.get()));
+        for (currency, balance) in &self.balances {
+            pocket.count(currency.get(), balance.amount);
+        }
+        self.pocket = Some(Arc::clone(&pocket));
         pocket
     }
 
-    fn count_out(&self) {
-        if let Some((points, pocket)) = &self.pocket {
-            pocket.count_credits(self.amount(Currency::CREDITS));
-            pocket.count_duckets(self.amount(Currency::DUCKETS));
-            pocket.count_points(self.amount(*points));
-        }
+    /// What a room goes by, if any has asked yet.
+    #[must_use]
+    pub fn shown_in(&self) -> Option<&Pocket> {
+        self.pocket.as_deref()
     }
 
     /// How much there is in it.
@@ -118,13 +121,21 @@ impl Purse {
     /// Takes over what the books say. What two clerks have written down may be heard of the other way
     /// round, and then the later of the two stands.
     pub fn settle(&mut self, currency: Currency, booked: &Booked) {
+        self.settle_gift(currency, booked, 0);
+    }
+
+    /// The same when so much of it is what a room has had them given, and expects.
+    pub fn settle_gift(&mut self, currency: Currency, booked: &Booked, amount: i32) {
         let balance = self.balances.entry(currency).or_default();
         if booked.line > balance.line {
             *balance = Balance {
                 amount: booked.after,
                 line: booked.line,
             };
-            self.count_out();
+        }
+        if let Some(pocket) = &self.pocket {
+            let has = self.amount(currency);
+            pocket.settle_money(currency.get(), amount, Some(has));
         }
     }
 }
@@ -376,14 +387,14 @@ mod tests {
     fn a_pocket_has_in_it_what_the_purse_has_now() {
         let amounts = [(Currency::CREDITS, 10), (Currency::DIAMONDS, 3)];
         let mut purse = Purse::new(amounts);
-        let pocket = purse.pocket(Currency::DIAMONDS);
-        let there = || (pocket.credits(), pocket.duckets(), pocket.points());
+        let pocket = purse.pocket(Currency::DUCKETS, Currency::DIAMONDS);
+        let there = || (pocket.credits(), pocket.points(), pocket.diamonds());
         assert_eq!(there(), (10, 0, 3));
 
         purse.settle(Currency::DUCKETS, &Booked { after: 7, line: 1 });
         purse.settle(Currency::DIAMONDS, &Booked { after: 4, line: 2 });
         assert_eq!(there(), (10, 7, 4));
-        assert_eq!(purse.pocket(Currency::DIAMONDS).points(), 4);
+        assert_eq!(pocket.duckets(), 7);
     }
 
     #[test]

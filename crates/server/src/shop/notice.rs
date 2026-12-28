@@ -2,8 +2,8 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::Offer;
 use super::packet::{Counter, write_offer};
-use super::{NewBadge, Offer};
 
 const SOLD_OUT: Header = Header::new(377);
 const BOUGHT: Header = Header::new(869);
@@ -12,7 +12,6 @@ const FAILED: Header = Header::new(1404);
 const NOBODY_THERE: Header = Header::new(1517);
 const NOTICE: Header = Header::new(1992);
 const DRAWN: Header = Header::new(2316);
-const BADGE: Header = Header::new(2493);
 const BUBBLE: Header = Header::new(2580);
 const EFFECT: Header = Header::new(2867);
 const UNAVAILABLE: Header = Header::new(3770);
@@ -119,36 +118,7 @@ pub fn done() -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// Somebody has a badge they did not have.
-///
-/// # Errors
-///
-/// [`WriteError`] when its code is too long to send.
-pub fn badge(badge: &NewBadge) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::new(BADGE);
-    packet.write_i32(badge.id);
-    packet.write_string(&badge.code)?;
-    // Who gave it to them.
-    packet.write_string("")?;
-    let owners = badge.owners.max(1);
-    packet.write_i32(owners);
-    packet.write_i32(rarity(owners));
-    Packet::seal(packet)
-}
-
-/// How rare a badge is that this many have, as the client counts it.
-const fn rarity(owners: i32) -> i32 {
-    match owners {
-        1 => 6,
-        2..=3 => 4,
-        4..=6 => 5,
-        7..=10 => 3,
-        11..=50 => 2,
-        _ => 0,
-    }
-}
-
-/// The same in a bubble at the side, with the picture of it.
+/// Somebody has a badge they did not have, in a bubble at the side with the picture of it.
 ///
 /// # Errors
 ///

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 827 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 835 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 957 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 977 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1624,6 +1624,18 @@ about. A barkeeper gets to people as well.
 before they do. The signals that it has stacks send wait until it has been heard. Those that time
 has sent do not: they arrive at once. A line that is a command nobody hears but wired.
 
+**Boxes give people things, and take badges from them** (`room/wired/gifts.rs`): a badge, credits, duckets, diamonds, any
+other currency, respect, and points for what they have achieved. The room only says so in its ledger, and the hotel gives
+it. A box with prizes says how likely each is, how many there are in all, and how often anybody may win. Who wins what is settled
+where it is written down, in one transaction with what they win ([`prize`](../crates/server/src/prize/mod.rs)): a prize that cannot be had
+is not won, and two who are there at the same moment do not both get the last. Only whoever holds `acc_superwired` may set such
+boxes. A hotel can let anybody set them, but never those with prizes. However often a box goes off, there is one errand at a time
+for each person and thing: what comes meanwhile is added up and written down with the next.
+
+**Conditions ask what people have**: badges, those they wear, credits, duckets, diamonds, and how much furniture or which. A room
+finds that in the `Pocket` of each, which the hotel fills in as it changes, so nothing is asked of the database. What a box has
+given somebody, or taken from them, counts there at once, so the next box goes by it. Prizes only do once they are won.
+
 **What is for good is written down at once.** The room enters it in its ledger whenever it changes, and gets it
 back when it opens again. Everything of a room is read together then, also what people have who are not there.
 
@@ -1668,7 +1680,7 @@ every click. Nothing is shuffled there, and no box with levels or times lies bes
 holds the boxes that have variables go by other names or show them, and those that go by such a name, and `wired_gauges.txt` 38
 rooms with them, in which some of those boxes are picked up as well: what is on either client's screen after every click,
 whichever packets that took. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
-bots, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
+bots, `wired_gifts.txt` those that give people something or ask what they have, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
 drawn lots, so whoever is followed there is so at the end of a corridor, with one square beside them. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
 were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
 and were told the same, but for the order within one packet, and this:
@@ -1750,6 +1762,16 @@ and were told the same, but for the order within one packet, and this:
 | Several bots by one name | do what they are told in the order of a hash map | do in the order of their numbers |
 | A selector that goes by where somebody is, on a trigger for stepping onto something | goes by the square they come from | goes by the one they step onto, as conditions do |
 | Where a box finds its bots or pets, by a number that stands for nothing | is kept, and nobody is found there | is by their name |
+| Badges to give, whose code is empty or too long | an empty one is given, a long one is refused by the database | are not given |
+| How many have won something out of a box that has only so many prizes | is what the box says | is that, or how many it is written down for if that is more |
+| How many diamonds somebody has, in a hotel where those are not currency 5 | is how much of currency 5 | is how much of the currency they are, as that is what boxes give |
+| Somebody who gets the same again and again within a moment | has a line in the books for each time | has one line for what has come while the last was written down |
+| Trying one's luck with a box more often than the database can answer | keeps the room waiting | does nothing beyond eight tries at a time |
+| What somebody wins from a box, for a condition that is asked in the same moment | is theirs already | is theirs once the database has said so |
+| Whether somebody has furniture, before it has been read after they came in | cannot be asked yet, as they are not in | is neither so nor not so, and conditions about it are not met |
+| Somebody who may not have a box give prizes, and sets one | is whispered "U cannot do this." and told that something went wrong | is told that something went wrong |
+| Prizes that are written wrongly | are refused in the hotel's own words, and once more in general | are refused once, in the words the hotel has at first |
+| A prize that is written down and cannot be handed over | is taken off the list again afterwards | never gets onto it |
 | A box under one of the names its kind had before | has a form of its own number, which no client knows | has the form of its kind |
 | A variable in the row of a frame | is written down as it was sent, be it by a number alone or an old name | is by the name it has now |
 
@@ -1760,7 +1782,7 @@ here; what they say of trades, plants that grow, furniture in colours and hidden
 but are not read for them yet; and how much one can see through something, which wired can set. Looking into variables and tables in the creator tools, and having them copied with a room. The button that has
 other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
 which comes with the creator tools; showing a variable to whoever is on the same team, or in the colour of that; finding whoever is in a team, or by a gesture they have just made; what games,
-scores, rewards and chests do; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
+scores and chests do; what is achieved by being respected by wired; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
 them, which goes by what the database says.
 
 ## Guild badges

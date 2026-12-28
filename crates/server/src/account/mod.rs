@@ -10,6 +10,7 @@ pub(crate) mod table;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 use polaris_game::{Keys, Profile};
 
+use crate::badge::Badge;
 use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::effect::Owned;
@@ -50,6 +51,8 @@ pub struct Account {
     pub clothing: Vec<i32>,
     /// The effects they have.
     pub effects: Vec<Owned>,
+    /// The badges they have.
+    pub badges: Vec<Badge>,
     /// Whether they have been through the tour a new user gets.
     pub has_seen_the_tour: bool,
     /// What is behind them on their profile and info stand.

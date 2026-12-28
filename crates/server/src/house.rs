@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
+use polaris_game::furniture::wired::{FormLimits, GiftLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour};
@@ -570,6 +570,10 @@ fn wired_care(settings: &Settings) -> WiredCare {
                 room: lasting("global", otherwise.lasting.room),
             },
             tables: table_limits(settings),
+            gifts: GiftLimits::of(
+                settings.number("hotel.wired.reward.max_amount", otherwise.gifts.amount),
+                settings.number("hotel.wired.respect.max_amount", otherwise.gifts.respect),
+            ),
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
         line_length: settings.number("hotel.wired.bot.message.max_length", 400),
@@ -582,6 +586,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
         links: link_rules(settings),
         networks: at_most_networks(settings),
         gauges: at_most_gauges(settings),
+        anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
     }
 }
@@ -706,6 +711,7 @@ fn money_care(settings: &Settings) -> MoneyCare {
     });
     MoneyCare {
         primary,
+        diamonds: Currency::new(settings.number("seasonal.currency.diamond", 5)),
         // Nothing behind the last sign is no currency.
         shown: settings
             .text("seasonal.types", "")

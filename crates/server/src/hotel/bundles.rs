@@ -4,6 +4,7 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, buying};
+use crate::badge;
 use crate::bundle::{ForSale, Sale, Sold, packet};
 use crate::furniture::Sort;
 use crate::purse::Currency;
@@ -192,7 +193,7 @@ impl Hotel {
                 self.settle_price(id, paid);
                 self.tell(id, packet::bought(page, room, &name, &sale.name));
                 self.tell(id, notice::done());
-                self.tell_badges(id, &badges);
+                self.hand_badges(id, &badges);
             }
             Ok(Sold::TooMany(count)) => {
                 self.tell(id, may_create(count, sale.most));
@@ -211,13 +212,16 @@ impl Hotel {
         }
     }
 
-    fn tell_badges(&self, id: ConnectionId, badges: &[NewBadge]) {
+    fn hand_badges(&mut self, id: ConnectionId, badges: &[NewBadge]) {
         let received = self.texts.say(
             "commands.generic.cmd_badge.received",
             "Yahoooo! You've received a badge!",
         );
         for badge in badges {
-            self.tell(id, notice::badge(badge));
+            if let Some(guest) = self.guest_mut(id) {
+                guest.gain_badge(badge.into());
+            }
+            self.tell(id, badge::packet::new(badge));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }
     }

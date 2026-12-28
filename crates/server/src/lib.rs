@@ -2,7 +2,7 @@
 //!
 //! - [`server`] puts a [`Hotel`] behind the network and runs it.
 //! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
-//! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`],
+//! - [`session`], [`account`], [`badge`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`prize`], [`chat`],
 //!   [`navigator`], [`friend`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
 //! - [`reception`] is where web pages ask for a ticket, before anybody is in.
@@ -30,6 +30,7 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod badge;
 pub mod bot;
 pub mod bundle;
 pub mod chat;
@@ -53,6 +54,7 @@ pub mod moderation;
 pub mod music;
 pub mod navigator;
 pub mod pet;
+pub mod prize;
 pub mod purse;
 pub mod reception;
 pub mod room;

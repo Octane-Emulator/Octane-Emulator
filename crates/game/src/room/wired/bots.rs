@@ -189,7 +189,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The people a box is about, without bots and pets.
-    fn visitors_for(&self, users: UserSource, scene: &Scene) -> Vec<VisitId> {
+    pub(super) fn visitors_for(&self, users: UserSource, scene: &Scene) -> Vec<VisitId> {
         let people = self.people_for(users, scene).into_iter();
         let people = people.filter_map(|who| match who {
             Who::Visitor(visit) => Some(visit),

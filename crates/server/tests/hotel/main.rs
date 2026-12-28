@@ -9,6 +9,7 @@
 
 mod account;
 mod adorning;
+mod badges;
 mod bots;
 mod building;
 mod bundles;
@@ -54,6 +55,8 @@ mod parcels;
 mod people;
 mod pets;
 mod plants;
+mod prize_memory;
+mod prizes;
 mod reception;
 mod reception_memory;
 mod regime;

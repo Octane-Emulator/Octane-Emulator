@@ -53,6 +53,7 @@ mod event;
 mod following;
 mod freezing;
 mod gauges;
+mod gifts;
 mod gravity;
 mod links;
 mod memory;
@@ -111,7 +112,7 @@ use super::Room;
 use super::bearing::Bearing;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
-use crate::furniture::wired::{FormLimits, Freeze, Setup};
+use crate::furniture::wired::{Bounty, FormLimits, Freeze, Setup};
 use crate::furniture::{FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
 
@@ -172,6 +173,8 @@ pub struct WiredPass {
     pub may_set: Sway,
     /// Whether it cannot show them out.
     pub is_unkickable: bool,
+    /// What they may have boxes give people.
+    pub bounty: Bounty,
 }
 
 /// What somebody's client understands of how furniture and people move. It is told of nothing else.

@@ -8,6 +8,7 @@ use polaris_net::ConnectionId;
 use super::ledger::MOVABLES;
 use super::renting::let_rents_run;
 use super::{Hotel, Message, Moment};
+use crate::badge::Badge;
 use crate::session::Session;
 use crate::store::StoreError;
 
@@ -20,6 +21,8 @@ pub struct Belongings {
     pub bots: Vec<Bot>,
     /// Their pets.
     pub pets: Vec<Pet>,
+    /// Their badges.
+    pub badges: Vec<Badge>,
 }
 
 impl Hotel {
@@ -33,6 +36,7 @@ impl Hotel {
                     furniture: catalogue.items(store.furniture_of(user)?, now.seconds()),
                     bots: store.bots_of(user)?,
                     pets: store.pets_of(user, &fauna)?,
+                    badges: store.badges_of(user)?,
                 })
             },
             move |belongings| Message::BelongingsRead { id, belongings },
@@ -81,6 +85,7 @@ impl Hotel {
         let furniture_is_awaited = guest.furniture.fill(belongings.furniture);
         let bots_are_awaited = guest.bots.fill(belongings.bots);
         let pets_are_awaited = guest.pets.fill(belongings.pets);
+        guest.compare_badges(belongings.badges);
         if furniture_is_awaited {
             self.show_furniture(id);
         }

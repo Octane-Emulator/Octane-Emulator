@@ -11,6 +11,7 @@ mod alias;
 mod bot;
 mod finding;
 mod gauge;
+mod gift;
 mod link;
 mod pushing;
 mod shared;
@@ -399,7 +400,10 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
             .then(|| {
                 if shared::has_own_text(kind) {
                     Ok(Text::default())
-                } else if link::has_own_text(kind) || bot::has_own_text(kind) {
+                } else if link::has_own_text(kind)
+                    || bot::has_own_text(kind)
+                    || gift::has_own_text(kind)
+                {
                     link::common(text)
                 } else {
                     serde_json::from_str(text)
@@ -447,6 +451,7 @@ pub fn write(setup: &Setup) -> String {
     let own = link::write(setup).or_else(|| shared::write(setup));
     let own = own.or_else(|| alias::write(setup));
     let own = own.or_else(|| gauge::write(setup));
+    let own = own.or_else(|| gift::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -705,6 +710,9 @@ impl Source<'_> {
             | EffectKind::Message
             | EffectKind::Frame => ("", 0),
             EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Grant(_) | EffectKind::Raffle => {
+                (gift::old_delay(kind, self.old), LONGEST_DELAY)
+            }
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -857,6 +865,8 @@ impl Source<'_> {
             EffectKind::Message => Deed::Message(self.letter()),
             EffectKind::Frame => Deed::Frame(self.frame()),
             EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind))),
+            EffectKind::Grant(kind) => Deed::Grant(self.gift(kind)),
+            EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle())),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -898,13 +908,7 @@ impl Source<'_> {
             EffectKind::Shift => self.shift(),
             EffectKind::Raise => self.raise(),
             EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
-            EffectKind::StepTogether => Deed::StepTogether {
-                picks: self.picks(""),
-                way: match self.field(|text| &text.direction) {
-                    Some(Facing::Way(way)) => Direction::from_rotation(way),
-                    _ => Direction::North,
-                },
-            },
+            EffectKind::StepTogether => self.step_together(),
             EffectKind::Signal | EffectKind::SignalOtherwise => Deed::Signal {
                 signal: self.signal(),
                 is_negative: kind == EffectKind::SignalOtherwise,
@@ -941,6 +945,16 @@ impl Source<'_> {
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    fn step_together(&self) -> Deed {
+        Deed::StepTogether {
+            picks: self.picks(""),
+            way: match self.field(|text| &text.direction) {
+                Some(Facing::Way(way)) => Direction::from_rotation(way),
+                _ => Direction::North,
+            },
         }
     }
 
@@ -1074,6 +1088,9 @@ impl Source<'_> {
             CheckKind::Compares => self.compares(),
             CheckKind::Aged => self.aged(),
             CheckKind::Survey => Check::Survey(Box::new(self.survey())),
+            CheckKind::Badge { is_worn } => self.has_badge(is_worn),
+            CheckKind::Fund(of) => self.has_fund(of),
+            CheckKind::Stock => self.has_stock(),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1561,7 +1578,9 @@ impl Text {
             | Deed::Tabulate(_)
             | Deed::Message(_)
             | Deed::Frame(_)
-            | Deed::Cue(_) => Self::default(),
+            | Deed::Cue(_)
+            | Deed::Grant(_)
+            | Deed::Raffle(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1602,13 +1621,7 @@ impl Text {
                 direction: Some(Facing::Way(way.rotation().into())),
                 ..Self::with(picks)
             },
-            Deed::Raise { picks, lift } => Self {
-                operator: Some(lift.way.number()),
-                altitude: Some(Height::Text(
-                    (f64::from(lift.hundredths) / 100.0).to_string(),
-                )),
-                ..Self::with(picks)
-            },
+            Deed::Raise { picks, lift } => Self::of_lift(picks, *lift),
             Deed::WalkTo {
                 picks,
                 users,
@@ -1642,6 +1655,15 @@ impl Text {
                 ..Self::with_and_about(picks, *users)
             },
             Deed::Gather { picks, onto } => Self::of_gathering(picks, onto),
+        }
+    }
+
+    fn of_lift(picks: &Picks, lift: Lift) -> Self {
+        let height = f64::from(lift.hundredths) / 100.0;
+        Self {
+            operator: Some(lift.way.number()),
+            altitude: Some(Height::Text(height.to_string())),
+            ..Self::with(picks)
         }
     }
 
@@ -1711,9 +1733,12 @@ impl Text {
     fn of_check(check: &Check) -> Self {
         let any = |quantifier: Quantifier| Some(i32::from(quantifier == Quantifier::Any));
         match check {
-            Check::Has { .. } | Check::Compares { .. } | Check::Aged(_) | Check::Survey(_) => {
-                Self::default()
-            }
+            Check::Has { .. }
+            | Check::Compares { .. }
+            | Check::Aged(_)
+            | Check::Survey(_)
+            | Check::Wealth { .. }
+            | Check::Stock(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),

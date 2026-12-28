@@ -104,7 +104,7 @@ pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use plants::{Plant, PlantRules};
-pub use pocket::Pocket;
+pub use pocket::{Pinned, Pocket};
 pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};

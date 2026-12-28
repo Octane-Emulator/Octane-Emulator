@@ -98,6 +98,9 @@ impl Hotel {
             Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
             Entry::Shared(news) => self.share(room, news),
             Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
+            Entry::Granted(visit, boon) => self.endow_from_box(visit, boon),
+            Entry::PrizesChanged(item) => self.handouts.void(item),
+            Entry::Raffled(visit, item, raffle) => self.raffled(visit, item, *raffle, now),
             entry => self.furniture_entered(entry),
         }
     }
@@ -163,6 +166,11 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 items.iter().try_for_each(|item| store.put_away(item))
             });
         }
+        &Entry::PrizesChanged(item) => {
+            desk.note(MOVABLES, "who has won what", move |store| {
+                store.forget_prizes(item)
+            });
+        }
         Entry::Bot(entry) => write_down_bot(desk, room, entry),
         Entry::Pet(entry) => write_down_pet(desk, room, entry),
         // Who may do what in a room is for the hotel to see to, and where something goes.
@@ -171,6 +179,8 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Wished(..)
         | Entry::Declared(..)
         | Entry::Consulted(..)
+        | Entry::Granted(..)
+        | Entry::Raffled(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
         | Entry::Refused(..)

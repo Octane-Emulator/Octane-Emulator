@@ -1,6 +1,7 @@
 //! Which boxes there are.
 
 use super::bot::{ActKind, CastSource};
+use super::gift::{BoonKind, Fund};
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::variable::Holder;
 
@@ -184,6 +185,10 @@ pub enum EffectKind {
     Frame,
     /// Bots do something, or pets.
     Cue(ActKind),
+    /// People get something of the hotel's, or lose it.
+    Grant(BoonKind),
+    /// They get one of several prizes.
+    Raffle,
 }
 
 /// What a condition looks at.
@@ -223,6 +228,15 @@ pub enum CheckKind {
     Aged,
     /// It is a table, and what is in it is as it is to be.
     Survey,
+    /// Whether people have a badge.
+    Badge {
+        /// Whether they have to wear it.
+        is_worn: bool,
+    },
+    /// Whether they have so much of something.
+    Fund(Fund),
+    /// Whether whoever set the trigger off has furniture like some other.
+    Stock,
 }
 
 /// What an extra changes.
@@ -803,6 +817,10 @@ impl EffectKind {
                 .and_walls()
                 .starting_with(&[1, 0, 0, 0, 0, -10, 0]),
             Self::Cue(act) => act.traits(),
+            Self::Grant(BoonKind::Badge | BoonKind::BadgeLost) => Traits::of(1_119, 0),
+            Self::Grant(BoonKind::Points) => Traits::of(1_090, 0),
+            Self::Grant(_) => Traits::of(1_118, 0),
+            Self::Raffle => Traits::of(17, 0),
         }
     }
 }
@@ -832,8 +850,14 @@ impl ActKind {
 }
 
 impl CheckKind {
-    const fn traits(self, is_negated: bool) -> Traits {
-        let code = match (self, is_negated) {
+    /// Whether the form of the opposite says that it is one. Some go by the same as what they are the opposite of.
+    pub(super) const fn says_opposite(self) -> bool {
+        !matches!(self, Self::Fund(_) | Self::Stock)
+    }
+
+    /// The number clients know its form by.
+    const fn code(self, is_negated: bool) -> i32 {
+        match (self, is_negated) {
             (Self::Matches, false) => 0,
             (Self::Occupied, false) => 1,
             (Self::Stands, false) => 2,
@@ -861,7 +885,15 @@ impl CheckKind {
             (Self::Compares, _) => 42,
             (Self::Aged, _) => 43,
             (Self::Survey, _) => 1014,
-        };
+            (Self::Badge { .. }, false) => 11,
+            (Self::Badge { .. }, true) => 22,
+            (Self::Fund(_), _) => 1005,
+            (Self::Stock, _) => 1013,
+        }
+    }
+
+    const fn traits(self, is_negated: bool) -> Traits {
+        let code = self.code(is_negated);
         match self {
             Self::Matches => Traits {
                 numbers: &[0; 4],
@@ -886,7 +918,7 @@ impl CheckKind {
                 .about(COUNTED_LOT)
                 .and(CHOSEN_PEOPLE)
                 .starting_with(&[0, 5, 0]),
-            Self::Frozen | Self::Wearing => Traits {
+            Self::Frozen | Self::Wearing | Self::Badge { .. } | Self::Fund(_) => Traits {
                 quantifier: 2,
                 ..Traits::of(code, IDLE_PICKS)
             },
@@ -901,6 +933,10 @@ impl CheckKind {
                 ..Traits::of(code, IDLE_PICKS)
                     .and_people()
                     .starting_with(&[0])
+            },
+            Self::Stock => Traits {
+                quantifier: 1,
+                ..Traits::of(code, PICKS)
             },
             Self::Survey => Traits {
                 quantifier: 3,
@@ -1180,6 +1216,15 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "bot_clothes" => EffectKind::Cue(ActKind::Dress),
         "bot_start_dance" | "bot_stop_dance" => EffectKind::Cue(ActKind::Dance),
         "pet_move" => EffectKind::Cue(ActKind::Roam),
+        "give_badge" | "give_userbadge" => EffectKind::Grant(BoonKind::Badge),
+        "remove_badge" => EffectKind::Grant(BoonKind::BadgeLost),
+        "give_credits" => EffectKind::Grant(BoonKind::Credits),
+        "give_duckets" => EffectKind::Grant(BoonKind::Duckets),
+        "give_diamonds" => EffectKind::Grant(BoonKind::Diamonds),
+        "give_points_type" => EffectKind::Grant(BoonKind::Points),
+        "give_respect" => EffectKind::Grant(BoonKind::Respect),
+        "give_experience" => EffectKind::Grant(BoonKind::Score),
+        "give_reward" => EffectKind::Raffle,
         _ => return None,
     })
 }
@@ -1221,6 +1266,18 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "var_val_match" => (CheckKind::Compares, false),
         "var_age_match" => (CheckKind::Aged, false),
         "check_array" => (CheckKind::Survey, false),
+        "wearing_badge" => (CheckKind::Badge { is_worn: true }, false),
+        "not_wearing_b" => (CheckKind::Badge { is_worn: true }, true),
+        "habbo_owns_badge" => (CheckKind::Badge { is_worn: false }, false),
+        "not_habbo_owns_badge" => (CheckKind::Badge { is_worn: false }, true),
+        "habbo_has_credits" => (CheckKind::Fund(Fund::Credits), false),
+        "not_habbo_has_credits" => (CheckKind::Fund(Fund::Credits), true),
+        "habbo_has_duckets" => (CheckKind::Fund(Fund::Duckets), false),
+        "not_habbo_has_duckets" => (CheckKind::Fund(Fund::Duckets), true),
+        "not_habbo_has_diamonds" => (CheckKind::Fund(Fund::Diamonds), true),
+        "habbo_has_at_least_x_items" => (CheckKind::Fund(Fund::Things), false),
+        "habbo_owns_furni" => (CheckKind::Stock, false),
+        "habbo_not_owns_furni" => (CheckKind::Stock, true),
         _ => return None,
     })
 }

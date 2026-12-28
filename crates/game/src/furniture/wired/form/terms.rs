@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use super::{Fault, FormLimits, Holdings};
 use crate::furniture::ItemId;
+use crate::furniture::wired::gift::Bounty;
 use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
 use crate::furniture::wired::table::Layout;
@@ -16,6 +17,8 @@ pub struct Terms<'a> {
     pub(super) limits: FormLimits,
     /// Whether they may say who has rights in the room.
     may_give_rights: bool,
+    /// What they may have boxes give people.
+    pub(super) bounty: Bounty,
     /// The other boxes that make variables, and what those are.
     makers: Vec<&'a Maker>,
     /// What the variables of all other boxes are called, whoever makes them.
@@ -43,6 +46,7 @@ impl<'a> Terms<'a> {
         Self {
             limits,
             may_give_rights,
+            bounty: Bounty::Nothing,
             makers: Vec::new(),
             names: Vec::new(),
             references: Vec::new(),
@@ -53,6 +57,12 @@ impl<'a> Terms<'a> {
             stacked: Vec::new(),
             holdings: Holdings::NONE,
         }
+    }
+
+    /// The same for somebody who may have boxes give people this.
+    #[must_use]
+    pub fn giving(self, bounty: Bounty) -> Self {
+        Self { bounty, ..self }
     }
 
     /// The same with what the boxes of the room are set to, `own` being the one that is to be set.

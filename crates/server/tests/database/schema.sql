@@ -1711,6 +1711,14 @@ CREATE TABLE `wired_link_endpoints` (
   KEY `idx_wired_link_endpoints_owner` (`owner_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `wired_rewards_given` (
+  `wired_item` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `reward_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  KEY `idx_wired_rewards_item_user_time` (`wired_item`,`user_id`,`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `youtube_playlists` (
   `item_id` int(11) NOT NULL,
   `playlist_id` varchar(255) NOT NULL COMMENT 'YouTube playlist ID',

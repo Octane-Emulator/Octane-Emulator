@@ -33,7 +33,8 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, bots and pets that do what wired says (`room/wired/bots.rs`), other names for variables and what shows them, and
+Beside that, boxes that give people things and ask what they have (`room/wired/gifts.rs`, and `prize` and `badge` in
+`server`), bots and pets that do what wired says (`room/wired/bots.rs`), other names for variables and what shows them, and
 variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
 mark their rows, and tables in all other boxes for variables. Before that what the rooms of one owner share, Links, messages that have things
 written into them, and variables with levels, times and names.
@@ -98,6 +99,10 @@ loops over targets there must not hold on to anything of the room.
 `order.rs` has the rules for effects that wait for others beside them, but for those about scores, clocks and
 scenes, whose boxes are not here yet.
 
+What boxes give people goes through `Hotel::endow_from_box` and the `Handouts`, and prizes through `Store::draw_prize`, which gives and writes down in one
+transaction. Anything new that somebody can have and wired can ask for belongs in the `Pocket`. Furniture gets there by itself, as every
+`Inventory` counts what comes and goes; badges when `Guest::gain_badge` and `Guest::lose_badge` are used.
+
 Anything new that has a bot say something goes through `speak_up`, or `utter_as_bot` for what wired has already heard. A bot
 that brings something or goes after somebody is a `Job` that plans the next look itself. Going after somebody ends when
 `Resident::follows` is no longer its own. Bringing something ends once it is handed over, after a minute, when there is no way,
@@ -108,8 +113,8 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is games and scores. After them rewards and
-chests, and the creator tools.
+Wired, a block at a time and each in a pull request of its own. The next is chests and
+contracts. After them games and scores, and the creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with

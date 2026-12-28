@@ -1,17 +1,24 @@
 //! What somebody has that is in no room.
 
 use std::collections::{BTreeMap, HashMap};
+use std::fmt::Debug;
 use std::hash::Hash;
+use std::sync::Arc;
 
-use polaris_game::{Bot, BotId, Item, ItemId, Pet, PetId, VisitId};
+use polaris_game::{Bot, BotId, Item, ItemId, Pet, PetId, Pocket, VisitId};
 
 /// Something that is in one place at a time: in a room, or with whom it belongs to.
 pub(crate) trait Belonging: Clone {
     /// What it is known by.
-    type Id: Copy + Ord + Hash;
+    type Id: Copy + Ord + Hash + Debug;
 
     /// Which one it is.
     fn id(&self) -> Self::Id;
+
+    /// The number of the kind of furniture it is, if it is any.
+    fn article(&self) -> Option<i32> {
+        None
+    }
 }
 
 impl Belonging for Item {
@@ -19,6 +26,10 @@ impl Belonging for Item {
 
     fn id(&self) -> ItemId {
         self.id
+    }
+
+    fn article(&self) -> Option<i32> {
+        Some(self.definition.id)
     }
 }
 
@@ -43,7 +54,15 @@ impl Belonging for Pet {
 /// It is read from the database once, when they come in. Until it has been, whatever is picked up or
 /// put down is kept aside: what the database says may be from before or from after it.
 #[derive(Debug)]
-pub(crate) enum Inventory<T: Belonging> {
+pub(crate) struct Inventory<T: Belonging> {
+    known: Known<T>,
+    /// What the rooms go by that they are in, once one asks.
+    pocket: Option<Arc<Pocket>>,
+}
+
+/// What is known of it.
+#[derive(Debug)]
+enum Known<T: Belonging> {
     /// What is in it is not known yet.
     Unread(Changes<T>),
     /// This is in it.
@@ -52,7 +71,7 @@ pub(crate) enum Inventory<T: Belonging> {
 
 /// What happened to an inventory nobody has read yet.
 #[derive(Debug)]
-pub(crate) struct Changes<T: Belonging> {
+struct Changes<T: Belonging> {
     /// What came back, or, with nothing beside it, what has gone. The last word on each stands.
     things: HashMap<T::Id, Option<T>>,
     /// Whether the client has asked for the list.
@@ -63,7 +82,7 @@ pub(crate) struct Changes<T: Belonging> {
 
 /// Something in an inventory.
 #[derive(Debug)]
-pub(crate) struct Held<T> {
+struct Held<T> {
     thing: T,
     /// The visit it is being put down on. It stays here until the room says that it has it, so that
     /// nothing is lost with a room that never answers.
@@ -73,6 +92,11 @@ pub(crate) struct Held<T> {
 impl<T> Held<T> {
     const fn resting(thing: T) -> Self {
         Self { thing, going: None }
+    }
+
+    /// The thing, unless it is on its way to a room.
+    fn at_rest(&self) -> Option<&T> {
+        self.going.is_none().then_some(&self.thing)
     }
 }
 
@@ -88,14 +112,45 @@ impl<T: Belonging> Default for Changes<T> {
 
 impl<T: Belonging> Default for Inventory<T> {
     fn default() -> Self {
-        Self::Unread(Changes::default())
+        Self {
+            known: Known::Unread(Changes::default()),
+            pocket: None,
+        }
     }
 }
 
 impl<T: Belonging> Inventory<T> {
+    /// Has rooms go by this to say how much furniture there is of which kind, now and from now on.
+    pub(crate) fn show_in(&mut self, pocket: &Arc<Pocket>) {
+        if self.pocket.is_none() {
+            self.pocket = Some(Arc::clone(pocket));
+            self.show();
+        }
+    }
+
+    /// What is on its way to a room, or on the table of a trade, does not count.
+    fn show(&self) {
+        if let (Some(pocket), Known::Read(held)) = (&self.pocket, &self.known) {
+            let resting = held.values().filter_map(Held::at_rest);
+            pocket.stock(resting.filter_map(T::article));
+        }
+    }
+
+    /// Something has come into it, in the place of something else if there was any.
+    fn count(&self, came: Option<&T>, went: Option<&T>) {
+        if let Some(pocket) = &self.pocket {
+            if let Some(article) = went.and_then(T::article) {
+                pocket.take_out(article);
+            }
+            if let Some(article) = came.and_then(T::article) {
+                pocket.put_in(article);
+            }
+        }
+    }
+
     /// Fills it with what the database has. Says whether the client is waiting for the list.
     pub(crate) fn fill(&mut self, things: Vec<T>) -> bool {
-        let Self::Unread(changes) = self else {
+        let Known::Unread(changes) = &mut self.known else {
             return false;
         };
         let changes = std::mem::take(changes);
@@ -109,50 +164,51 @@ impl<T: Belonging> Inventory<T> {
                 None => held.remove(&id),
             };
         }
-        *self = Self::Read(held);
+        self.known = Known::Read(held);
+        self.show();
         changes.is_awaited
     }
 
     /// It could not be read.
     pub(crate) const fn lose(&mut self) {
-        if let Self::Unread(changes) = self {
+        if let Known::Unread(changes) = &mut self.known {
             changes.is_lost = true;
         }
     }
 
     /// Whether it could not be read before, and is worth another try. Says so once.
     pub(crate) const fn is_to_be_read_again(&mut self) -> bool {
-        match self {
-            Self::Unread(changes) => std::mem::replace(&mut changes.is_lost, false),
-            Self::Read(_) => false,
+        match &mut self.known {
+            Known::Unread(changes) => std::mem::replace(&mut changes.is_lost, false),
+            Known::Read(_) => false,
         }
     }
 
     /// One of the things in it, even if it is being put down.
     pub(crate) fn get(&self, id: T::Id) -> Option<&T> {
-        match self {
-            Self::Unread(changes) => changes.things.get(&id)?.as_ref(),
-            Self::Read(held) => held.get(&id).map(|held| &held.thing),
+        match &self.known {
+            Known::Unread(changes) => changes.things.get(&id)?.as_ref(),
+            Known::Read(held) => held.get(&id).map(|held| &held.thing),
         }
     }
 
     /// Everything in it, for a client that asks. Without an answer the client is to have it as soon
     /// as it has been read.
     pub(crate) fn list(&mut self) -> Option<Vec<&T>> {
-        match self {
-            Self::Unread(changes) => {
+        match &mut self.known {
+            Known::Unread(changes) => {
                 changes.is_awaited = true;
                 None
             }
-            Self::Read(held) => Some(held.values().map(|held| &held.thing).collect()),
+            Known::Read(held) => Some(held.values().map(|held| &held.thing).collect()),
         }
     }
 
     /// Everything in it that is not on its way to a room, as far as is known.
     pub(crate) fn look(&self) -> impl Iterator<Item = &T> {
-        let held = match self {
-            Self::Unread(_) => None,
-            Self::Read(held) => Some(held.values()),
+        let held = match &self.known {
+            Known::Unread(_) => None,
+            Known::Read(held) => Some(held.values()),
         };
         let resting = held
             .into_iter()
@@ -163,29 +219,27 @@ impl<T: Belonging> Inventory<T> {
 
     /// How much is in it, as far as is known.
     pub(crate) fn len(&self) -> usize {
-        match self {
-            Self::Unread(changes) => changes.things.values().flatten().count(),
-            Self::Read(held) => held.len(),
+        match &self.known {
+            Known::Unread(changes) => changes.things.values().flatten().count(),
+            Known::Read(held) => held.len(),
         }
     }
 
     /// Something to be put down in a room, unless it is on its way to one already.
     pub(crate) fn send(&mut self, id: T::Id, visit: VisitId) -> Option<T> {
-        match self {
-            Self::Unread(_) => None,
-            Self::Read(held) => held
-                .get_mut(&id)
-                .filter(|held| held.going.is_none())
-                .map(|held| {
-                    held.going = Some(visit);
-                    held.thing.clone()
-                }),
-        }
+        let Known::Read(held) = &mut self.known else {
+            return None;
+        };
+        let held = held.get_mut(&id).filter(|held| held.going.is_none())?;
+        held.going = Some(visit);
+        let thing = held.thing.clone();
+        self.count(None, Some(&thing));
+        Some(thing)
     }
 
     /// Something in it to be changed, unless it is on its way to a room.
     pub(crate) fn find(&mut self, id: T::Id) -> Option<&mut T> {
-        let Self::Read(held) = self else {
+        let Known::Read(held) = &mut self.known else {
             return None;
         };
         held.get_mut(&id)
@@ -195,9 +249,9 @@ impl<T: Belonging> Inventory<T> {
 
     /// Everything in it, to be changed, even what is on its way to a room.
     pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut T> {
-        let (unread, held) = match self {
-            Self::Unread(changes) => (Some(changes.things.values_mut().flatten()), None),
-            Self::Read(held) => (None, Some(held.values_mut().map(|held| &mut held.thing))),
+        let (unread, held) = match &mut self.known {
+            Known::Unread(changes) => (Some(changes.things.values_mut().flatten()), None),
+            Known::Read(held) => (None, Some(held.values_mut().map(|held| &mut held.thing))),
         };
         unread
             .into_iter()
@@ -208,50 +262,58 @@ impl<T: Belonging> Inventory<T> {
     /// Takes something out of it for good, unless it is on its way to a room.
     pub(crate) fn discard(&mut self, id: T::Id) -> Option<T> {
         self.find(id)?;
-        match self {
-            Self::Unread(_) => None,
-            Self::Read(held) => held.remove(&id).map(|held| held.thing),
-        }
+        let Known::Read(held) = &mut self.known else {
+            return None;
+        };
+        let gone = held.remove(&id).map(|held| held.thing);
+        self.count(None, gone.as_ref());
+        gone
     }
 
     /// The room did not take something.
     pub(crate) fn keep(&mut self, id: T::Id) {
-        if let Self::Read(held) = self
+        if let Known::Read(held) = &mut self.known
             && let Some(held) = held.get_mut(&id)
+            && held.going.take().is_some()
         {
-            held.going = None;
+            let thing = held.thing.clone();
+            self.count(Some(&thing), None);
         }
     }
 
     /// A visit is over, and with it everything that was to be put down on it.
     pub(crate) fn keep_all(&mut self, visit: VisitId) {
-        if let Self::Read(held) = self {
+        if let Known::Read(held) = &mut self.known {
             for held in held.values_mut().filter(|held| held.going == Some(visit)) {
                 held.going = None;
             }
+            self.show();
         }
     }
 
     /// A room has something now.
     pub(crate) fn remove(&mut self, id: T::Id) {
-        match self {
-            Self::Unread(changes) => {
+        match &mut self.known {
+            Known::Unread(changes) => {
                 changes.things.insert(id, None);
             }
-            Self::Read(held) => {
-                held.remove(&id);
+            Known::Read(held) => {
+                let gone = held.remove(&id);
+                self.count(None, gone.as_ref().and_then(Held::at_rest));
             }
         }
     }
 
     /// Something has come back from a room.
     pub(crate) fn add(&mut self, thing: T) {
-        match self {
-            Self::Unread(changes) => {
+        match &mut self.known {
+            Known::Unread(changes) => {
                 changes.things.insert(thing.id(), Some(thing));
             }
-            Self::Read(held) => {
-                held.insert(thing.id(), Held::resting(thing));
+            Known::Read(held) => {
+                let came = thing.clone();
+                let before = held.insert(thing.id(), Held::resting(thing));
+                self.count(Some(&came), before.as_ref().and_then(Held::at_rest));
             }
         }
     }
@@ -259,12 +321,13 @@ impl<T: Belonging> Inventory<T> {
     /// Empties it, and says what was in it, but for what is on its way to a room. `None` when that is
     /// not known yet.
     pub(crate) fn clear(&mut self) -> Option<Vec<T::Id>> {
-        let Self::Read(held) = self else {
+        let Known::Read(held) = &mut self.known else {
             return None;
         };
         let resting = held.iter().filter(|(_, held)| held.going.is_none());
         let gone: Vec<T::Id> = resting.map(|(&id, _)| id).collect();
         held.retain(|_, held| held.going.is_some());
+        self.show();
         Some(gone)
     }
 }
@@ -272,6 +335,8 @@ impl<T: Belonging> Inventory<T> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::sync::Arc;
+
     use polaris_game::{Item, ItemId, VisitId};
 
     use super::Inventory;
@@ -318,6 +383,31 @@ mod tests {
 
         inventory.remove(id);
         assert_eq!(ids(&mut inventory), [0; 0]);
+    }
+
+    #[test]
+    fn rooms_know_what_furniture_somebody_has() {
+        let mut inventory = Inventory::default();
+        inventory.add(sample::item(1, 7));
+        let pocket = Arc::default();
+        inventory.show_in(&pocket);
+        let kind = sample::item(1, 7).definition.id;
+        assert_eq!(pocket.furniture(), None, "nobody has read it yet");
+
+        inventory.fill([1, 2, 3].map(|id| sample::item(id, 7)).into());
+        inventory.add(sample::item(3, 7));
+        assert_eq!(pocket.furniture(), Some(3));
+        inventory.send(ItemId::new(2), VISIT);
+        assert_eq!(pocket.furniture(), Some(2));
+        inventory.keep_all(VISIT);
+        inventory.keep(ItemId::new(2));
+        assert_eq!(pocket.furniture(), Some(3));
+        inventory.send(ItemId::new(2), VISIT);
+        inventory.remove(ItemId::new(2));
+        inventory.discard(ItemId::new(3));
+        assert_eq!(pocket.furniture(), Some(1));
+        inventory.clear();
+        assert_eq!(pocket.holds(kind), Some(false));
     }
 
     #[test]

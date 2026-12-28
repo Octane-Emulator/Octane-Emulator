@@ -8,6 +8,7 @@ use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
+use crate::badge::{Badge, table as badges};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
@@ -118,6 +119,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
     let wardrobe = (clothing::of(conn, user)?, effects::of(conn, user)?);
+    let badges = badges::of(conn, user, rank.id)?;
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
     let clubs = [
         club::membership(conn, user, Club::Habbo)?,
@@ -130,6 +132,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         rank,
         favourites,
         wardrobe,
+        badges,
         navigator,
         chat,
         friends,
@@ -270,6 +273,7 @@ struct Known {
     favourites: Vec<i32>,
     /// The clothing they have that is sold, and their effects.
     wardrobe: (Vec<i32>, Vec<Owned>),
+    badges: Vec<Badge>,
     navigator: Personal,
     chat: ChatRecord,
     friends: FriendList,
@@ -287,6 +291,7 @@ fn account(
         rank,
         favourites,
         wardrobe: (clothing, effects),
+        badges,
         navigator,
         chat,
         friends,
@@ -310,6 +315,7 @@ fn account(
         favourites,
         clothing,
         effects,
+        badges,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,

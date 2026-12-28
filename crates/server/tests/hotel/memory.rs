@@ -40,6 +40,7 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use polaris_server::prize::Claim;
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
@@ -191,6 +192,12 @@ pub(crate) struct Tables {
     pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
+    /// Where the badges are worn that are, by their numbers, which count the ones above from 1.
+    pub(crate) pinned: HashMap<i32, i32>,
+    /// Who has won what out of boxes: the box, who, which prize, and when.
+    pub(crate) won: Vec<(i32, i32, Claim)>,
+    /// The respect and the points for what they have achieved that users got.
+    pub(crate) praise: Vec<(i32, i32, i32)>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,
@@ -349,12 +356,8 @@ impl Tables {
                 }
             }
             Good::Badge(code) => {
-                self.badges.push((order.user, code.clone()));
-                receipt.badges.push(NewBadge {
-                    id: self.badges.len().try_into().unwrap(),
-                    code: code.clone(),
-                    owners: 1,
-                });
+                let badge = self.badge(order.user, code);
+                receipt.badges.push(badge);
             }
             Good::Effect(effect) => receipt.effects.push(*effect),
             Good::Bot { name, .. } => {
@@ -377,7 +380,17 @@ impl Tables {
         }
     }
 
-    fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
+    /// Somebody has one more badge.
+    pub(crate) fn badge(&mut self, user: i32, code: &str) -> NewBadge {
+        self.badges.push((user, code.to_owned()));
+        NewBadge {
+            id: self.badges.len().try_into().unwrap(),
+            code: code.to_owned(),
+            owners: 1,
+        }
+    }
+
+    pub(crate) fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
         let mut lines = Vec::new();
         let before = self.money.clone();
         for (index, booking) in bookings.iter().enumerate() {
@@ -520,9 +533,10 @@ impl Store for Memory {
     fn redeem(&self, ticket: &Ticket, caller: &Caller, _now: i64) -> Result<Login, StoreError> {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
-        let Some(account) = tables.tickets.remove(ticket.as_str()) else {
+        let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        account.badges = crate::prize_memory::badges(&tables, account.id);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {
             Some(ban) => Login::Banned(ban),

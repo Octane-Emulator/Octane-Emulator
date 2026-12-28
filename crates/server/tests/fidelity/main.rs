@@ -34,6 +34,7 @@ mod moves;
 mod navigator;
 mod notes;
 mod pets;
+mod prizes;
 mod regime;
 mod screen;
 mod settings;

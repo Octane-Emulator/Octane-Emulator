@@ -18,6 +18,7 @@ mod drawing;
 mod flight;
 mod form;
 mod gauge;
+mod gift;
 mod kind;
 mod letters;
 mod link;
@@ -39,6 +40,10 @@ pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use gauge::{Audience, Bound, Gauge, Looks as GaugeLooks, Showing};
 pub(crate) use gauge::{Face, Reading, Shown, packet as gauge_packet};
+pub use gift::{
+    Boon, BoonKind, Bounty, Fund, Gift, GiftFault, GiftLimits, Prize, Raffle, Spacing, Stock,
+    Wealth,
+};
 pub use kind::{
     BoxKind, CheckKind, EffectKind, ExtraKind, Family, GaugeKind, SelectorKind, TriggerKind,
 };

@@ -25,6 +25,7 @@ pub(crate) use self::columns::{Columns, escaped};
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
+use crate::badge::records::BadgeRecords;
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::chat::{Bubble, Entry, Word};
@@ -48,6 +49,7 @@ use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
+use crate::prize::records::PrizeRecords;
 use crate::purse::{Booking, Verdict};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
@@ -113,6 +115,8 @@ pub trait Store:
     + ModerationRecords
     + HousekeepingRecords
     + ReceptionRecords
+    + BadgeRecords
+    + PrizeRecords
     + Send
     + Sync
     + 'static
