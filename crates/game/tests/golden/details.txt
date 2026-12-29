@@ -264,24 +264,24 @@ sets conf_area_hide |invisibility=1	invert=0;width=0;length=0;state=0;rootX=0;ro
 sets conf_area_hide |wallItems=x	invert=0;width=0;length=0;state=0;rootX=0;rootY=0;wallItems=0;invisibility=0;
 sets conf_area_hide |invert=true	invert=1;width=0;length=0;state=0;rootX=0;rootY=0;wallItems=0;invisibility=0;
 sets conf_area_hide |rootY= 5	invert=0;width=0;length=0;state=0;rootX=0;rootY=5;wallItems=0;invisibility=0;
-wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|ch-9-9.ha-1-1.hd-9-9.ch-8-8	hr-1-2.hd-3-4.ch-8-8.ha-1-1
+wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|ch-9-9.ha-1-1.hd-9-9.ch-8-8	hr-1-2.hd-3-4.ch-8-8
 wears hr-1-2.hd-3-4.ch-5-6.lg-7-8| 	null
 wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|	null
 wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|hd-1	null
 wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|x.y..z-1	hr-1-2.hd-3-4.x.y.z-1
-wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|hr-7	hd-3-4.hr-7
-wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|ch-9-9.ha-1-1.hd-9-9.ch-8-8	hd-1-1.x.ch-8-8.ha-1-1
+wears hr-1-2.hd-3-4.ch-5-6.lg-7-8|hr-7	null
+wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|ch-9-9.ha-1-1.hd-9-9.ch-8-8	hd-1-1.ha-3.x.ch-8-8
 wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x| 	null
 wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|	null
 wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|hd-1	null
 wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|x.y..z-1	hd-1-1.ha-3.x.y.z-1
-wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|hr-7	hd-1-1.ha-3.x.hr-7
-wears |ch-9-9.ha-1-1.hd-9-9.ch-8-8	ch-8-8.ha-1-1
+wears hd-1-1.sh-1.wa-1.ca-1.cc-1.ha-3.x|hr-7	null
+wears |ch-9-9.ha-1-1.hd-9-9.ch-8-8	ch-8-8
 wears | 	null
 wears |	null
 wears |hd-1	null
 wears |x.y..z-1	x.y.z-1
-wears |hr-7	hr-7
+wears |hr-7	null
 lock begins true	000000070ea90000004d01
 lock begins false	000000070ea90000004d00
 lock is agreed	00000006017e0000004d
