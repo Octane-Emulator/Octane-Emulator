@@ -25,6 +25,7 @@ const FAILED: u16 = 1404;
 const NAME_CHECKED: u16 = 1503;
 const NOTICE: u16 = 1992;
 const PET_ADDED: u16 = 2101;
+const PET_BOUGHT: u16 = 1111;
 const NEW_THINGS: u16 = 2103;
 const CHANGED: u16 = 2275;
 const DRAWN: u16 = 2316;
@@ -389,6 +390,7 @@ async fn bots_and_pets_are_bought_with_their_names() {
     }
     buy(&mut one, 1, 7, "Rexy\n1\nFFFFFF", 1).await;
     one.until(PET_ADDED).await;
+    assert_eq!(one.hear(1).await, [PET_BOUGHT]);
     one.until(BOUGHT).await;
     world.change(|tables| {
         let bot = &tables.orders[0].goods[0];

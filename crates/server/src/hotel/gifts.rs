@@ -21,7 +21,8 @@ use crate::purse::{Booking, Currency};
 use crate::session::{Wish, Wrap};
 use crate::shop::notice::{self, Setback};
 use crate::shop::{
-    Addressee, Buyer, Offer, Order, Outcome, Parcel, Receipt, Refusal, Unwrapped, Way, Wing, piece,
+    Addressee, Buyer, Offer, Order, Outcome, Page, Parcel, Receipt, Refusal, Unwrapped, Way, Wing,
+    piece,
 };
 use crate::store::StoreError;
 
@@ -66,6 +67,11 @@ pub enum News {
     },
 }
 
+/// The window with time in the club that a page has to give away. That of a page for the loyal is only for whoever buys it.
+fn plans_to_give(page: &Page) -> Option<i32> {
+    page.sells_plans().filter(|&window| window != window::LOYAL)
+}
+
 impl Hotel {
     /// Somebody wants to buy something for somebody.
     pub(super) fn buy_for(&mut self, id: ConnectionId, wish: Wish, wrap: Wrap, now: Moment) {
@@ -86,7 +92,7 @@ impl Hotel {
 
         let user = guest.account.id;
         let page = self.shop.page(Wing::Normal, wish.page);
-        let parcel = if page.is_some_and(|page| page.sells_plans().is_some()) {
+        let parcel = if page.and_then(plans_to_give).is_some() {
             if let Err(why) = self.check_plan(id, &wish, now) {
                 return self.tell_setback(id, why);
             }
@@ -333,7 +339,7 @@ impl Hotel {
             credits,
             points: record.points,
             currency,
-            is_spared: buying::is_spared(account),
+            is_spared: buying::is_spared_giving(account, currency),
             is_free: false,
             edition: None,
             daily: care.daily.filter(|_| offer.is_limited()),
@@ -471,7 +477,7 @@ impl Hotel {
         if !page.serves(shopper.rank, shopper.is_in_club) {
             return Err(FORBIDDEN);
         }
-        let window = page.sells_plans().ok_or(FAILURE)?;
+        let window = plans_to_give(page).ok_or(FAILURE)?;
         let plan = self.shop.plans.get(wish.offer);
         let plan = plan
             .filter(|plan| plan.is_in(window, &self.house.club))
@@ -513,7 +519,7 @@ impl Hotel {
             payer,
             club,
             bill,
-            is_spared: buying::is_spared(&guest.account),
+            is_spared: buying::is_spared_giving(&guest.account, bill.currency),
             limits,
             allotment: Allotment::default(),
             counts_from,

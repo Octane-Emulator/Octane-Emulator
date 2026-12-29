@@ -110,7 +110,10 @@ impl<C: Client> Room<C> {
         let fault = match (&end, item) {
             (End::Emeralds, None) => return,
             (End::Emeralds, Some(_)) => {
-                let holds = |item: &Item| matches!(item.definition.kind.nature, Nature::Wired(_));
+                let holds = |item: &Item| {
+                    let nature = item.definition.kind.nature;
+                    matches!(nature, Nature::Wired(_) | Nature::Chest(_))
+                };
                 let is_worth_any =
                     is_owned.is_some_and(|item| item.definition.emeralds() > 0 && !holds(item));
                 (!is_worth_any || !is_theirs).then_some(Objection::NoEmeralds(id, is_worth_any))

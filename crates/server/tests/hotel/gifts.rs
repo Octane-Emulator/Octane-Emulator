@@ -5,6 +5,7 @@ use std::time::Duration;
 use octane_game::furniture::{Gift, Kind};
 use octane_protocol::PacketReader;
 use octane_server::House;
+use octane_server::account::Grant;
 use octane_server::club::{Plan, Sort as PlanSort};
 use octane_server::furniture::{Article, Category, Sort, StoredItem};
 use octane_server::purse::{Currency, Purse};
@@ -133,6 +134,7 @@ fn shop(tables: &mut Tables) {
             page(1, "default_3x3"),
             page(2, "club_gift"),
             page(3, "club_buy"),
+            page(4, "loyalty_vip_buy"),
         ],
         offers,
         editions: [(
@@ -369,6 +371,54 @@ async fn time_in_the_club_can_be_given() {
         [(1, "GiftGiver"), (2, "GiftReceiver")].map(|(user, name)| tables.achieved.of(user, name))
     };
     world.keeps(far, [1, 0]).await;
+}
+
+#[tokio::test]
+async fn time_for_the_loyal_is_not_given_away() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        for plan in &mut tables.assortment.plans {
+            (plan.credits, plan.points) = (0, 1);
+        }
+    })
+    .await;
+    let mut giver = world.log_in(1).await;
+    giver.so_far().await;
+    give(&mut giver, 4, 1, ("user-2", 60, 0, 0, true)).await;
+    assert_eq!(giver.hear(1).await, [FAILED]);
+    world.change(|tables| assert!(tables.memberships.is_empty()));
+}
+
+/// What user 1 pays of duckets and of another currency for two gifts, who has this permission.
+async fn paid_with(permission: &'static str) -> [i32; 2] {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        tables.assortment.offers[1] = StoredOffer {
+            currency: 0,
+            ..offer(2, 1)
+        };
+        tables.money.insert((1, 0), 50);
+        with(tables, 1, |account| {
+            let much = [(-1, 100), (0, 50), (5, 50)];
+            account.purse = Purse::new(much.map(|(which, much)| (Currency::new(which), much)));
+            let permissions = &mut account.rank.permissions;
+            permissions.insert(permission.to_owned(), Grant::Held);
+        });
+    })
+    .await;
+    let mut giver = world.log_in(1).await;
+    giver.so_far().await;
+    for offer in [1, 2] {
+        give(&mut giver, 1, offer, ("user-2", 60, 0, 0, true)).await;
+        giver.until(BOUGHT).await;
+    }
+    world.change(|tables| [0, 5].map(|currency| 50 - tables.has(1, currency)))
+}
+
+#[tokio::test]
+async fn whoever_has_no_end_of_duckets_pays_none_for_a_gift() {
+    assert_eq!(paid_with("acc_infinite_pixels").await, [0, 2]);
+    assert_eq!(paid_with("acc_infinite_points").await, [2, 0]);
 }
 
 #[tokio::test]

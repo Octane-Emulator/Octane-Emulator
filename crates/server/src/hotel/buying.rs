@@ -35,6 +35,8 @@ use crate::store::StoreError;
 const PAYS_NO_CREDITS: &str = "acc_infinite_credits";
 /// Whoever holds this never pays anything else.
 const PAYS_NO_POINTS: &str = "acc_infinite_points";
+/// Whoever has this pays no duckets for what they give away. For what they buy for themselves the one before counts.
+const PAYS_NO_DUCKETS: &str = "acc_infinite_pixels";
 /// From which level people may give any group they are in a forum by buying a way into it.
 const OPENS_FORUMS: i32 = 4;
 /// Whoever holds this may have a bot of the kind that keeps order.
@@ -100,6 +102,17 @@ pub struct Lots {
 pub(super) fn is_spared(account: &Account) -> (bool, bool) {
     let rank = &account.rank;
     (rank.holds(PAYS_NO_CREDITS), rank.holds(PAYS_NO_POINTS))
+}
+
+/// The same for what they give to somebody else, which costs this besides credits.
+pub(super) fn is_spared_giving(account: &Account, currency: Currency) -> (bool, bool) {
+    let (credits, points) = is_spared(account);
+    let points = if currency == Currency::DUCKETS {
+        account.rank.holds(PAYS_NO_DUCKETS)
+    } else {
+        points
+    };
+    (credits, points)
 }
 
 impl Hotel {
@@ -760,6 +773,7 @@ impl Hotel {
         packets.extend(receipt.bots.iter().map(bot_packet::added));
         for pet in &receipt.pets {
             packets.push(pet_packet::added(pet));
+            packets.push(pet_packet::bought(pet, false));
         }
         let received = self.texts.say(
             "commands.generic.cmd_badge.received",
