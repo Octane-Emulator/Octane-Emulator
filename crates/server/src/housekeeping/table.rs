@@ -421,7 +421,7 @@ impl HousekeepingRecords for MySqlStore {
             "UPDATE users SET `rank` = ? WHERE id = ? LIMIT 1",
             (rank, user),
         )?;
-        if let Some(term) = change.term {
+        if let Some(term) = &change.term {
             work.exec_drop(
                 "INSERT INTO user_temporary_ranks (user_id, rank_id, previous_rank_id, expires_at, \
                      set_by, set_by_name, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
@@ -435,7 +435,7 @@ impl HousekeepingRecords for MySqlStore {
                     term.until,
                     change.by.0,
                     &change.by.1,
-                    term.why,
+                    &term.why,
                     change.at,
                 ),
             )?;
@@ -561,10 +561,11 @@ impl HousekeepingRecords for MySqlStore {
         )?)
     }
 
-    fn drop_note(&self, note: i32, user: i32, by: i32) -> Result<bool, StoreError> {
+    fn drop_note(&self, note: i32, user: i32, by: Option<i32>) -> Result<bool, StoreError> {
         let mut conn = self.conn()?;
         let dropped = conn.exec_iter(
-            "DELETE FROM housekeeping_user_notes WHERE id = ? AND user_id = ? AND author_id = ?",
+            "DELETE FROM housekeeping_user_notes \
+             WHERE id = ? AND user_id = ? AND author_id = COALESCE(?, author_id)",
             (note, user, by),
         )?;
         Ok(dropped.affected_rows() > 0)
@@ -575,6 +576,19 @@ impl HousekeepingRecords for MySqlStore {
             "INSERT INTO wordfilter (`key`, replacement) VALUES (?, ?) \
              ON DUPLICATE KEY UPDATE replacement = VALUES(replacement)",
             (word, replacement),
+        )?)
+    }
+
+    fn coin_word(
+        &self,
+        word: &str,
+        replacement: &str,
+        is_for_prefixes: bool,
+    ) -> Result<(), StoreError> {
+        let is_for_prefixes = if is_for_prefixes { "1" } else { "0" };
+        Ok(self.conn()?.exec_drop(
+            "INSERT INTO wordfilter (`key`, replacement, prefix_only) VALUES (?, ?, ?)",
+            (word, replacement, is_for_prefixes),
         )?)
     }
 

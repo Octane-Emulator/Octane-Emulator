@@ -81,6 +81,8 @@ pub struct Article {
     pub effect: i32,
     /// The effect that it is on a woman, or 0.
     pub effect_on_women: i32,
+    /// What the database says it does.
+    pub behaviour: String,
     /// How a new copy of it is made.
     pub make: Make,
 }
@@ -202,6 +204,8 @@ pub struct StoredItem {
     pub owner: i32,
     /// What they are called.
     pub owner_name: String,
+    /// On whose account it is on loan from the builders' club, if it is.
+    pub borrower: Option<i32>,
     /// Where it is.
     pub place: Place,
     /// Its state.
@@ -223,6 +227,9 @@ pub struct StoredItem {
     /// Whether people may walk under it.
     pub allows_underpass: bool,
 }
+
+/// What the builders' club goes by as the owner of what it lends.
+const LENDER: (i32, &str) = (1, "Builders Club");
 
 impl FromIterator<Article> for Catalogue {
     fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
@@ -370,21 +377,49 @@ impl Catalogue {
         self.pieces.get(&id)
     }
 
+    /// The piece for the floor with the lowest number of those that are like this.
+    pub(crate) fn first_on_floor(
+        &self,
+        is_one: impl Fn(&Definition) -> bool,
+    ) -> Option<&Arc<Definition>> {
+        let pieces = self.pieces.iter().filter(|(_, piece)| {
+            piece.definition.mount == Mount::Floor && is_one(&piece.definition)
+        });
+        let first = pieces.min_by_key(|&(&id, _)| id);
+        first.map(|(_, piece)| &piece.definition)
+    }
+
     /// A piece, by what it is called, in whatever letters. Of several the first counts.
     #[must_use]
     pub fn called(&self, name: &str) -> Option<&Article> {
         self.pieces.get(self.names.get(&name.to_lowercase())?)
     }
 
-    /// The first piece with a drawing of this number, among those for the floor or those for walls.
+    /// The first piece of this sort that is drawn like this.
+    pub(crate) fn drawn_as(&self, sprite: i32, sort: Sort) -> Option<&Article> {
+        let alike = self.pieces.values().filter(|article| {
+            sprite > 0 && article.definition.sprite == sprite && article.sort == sort
+        });
+        alike.min_by_key(|article| article.definition.id)
+    }
+
+    /// Whether a piece is a disc for a song.
+    pub(crate) fn is_disc(&self, id: i32) -> bool {
+        self.article(id)
+            .is_some_and(|article| article.make == Make::Disc)
+    }
+
+    /// The disc that new songs come on: this one if it is one, and else the first that the emulator comes by.
     #[must_use]
-    pub fn drawn_as(&self, sprite: i32, mount: Mount) -> Option<&Article> {
-        let is_it = |article: &&Article| {
-            let definition = &article.definition;
-            sprite > 0 && definition.sprite == sprite && definition.mount == mount
-        };
-        let pieces = self.pieces.values().filter(is_it);
-        pieces.min_by_key(|article| article.definition.id)
+    pub fn disc(&self, chosen: i32) -> Option<i32> {
+        if self.is_disc(chosen) {
+            return Some(chosen);
+        }
+        // The emulator has read them from the last to the first.
+        let mut all: Vec<i32> = self.pieces.keys().copied().filter(|&id| id != 0).collect();
+        all.sort_unstable_by(|one, other| other.cmp(one));
+        let all = crate::shop::in_open_map_order(all);
+        all.into_iter().find(|&id| self.is_disc(id))
     }
 
     /// The number of the first piece whose name begins like this.
@@ -409,6 +444,25 @@ impl Catalogue {
         named.truncate(MOST);
         named.sort_by_key(|piece| piece.definition.name.to_lowercase());
         named
+    }
+
+    /// Follows another, and gives back what is not as it was there. What was known of drawings is known still.
+    pub(crate) fn succeed(&mut self, before: &Self) -> HashMap<i32, Arc<Definition>> {
+        let mut changed = HashMap::new();
+        for (&id, article) in &mut self.pieces {
+            let Some(old) = before.article(id).map(|article| &article.definition) else {
+                continue;
+            };
+            if old.name == article.definition.name {
+                Arc::make_mut(&mut article.definition).drawing = old.drawing.clone();
+            }
+            if *old == article.definition {
+                article.definition = Arc::clone(old);
+            } else {
+                changed.insert(id, Arc::clone(&article.definition));
+            }
+        }
+        changed
     }
 
     /// How many pieces there are.
@@ -446,10 +500,15 @@ impl Catalogue {
     pub(crate) fn arrange(&self, stored: Vec<StoredItem>, now: i64) -> Arrangement {
         let mut names = HashMap::new();
         let (mut floor, mut walls) = (Vec::new(), Vec::new());
+        let mut loans: u16 = 0;
         for stored in stored {
-            let Some((item, place)) = self.item(stored, &mut names, now) else {
+            let Some((mut item, place)) = self.item(stored, &mut names, now) else {
                 continue;
             };
+            if item.borrower.is_some() {
+                item.id = ItemId::on_loan(item.id.get(), loans);
+                loans = loans.wrapping_add(1);
+            }
             match item.definition.mount {
                 Mount::Wall => walls.push(WallItem {
                     item,
@@ -472,6 +531,13 @@ impl Catalogue {
         Arrangement::new(floor, walls, false)
     }
 
+    /// Something on loan, for the so many-th place among what is on loan in its room.
+    pub(crate) fn lent(&self, stored: StoredItem, place: u16, now: i64) -> Option<Item> {
+        let (mut item, _) = self.item(stored, &mut HashMap::new(), now)?;
+        item.id = ItemId::on_loan(item.id.get(), place);
+        Some(item)
+    }
+
     /// A copy, and where it is. A room's worth of them shares the names of their owners.
     fn item(
         &self,
@@ -487,9 +553,13 @@ impl Catalogue {
             );
             return None;
         };
-        let name = names
-            .entry(stored.owner)
-            .or_insert_with(|| stored.owner_name.into());
+        // What is on loan is nobody's.
+        let (owner, owner_name) = if stored.borrower.is_some() {
+            (LENDER.0, LENDER.1.to_owned())
+        } else {
+            (stored.owner, stored.owner_name)
+        };
+        let name = names.entry(owner).or_insert_with(|| owner_name.into());
         let is_seed = article.definition.kind.shown == Shown::Details(Details::Rarity);
         let state = if is_seed && rarity(&stored.state).is_none() {
             // It is never written down, and so has to be the same whenever anybody asks.
@@ -509,8 +579,9 @@ impl Catalogue {
         let item = Item {
             id: ItemId::new(stored.id),
             definition: Arc::clone(&article.definition),
+            borrower: stored.borrower,
             owner: Owner {
-                id: stored.owner,
+                id: owner,
                 name: Arc::clone(name),
             },
             state,

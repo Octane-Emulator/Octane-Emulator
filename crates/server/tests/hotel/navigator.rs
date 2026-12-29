@@ -1,11 +1,13 @@
 //! Finding a room to go to.
 
-use polaris_protocol::PacketReader;
+use polaris_protocol::{PacketReader, PacketWriter};
+use polaris_server::friend::Friend;
 use polaris_server::navigator::{Category, ListMode, PublicCategory, Saved, Shown};
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::{House, Settings, sample};
 
 use crate::memory::Tables;
+use crate::people::with;
 use crate::world::{Client, World, number};
 
 const RESULTS: u16 = 2690;
@@ -223,7 +225,7 @@ async fn a_navigator_stays_as_somebody_leaves_it() {
             body.write_i32(1);
         })
         .await;
-    let fold = |body: &mut polaris_protocol::PacketWriter| {
+    let fold = |body: &mut PacketWriter| {
         body.write_string("Category 1").unwrap();
     };
     client.say(1834, fold).await;
@@ -257,7 +259,7 @@ async fn searches_are_kept_up_to_fifty_and_forgotten_by_whose_they_are() {
     })
     .await;
     let mut client = world.log_in(7).await;
-    let keep = |body: &mut polaris_protocol::PacketWriter| {
+    let keep = |body: &mut PacketWriter| {
         body.write_string(" hotel_view ").unwrap();
         body.write_string("ada").unwrap();
     };
@@ -286,9 +288,7 @@ async fn the_hotel_sends_people_where_there_is_somebody_to_meet() {
     let world = World::open(house, some_rooms).await;
     let mut one = world.log_in(1).await;
     let mut two = world.log_in(7).await;
-    let what = |what: &'static str| {
-        move |body: &mut polaris_protocol::PacketWriter| body.write_string(what).unwrap()
-    };
+    let what = |what: &'static str| move |body: &mut PacketWriter| body.write_string(what).unwrap();
 
     two.say(1703, what("random_friending_room")).await;
     assert_eq!(two.until(1210).await, [0]);
@@ -353,4 +353,59 @@ async fn how_somebody_has_a_block_is_how_they_see_it() {
     assert_eq!(body.read_i32().unwrap(), 0);
     assert!(body.read_bool().unwrap());
     assert_eq!(body.read_i32().unwrap(), 1);
+}
+
+/// The rooms in a list for older clients.
+async fn listed(
+    client: &mut Client,
+    header: u16,
+    write: impl FnOnce(&mut PacketWriter),
+) -> Vec<i32> {
+    client.say(header, write).await;
+    let packet = client.until(52).await;
+    let mut body = PacketReader::new(&packet);
+    assert_eq!(body.read_i32().unwrap(), 2);
+    assert_eq!(body.read_string().unwrap(), "");
+    (0..body.read_i32().unwrap())
+        .map(|_| room(&mut body))
+        .collect()
+}
+
+#[tokio::test]
+async fn older_clients_ask_for_one_list_at_a_time() {
+    let world = World::with(|tables| {
+        some_rooms(tables);
+        with(tables, 1, |account| {
+            let friend = Friend::new(&sample::account(2));
+            account.friends.friends.insert(friend.id, friend);
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut two = world.log_in(2).await;
+    assert_eq!(listed(&mut one, 2277, |_| {}).await, [3, 2, 1]);
+    two.go_to(4).await;
+    assert_eq!(listed(&mut one, 1786, |_| {}).await, [4]);
+    assert_eq!(listed(&mut one, 2266, |_| {}).await, [4]);
+    let popular = listed(&mut one, 2758, |body| {
+        body.write_string("").unwrap();
+        body.write_i32(0);
+    })
+    .await;
+    assert_eq!(popular, [4, 1, 2, 3]);
+    let named = listed(&mut two, 3943, |body| {
+        body.write_string("owner:USER-1").unwrap();
+    })
+    .await;
+    // The third is hidden.
+    assert_eq!(named, [2, 1]);
+
+    one.say(314, |body| body.write_string(" 77 ").unwrap())
+        .await;
+    assert_eq!(number(&one.until(160).await), 77);
+    one.say(1229, |body| body.write_i32(0)).await;
+    one.until(438).await;
+    one.say(826, |_| {}).await;
+    assert!(number(&one.until(2012).await) > 0);
+    tokio::join!(world.close(), one.farewell(), two.farewell());
 }

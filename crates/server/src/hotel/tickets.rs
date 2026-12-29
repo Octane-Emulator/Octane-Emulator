@@ -187,6 +187,16 @@ impl Hotel {
         if self.is_waiting_for_help(id, user) {
             return;
         }
+        if let About::Room {
+            user: Some(whom),
+            room,
+        } = call.about
+            && let Some(whom) = self.user_in(room, whom)
+            && self.is_for_guardians(id, room, handling.unwrap_or_default())
+        {
+            self.put_on_trial(id, whom, room);
+            return;
+        }
         ticket.topic = call.topic;
         ticket.text = call.text;
         ticket.picked = call.picked;
@@ -255,7 +265,8 @@ impl Hotel {
         );
     }
 
-    /// Somebody says that they are bullied. Nobody judges that but moderators.
+    /// Somebody says that they are bullied. Guardians look at that as long as both are in the room, and moderators
+    /// otherwise.
     pub(super) fn report_bully(&mut self, id: ConnectionId, whom: i32, room: i32, now: Moment) {
         if self.is_unheard(id, now) {
             return;
@@ -264,7 +275,16 @@ impl Hotel {
             return;
         };
         let by = (account.id, account.name.clone());
-        if whom <= 0 || room <= 0 || whom == by.0 || self.is_waiting_for_help(id, by.0) {
+        if whom <= 0 || room <= 0 || whom == by.0 {
+            return;
+        }
+        if self.whereabouts(id).is_some_and(|(own, _)| own == room)
+            && let Some(whom) = self.user_in(room, whom)
+        {
+            self.put_on_trial(id, whom, room);
+            return;
+        }
+        if self.is_waiting_for_help(id, by.0) {
             return;
         }
         let mut ticket = Ticket::new(Kind::NORMAL, by, (whom, String::new()), now.seconds());
@@ -468,13 +488,11 @@ impl Hotel {
         let by = (account.id, account.name.clone());
         for number in tickets {
             let Some(ticket) = self.watch.tickets.get_mut(&number).filter(|_| number > 0) else {
-                self.tell(
-                    id,
-                    alert(&self.texts.say(
-                        "support.ticket.picked.failed",
-                        "Picking issue failedd: <br>Ticket already picked or does not exist!",
-                    )),
+                let text = self.texts.say(
+                    "support.ticket.picked.failed",
+                    "Picking issue failedd: <br>Ticket already picked or does not exist!",
                 );
+                self.put_before(id, &text);
                 continue;
             };
             if ticket.condition == Condition::Picked {
@@ -487,22 +505,34 @@ impl Hotel {
                 }
                 continue;
             }
-            ticket.moderator.clone_from(&by);
-            ticket.condition = Condition::Picked;
             let (topic, whom) = (ticket.topic, ticket.reported.0);
-            self.keep_ticket(number, now);
+            self.hand_ticket_to(number, by.clone(), now);
             self.show_due(id, (number, -1), topic, whom);
+        }
+    }
+
+    /// Somebody is at a ticket from now on.
+    pub(super) fn hand_ticket_to(&mut self, number: i32, by: (i32, String), now: Moment) {
+        if let Some(ticket) = self.watch.tickets.get_mut(&number) {
+            ticket.moderator = by;
+            ticket.condition = Condition::Picked;
+            self.keep_ticket(number, now);
+        }
+    }
+
+    /// Nobody is at a ticket any more.
+    pub(super) fn put_ticket_back(&mut self, number: i32, now: Moment) {
+        if let Some(ticket) = self.watch.tickets.get_mut(&number) {
+            ticket.moderator = (0, String::new());
+            ticket.condition = Condition::Open;
+            self.keep_ticket(number, now);
         }
     }
 
     /// A moderator lets go of tickets.
     pub(super) fn release(&mut self, id: ConnectionId, tickets: Vec<i32>, now: Moment) {
         for number in self.theirs(id, tickets) {
-            if let Some(ticket) = self.watch.tickets.get_mut(&number) {
-                ticket.moderator = (0, String::new());
-                ticket.condition = Condition::Open;
-                self.keep_ticket(number, now);
-            }
+            self.put_ticket_back(number, now);
         }
     }
 

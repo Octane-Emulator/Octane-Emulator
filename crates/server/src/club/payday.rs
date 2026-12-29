@@ -234,6 +234,16 @@ fn lengths(text: &str) -> impl Iterator<Item = (i64, &'static str)> {
     pairs.into_iter()
 }
 
+/// How many seconds these are, such as those of "1 week 2 days". What is not said like that counts for nothing.
+#[must_use]
+pub fn seconds_in(text: &str) -> i32 {
+    let each = lengths(text).map(|(amount, unit)| {
+        let unit = UNITS.iter().find(|(name, _)| *name == unit);
+        unit.map_or(0, |&(_, seconds)| amount.saturating_mul(seconds))
+    });
+    i32::try_from(each.sum::<i64>()).unwrap_or(i32::MAX)
+}
+
 /// What somebody was still owed, and has now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Payment {
@@ -245,7 +255,15 @@ pub struct Payment {
 
 #[cfg(test)]
 mod tests {
-    use super::{Currency, Due, Payday};
+    use super::{Currency, Due, Payday, seconds_in};
+
+    #[test]
+    fn a_length_of_time_is_told_in_words() {
+        assert_eq!(seconds_in("1 week 2 days "), 777_600);
+        assert_eq!(seconds_in("3 fortnights, -5 minutes"), 300);
+        assert_eq!(seconds_in("90 years"), i32::MAX);
+        assert_eq!(seconds_in("soon"), 0);
+    }
 
     fn payday() -> Payday {
         Payday {

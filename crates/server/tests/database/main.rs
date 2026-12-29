@@ -15,54 +15,90 @@ mod achievements;
 mod bots;
 mod bundles;
 mod buying;
+mod calendar;
 mod camera;
 mod chests;
 mod clothing;
 mod club;
 mod collectibles;
 mod collectibles_golden;
+mod composing;
+mod contests;
 mod cracking;
 mod crafting;
+mod drawing;
+mod earnings;
 mod effects;
+mod emblem;
 mod estate;
+mod events;
+mod finery;
 mod fixture;
 mod friends;
+mod front;
 mod games;
+mod gauges;
+mod guides;
 mod guilds;
+mod habbicons;
 mod handouts;
 mod housekeeping;
+mod insignia;
+mod lending;
 mod letters;
 mod letting;
+mod likeness;
+mod livecam;
+mod looks;
 mod mannequins;
 mod market;
+mod mentions;
 mod moderation;
 mod money;
 mod music;
+mod naming;
 mod navigator;
+mod newcomers;
+mod nursery;
+mod older;
 mod papers;
+mod permissions;
 mod pets;
 mod plants;
 mod polls;
+mod profile;
 mod programs;
 mod promises;
 mod provisions;
 mod quests;
+mod raids;
 mod rcon;
 mod reception;
 mod recycler;
+mod refit;
+mod refit_golden;
 mod regime;
 mod renting;
+mod replicas;
+mod respect;
+mod returning;
 mod settings;
 mod shop;
 mod soundboard;
 mod soundboard_golden;
+mod studio;
+mod studio_golden;
+mod sundry;
 mod tables;
 mod talents;
 mod tasks;
 mod tracks;
 mod trading;
+mod treasure;
+mod website;
 mod wheel;
 mod wired;
+mod words;
 
 use std::sync::Barrier;
 
@@ -143,7 +179,7 @@ fn an_account_is_read_whole() {
     assert_eq!(account.figure, "hd-1");
     assert_eq!(account.gender, Gender::Female);
     assert_eq!(account.home_room, 50);
-    assert!(account.has_seen_the_tour);
+    assert!(account.tour.is_over);
     assert_eq!((account.joined, account.last_here), (400, 900));
     let backdrop = account.backdrop;
     assert_eq!(
@@ -684,6 +720,7 @@ fn copies_are_found_where_they_are() {
     in_room.sort_by_key(|item| item.id);
 
     let lift = StoredItem {
+        borrower: None,
         id: 10,
         article: 1,
         owner: 7,
@@ -1094,6 +1131,9 @@ fn what_commands_change_is_written_down() {
     };
     assert_eq!(rooms(), "25:1:4,25:1:4");
     hotel.store.set_max_users(50, 40).unwrap();
+    hotel.store.hide_wired(51, true).unwrap();
+    let hidden = "SELECT GROUP_CONCAT(id) FROM rooms WHERE hidewired = '1'";
+    assert_eq!(hotel.ask(hidden), "51");
     hotel.store.allow_diagonals(51, false).unwrap();
     assert_eq!(rooms(), "40:1:4,25:0:4");
     hotel.store.allow_diagonals(51, true).unwrap();
@@ -1104,10 +1144,31 @@ fn what_commands_change_is_written_down() {
 #[test]
 fn the_settings_are_read_by_name() {
     let Some(hotel) = Fixture::new() else { return };
-    hotel.run("INSERT INTO emulator_settings (`key`, `value`) VALUES ('a', '1'), ('b', '');\n");
+    hotel.run(
+        "INSERT INTO emulator_settings (`key`, `value`) VALUES \
+         ('a', '1'), ('b', ''), ('wired.x', '1'), ('hotel.wired.y', '1');\n",
+    );
+    hotel.run(
+        "INSERT INTO wired_emulator_settings (`key`, `value`, `comment`) VALUES \
+         ('a', '2', ''), ('c', '2', ''), ('wired.x', '2', ''), ('hotel.wired.z', '2', '');\n",
+    );
     let settings = hotel.store.settings().unwrap();
-    assert_eq!(settings.len(), 2);
-    assert_eq!(settings.get("a").map(String::as_str), Some("1"));
+    let mut settings: Vec<(&str, &str)> = settings
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    settings.sort_unstable();
+    let right = [
+        ("a", "1"),
+        ("b", ""),
+        ("hotel.wired.y", "1"),
+        ("hotel.wired.z", "2"),
+        ("wired.x", "2"),
+    ];
+    assert_eq!(settings, right, "those of wired are apart, and only those");
+    // A hotel need not have that table.
+    hotel.run("DROP TABLE wired_emulator_settings;\n");
+    assert_eq!(hotel.store.settings().unwrap().len(), 4);
 }
 
 #[test]

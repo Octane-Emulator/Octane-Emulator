@@ -95,10 +95,20 @@ impl Default for Pose {
 /// What is different about somebody. The rest stays as it is.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Introduction {
+    /// What they are called.
+    pub name: Option<String>,
     /// What they say about themselves.
     pub motto: Option<String>,
     /// What they look like.
     pub figure: Option<String>,
+    /// Whether that is only put on over what they look like of their own, which is to come back.
+    pub is_costume: bool,
+    /// As which of the two they are drawn.
+    pub gender: Option<Gender>,
+    /// What their name is dressed up with.
+    pub name_style: Option<NameStyle>,
+    /// What is behind them on their picture, and how they stand there.
+    pub picture: Option<(Backdrop, Pose)>,
     /// How many points they have for what they have achieved. By itself nobody is told of that.
     pub achievement_score: Option<i32>,
 }

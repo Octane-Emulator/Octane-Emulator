@@ -280,7 +280,7 @@ fn request(line: &str) -> (WebRequest, Duration) {
     let [at, address, method, target, body] = words[..] else {
         panic!("what is this: {line}");
     };
-    let mut request = WebRequest::new(method, target, address.parse().unwrap());
+    let mut request = WebRequest::new(method, target, address.parse().unwrap(), Vec::new());
     for header in headers.split('\t').filter(|header| !header.is_empty()) {
         let (name, value) = header.split_once('=').unwrap();
         request = request.with_header(name, value);

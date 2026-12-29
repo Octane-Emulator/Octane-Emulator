@@ -52,14 +52,14 @@ fn shown(address: &str, reveals: bool) -> String {
 impl Hotel {
     pub(super) fn show_sheet(
         &self,
+        id: ConnectionId,
         by: &Operator,
-        name: &str,
-        target: i32,
+        (name, target): (&str, i32),
         reveals: bool,
         now: Moment,
     ) {
         let name = normal(name);
-        let refuse = |why| self.tell(by.id, packet::no_sheet((name, target), why));
+        let refuse = |why| self.tell(id, packet::no_sheet((name, target), why));
         if area(name).is_some_and(|area| !self.holds(by, area)) {
             return refuse(NOT_ALLOWED);
         }
@@ -81,11 +81,11 @@ impl Hotel {
                 let row = [self.office.is_locked_down, self.guard(by).is_highest()];
                 let row = row.map(|is_so| flag(is_so).to_owned()).to_vec();
                 let columns = ["lockdown", "top_rank"];
-                self.tell(by.id, packet::sheet((name, 0), &columns, &[row]));
+                self.tell(id, packet::sheet((name, 0), &columns, &[row]));
             }
-            "hotel.online" => self.show_people(by.id, name, reveals),
-            "hotel.rooms" => self.show_rooms(by.id, name),
-            "hotel.permissions" => self.show_permissions(by, name),
+            "hotel.online" => self.show_people(id, name, reveals),
+            "hotel.rooms" => self.show_rooms(id, name),
+            "hotel.permissions" => self.show_permissions(id, by, name),
             _ => match Sheet::named(name) {
                 Some(sheet) if !sheet.is_of_one() || target > 0 => {
                     let target = match sheet {
@@ -93,7 +93,7 @@ impl Hotel {
                         sheet if sheet.is_of_one() => target,
                         _ => 0,
                     };
-                    self.read_sheet(by.id, (name, sheet), target, reveals, now);
+                    self.read_sheet(id, (name, sheet), target, reveals, now);
                 }
                 _ => refuse(INVALID),
             },
@@ -140,8 +140,8 @@ impl Hotel {
         self.tell(id, packet::sheet((name, 0), &columns, &rows));
     }
 
-    fn show_permissions(&self, by: &Operator, name: &str) {
-        let (id, own, guard) = (by.id, by.rank, self.guard(by));
+    fn show_permissions(&self, id: ConnectionId, by: &Operator, name: &str) {
+        let (own, guard) = (by.rank, self.guard(by));
         let name = name.to_owned();
         self.ask_then(
             WATCH,

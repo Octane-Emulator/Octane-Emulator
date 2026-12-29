@@ -31,15 +31,6 @@ pub(super) fn may_build_high(account: &Account, rights: Rights) -> bool {
         && !account.builds_nothing()
 }
 
-/// What the client of somebody is told they may do in a room. Whoever tries it out is told they may do nothing.
-pub(super) fn shown_rights(account: &Account, rights: Rights) -> Rights {
-    if account.preferences.tries_rooms() {
-        Rights::None
-    } else {
-        rights
-    }
-}
-
 impl Hotel {
     /// A client wants to know what furniture somebody has.
     pub(super) fn list_furniture(&mut self, id: ConnectionId, now: Moment) {
@@ -142,6 +133,7 @@ impl Hotel {
                 Command::Adorn(visit, item, Adorning::Kit { for_women, figure })
             }),
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::ThrowAway(item, count) => self.throw_away(id, item, count),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
             FurnitureRequest::Recolour(item, reach, colour) => {
@@ -237,7 +229,7 @@ impl Hotel {
         // Only whoever may set it is held to what they ask.
         let may_set = self.open.get(&stay.room).is_some_and(|open| {
             let rights = stay.standing.rights(&open.record, &guest.account.rank);
-            rights != Rights::None
+            rights != Rights::None && !guest.account.builds_nothing()
         });
         if !may_set {
             return;
@@ -249,6 +241,10 @@ impl Hotel {
     }
 
     /// Something has become of a copy in a room.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what can become of furniture"
+    )]
     pub(super) fn furniture_entered(&mut self, entry: Entry) {
         match entry {
             Entry::Placed(_, record) => self.out_of_inventory(&record),
@@ -261,6 +257,7 @@ impl Hotel {
                 }
             }
             Entry::Changed(_)
+            | Entry::Exchanged(..)
             | Entry::JukeboxIn(_)
             | Entry::JukeboxOut
             | Entry::Grown(..)
@@ -274,6 +271,11 @@ impl Hotel {
             | Entry::RollerSpeed(_)
             | Entry::Awake(..)
             | Entry::Identified(..)
+            | Entry::LookedInto(_)
+            | Entry::Sought(..)
+            | Entry::Respects(..)
+            | Entry::Redrawn(..)
+            | Entry::Hindered(..)
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Tagged(..)
@@ -308,6 +310,7 @@ impl Hotel {
             | Entry::Skated(..)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
+            | Entry::Called(..)
             | Entry::Departed(_)
             | Entry::Relinked(..)
             | Entry::Rights(..)

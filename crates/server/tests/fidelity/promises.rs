@@ -59,6 +59,7 @@ fn statue(state: &str) -> FloorItem {
     definition.kind = Kind::named("achievement_resolution");
     FloorItem {
         item: Item {
+            borrower: None,
             id: ItemId::new(77),
             definition: definition.into(),
             owner: Owner {
@@ -86,7 +87,6 @@ fn statue(state: &str) -> FloorItem {
 }
 
 #[test]
-#[ignore = "promises.txt is made, and is still to be put into tests/golden by hand"]
 fn a_promise_is_told_as_the_emulator_tells_it() {
     let golden = golden();
     let mut lines = 0;

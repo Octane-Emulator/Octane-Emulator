@@ -266,7 +266,10 @@ async fn donate(client: &mut Client, sprite: i32, amount: i32) -> i32 {
 #[tokio::test]
 async fn staff_give_themselves_furniture_if_the_hotel_lets_them() {
     let house = House {
-        donations: Some(3),
+        sundry: polaris_server::sundry::SundryCare {
+            donates: Some(3),
+            ..World::house().sundry
+        },
         ..World::house()
     };
     let world = World::open(house, |tables| {

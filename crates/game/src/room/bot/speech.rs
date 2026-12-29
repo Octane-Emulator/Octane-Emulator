@@ -172,6 +172,9 @@ impl<C: Client> Room<C> {
         if matches!(what.voice, Voice::Whisper(_)) {
             return;
         }
+        if is_said {
+            self.show_outside(&packet);
+        }
         for visitor in &mut self.visitors {
             visitor.glance_at(from);
         }

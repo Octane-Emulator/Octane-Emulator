@@ -18,9 +18,9 @@ use crate::account::packet::may_trade;
 use crate::chest::counter::{Counter, Mistake, Offer};
 use crate::chest::exchange::{Exchange, Given};
 use crate::chest::ledger::{Deed, write_goods};
-use crate::chest::{Emptied, Emptying, Filling, Part, Settlement, packet};
+use crate::chest::{Emptied, Emptying, Filling, Part, Payment, Settlement, packet};
+use crate::earnings::{Category, EarningsCare};
 use crate::furniture::packet::{item_removed, out_of_date};
-use crate::purse::{Booking, Currency};
 use crate::shop::notice::notice;
 use crate::store::{Store, StoreError};
 
@@ -120,11 +120,10 @@ impl Deal {
     }
 
     /// The same for the database.
-    fn settlement(&self) -> Settlement {
+    fn settlement(&self, care: &EarningsCare) -> Settlement {
         let user = self.counter.user;
-        let grant = |user: i32, coins: i32| {
-            (coins > 0)
-                .then(|| Booking::grant(user, Currency::CREDITS, coins, "economy.api.credits"))
+        let grant = |user: i32, coins: i32, row: Category| {
+            (coins > 0).then(|| Payment::from_wired(user, coins, row, care))
         };
         // What is worth coins goes with the first of them.
         let worth = self.counter.offers.iter().filter(|offer| offer.coins > 0);
@@ -150,7 +149,7 @@ impl Deal {
             emptyings.push(Emptying {
                 user,
                 parts: parts.collect(),
-                booking: grant(user, self.coins_got()),
+                payment: grant(user, self.coins_got(), Category::Games),
             });
         }
         emptyings.extend(self.passed_on().map(|given| Emptying {
@@ -160,7 +159,7 @@ impl Deal {
                 items: given.furniture_past().iter().map(|id| id.get()).collect(),
                 coins: given.coins_past(),
             }],
-            booking: grant(given.owner.0, given.coins_past()),
+            payment: grant(given.owner.0, given.coins_past(), Category::WiredChest),
         }));
         Settlement {
             fillings,
@@ -385,7 +384,7 @@ impl Hotel {
             exchange,
             batch: self.next_batch(now),
         };
-        let settlement = deal.settlement();
+        let settlement = deal.settlement(&self.house.earnings);
         self.ask_to_settle(deal, settlement, vouched);
     }
 

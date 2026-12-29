@@ -173,7 +173,9 @@ struct Pages(Arc<Mutex<Vec<(usize, i32)>>>);
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
-        if let Entry::Variable(VariableEntry::Kept(Keeper::Somebody(user), POINTS, held)) = entry {
+        if let Entry::Variable(VariableEntry::Kept(Keeper::Somebody(user), points, held)) = entry
+            && points == POINTS
+        {
             let person = usize::try_from(user - 2).unwrap();
             self.0.lock().unwrap().push((person, held.number.unwrap()));
         }

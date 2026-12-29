@@ -7,6 +7,7 @@ use super::{Featured, Leads, Mode, Offer, Page, ROOT, Shop, ShopCare, Wing, is_h
 use crate::chat::Bubbles;
 use crate::furniture::{Catalogue, Sort};
 
+const REWARDED: Header = Header::new(178);
 const OPENED: Header = Header::new(804);
 const INDEX: Header = Header::new(1032);
 const RENEWED: Header = Header::new(1866);
@@ -481,5 +482,16 @@ pub fn runtime(care: &ShopCare, asked: &str, is_known: bool) -> Result<Packet, W
     } else {
         USUAL_SLOTS
     });
+    Packet::seal(packet)
+}
+
+/// Somebody has got something for what they did, or not, as the client counts the ways of that.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn rewarded(how: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(REWARDED);
+    packet.write_i32(how);
     Packet::seal(packet)
 }

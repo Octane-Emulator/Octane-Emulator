@@ -236,7 +236,7 @@ fn entry<K: Eq + Hash + Clone>(
 }
 
 /// Whoever counts as one: an address, or all those that somebody with a newer one has to choose from.
-fn bucket(address: &str) -> String {
+pub(crate) fn bucket(address: &str) -> String {
     match address
         .parse::<IpAddr>()
         .map(|address| address.to_canonical())

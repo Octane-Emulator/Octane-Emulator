@@ -357,6 +357,25 @@ fn a_variable_can_be_too_young_or_old_enough() {
 }
 
 #[test]
+fn whoever_picks_up_a_box_that_remembers_is_asked_first() {
+    for (lasts, is_asked) in [(Lasting::Always, true), (Lasting::Visit, false)] {
+        let mut stage = stage(&[&[makes(Holder::User, lasts)]]);
+        let (owner, ear) = stage.enter_owner();
+        let id = ItemId::new(10);
+        stage.room.apply(Command::TryPickUp(owner, id));
+        let asks = "on a wall: 0, 10 would lose what it knows".to_owned();
+        assert_eq!(ear.take().contains(&asks), is_asked, "{lasts:?}");
+        if is_asked {
+            stage.room.apply(Command::PickUp(owner, id));
+            assert!(!ear.take().contains(&asks));
+        }
+        // It is gone by now.
+        stage.room.apply(Command::TryPickUp(owner, id));
+        assert_eq!(ear.take(), [""; 0]);
+    }
+}
+
+#[test]
 fn a_box_that_is_taken_away_takes_its_variable_along() {
     let mut stage = reopened(
         &[&[makes(Holder::Furni, Lasting::Always)]],

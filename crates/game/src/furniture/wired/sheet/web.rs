@@ -28,7 +28,7 @@ pub(crate) fn new_key(
     key: &WebKey,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NEW_KEY);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_bool(is_for_reading);
     packet.write_string(key.text())?;
     Packet::seal(packet)

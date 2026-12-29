@@ -246,7 +246,8 @@ impl<C: Client> Room<C> {
             return None;
         }
         let number = self.held(Target::Occasion, by, scene)?.number?;
-        let there = ItemId::new(number);
+        // It may be the number clients know something on loan by.
+        let there = self.ground.arrangement.known(ItemId::new(number));
         let is_there = number > 0 && self.wired.pointer(there).is_none();
         let is_known = is_there && self.known(there, pointer.made.of).is_some();
         is_known.then_some(there)

@@ -18,7 +18,7 @@ const OWN_LOOKS: u16 = 2429;
 const WHISPER: u16 = 2704;
 
 /// Room 1 belongs to user 1, and has one thing in it: number 6.
-fn furnished(kind: &'static str, state: &'static str) -> impl FnOnce(&mut Tables) {
+pub(crate) fn furnished(kind: &'static str, state: &'static str) -> impl FnOnce(&mut Tables) {
     move |tables| {
         let mut room = sample::room(1);
         (room.owner_id, room.owner_name) = (1, "user-1".to_owned());
@@ -35,7 +35,7 @@ fn furnished(kind: &'static str, state: &'static str) -> impl FnOnce(&mut Tables
     }
 }
 
-async fn inside(world: &World, user: i32) -> Client {
+pub(crate) async fn inside(world: &World, user: i32) -> Client {
     let mut client = world.log_in(user).await;
     client.ask_for_room(1, "").await;
     client.go_to(1).await;
@@ -48,7 +48,7 @@ async fn becomes(world: &World, state: &str) {
         .await;
 }
 
-async fn use_it(client: &mut Client) {
+pub(crate) async fn use_it(client: &mut Client) {
     client
         .say(99, |body| {
             body.write_i32(6);
@@ -243,4 +243,28 @@ async fn a_kit_is_worn_in_the_room_and_only_what_is_somebodys_own_is_kept() {
     assert_eq!(world.book(1).await, ["1 in"]);
     one.ask_for_room(2, "").await;
     assert_eq!(sees_themselves(&mut one).await, "hd-180-1");
+}
+
+#[tokio::test]
+async fn clothes_from_furniture_are_kept() {
+    let world = World::with(|tables| {
+        furnished("default", "")(tables);
+        let towel = tables
+            .catalogue
+            .iter_mut()
+            .find(|article| article.behaviour == "default");
+        let definition = Arc::make_mut(&mut towel.unwrap().definition);
+        definition.service.clothes = "hd-99-1.ca-7-62".to_owned();
+        definition.allows_walking = true;
+    })
+    .await;
+    let mut one = inside(&world, 1).await;
+    one.walk(2, 2).await;
+    let worn = sees_themselves(&mut one).await;
+    assert!(
+        worn.ends_with(".hd-99-1.ca-7-62") || worn == ".hd-99-1.ca-7-62",
+        "{worn}"
+    );
+    let kept = format!("1 wears {worn}");
+    world.wait_for(|tables| tables.book.contains(&kept)).await;
 }

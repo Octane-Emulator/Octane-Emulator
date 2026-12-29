@@ -181,8 +181,8 @@ impl Hotel {
         let Some(stay) = self.guest_mut(by.id).and_then(|guest| guest.stay_mut()) else {
             return;
         };
-        stay.leaps = !stay.leaps;
-        let leaps = stay.leaps;
+        stay.spell.leaps = !stay.spell.leaps;
+        let leaps = stay.spell.leaps;
         self.order(by, Order::Leap(leaps));
         if leaps {
             self.answer(
@@ -218,8 +218,8 @@ impl Hotel {
         let Some(stay) = self.guest_mut(whom).and_then(|guest| guest.stay_mut()) else {
             return;
         };
-        stay.is_frozen = !stay.is_frozen;
-        let is_frozen = stay.is_frozen;
+        stay.spell.is_frozen = !stay.spell.is_frozen;
+        let is_frozen = stay.spell.is_frozen;
         self.have(whom, Order::StayPut(is_frozen));
         let (told, otherwise, answer, otherwise_answer) = if is_frozen {
             (

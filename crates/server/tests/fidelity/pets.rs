@@ -4,6 +4,7 @@ use polaris_game::room::pet::packet::NameFault;
 use polaris_game::room::pet::{Condition, Needs};
 use polaris_game::{Pet, PetId};
 use polaris_server::command::PetInfo;
+use polaris_server::command::packet::Window;
 use polaris_server::knowledge::Texts;
 use polaris_server::pet::{Whereabouts, packet};
 use polaris_server::{House, sample};
@@ -64,7 +65,7 @@ fn where_pets_are_is_told_the_same() {
 #[test]
 fn how_a_pet_is_is_told_the_same() {
     const NOW: i64 = 1_800_000_000;
-    let words = PetInfo::new(&Texts::default());
+    let words = PetInfo::new(&Texts::default(), Window::Plain);
     for mut line in lines("info") {
         let (id, name, age): (i32, String, i64) = (line.read(), line.unescaped(), line.read());
         let experience = line.read();

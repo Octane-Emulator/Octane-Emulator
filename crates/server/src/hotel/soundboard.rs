@@ -230,7 +230,7 @@ impl Hotel {
     }
 
     /// There are these pads now, if that is known. Everybody in a room with pads is told.
-    fn know_pads(&mut self, sounds: Option<Vec<Sound>>) {
+    pub(super) fn know_pads(&mut self, sounds: Option<Vec<Sound>>) {
         if let Some(sounds) = sounds {
             self.soundboard.replace(sounds);
         }

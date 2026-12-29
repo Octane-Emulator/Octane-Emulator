@@ -309,7 +309,7 @@ fn unpacked(packed: &[u8], longest: u64) -> Option<Vec<u8>> {
 }
 
 /// What badges are made of, with the pictures from a folder.
-fn elements(parts: &Parts, folder: &Path) -> Elements {
+pub(crate) fn elements(parts: &Parts, folder: &Path) -> Elements {
     let mut elements = Elements::default();
     let number = |id: i32| u16::try_from(id).ok();
     for part in parts.all(PartKind::BaseColour) {

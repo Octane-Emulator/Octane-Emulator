@@ -303,7 +303,7 @@ impl<C: Client> Room<C> {
         let mut groups: Vec<(bool, Bend, Vec<i32>)> = Vec::new();
         for &(what, bend) in bends {
             let (is_furniture, id) = match what {
-                Bent::Piece(id) => (true, id.get()),
+                Bent::Piece(id) => (true, self.ground.arrangement.known(id).shown()),
                 Bent::Somebody(unit) => (false, unit),
             };
             let group = groups

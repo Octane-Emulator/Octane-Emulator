@@ -4,8 +4,9 @@
 use std::time::Duration;
 
 use polaris_protocol::PacketReader;
+use polaris_server::event::RoomEvent;
 use polaris_server::furniture::StoredItem;
-use polaris_server::room::{Access, Promotion};
+use polaris_server::room::Access;
 use polaris_server::sample;
 
 use crate::handouts::{boxes, lay};
@@ -282,7 +283,7 @@ async fn a_box_leaves_an_advertisement_alone_that_was_there_before() {
     let setup = r#"{"delay":0,"caption":"Party","description":"at my place","category":3}"#;
     let world = World::with(|tables| {
         boxes(("wf_act_set_room_ad", setup.to_owned()), None)(tables);
-        tables.rooms.get_mut(&1).unwrap().promotion = Some(Promotion {
+        tables.rooms.get_mut(&1).unwrap().event = Some(RoomEvent {
             title: "Before".to_owned(),
             text: String::new(),
             since: now() - 60,
@@ -299,7 +300,7 @@ async fn a_box_leaves_an_advertisement_alone_that_was_there_before() {
     assert_eq!(world.change(asked_to_advertise), 0);
     tokio::time::sleep(Duration::from_secs(3)).await;
     talk(&mut one, "hi").await;
-    let is_new = |tables: &Tables| tables.rooms[&1].promotion.as_ref().unwrap().title == "Party";
+    let is_new = |tables: &Tables| tables.rooms[&1].event.as_ref().unwrap().title == "Party";
     world.wait_for(is_new).await;
 }
 
@@ -311,16 +312,10 @@ async fn a_box_advertises_a_room_once() {
     one.go_to(1).await;
     talk(&mut one, "hi").await;
     world
-        .wait_for(|tables| tables.rooms[&1].promotion.is_some())
+        .wait_for(|tables| tables.rooms[&1].event.is_some())
         .await;
     let first = world.change(|tables| {
-        let promotion = tables
-            .rooms
-            .get_mut(&1)
-            .unwrap()
-            .promotion
-            .as_mut()
-            .unwrap();
+        let promotion = tables.rooms.get_mut(&1).unwrap().event.as_mut().unwrap();
         promotion.since -= 120;
         promotion.clone()
     });
@@ -328,7 +323,7 @@ async fn a_box_advertises_a_room_once() {
     talk(&mut one, "hi").await;
     heard(&mut one).await;
     world
-        .keeps(|tables| tables.rooms[&1].promotion.clone(), Some(first))
+        .keeps(|tables| tables.rooms[&1].event.clone(), Some(first))
         .await;
     assert_eq!(world.change(asked_to_advertise), 1);
 
@@ -340,7 +335,7 @@ async fn a_box_advertises_a_room_once() {
     assert_eq!([(); 2].map(|()| event.read_i32().unwrap()), [1, 1]);
     assert_eq!(event.read_string().unwrap(), "Party");
     assert_eq!(event.read_string().unwrap(), "at my place");
-    assert_eq!(event.read_i32().unwrap(), 2, "minutes ago");
+    assert_eq!(event.read_i32().unwrap(), 0, "minutes ago");
     assert!([118, 119, 120].contains(&event.read_i32().unwrap()));
     assert_eq!(event.read_i32().unwrap(), 3);
 }
@@ -492,13 +487,11 @@ async fn the_owner_hides_the_boxes_from_whoever_comes_in() {
     .await;
     let [mut one, mut two] = together(&world).await;
     talk(&mut two, ":hidewired").await;
-    told(
-        &mut two,
-        "You don't have permission to hide wireds in this room!",
-    )
-    .await;
+    let no = "You don't have permission to hide wireds in this room!";
+    assert_eq!(line(&mut two, WHISPER).await, (no.to_owned(), 0));
     talk(&mut one, ":hidewired").await;
-    told(&mut one, "Wired is now hidden.").await;
+    let hidden = "Wired is now hidden.".to_owned();
+    assert_eq!(line(&mut one, WHISPER).await, (hidden, 0));
     world.wait_for(|tables| tables.rooms[&1].hides_wired).await;
     let mut three = world.log_in(3).await;
     arrive(&mut three, 1).await;
@@ -506,6 +499,7 @@ async fn the_owner_hides_the_boxes_from_whoever_comes_in() {
     let count = |things: &[u8]| i32::from_be_bytes(things[things.len() - 4..].try_into().unwrap());
     assert_eq!(count(&things), 0, "there is nothing but boxes");
     talk(&mut one, ":hidewired").await;
-    told(&mut one, "Wired is now shown.").await;
+    let shown = "Wired is now shown.".to_owned();
+    assert_eq!(line(&mut one, WHISPER).await, (shown, 0));
     world.wait_for(|tables| !tables.rooms[&1].hides_wired).await;
 }

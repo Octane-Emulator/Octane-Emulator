@@ -3,7 +3,7 @@
 Where the work stands, for whoever goes on with it. Rewrite this file rather than adding to it: git keeps
 the old ones. Decisions that last belong in [ARCHITECTURE.md](ARCHITECTURE.md), not here.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## The goal
 
@@ -20,66 +20,38 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own: `Store::advertise` writes one down as boxes do, and `RoomRecord::promotion` has it. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
-`updateitems`, `reloadcontent`), then `housekeeping` and `executecommand`.
+All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
 
-Before that furniture, presents, pets, bots and collectibles (`rcon/thing.rs`, `hotel/rcon/things.rs`).
+- colours of what is on loan (`furniture/hues.rs` in `game`, `mix_colours` in `hotel/refit.rs`), and loans by the client's numbers in everything a client asks of wired (`know_boxes` in `room/lending.rs`)
+- chests that give back what they hold when they are thrown away or used up, and the question before a box that remembers something is picked up
+- credits from wired that wait in the window for earnings (`Payment` in `chest/`)
+- rooms that are filled to measure them (`room/load/` in `game`, `stress/`, `hotel/stress.rs`), with `:test`, `:debugload` and `stress*` over RCON
+- what wired says of habbicons and monster plants
+- what the database takes long over (`slow.rs` in `persistence`), and what transactions see of each other
+- rooms shown on a website by the livecam (`livecam/`, `hotel/livecam.rs`, `room/filming.rs` in `game`)
+- furniture that dresses whoever walks onto it, encrypted connections to the database, the settings of wired from their own table, the emulator's console commands, and figure data from the web
+- pictures of the badges of groups for a website (`guild/painter.rs`), how many packets a client may send, and clothes that are made over (`looks/pattern.rs`)
+- Frank (`room/bot/escort.rs` in `game`, `bot/manners.rs`), treasure hunts (`treasure/`), coming back after the line has dropped (`returning/`)
+- how the hotel is doing (`gauges/`), pictures on profiles (`likeness/`), badges that people draw (`emblem/`)
+- the website over HTTP (`website/`), encrypted requests (`whisper/`) and connections (`cipher.rs` and `wire.rs` in `net`)
+- changing furniture and the shop from within the hotel (`refit/`, `studio/`), the builders' club (`lending/`), `:perm` (`permission/`)
 
-Before that what is only theirs: badges, effects, time in a club and ten more (`rcon/gift.rs`, `rcon/bounty.rs`, `hotel/rcon/gifts.rs`).
+What was built on, and has to be used by whatever comes next:
 
-Before that the first half of RCON (`rcon/`, `hotel/rcon/`). "RCON" in ARCHITECTURE.md says how it works, which orders there are and which are not. The next ones go into `rcon/order.rs` (reading them, and `Order::KEYS`), `hotel/rcon/` (doing them)
-and the recording of `rcon.txt`.
+- `Hotel::strive(user, goal, now)` and `Entry::Strove` are for what the emulator tells `QuestProgressEvents`; `Hotel::achieve(user, name, step)` and `Entry::Feat` for
+  `AchievementManager.progressAchievement`. Tasks and tracks hear of the same goals.
+- `prize/` gives somebody what they have earned, in the transaction of whoever calls it.
+- An order of RCON goes into `rcon/order.rs` (and `Order::KEYS`) and `hotel/rcon/`. Another page for the website goes into `pages.rs`.
+- Games are in `room/games/`; a room is woken between its cycles by `room/timetable.rs`.
+- In a test of the hotel, `settle_in` goes to a room and reads all that is said of it. Whoever listens for the next few packets after that needs it, and not `go_to`.
 
-Before that the wheel of fortune (`wheel/`, `hotel/wheel.rs`). "The wheel of fortune" in ARCHITECTURE.md says how it works.
-
-Before that polls (`poll/`, `hotel/polls.rs`) and what a whole room is asked (`room/quizzing.rs`). "Polls" in ARCHITECTURE.md says how they work.
-Their golden file also showed that two levels of how rare a badge is were the wrong way round (`rarity` in `shop/notice.rs`).
-
-Before that the soundboard (`soundboard/`, `hotel/soundboard.rs`). "The soundboard" in ARCHITECTURE.md says how it works.
-
-Before that collectibles (`collectible/`, `hotel/collectibles.rs`). "Collectibles" in ARCHITECTURE.md says how it works.
-
-Before that the recycler (`recycler/`, `hotel/recycler.rs`). "The recycler" in ARCHITECTURE.md says how it works.
-
-Before that crafting (`craft/`, `hotel/crafting.rs`). "Crafting" in ARCHITECTURE.md says how it works.
-
-Before that wallpaper, floors and landscapes (`hotel/papers.rs`). "Papers" in ARCHITECTURE.md says how it works.
-
-Before that the marketplace (`market/`), with collectibles, private offers and tokens. "The marketplace" in ARCHITECTURE.md says how it works.
-
-Before that the camera (`camera/`), and drawing photos (`crates/photo`, `camera/darkroom.rs`). "The camera" in ARCHITECTURE.md says how it works.
-
-Before that tasks of the day (`task/`) and reward tracks with the window to change them (`track/`). "Tasks of the day and reward tracks" in ARCHITECTURE.md says how it works.
-`prize/` gives somebody what they have earned, whatever that is, in the transaction of whoever calls it: the next thing that gives rewards should use it.
-
-Before that quests (`quest/`, `hotel/quests.rs`): campaigns, those of a season and of the day. "Quests" in ARCHITECTURE.md says how it works.
-`Hotel::strive(user, goal, now)` is where everything comes together that somebody does, and a room says it by an `Entry::Strove`: whatever is ported
-next calls these where the emulator calls `QuestProgressEvents`. The tasks of the day and the tracks
-hear of the same goals.
-
-Before that achievements, with what counts for them, citizens and helpers (`talent/`), and promises on statues (`promise/`). "Achievements" in
-ARCHITECTURE.md says how it works and what does not count yet. `Hotel::achieve(user, name, step)` counts what somebody has done, and a
-room says it by an `Entry::Feat`: whatever is ported next calls these where the emulator calls
-`AchievementManager.progressAchievement`.
-
-Before that games: clocks, Battle Banzai, Freeze, football and tag (`room/games/` in `game`), and rooms that are woken between their cycles
-(`room/timetable.rs`, `Room::due` and `Room::reach` in `runtime`). "Games" in ARCHITECTURE.md says how it works.
-
-Before that the rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
-ARCHITECTURE.md; the last pieces, latest first:
-
-- the effects somebody has, and wearing one (`effect/closet.rs` in `server`)
-- riding (`room/pet/riding.rs`), the fences that horses jump over (`room/fence.rs`) and what horses wear (`room/pet/attire.rs`)
-- tents and furniture that talks, plants to water, screens with videos, the jukebox
-- furniture in any colour, spaces to rent, mystery boxes
-
-All of these were read from the Java and tested, not compared with the emulator's own classes. Nothing of furniture was tried
+Of these the livecam's turns, coming back, the greeting packets at the login and how Frank times what he says were read from the Java and tested, not compared with the emulator. Nothing at all was tried
 with a real client. How each earlier piece was checked is in the older versions of this file and in the commits.
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-What came last is having the boxes of a room built again in another (`furniture/wired/blueprint.rs` and `room/wired/copying.rs` in `game`,
-`wired/blueprint/` and `hotel/blueprints.rs` in `server`), and furniture that staff give themselves (`hotel/donating.rs`).
+Of wired the last was having the boxes of a room built again in another (`furniture/wired/blueprint.rs` and `room/wired/copying.rs` in `game`,
+`wired/blueprint/` and `hotel/blueprints.rs` in `server`), and furniture that staff give themselves (`hotel/sundry.rs`).
 Shortly before that came the boxes of wired that show the view of people around as in a film, the windows that furniture has and boxes open, and
 labels (`film.rs`, `window.rs` and `label.rs` in `furniture/wired/`, `furniture/window/`, `filming.rs`, `windows.rs` and `labels.rs` in `room/wired/`, `variables/endings.rs`,
 and `furniture/window.rs` in `server`). Nobody has tried them in a real client.
@@ -93,7 +65,7 @@ Before that the boxes of wired that get people further with what the whole hotel
 
 Beside that, the boxes of wired that ask who people are, that let them by only so often, and that give them effects and tags
 (`person.rs` and `style.rs` in `furniture/wired/`, `persons.rs`, `passes.rs` and `styling.rs` in `room/wired/`), with what people do by
-the buttons of their clients (`room/gestures.rs`). "Wired" and "A running room" in ARCHITECTURE.md say how it works.
+the buttons of their clients (`room/gesture.rs`). "Wired" and "A running room" in ARCHITECTURE.md say how it works.
 
 Before that the boxes of wired for games (`room/wired/games.rs`), and with them the game that wired has of its own, teams that boxes
 put people in, points they give, and clocks they order and set (`teams.rs`, `scores.rs`, `blobs.rs` and `clock.rs` in `room/games/`).
@@ -266,7 +238,7 @@ is what has `after` count from there.
 
 ## In progress
 
-Of games everything is here but whether somebody may wear the clothes of a kit. What is played in teams is a `Sport` in `room/games/mod.rs`, which says what goes for all of them. A round
+Of games everything is here. What is played in teams is a `Sport` in `room/games/mod.rs`, which says what goes for all of them. A round
 that is over is written into `room_game_scores` by when it began, and `Room::file_round` writes it on the boards for the best
 scores. What is on such a board belongs to the item (`Item::scores`), as what is in a chest does: whatever changes it
 gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody see it.
@@ -276,58 +248,13 @@ calls for help only changes rows, so nothing here depends on it.
 
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
-Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
-`crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
-`include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
-
-- `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
-- `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
-- `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
-- `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
-- `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
-- `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
-- `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
-- `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
-- `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.
-- `rcon_things.txt`: `POLARIS_RCON_THINGS_GOLDEN`, for `--test database a_website_gives_people_things -- --ignored`.
-- `rcon_gifts.txt`: `POLARIS_RCON_GIFTS_GOLDEN`, for `--test database a_website_gives_people_what -- --ignored`.
-- `rcon.txt`: `POLARIS_RCON_GOLDEN`, for `--test database a_website_is -- --ignored`.
-- `wheel.txt`: `POLARIS_WHEEL_GOLDEN`, for `--test database the_wheel_gives -- --ignored`.
-- `polls.txt`: `POLARIS_POLLS_GOLDEN`, for `--test fidelity polls -- --ignored` and `--test database polls_are_asked -- --ignored`.
-- `sounds.txt`: `POLARIS_SOUNDS_GOLDEN`, for `--test fidelity soundboard -- --ignored` and `--test database pads_are_kept -- --ignored`.
-- `collect.txt`: `POLARIS_COLLECT_GOLDEN`, and it is a database test: `--test database collectibles_come -- --ignored`.
-- `recycler.txt`: the same with `POLARIS_RECYCLER_GOLDEN`.
-- `craft.txt`: the same with `POLARIS_CRAFT_GOLDEN`.
-- `market.txt`: the same with `POLARIS_MARKET_GOLDEN`. What it found in a database is a database test as well: `--test database what_is_found -- --ignored`,
-  over the rows in `tests/database/market.sql`.
-- `scenes.txt`, in `crates/photo/tests/golden/`: `POLARIS_SCENES_GOLDEN=<file> cargo test --release -p polaris-photo --test scenes -- --ignored`
-- `tasks.txt` and `tracks.txt`: the same with `POLARIS_TASKS_GOLDEN` and `POLARIS_TRACKS_GOLDEN`.
-- `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
-- `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
-- `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
-- `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.
-- `notes.txt`: the same with `POLARIS_NOTES_GOLDEN`.
-- `trade.txt`: the same with `POLARIS_TRADE_GOLDEN`.
-- `building.txt`: the same with `POLARIS_BUILDING_GOLDEN`. It holds what it costs to rent as well.
-- `buy.txt`: the same with `POLARIS_BUY_GOLDEN`.
-- `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
-- `bundles.txt`: the same with `POLARIS_BUNDLES_GOLDEN`.
-- `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
-- `forums.txt`: `POLARIS_FORUMS_GOLDEN`, with `--test hotel everybody_is_answered -- --ignored`.
-- `gates.txt`: the same with `POLARIS_GATES_GOLDEN`.
-- `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
-- `guilds.txt`: the same with `POLARIS_GUILDS_GOLDEN`. It holds invitations as well, and
-  `--test hotel groups_are_listed -- --ignored` reads the lists of groups in it.
-- `house.txt`: the same with `POLARIS_HOUSE_GOLDEN`. It is what the staff's own window is told.
-- `watch.txt`: the same with `POLARIS_WATCH_GOLDEN`. It is what moderators are told.
-- `shop.txt`: `POLARIS_SHOP_GOLDEN`, and it is a database test: `--test database a_shop_is -- --ignored`.
+The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `POLARIS_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
+Only `shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel.
 
 ## Next, as proposed
 
-1. What is left of furniture waits for another subject: seeds for monster
-   plants, and checking sold clothing for changing one's looks.
-2. The rest of RCON.
-3. What is left: habbicons and so on.
+1. Trying it out with a real client. What was only read from the Java and tested has never met one.
+2. The few things "Not here yet" names, and what PORTING.md counts.
 
 ## Watch out for
 

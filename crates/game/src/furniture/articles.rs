@@ -15,6 +15,11 @@ impl Articles {
     pub fn get(&self, article: i32) -> Option<&Arc<Definition>> {
         self.0.get(&article)
     }
+
+    /// All of them, by their numbers.
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<Definition>> {
+        self.0.values()
+    }
 }
 
 impl FromIterator<Arc<Definition>> for Articles {

@@ -66,9 +66,12 @@ impl Proxies {
     /// `None` when `peer` is no proxy of ours, or when the header names nobody or cannot be read.
     #[must_use]
     pub fn passed_on_by(&self, peer: IpAddr, header: &str) -> Option<IpAddr> {
-        if !self.trust(peer) {
-            return None;
-        }
+        self.trust(peer).then(|| self.passed_on(header)).flatten()
+    }
+
+    /// Whom a header names that did not come from one of the hotel's own proxies, whoever sent it.
+    #[must_use]
+    pub fn passed_on(&self, header: &str) -> Option<IpAddr> {
         for hop in header.rsplit(',') {
             let hop = hop.trim().trim_matches('"').trim();
             if hop.is_empty() {

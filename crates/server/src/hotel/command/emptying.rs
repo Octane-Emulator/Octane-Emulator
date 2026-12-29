@@ -1,9 +1,13 @@
 //! Whose belongings are to be done away with, and whether that is meant.
 
+use std::collections::HashSet;
+
+use polaris_game::{Item, ItemId};
 use polaris_net::ConnectionId;
 
-use super::{Hotel, Typist};
-use crate::command::{Typed, packet};
+use super::{Hotel, Outcome, Typist};
+use crate::command::Typed;
+use crate::furniture::packet::{inventory, out_of_date};
 
 /// Whoever holds this may do away with what others have.
 const EMPTIES_OTHERS: &str = "acc_empty_others";
@@ -19,6 +23,18 @@ pub(super) struct Emptying {
     pub(super) nobody: (&'static str, &'static str),
 }
 
+/// What is said about doing away with furniture.
+const FURNITURE: Emptying = Emptying {
+    question: (
+        "commands.succes.cmd_empty.verify",
+        "This will remove all items from your inventory. Type :empty %generic.yes% to continue!",
+    ),
+    nobody: (
+        "commands.error.cmd_empty",
+        "Target Habbo does not exist or is not online.",
+    ),
+};
+
 impl Hotel {
     /// Whose belongings somebody wants to do away with: their own, or, for some, those of others.
     /// `None` when they have still to say that they mean it, or may not, which they are told.
@@ -33,7 +49,7 @@ impl Hotel {
             let (name, otherwise) = what.question;
             let question = self.say_about(name, otherwise, ("%generic.yes%", &yes));
             if self.crowd(by.room) > CROWD {
-                self.tell_each([by.id], &packet::alert(&question));
+                self.put_before(by.id, &question);
             } else {
                 self.notify(by.id, question);
             }
@@ -60,5 +76,42 @@ impl Hotel {
             return None;
         }
         Some(whom)
+    }
+
+    /// Does away with all furniture somebody has that is in no room, once whoever wants that has said that they mean it.
+    pub(super) fn empty_furniture(&mut self, by: &Typist, typed: &Typed) -> Outcome {
+        let Some(whom) = self.whose_to_empty(by, typed, &FURNITURE) else {
+            return Outcome::Done;
+        };
+        let Some(session) = self.sessions.get_mut(&whom) else {
+            return Outcome::Done;
+        };
+        let Some(guest) = session.guest() else {
+            return Outcome::Done;
+        };
+        let catalogue = &self.catalogue;
+        let mut gone: Vec<Item> = guest.furniture.look().cloned().collect();
+        // What they have is not known yet.
+        let Some(cleared) = guest.furniture.clear() else {
+            return Outcome::Failed;
+        };
+        let cleared: HashSet<ItemId> = cleared.into_iter().collect();
+        gone.retain(|item| cleared.contains(&item.id));
+        let user = guest.account.id;
+        let name = guest.account.name.clone();
+        let left = guest.furniture.list();
+        let left = left.map(|items| inventory(&items, catalogue));
+        session.send(out_of_date());
+        for packet in left.and_then(Result::ok).into_iter().flatten() {
+            session.send(Ok(packet));
+        }
+        self.do_away_with(user, gone);
+        self.answer_about(
+            by,
+            "commands.succes.cmd_empty.cleared",
+            "Inventory cleared!",
+            ("%username%", &name),
+        );
+        Outcome::Done
     }
 }

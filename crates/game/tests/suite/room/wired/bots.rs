@@ -1,5 +1,7 @@
 //! Bots and pets that wired has do something, and what waits for a bot to get somewhere.
 
+use std::sync::Arc;
+
 use polaris_game::furniture::FloorItem;
 use polaris_game::furniture::wired::{
     Act, Cast, CastSource, Cue, Deed, Extra, Family, Form, Keyword, Listening, Message, Push,
@@ -207,9 +209,9 @@ fn bots_say_what_somebody_has_in_their_pocket() {
         vec![robbie(at(3, 0))],
     );
     let ear = Ear::default();
-    let pocket = std::sync::Arc::new(Pocket::new(5, 5));
+    let pocket = Arc::new(Pocket::new(5, 5));
     let mut guest = arrival(2, 2, &ear);
-    guest.pocket = std::sync::Arc::clone(&pocket);
+    guest.pocket = Arc::clone(&pocket);
     stage.room.apply(Command::Enter(Box::new(guest)));
     ear.take();
 
@@ -422,6 +424,7 @@ fn bar() -> Settings {
             item: 27,
         }]
         .into(),
+        manners: Arc::default(),
         hears: 5,
         hands_over: 2,
         reaches: 1,
@@ -503,7 +506,7 @@ fn a_bot_dances_until_it_sits_down() {
 /// Something to sit on.
 fn chair(at: Position) -> FloorItem {
     let mut chair = piece(3, "default", 1, at, 0.0);
-    let definition = std::sync::Arc::make_mut(&mut chair.item.definition);
+    let definition = Arc::make_mut(&mut chair.item.definition);
     (definition.allows_sitting, definition.allows_walking) = (true, false);
     chair
 }
@@ -877,7 +880,7 @@ fn pets_walk_to_furniture_by_their_name_or_as_they_are_found() {
 #[test]
 fn a_pet_goes_next_to_furniture_nobody_can_be_on() {
     let mut block = piece(LAMP, "default", 1, at(2, 1), 0.0);
-    std::sync::Arc::make_mut(&mut block.item.definition).allows_walking = false;
+    Arc::make_mut(&mut block.item.definition).allows_walking = false;
     let stack = [says("go"), sends(CastSource::Named, "Rex")];
     let mut stage = with_pets(Stage::around(vec![block], &[&stack]), vec![rex(at(4, 1))]);
     let (visit, ear) = enter(&mut stage.room, 2);

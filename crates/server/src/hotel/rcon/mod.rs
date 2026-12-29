@@ -1,8 +1,9 @@
 //! Doing what the hotel's own website asks. See [`rcon`](crate::rcon).
 
-mod gifts;
+pub(super) mod gifts;
 mod homes;
 mod people;
+mod reading;
 mod rooms;
 mod telling;
 mod things;
@@ -17,11 +18,11 @@ use crate::rcon::{Order, Outcome, Reply, Waiting};
 use crate::store::{Store, StoreError};
 
 /// Who a website is in the hotel's books: nobody of this number, by this name and from there.
-const OPERATOR: (i32, &str) = (0, "All-in-1 Manager");
-const ORIGIN: &str = "rcon";
+pub(super) const OPERATOR: (i32, &str) = (0, "All-in-1 Manager");
+pub(super) const ORIGIN: &str = "rcon";
 
 /// Whether there is somebody of this number. If the database cannot say there is not.
-fn is_somebody(store: &dyn Store, user: i32) -> bool {
+pub(super) fn is_somebody(store: &dyn Store, user: i32) -> bool {
     let rank = store.rank_of(user).unwrap_or_else(|error| {
         tracing::error!(user, %error, "it is not known whether there is such a user");
         None
@@ -33,8 +34,15 @@ impl Hotel {
     /// A website wants something done, and waits for what comes of it.
     pub(super) fn do_for_site(&mut self, order: Order, by: Waiting, now: Moment) {
         let reply = match order {
+            Order::ReadAgain(reading) => return self.read_for_site(by, reading, now),
+            Order::KeepHouse(errand) => return self.run_errand(by, errand, now),
+            Order::Type { user, line } => self.type_for_site(user, &line, now),
             Order::Alert { user, text } => self.alert_for_site(user, &text),
             Order::AlertAll { text, link } => self.alert_everybody(&text, &link),
+            Order::Fill(scenario) => self.fill_room(scenario, now),
+            Order::TellOfFilled(room) => self.tell_of_filled(room),
+            Order::EmptyFilled(room) => self.empty_filled(room),
+            Order::Film(user) => self.hand_livecam_ticket(user, now),
             Order::AlertStaff(text) => self.alert_all_staff(&text),
             Order::Bubble(user, bubble) => self.show_bubble(user, bubble),
             Order::Popup { user, picture } => self.show_popup(user, &picture),
@@ -55,6 +63,7 @@ impl Hotel {
             Order::Befriend { user, other } => return self.befriend_for(by, user, other),
             Order::Ignore { user, other } => return self.ignore_for(by, user, other),
             Order::GiveRights { user, room } => return self.give_rights_for(by, user, room),
+            Order::Host(hosting) => return self.host_for_site(by, &hosting, now),
             Order::SendRoom { user, page } => return self.send_room_of(by, user, page, now),
             Order::CopyRoom { user, room } => return self.copy_room_for(by, user, room, now),
             Order::Admit {
@@ -80,7 +89,7 @@ impl Hotel {
 
     /// Asks the database something for a website, or says at once why nothing comes of it. If the database fails, the
     /// website is told `failure`.
-    fn ask_for_site<T: Send + 'static>(
+    pub(super) fn ask_for_site<T: Send + 'static>(
         &self,
         by: Waiting,
         (key, failure): (u64, Reply),
@@ -100,7 +109,7 @@ impl Hotel {
     }
 
     /// The connection of somebody, if they are in the hotel.
-    fn here(&self, user: i32) -> Option<ConnectionId> {
+    pub(in crate::hotel) fn here(&self, user: i32) -> Option<ConnectionId> {
         self.connections.get(&user).copied()
     }
 

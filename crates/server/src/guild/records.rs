@@ -19,6 +19,13 @@ pub trait GuildRecords {
     /// [`StoreError`] when the database cannot say.
     fn guild_parts(&self) -> Result<Vec<Part>, StoreError>;
 
+    /// The badges of all groups.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn guild_badges(&self) -> Result<Vec<String>, StoreError>;
+
     /// Those of these groups that have an owner and a room, in this order.
     ///
     /// # Errors

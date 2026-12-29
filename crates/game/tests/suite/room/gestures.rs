@@ -1,193 +1,120 @@
-//! What people do by the buttons of their clients, and who sees it.
+//! What people do for the others to see.
 
-use polaris_game::furniture::FloorItem;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use polaris_game::furniture::{FloorItem, ItemId};
+use polaris_game::room::packet::{self, Unworthy};
 use polaris_game::{
-    Arrangement, Command, Direction, Entry, Gesture, Goal, ItemId, Keys, Order, Room, Settings,
-    VisitId,
+    Arrangement, Client as _, Command, Direction, Entry, Gear, Gesture, Rights, Room, Settings,
+    Stage, VisitId,
 };
 use polaris_runtime::Room as _;
 
-use super::building::item;
-use super::stage::{Ear, Pages, arrival, at, furnished, settle, tick};
+use super::building::{enter, item};
+use super::stage::{Ear, Pages, at, furnished, settle, tick};
 
-const VOTE: ItemId = ItemId::new(5);
+const THING: ItemId = ItemId::new(5);
 
-/// A room with a vote in it that is on, and somebody who is in the club or is not.
-fn room(is_in_club: bool) -> (Room<Ear>, Pages, VisitId, Ear) {
-    let vote = FloorItem {
-        item: item("vote_counter", VOTE, "0,0"),
-        position: at(4, 0),
+fn room(kind: &str, state: &str, podium: Option<Stage>) -> (Room<Ear>, Pages) {
+    let thing = FloorItem {
+        item: item(kind, THING, state),
+        position: at(2, 1),
         rotation: Direction::North,
         z: 0.0,
     };
-    let (mut room, pages) = furnished(Settings::default(), Arrangement::new([vote], [], false));
-    let ear = Ear::default();
-    let mut newcomer = arrival(2, 2, &ear);
-    newcomer.keys = Keys {
-        is_in_club,
-        ..Keys::default()
+    let settings = Settings {
+        gear: Arc::new(Gear {
+            stage: podium,
+            ..Gear::default()
+        }),
+        ..Settings::default()
     };
-    room.apply(Command::Enter(Box::new(newcomer)));
-    let visit = VisitId::new(2);
-    settle(&mut room, visit, at(2, 2));
-    pages.take_goals();
+    furnished(settings, Arrangement::new([thing], [], false))
+}
+
+fn states(pages: &Pages) -> Vec<String> {
+    let states = pages
+        .take_all()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Changed(record) => Some(record.state),
+            _ => None,
+        });
+    states.collect()
+}
+
+fn sign(room: &mut Room<Ear>, visit: VisitId, sign: u8) {
+    room.apply(Command::Gesture(visit, Gesture::Sign(sign)));
+}
+
+#[test]
+fn everybody_votes_once_with_a_sign_until_the_vote_is_opened_again() {
+    let (mut room, pages) = room("vote_counter", "0,7", None);
+    let (one, _) = enter(&mut room, 1, Rights::Given);
+    settle(&mut room, one, at(0, 0));
+    let (two, _) = enter(&mut room, 2, Rights::None);
+    pages.take_all();
+
+    sign(&mut room, one, 11);
+    assert_eq!(states(&pages), [""; 0], "it is no number");
+    sign(&mut room, one, 10);
+    sign(&mut room, one, 9);
+    sign(&mut room, two, 1);
+    assert_eq!(states(&pages), ["0,17", "0,18"]);
+
+    room.apply(Command::Use(one, THING));
+    sign(&mut room, one, 3);
+    assert_eq!(states(&pages), ["1,18"]);
+    room.apply(Command::Use(one, THING));
+    sign(&mut room, one, 3);
+    assert_eq!(states(&pages), ["0,0", "0,3"]);
+}
+
+#[test]
+fn a_sign_is_seen_at_the_next_cycle_and_no_later() {
+    let (mut room, _) = room("default", "0", None);
+    let (one, ear) = enter(&mut room, 1, Rights::None);
+    settle(&mut room, one, at(0, 0));
     ear.take();
-    (room, pages, visit, ear)
-}
-
-/// Does something, and gives back what is told of it at once.
-fn act(room: &mut Room<Ear>, visit: VisitId, ear: &Ear, gesture: Gesture) -> Vec<String> {
-    room.apply(Command::Gesture(visit, gesture));
-    ear.take()
-}
-
-#[test]
-fn a_wave_wakes_somebody_and_ends_their_dance() {
-    let (mut room, pages, visit, ear) = room(false);
-    assert_eq!(
-        act(&mut room, visit, &ear, Gesture::Dance(1)),
-        ["0 dances 1"]
-    );
-    assert_eq!(
-        act(&mut room, visit, &ear, Gesture::Act(5)),
-        ["0 dances 0", "0 sleeps", "0 does 5"]
-    );
-    act(&mut room, visit, &ear, Gesture::Dance(1));
-    room.apply(Command::Order(visit, Order::Sleep));
-    room.apply(Command::Order(visit, Order::Dance(1)));
-    ear.take();
-    assert_eq!(
-        act(&mut room, visit, &ear, Gesture::Act(1)),
-        ["0 wakes", "0 does 1", "0 dances 0"]
-    );
-    let goals = [(2, Goal::Dance), (2, Goal::Dance), (2, Goal::Wave)];
-    assert_eq!(pages.take_goals(), goals);
-}
-
-#[test]
-fn some_of_it_is_for_the_club() {
-    for (gesture, seen) in [
-        (Gesture::Act(2), "0 does 2"),
-        (Gesture::Act(67), "0 does 67"),
-        (Gesture::Dance(2), "0 dances 2"),
-    ] {
-        let (mut outside, _, visit, ear) = room(false);
-        assert_eq!(
-            act(&mut outside, visit, &ear, gesture),
-            [""; 0],
-            "{gesture:?}"
-        );
-        let (mut inside, _, visit, ear) = room(true);
-        assert_eq!(act(&mut inside, visit, &ear, gesture), [seen]);
-    }
-}
-
-#[test]
-fn whoever_dances_that_already_is_not_told_of_again() {
-    let (mut room, pages, visit, ear) = room(true);
-    act(&mut room, visit, &ear, Gesture::Dance(3));
-    assert_eq!(act(&mut room, visit, &ear, Gesture::Dance(3)), [""; 0]);
-    assert_eq!(
-        act(&mut room, visit, &ear, Gesture::Dance(4)),
-        ["0 dances 4"]
-    );
-    assert_eq!(
-        act(&mut room, visit, &ear, Gesture::Dance(0)),
-        ["0 dances 0"]
-    );
-    assert_eq!(pages.take_goals(), [(2, Goal::Dance); 2]);
-}
-
-#[test]
-fn a_sign_is_seen_once_at_the_next_cycle() {
-    let (mut room, _, visit, ear) = room(false);
-    let told = act(&mut room, visit, &ear, Gesture::Sign(12));
-    assert!(!told.iter().any(|line| line.contains("sign")), "{told:?}");
+    sign(&mut room, one, 4);
+    assert_eq!(ear.take(), [""; 0]);
     tick(&mut room);
-    let told = ear.take();
+    let heard = ear.take();
+    assert!(heard.len() == 1 && heard[0].contains("sign 4"), "{heard:?}");
+    tick(&mut room);
+    assert_eq!(ear.take(), [""; 0]);
+}
+
+#[test]
+fn on_a_stage_somebody_is_respected_before_an_audience() {
+    let stage = Stage {
+        names: BTreeSet::from(["tile_walkmagic".to_owned()]),
+        audience: 3,
+    };
+    let (mut room, pages) = room("tile_walkmagic", "0", Some(stage));
+    let (one, ear) = enter(&mut room, 1, Rights::None);
+    settle(&mut room, one, at(0, 0));
+    let (two, _) = enter(&mut room, 2, Rights::None);
+    let says = |why| {
+        let ear = Ear::default();
+        ear.send(&packet::unworthy(why).unwrap());
+        ear.take()
+    };
+    ear.take();
+
+    room.apply(Command::WantToRespect(one, 2));
+    assert_eq!(ear.take(), says(Unworthy::NotOnStage));
+    settle(&mut room, two, at(2, 1));
+    ear.take();
+    room.apply(Command::WantToRespect(one, 2));
+    assert_eq!(ear.take(), says(Unworthy::NoAudience));
+
+    enter(&mut room, 3, Rights::None);
+    pages.take_all();
+    room.apply(Command::WantToRespect(one, 2));
+    room.apply(Command::WantToRespect(one, 9));
     assert!(
-        told.iter().any(|line| line.contains("/sign 12/")),
-        "{told:?}"
+        matches!(pages.take_all()[..], [Entry::Respects(by, whom)] if (by, whom) == (one, two))
     );
-    tick(&mut room);
-    assert_eq!(ear.take(), [""; 0]);
-}
-
-#[test]
-fn a_sign_with_a_number_is_one_vote_for_each_person_in_a_round() {
-    let (mut room, pages, visit, _) = room(false);
-    let mut show = |sign| {
-        pages.take_all();
-        room.apply(Command::Gesture(visit, Gesture::Sign(sign)));
-        let entered = pages.take_all();
-        entered.iter().find_map(|entry| match entry {
-            Entry::Changed(record) => Some(record.state.clone()),
-            _ => None,
-        })
-    };
-    assert_eq!(show(11), None, "that is no number");
-    assert_eq!(show(7), Some("0,7".to_owned()));
-    assert_eq!(show(9), None);
-}
-
-#[test]
-fn a_new_round_has_everybody_vote_again() {
-    let (mut room, pages) = {
-        let (room, pages, ..) = room(false);
-        (room, pages)
-    };
-    let ear = Ear::default();
-    let mut owner = arrival(1, 1, &ear);
-    owner.rights = polaris_game::Rights::Owner;
-    room.apply(Command::Enter(Box::new(owner)));
-    let (voter, owner) = (VisitId::new(2), VisitId::new(1));
-    let mut state_after = |command| {
-        pages.take_all();
-        room.apply(command);
-        let entered = pages.take_all();
-        entered.iter().find_map(|entry| match entry {
-            Entry::Changed(record) => Some(record.state.clone()),
-            _ => None,
-        })
-    };
-    let sign = || Command::Gesture(voter, Gesture::Sign(3));
-    assert_eq!(state_after(sign()), Some("0,3".to_owned()));
-    assert_eq!(
-        state_after(Command::Use(owner, VOTE)),
-        Some("1,3".to_owned())
-    );
-    assert_eq!(state_after(sign()), None, "it is over");
-    assert_eq!(
-        state_after(Command::Use(owner, VOTE)),
-        Some("0,0".to_owned())
-    );
-    assert_eq!(state_after(sign()), Some("0,3".to_owned()));
-}
-
-#[test]
-fn sitting_down_is_what_a_command_does_too() {
-    let (mut room, _, visit, ear) = room(false);
-    room.apply(Command::Order(visit, Order::Sleep));
-    ear.take();
-    let told = act(&mut room, visit, &ear, Gesture::Rest { sits: true });
-    assert_eq!(told, ["0 wakes"]);
-    tick(&mut room);
-    assert!(ear.take()[0].contains("sit"));
-    act(&mut room, visit, &ear, Gesture::Rest { sits: false });
-    tick(&mut room);
-    assert!(!ear.take()[0].contains("sit"));
-}
-
-#[test]
-fn anybody_can_ask_for_the_tags_of_somebody_who_is_there() {
-    let (mut room, _, visit, ear) = room(false);
-    let other = Ear::default();
-    let mut tagged = arrival(3, 3, &other);
-    tagged.profile.tags = vec!["one".to_owned(), "two".to_owned()];
-    room.apply(Command::Enter(Box::new(tagged)));
-    ear.take();
-    room.apply(Command::ShowTags(visit, 1));
-    assert_eq!(ear.take(), ["1 has the tags one;two"]);
-    room.apply(Command::ShowTags(visit, 9));
-    assert_eq!(ear.take(), [""; 0]);
 }

@@ -11,7 +11,6 @@ use super::{ORIGIN, is_somebody};
 use crate::account::packet as account;
 use crate::chat::Ignored;
 use crate::chat::packet::silenced;
-use crate::command::packet::alert;
 use crate::friend::packet::asks;
 use crate::housekeeping::on_one_line;
 use crate::housekeeping::records::RankChange;
@@ -34,7 +33,7 @@ impl Hotel {
                 motto: Some(motto.clone()),
                 ..Introduction::default()
             };
-            self.act(id, |visit| Command::Introduce(visit, news));
+            self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         }
         self.ask_for_site(
             by,
@@ -87,7 +86,7 @@ impl Hotel {
         if let Some(id) = self.here(user) {
             if is_allowed {
                 let text = self.texts.say("rcon.alert.user.change_username", "");
-                self.tell(id, alert(&text));
+                self.put_before(id, &text);
             }
             self.show_themselves(user);
         }
@@ -110,7 +109,7 @@ impl Hotel {
     }
 
     /// Tells somebody's client who its user is, of which something has changed.
-    fn show_themselves(&self, user: i32) {
+    pub(in crate::hotel) fn show_themselves(&self, user: i32) {
         if let Some(id) = self.here(user)
             && let Some(guest) = self.guest(id)
         {
@@ -369,7 +368,7 @@ impl Hotel {
             achievement_score: Some(guest.account.achievement_score),
             ..Introduction::default()
         };
-        self.act(id, |visit| Command::Introduce(visit, news));
+        self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         self.tell(id, account::preferences(&guest.account));
     }
 }

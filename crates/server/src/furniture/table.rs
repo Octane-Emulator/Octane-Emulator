@@ -39,8 +39,9 @@ const ITEMS: &str = "\
     SELECT i.id, i.item_id, i.user_id, i.room_id, i.x, i.y, i.z, i.rot, i.wall_pos, i.extra_data, \
         i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name, \
         i.guild_id, g.badge AS guild_badge, s.firstvalue AS guild_colour, \
-        b.firstvalue AS guild_ground \
+        b.firstvalue AS guild_ground, l.user_id AS borrower \
     FROM items i LEFT JOIN users u ON u.id = i.user_id \
+    LEFT JOIN builders_club_items l ON l.item_id = i.id \
     LEFT JOIN (guilds g INNER JOIN users o ON o.id = g.user_id INNER JOIN rooms r ON r.id = g.room_id) \
         ON g.id = i.guild_id \
     LEFT JOIN guilds_elements s ON s.id = g.color_one AND s.type = 'symbol_color' \
@@ -52,7 +53,7 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
              allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
-             interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
+             clothing_on_walk, interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
          FROM items_base",
         (),
     )?;
@@ -640,6 +641,7 @@ fn article(
     let height: f64 = row.get("stack_height")?;
     let heights: String = row.get_or("multiheight", String::new())?;
     let details: String = row.get_or("customparams", String::new())?;
+    let clothes: String = row.get_or("clothing_on_walk", String::new())?;
     let hands_out: String = row.get_or("vending_ids", String::new())?;
     // It never changes hands, whatever is said of it.
     let stays_put = boxes::is_one(&behaviour, &name);
@@ -660,6 +662,7 @@ fn article(
         sort: Sort::of(&mount),
         effect: effect_on_men,
         effect_on_women,
+        behaviour: behaviour.clone(),
         make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
             id,
@@ -687,6 +690,10 @@ fn article(
             kind: Kind::of(&behaviour, &public_name, &name),
             service: Service {
                 hands_out: Service::hands_out(&hands_out),
+                // Older databases have a 0 for none.
+                clothes: Some(clothes)
+                    .filter(|clothes| clothes.contains('-'))
+                    .unwrap_or_default(),
                 effect_on_men,
                 effect_on_women,
                 shuffle: Shuffle::parse(&details),
@@ -761,6 +768,7 @@ fn stored(
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,
+                borrower: row.get("borrower")?,
                 place: Place {
                     room: row.get("room_id")?,
                     x: row.get("x")?,

@@ -8,6 +8,7 @@ use super::Offer;
 use super::order;
 use crate::chat::shorten;
 use crate::furniture::{Article, Catalogue, Make, Sort, StoredItem, coloured};
+use crate::habbicon::Change;
 use crate::music::Songs;
 use crate::pet::Fauna;
 use crate::purse::{Booked, Currency};
@@ -68,6 +69,13 @@ pub enum Good {
     },
     /// A badge.
     Badge(String),
+    /// A habbicon.
+    Habbicon {
+        /// Which.
+        id: i32,
+        /// Whether it is bought in the shop. Otherwise it is a prize, which somebody who has it does without.
+        is_sold: bool,
+    },
     /// An effect.
     Effect(Effect),
     /// A bot.
@@ -98,7 +106,8 @@ pub enum Good {
 
 impl Good {
     /// A copy of a piece in some state, whatever else the shop would make of it.
-    pub(crate) const fn piece(article: i32, state: String) -> Self {
+    #[must_use]
+    pub const fn piece(article: i32, state: String) -> Self {
         Self::Furniture {
             article,
             state,
@@ -187,6 +196,8 @@ pub struct Order {
     pub rented_until: Option<i64>,
     /// The bubble to talk in that comes with it, or 0.
     pub bubble: i32,
+    /// Which articles are clothing that goes straight into their wardrobe, and which clothing that is.
+    pub unlocks: Vec<(i32, i32)>,
     /// When, in seconds since 1970.
     pub now: i64,
 }
@@ -249,6 +260,12 @@ pub struct Receipt {
     pub paid: Vec<(Currency, i32, Booked)>,
     /// Whether they have the bubble only now.
     pub has_new_bubble: bool,
+    /// What has changed about their habbicons, if anything.
+    pub icons: Option<Box<Change>>,
+    /// The clothing that is in their wardrobe now. What it came as is no more, and is not with the furniture.
+    pub unlocked: Vec<i32>,
+    /// The badge something was to show that they do not have.
+    pub is_mocked_for: Option<String>,
 }
 
 /// A badge somebody has just got.
@@ -303,6 +320,14 @@ pub fn pack(
     (catalogue, fauna): (&Catalogue, &Fauna),
     buyer: &Buyer<'_>,
 ) -> Option<(Way, Vec<Good>)> {
+    // Whatever else is said to be in such an offer is not.
+    if offer.record.icon > 0 {
+        let icon = Good::Habbicon {
+            id: offer.record.icon,
+            is_sold: true,
+        };
+        return Some((Way::Mixed, vec![icon]));
+    }
     let articles: Vec<&Article> = offer
         .articles
         .iter()

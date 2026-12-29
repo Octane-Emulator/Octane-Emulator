@@ -7,7 +7,9 @@ use super::joining::KnownCare;
 use super::limiter::{Limit, Limits};
 use super::mail::MailCare;
 use super::robot::Turnstile;
+use super::signet::SealingCare;
 use crate::house::Settings;
+use crate::whisper::WhisperCare;
 use crate::wired::api::ApiCare;
 
 /// Something nobody may read in a log.
@@ -75,6 +77,10 @@ pub struct ReceptionCare {
     pub reset_link: String,
     /// How many seconds it is at least between two names of the same person.
     pub between_names: i64,
+    /// What of the requests may be encrypted.
+    pub whisper: WhisperCare,
+    /// Whether what goes over the connections is sealed.
+    pub sealing: SealingCare,
     /// What new accounts begin with.
     pub welcome: Welcome,
 }
@@ -116,6 +122,8 @@ impl ReceptionCare {
                 .max(60),
             access_secret,
             ticket_lasts: settings.number("login.sso.ticket.ttl.seconds", 60).max(15),
+            whisper: WhisperCare::new(settings),
+            sealing: SealingCare::new(settings),
             cookie: CookieCare::new(
                 &settings.text("login.remember.cookie.name", "octane_remember"),
                 &settings.text("login.remember.cookie.samesite", "Strict"),

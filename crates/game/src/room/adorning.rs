@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use super::Room;
 use super::goal::Goal;
-use super::ledger::Entry;
+use super::ledger::{Entry, Outfit};
 use super::packet as room_packet;
 use super::profile::{Gender, Introduction};
 use super::promising::PromiseWish;
 use super::visitor::{Client, VisitId};
+use crate::floor::Position;
 use crate::furniture::details::{
     self, Details, Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed,
 };
@@ -56,7 +57,7 @@ pub enum Adorning {
 }
 
 /// Why something was not done with such a piece. It is for the hotel to say.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Objection {
     /// No key here fits a box, or none of theirs if the box is somebody else's.
     NoKeyFits {
@@ -69,6 +70,10 @@ pub enum Objection {
     NoBoxWaits,
     /// They have no rights to change the colour behind the room, which their client knows.
     NotTheirToner,
+    /// What they want to put back is no dice, but is called this, which their client knows.
+    IsNoDice(ItemId, Box<str>),
+    /// There is no such square to put this on, which their client knows.
+    NoSuchSquare(ItemId, Position),
     /// Neither of the two owns what they want to lock.
     OwnerIsMissing,
     /// They may not put up pictures.
@@ -103,7 +108,7 @@ pub(super) struct Vows {
 /// What two people are about to lock, for as long as the room is open.
 pub(super) type Locks = BTreeMap<ItemId, Vows>;
 
-fn details_of(item: &Item) -> Option<Details> {
+pub(super) fn details_of(item: &Item) -> Option<Details> {
     match item.definition.kind.shown {
         Shown::Details(details) => Some(details),
         _ => None,
@@ -170,6 +175,7 @@ impl<C: Client> Room<C> {
             Details::Toner if !has_rights => {
                 self.object(visit, Objection::NotTheirToner);
             }
+            Details::Toner if self.is_enchanted(visit) => self.run_through_colours(id),
             Details::Toner => {
                 let state = Toner::read(&item.state).switched().state();
                 self.adorn_with(id, state);
@@ -208,7 +214,7 @@ impl<C: Client> Room<C> {
         true
     }
 
-    fn object(&self, visit: VisitId, why: Objection) {
+    pub(super) fn object(&self, visit: VisitId, why: Objection) {
         self.ledger.enter(Entry::Objected(visit, why));
     }
 
@@ -315,15 +321,25 @@ impl<C: Client> Room<C> {
         let Some(figure) = figure.filter(|figure| is_theirs && figure.len() <= LONGEST) else {
             return;
         };
-        let wearer = self.visitors.iter_mut().find(|v| v.visit == visit);
-        if let Some(visitor) = wearer {
-            visitor.profile.figure.clone_from(&figure);
-        }
-        if let Some(visitor) = self.visitor(visit) {
-            self.tell(room_packet::looks(&visitor.profile, visitor.unit.id()));
-        }
+        let outfit = Outfit {
+            figure,
+            is_own: true,
+            is_worn: !self.settings.fitted.mannequins,
+        };
+        self.try_on(visit, &outfit);
         self.forget_own_look(visit);
-        self.ledger.enter(Entry::Dressed(visit, figure));
+        self.ledger.enter(Entry::Dressed(visit, outfit));
+    }
+
+    /// Somebody looks like this in the room, unless the hotel has to see it first.
+    pub(super) fn try_on(&mut self, visit: VisitId, outfit: &Outfit) {
+        let wearer = self.visitors.iter_mut().find(|v| v.visit == visit);
+        let Some(visitor) = wearer.filter(|_| outfit.is_worn) else {
+            return;
+        };
+        visitor.profile.figure.clone_from(&outfit.figure);
+        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
+        self.tell(looks);
     }
 
     /// Somebody looks like something else from now on, and everybody sees it.
@@ -344,9 +360,24 @@ impl<C: Client> Room<C> {
             return;
         };
         let profile = &mut visitor.profile;
+        let mut renamed = None;
+        if let Some(name) = news.name {
+            renamed = Some(room_packet::renamed(profile.id, visitor.unit.id(), &name));
+            profile.name = name;
+        }
         profile.achievement_score = news.achievement_score.unwrap_or(profile.achievement_score);
-        let is_seen = news.motto.is_some() || news.figure.is_some();
-        let is_dressed_anew = news.figure.is_some();
+        profile.gender = news.gender.unwrap_or(profile.gender);
+        let is_seen = news.motto.is_some()
+            || news.figure.is_some()
+            || news.name_style.is_some()
+            || news.picture.is_some();
+        if let Some(picture) = news.picture {
+            (profile.backdrop, profile.pose) = picture;
+        }
+        if let Some(style) = news.name_style {
+            profile.name_style = style;
+        }
+        let is_dressed_anew = news.figure.is_some() && !news.is_costume;
         for (known, new) in [
             (&mut profile.motto, news.motto),
             (&mut profile.figure, news.figure),
@@ -355,11 +386,10 @@ impl<C: Client> Room<C> {
                 *known = new;
             }
         }
-        if !is_seen {
-            return;
+        let looks = is_seen.then(|| room_packet::looks(&visitor.profile, visitor.unit.id()));
+        for packet in [renamed, looks].into_iter().flatten() {
+            self.tell(packet);
         }
-        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
-        self.tell(looks);
         if is_dressed_anew {
             self.forget_own_look(visit);
         }

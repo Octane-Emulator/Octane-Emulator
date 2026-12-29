@@ -151,6 +151,7 @@ impl Stage {
 
         let layout = Layout::parse(&model.replace('/', "\r"), 0, door.parse().unwrap(), 2).unwrap();
         let settings = Settings {
+            owner: owner(0),
             walking: Rules {
                 max_step_height: 1.1,
                 diagonals: is_on("diagonal"),
@@ -332,6 +333,7 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 id: id(item),
                 definition: Arc::clone(&catalogue[definition]),
                 owner: owner(who(w)),
+                borrower: None,
                 state: if *look == "-" { "" } else { look }.to_owned(),
                 limited: None,
                 rented_for: -1,

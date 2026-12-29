@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::packet;
-use super::requests::{CellQuery, PieceWish};
+use super::requests::{CellQuery, PieceWish, ToolWish};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Bounty, Described, Extra, Holder, Setup, Sight, Variable};
@@ -15,7 +15,7 @@ use crate::room::wired::variables::Keeper;
 use crate::room::wired::variables::reading::Target;
 
 /// What sort of thing is looked at, by the client's number.
-const A_PIECE: i32 = 0;
+const A_PIECE: i32 = ToolWish::A_PIECE;
 const SOMEBODY: i32 = 1;
 const THE_ROOM: i32 = -10;
 
@@ -58,7 +58,10 @@ impl<C: Client> Room<C> {
         };
         let values = self.values_of(keeper);
         let boxes = (sort == A_PIECE).then(|| self.boxes_with(item));
-        let number = (keeper != Keeper::Room).then_some(number);
+        let number = (keeper != Keeper::Room).then(|| match keeper {
+            Keeper::Piece(_) => self.shown_number(keeper),
+            _ => number,
+        });
         let packet = packet::inspection(sort, number, &values, boxes.as_deref());
         self.tell_one(visit, packet);
     }
@@ -135,7 +138,7 @@ impl<C: Client> Room<C> {
         let reference = self.wired.reference(variable);
         let owner = match keeper {
             Keeper::Somebody(user) => user,
-            Keeper::Piece(id) => id.get(),
+            Keeper::Piece(_) => self.shown_number(keeper),
             Keeper::Room => reference.map_or(self.id.get(), |reference| reference.of.room),
         };
         let sight = Sight {

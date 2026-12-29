@@ -88,6 +88,7 @@ impl World {
         let count = |field| usize::try_from(number(&of, field)).unwrap();
         let window = numbers(&of["window"]);
         let personal = Personal {
+            lacks_first: false,
             window: Window {
                 x: window[0],
                 y: window[1],
@@ -160,12 +161,15 @@ impl World {
                 at_hand.into_iter().filter(|r| r.owner_id == user).collect()
             }
             Shelf::Favourites => these(numbers(&self.of["favourites"])),
-            Shelf::Visited => these(numbers(&self.of["visited"])),
+            Shelf::Visited(_) => these(numbers(&self.of["visited"])),
             Shelf::OfGroups => these(numbers(&self.of["groups"])),
             Shelf::WithRights => these(numbers(&self.of["rights"])),
             Shelf::WithFriends => these(numbers(&self.of["friends"])),
             Shelf::BestLiked => these(numbers(&self.of["liked"])),
             Shelf::These(ids) => these(ids),
+            Shelf::OfPeople(_) | Shelf::NewestOf(_) | Shelf::Newest { .. } | Shelf::Called(_) => {
+                unreachable!("no tab asks for {wanted:?}")
+            }
             Shelf::Found {
                 search,
                 with_hidden,

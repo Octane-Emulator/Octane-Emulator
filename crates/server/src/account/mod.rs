@@ -8,7 +8,7 @@ mod ranks;
 pub(crate) mod table;
 
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
-use polaris_game::{Keys, Profile};
+use polaris_game::{Keys, Profile, Rights};
 
 use crate::achievement::Progress;
 use crate::badge::Badge;
@@ -16,8 +16,13 @@ use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::effect::Owned;
 use crate::friend::FriendList;
+use crate::habbicon::Album;
+use crate::lending::Allotment;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
+use crate::newcomer::Tour;
+use crate::permission::Own;
+use crate::profile::{Flourish, Setting};
 use crate::purse::Purse;
 use crate::quest::Pursuits;
 use crate::talent::Standing;
@@ -48,8 +53,10 @@ pub struct Account {
     pub figure: String,
     /// Which of the two the figure is drawn as.
     pub gender: Gender,
-    /// What they may do.
+    /// What they may do: what their rank says, with what they have of their own over it.
     pub rank: Rank,
+    /// What they may do or not whatever their rank says, by the names of the permissions.
+    pub own: Vec<Own>,
     /// The room they call home, or 0.
     pub home_room: i32,
     /// The rooms they like to come back to.
@@ -64,14 +71,22 @@ pub struct Account {
     pub effects: Vec<Owned>,
     /// The badges they have.
     pub badges: Vec<Badge>,
-    /// Whether they have been through the tour a new user gets.
-    pub has_seen_the_tour: bool,
+    /// The habbicons they had when they came in, if that could be read.
+    pub icons: Option<Box<Album>>,
+    /// How far they are with the tour a new user gets.
+    pub tour: Tour,
+    /// Whether they are here for the first time.
+    pub is_new: bool,
     /// What is behind them on their profile and info stand.
     pub backdrop: Backdrop,
+    /// What else is around them on their profile.
+    pub flourish: Flourish,
     /// How they stand on their profile picture.
     pub pose: Pose,
     /// How their name is written.
     pub name_style: NameStyle,
+    /// Their place among everybody by how many badges they have, as it was when they last went into a room.
+    pub badge_rank: Option<i32>,
     /// The group they show.
     pub favourite_group: Option<Group>,
     /// The groups they are in, by their numbers.
@@ -102,6 +117,8 @@ pub struct Account {
     pub club: Membership,
     /// How they stand with the builders' club.
     pub builders: Membership,
+    /// How much they may have on loan from it more than others.
+    pub allotment: Allotment,
     /// Which space in a room they rent, by its number as a piece of furniture, and until when, in seconds since 1970.
     pub space: (i32, i64),
     /// How many of its gifts they have taken.
@@ -181,6 +198,10 @@ pub struct Preferences {
     pub ignores_bots: bool,
     /// Whether they want to hear nothing of what pets say.
     pub ignores_pets: bool,
+    /// Whether they are not told when somebody names them in what is said.
+    pub shuns_mentions: bool,
+    /// Whether they are not told when that names many at once.
+    pub shuns_crowds: bool,
 }
 
 impl Preferences {
@@ -300,13 +321,26 @@ impl Account {
         self.club.runs(now)
     }
 
-    /// What opens for them in a room, besides what is for everybody or for their groups.
+    /// What their client is told they may do in a room where they may do this much.
     #[must_use]
-    pub fn keys(&self, now: i64) -> Keys {
+    pub fn shown_rights(&self, rights: Rights) -> Rights {
+        if self.preferences.tries_rooms() {
+            Rights::None
+        } else {
+            rights
+        }
+    }
+
+    /// What opens for them in a room, besides what is for everybody or for their groups. The owner may have given
+    /// them rights in it.
+    #[must_use]
+    pub fn keys(&self, has_rights: bool, now: i64) -> Keys {
         Keys {
             is_in_club: self.is_in_club(now),
             opens_guild_gates: self.rank.holds(OPENS_GUILD_GATES),
             moves_furniture: self.rank.holds("acc_moverotate"),
+            owns_any_room: self.rank.holds("acc_anyroomowner"),
+            has_rights,
             rank: self.rank.id,
         }
     }
@@ -317,6 +351,16 @@ impl Account {
         const SECONDS_IN_A_DAY: i64 = 86_400;
         let days = now.saturating_sub(self.joined).div_euclid(SECONDS_IN_A_DAY);
         i32::try_from(days).unwrap_or(i32::MAX)
+    }
+
+    /// Everything they have picked for their picture.
+    #[must_use]
+    pub const fn setting(&self) -> Setting {
+        Setting {
+            backdrop: self.backdrop,
+            flourish: self.flourish,
+            pose: self.pose,
+        }
     }
 
     /// The number of the group they show, or 0.
@@ -348,8 +392,7 @@ impl Account {
             group_role,
             groups: self.guilds.clone(),
             achievement_score: self.achievement_score,
-            // Comes with badges.
-            badge_rank: None,
+            badge_rank: self.badge_rank,
             tags: self.tags.clone(),
         }
     }

@@ -4,7 +4,7 @@ use mysql::{PooledConn, TxOpts};
 use polaris_persistence::Prepared;
 
 use super::records::BadgeRecords;
-use super::{Badge, Owners, is_code};
+use super::{Badge, is_code};
 use crate::shop::{NewBadge, till};
 use crate::store::{MySqlStore, StoreError};
 
@@ -46,35 +46,6 @@ pub(crate) fn of(conn: &mut Conn, user: i32, rank: i32) -> Result<Vec<Badge>, St
 impl BadgeRecords for MySqlStore {
     fn badges_of(&self, user: i32) -> Result<Vec<Badge>, StoreError> {
         all(&mut self.conn()?, user)
-    }
-
-    fn badges_worn_by(&self, user: i32) -> Result<Vec<Badge>, StoreError> {
-        let rows = self.conn()?.exec(
-            "SELECT id, badge_code, slot_id FROM users_badges \
-             WHERE slot_id > 0 AND user_id = ? ORDER BY slot_id, id",
-            (user,),
-        )?;
-        Ok(rows.into_iter().map(badge).collect())
-    }
-
-    fn wear_badges(&self, user: i32, badges: &[Badge]) -> Result<(), StoreError> {
-        let mut conn = self.conn()?;
-        let mut work = conn.transaction(TxOpts::default())?;
-        for badge in badges {
-            work.exec_drop(
-                "UPDATE users_badges SET slot_id = ? WHERE id = ? AND user_id = ?",
-                (badge.slot, badge.id, user),
-            )?;
-        }
-        Ok(work.commit()?)
-    }
-
-    fn badge_owners(&self) -> Result<Owners, StoreError> {
-        let rows: Vec<(String, i32)> = self.conn()?.exec(
-            "SELECT badge_code, COUNT(DISTINCT user_id) FROM users_badges GROUP BY badge_code",
-            (),
-        )?;
-        Ok(rows.into_iter().collect())
     }
 
     fn award_badge(&self, user: i32, code: &str) -> Result<Option<NewBadge>, StoreError> {

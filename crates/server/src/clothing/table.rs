@@ -11,11 +11,26 @@ type Conn = Prepared<PooledConn>;
 /// All the clothing there is, once what only the furniture says of it is written into the list.
 pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Cloth>, StoreError> {
     let furniture: Vec<(String, String)> = conn.exec("SELECT item_name, customparams FROM items_base WHERE interaction_type = 'clothing' ORDER BY id", ())?;
+    list(conn, &furniture)?;
+
+    let rows: Vec<(i32, String, String)> = conn.exec(
+        "SELECT id, name, setid FROM catalog_clothing ORDER BY id",
+        (),
+    )?;
+    let cloth = |(id, name, sets): (i32, String, String)| {
+        let sets = sets.split(',').filter_map(|set| set.parse().ok()).collect();
+        Cloth { id, name, sets }
+    };
+    Ok(rows.into_iter().map(cloth).collect())
+}
+
+/// Writes clothing into the list that is not in it, or has no sets there. How much that is.
+pub(crate) fn list(conn: &mut Conn, furniture: &[(String, String)]) -> Result<usize, StoreError> {
     let listed: Vec<(String, String)> =
         conn.exec("SELECT name, setid FROM catalog_clothing ORDER BY id", ())?;
-    let Additions { missing, empty } = additions(&furniture, &listed);
-    if !missing.is_empty() || !empty.is_empty() {
-        let (added, filled) = (missing.len(), empty.len());
+    let Additions { missing, empty } = additions(furniture, &listed);
+    let (added, filled) = (missing.len(), empty.len());
+    if added > 0 || filled > 0 {
         conn.exec_batch(
             "INSERT INTO catalog_clothing (name, setid) VALUES (?, ?)",
             missing,
@@ -30,16 +45,7 @@ pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Cloth>, StoreError> {
             "clothing is listed that the furniture knows of"
         );
     }
-
-    let rows: Vec<(i32, String, String)> = conn.exec(
-        "SELECT id, name, setid FROM catalog_clothing ORDER BY id",
-        (),
-    )?;
-    let cloth = |(id, name, sets): (i32, String, String)| {
-        let sets = sets.split(',').filter_map(|set| set.parse().ok()).collect();
-        Cloth { id, name, sets }
-    };
-    Ok(rows.into_iter().map(cloth).collect())
+    Ok(added.saturating_add(filled))
 }
 
 /// Which of it somebody has.

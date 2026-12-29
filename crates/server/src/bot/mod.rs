@@ -6,12 +6,14 @@
 
 pub mod packet;
 
+mod manners;
 mod patter;
 pub(crate) mod table;
 
 use polaris_game::room::bot::Serving;
 
 use crate::date::DateFormat;
+pub use manners::manners;
 pub use patter::{PatterLimits, read_patter};
 
 /// The hotel's rules for bots.

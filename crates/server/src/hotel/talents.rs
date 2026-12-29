@@ -8,8 +8,11 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, achievements};
+use crate::account::packet as account_packet;
 use crate::club::{Bill, Club, Joining};
+use crate::earnings::Category;
 use crate::furniture::packet::{items_are_new, out_of_date};
+use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::session::TalentRequest;
 use crate::store::StoreError;
@@ -44,6 +47,14 @@ impl Hotel {
                     self.tell_talent(id, track);
                 }
             }
+        }
+    }
+
+    /// Tells somebody whether their account is locked for safety.
+    pub(super) fn tell_safety(&self, id: ConnectionId) {
+        if let Some(guest) = self.guest(id) {
+            let is_locked = guest.account.is_safety_locked;
+            self.tell(id, account_packet::safety(is_locked));
         }
     }
 
@@ -112,6 +123,7 @@ impl Hotel {
             },
             is_spared: (true, true),
             limits: Some(self.limits_in_club(true)),
+            allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),
         });
@@ -180,8 +192,12 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
+        let before = guest.account.talents.highest();
         guest.account.talents.put(climb.track, climb.to);
+        let step = (before, guest.account.talents.highest());
+        let user = guest.account.id;
         guest.account.has_earned_trading |= climb.lets_trade;
+        self.tell_of_step(user, Category::Levels, step);
         if let (Some(joining), Some(membership)) = (&climb.joining, rewards.club) {
             self.let_in(id, joining, membership, now);
         }

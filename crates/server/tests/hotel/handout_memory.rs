@@ -2,7 +2,7 @@
 
 use polaris_game::ItemId;
 use polaris_server::badge::records::BadgeRecords;
-use polaris_server::badge::{Badge, Owners, is_same};
+use polaris_server::badge::{Badge, is_same};
 use polaris_server::handout::records::PrizeRecords;
 use polaris_server::handout::{BadLuck, Claim, Draw, Drawn, Stake, Winnings};
 use polaris_server::pet::Fauna;
@@ -27,27 +27,6 @@ pub(crate) fn badges(tables: &Tables, user: i32) -> Vec<Badge> {
 impl BadgeRecords for Memory {
     fn badges_of(&self, user: i32) -> Result<Vec<Badge>, StoreError> {
         Ok(badges(&*self.tables()?, user))
-    }
-
-    fn badges_worn_by(&self, user: i32) -> Result<Vec<Badge>, StoreError> {
-        let mut badges = badges(&*self.tables()?, user);
-        badges.retain(|badge| badge.slot > 0);
-        badges.sort_by_key(|badge| badge.slot);
-        Ok(badges)
-    }
-
-    fn wear_badges(&self, _: i32, badges: &[Badge]) -> Result<(), StoreError> {
-        let worn = badges.iter().map(|badge| (badge.id, badge.slot));
-        self.tables()?.pinned.extend(worn);
-        Ok(())
-    }
-
-    fn badge_owners(&self) -> Result<Owners, StoreError> {
-        let mut owners = Owners::new();
-        for (_, code) in &self.tables()?.badges {
-            *owners.entry(code.clone()).or_default() += 1;
-        }
-        Ok(owners)
     }
 
     fn award_badge(&self, user: i32, code: &str) -> Result<Option<NewBadge>, StoreError> {

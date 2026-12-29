@@ -2,6 +2,7 @@
 
 use super::living::Clock;
 use super::obeying::Memory;
+use super::packet::NoNest;
 use super::species::{GNOME, LEPRECHAUN};
 use super::{Condition, Lodging, Pet, PetEntry, PetId, Vocal, packet};
 use crate::floor::{Direction, Position, height};
@@ -16,6 +17,7 @@ use crate::room::ground::Ground;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, Who};
 use crate::walking::{Bond, Status, Unit};
+use crate::wall_clock::now;
 
 /// What a pet is busy with. Until it is done it goes nowhere of its own accord, but for the few things
 /// that [leave it free](Doing::leaves_free).
@@ -44,6 +46,10 @@ pub(super) enum Doing {
     Waving,
     /// It has somebody on it.
     Carrying,
+    /// On its way to a nest to breed.
+    Breeding,
+    /// In one.
+    InNest,
 }
 
 /// On which side of somebody a pet walks behind them.
@@ -68,7 +74,10 @@ impl Side {
 impl Doing {
     /// Whether a pet may go where it likes all the same.
     pub(super) const fn leaves_free(self) -> bool {
-        matches!(self, Self::Free | Self::Speaking | Self::Waving)
+        matches!(
+            self,
+            Self::Free | Self::Speaking | Self::Waving | Self::Breeding
+        )
     }
 
     /// The word the reference implementation has for it.
@@ -93,6 +102,7 @@ impl Doing {
             Self::Eating => "EAT",
             Self::Waving => "WAVE",
             Self::Carrying => "RIDE",
+            Self::Breeding | Self::InNest => "BREED",
         }
     }
 }
@@ -135,6 +145,16 @@ pub(super) enum News {
     IsOneTooMany(VisitId),
     /// It has changed the state of a piece of furniture.
     Used(ItemId),
+    /// It has left a nest.
+    Left(ItemId),
+    /// It is one of two in a nest now.
+    Paired(ItemId),
+    /// Whoever wants it to breed hears why it does not.
+    NoNest(VisitId, NoNest),
+    /// It has grown, as plants do.
+    Sprouted,
+    /// It is seen to be dead.
+    Died,
 }
 
 /// Somebody a pet might follow: who, where they are, and which way they face.
@@ -151,6 +171,8 @@ pub(super) struct Scene<'a> {
     /// How many pets play football.
     pub(super) footballers: usize,
     pub(super) news: Vec<News>,
+    /// What time it is, in seconds since 1970.
+    pub(super) now: i64,
 }
 
 /// A pet in the room.
@@ -177,10 +199,12 @@ pub(in crate::room) struct Companion {
 
 impl Companion {
     pub(super) fn new(pet: Pet, unit: Unit) -> Self {
+        // A plant has nothing to look for, and is seen growing for as long as it takes.
+        let doing = pet.plant().map(|_| Doing::Free);
         Self {
             pet,
             unit,
-            doing: None,
+            doing,
             rider: None,
             arriving: None,
             using: None,
@@ -212,7 +236,7 @@ impl Companion {
 
     /// Whether it is free to go where it likes.
     pub(super) fn may_roam(&self) -> bool {
-        self.doing.is_none_or(Doing::leaves_free)
+        self.pet.plant().is_none() && self.doing.is_none_or(Doing::leaves_free)
     }
 
     /// Has it stay where it is for a moment.
@@ -295,6 +319,12 @@ impl Companion {
 
     /// Has it learn something, which may take it to its next level.
     pub(super) fn learn(&mut self, experience: i32, scene: &mut Scene<'_>) {
+        if self.pet.plant().is_some() {
+            // Plants have no levels to get to.
+            self.pet.experience = self.pet.experience.saturating_add(experience);
+            scene.news.push(News::Learnt(experience));
+            return;
+        }
         let has_grown = self.pet.learn(experience);
         scene.news.push(News::Learnt(experience));
         if has_grown {
@@ -318,6 +348,7 @@ impl<C: Client> Room<C> {
         self.wait_for_riders();
         self.have_pets_play();
         let footballers = self.footballers();
+        let now = now();
         let mut heard = Vec::new();
         for companion in &mut self.companions {
             let mut scene = Scene {
@@ -327,10 +358,12 @@ impl<C: Client> Room<C> {
                 may_stroll,
                 footballers,
                 news: Vec::new(),
+                now,
             };
             if companion.rider.is_some() {
                 continue;
             }
+            companion.grow(&mut scene);
             companion.live(cycles, &mut scene);
             if companion.step(&mut scene) {
                 moved.push(Who::Pet(companion.pet.id));
@@ -361,6 +394,7 @@ impl<C: Client> Room<C> {
             may_stroll,
             footballers,
             news: Vec::new(),
+            now: now(),
         };
         what(companion, &mut scene);
         for news in scene.news {
@@ -397,7 +431,11 @@ impl<C: Client> Room<C> {
     }
 
     /// Tells the room, and the hotel, what a pet has done.
-    fn pass_on(&self, id: PetId, news: News) {
+    fn pass_on(&mut self, id: PetId, news: News) {
+        if let News::Paired(nest) = news {
+            self.pair_up(nest);
+            return;
+        }
         let Some(companion) = self.companion(id) else {
             return;
         };
@@ -425,6 +463,19 @@ impl<C: Client> Room<C> {
                     .enter(Entry::Objected(visit, Objection::PetsPlayAlready));
             }
             News::Used(item) => self.tell_of_fixture(item),
+            News::Left(nest) => self.show_anew(nest),
+            News::NoNest(visit, why) => self.tell_one(visit, packet::no_nest(why)),
+            News::Sprouted => {
+                let stage = pet.plant().map_or(0, |plant| plant.stage);
+                self.tell(packet::grown(id, unit, stage));
+                self.show_plant(id);
+            }
+            News::Died => {
+                self.feat_if_here(pet.owner.id, "MonsterPlantGardenOfDeath", 1);
+                self.write_down_pet(id);
+                self.show_plant(id);
+            }
+            News::Paired(_) => {}
         }
     }
 }

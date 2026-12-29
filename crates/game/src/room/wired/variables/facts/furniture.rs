@@ -6,12 +6,14 @@ use crate::furniture::details::{Details, Toner, Values};
 use crate::furniture::{FloorItem, Helper, Item, ItemId, Shown};
 use crate::room::Room;
 use crate::room::building::has_many;
-use crate::room::colouring::colour_of;
 use crate::room::games::Pace;
 use crate::room::visitor::Client;
 
 /// The sort of furniture that is only there for a while.
 const DOUBLE: i32 = 2;
+
+/// What is on loan from the builders' club is of this type.
+const ON_LOAN: i32 = 1;
 
 /// The colour of a piece that comes in any of several.
 const COLOUR: &str = "~recolorable_furni.color.rgb";
@@ -67,9 +69,8 @@ impl Shade {
     }
 }
 
-/// The colour something has that comes in several, in one number, or how much of one there is in it.
-fn colour(item: &Item, name: &str) -> Option<i32> {
-    let parts = colour_of(item)?;
+/// A colour in one number, or how much of one there is in it.
+fn colour(parts: [u8; 3], name: &str) -> Option<i32> {
     let [red, green, blue] = parts;
     match Shade::of(name)? {
         Shade::Whole => Some(i32::from_be_bytes([0, red, green, blue])),
@@ -137,7 +138,7 @@ impl<C: Client> Room<C> {
         Some(match name {
             // The client knows what hangs on a wall by a number below zero.
             "@id" if piece.is_none() => id.get().checked_neg()?,
-            "@id" => id.get(),
+            "@id" => item.id.shown(),
             "@class_id" => definition.id,
             "@height" => rounded(item.height()),
             "@state" => item.state.trim().parse().unwrap_or_default(),
@@ -148,6 +149,7 @@ impl<C: Client> Room<C> {
             "@rotation" => way(),
             "@altitude" => rounded(piece.map(|piece| piece.z).unwrap_or_default()),
             "@type" if id.is_double() => DOUBLE,
+            "@type" if item.id.is_on_loan() => ON_LOAN,
             // There is no furniture that nobody sees.
             "@is_invisible" | "@type" => 0,
             "@opacity" => self.wired.opacity(None, id).into(),
@@ -199,7 +201,7 @@ impl<C: Client> Room<C> {
             }
             name if name.starts_with("~area_hide.") => hidden_area(item, name)?,
             name if name.starts_with("@projectile.") => self.fact_of_shot(id, name)?,
-            name if name.starts_with(COLOUR) => colour(item, name)?,
+            name if name.starts_with(COLOUR) => colour(self.colour_of(item)?, name)?,
             _ => return None,
         })
     }

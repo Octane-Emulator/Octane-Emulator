@@ -526,3 +526,34 @@ async fn a_disc_has_the_song_on_it_that_the_offer_names() {
     let discs = |tables: &Tables| tables.achieved.of(1, "MusicCollector");
     world.keeps(discs, 1).await;
 }
+
+#[tokio::test]
+async fn clothing_can_go_straight_into_a_wardrobe() {
+    let mut house = quick();
+    house.shop.unlocks_clothing = true;
+    let world = World::open(house, |tables| {
+        shop(tables);
+        tables.clothing = vec![polaris_server::clothing::Cloth {
+            id: 4,
+            name: "chair".to_owned(),
+            sets: vec![81],
+        }];
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.so_far().await;
+    buy(&mut one, 1, 1, "", 2).await;
+    let told = one.hear(7).await;
+    assert_eq!(told[2..4], [1450, NOTICE], "{told:?}");
+    world
+        .keeps(|tables| tables.redeemed.clone(), vec![(1, 4)])
+        .await;
+    world.keeps(|tables| tables.furniture.len(), 1).await;
+    // They have it by now, so another one is furniture.
+    buy(&mut one, 1, 1, "", 1).await;
+    assert_eq!(
+        one.hear(5).await,
+        [CREDITS, CHANGED, NEW_THINGS, BOUGHT, OUT_OF_DATE]
+    );
+    world.keeps(|tables| tables.furniture.len(), 2).await;
+}

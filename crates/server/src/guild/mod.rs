@@ -5,6 +5,7 @@ pub mod badge;
 pub mod forum;
 pub mod invitation;
 pub mod packet;
+pub mod painter;
 pub mod records;
 pub(crate) mod table;
 

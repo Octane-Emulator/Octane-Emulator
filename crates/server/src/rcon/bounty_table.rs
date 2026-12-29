@@ -10,7 +10,7 @@ use crate::club::{Club, Membership};
 use crate::effect::Owned;
 use crate::furniture::StoredItem;
 use crate::pet::Fauna;
-use crate::room::replica::table as replica;
+use crate::room::replica::{Kept, Replica, table as replica};
 use crate::shop::{Good, NewBadge, Parcel, Receipt, till};
 use crate::store::{MySqlStore, StoreError};
 use crate::wheel::MOST_SPINS;
@@ -162,8 +162,12 @@ impl BountyRecords for MySqlStore {
         Ok(kept.unwrap_or_default())
     }
 
-    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<i32>, StoreError> {
+    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<Replica>, StoreError> {
         replica::copy(&mut self.conn()?, room, (owner, name))
+    }
+
+    fn keep_as_template(&self, room: i32) -> Result<Option<Kept>, StoreError> {
+        replica::keep_as_template(&mut self.conn()?, room)
     }
 
     fn put_in_guild(

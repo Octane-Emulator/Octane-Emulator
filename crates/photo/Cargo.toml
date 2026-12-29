@@ -17,6 +17,7 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 gif = { workspace = true }
 zune-jpeg = { workspace = true }
+jpeg-encoder = { workspace = true }
 
 [dev-dependencies]
 base64 = { workspace = true }

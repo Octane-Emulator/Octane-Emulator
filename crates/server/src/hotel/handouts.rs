@@ -401,10 +401,10 @@ impl Hotel {
             now: now.seconds(),
             order: None,
         };
-        self.draw(room, draw);
+        self.draw_prize(room, draw);
     }
 
-    fn draw(&self, room: i32, draw: Draw) {
+    fn draw_prize(&self, room: i32, draw: Draw) {
         let fauna = self.fauna.clone();
         let asked = Box::new(draw);
         let draw = asked.clone();
@@ -435,7 +435,7 @@ impl Hotel {
             && let Some(order) = id.and_then(|id| self.order_for(id, offer, Means::Luck, now))
         {
             let order = Some(order);
-            return self.draw(room, Draw { order, ..draw });
+            return self.draw_prize(room, Draw { order, ..draw });
         }
         self.handouts.drawn(user, draw.item);
         let told = match drawn {

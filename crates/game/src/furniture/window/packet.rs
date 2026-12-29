@@ -23,7 +23,7 @@ fn number(count: usize) -> i32 {
 /// [`WriteError`] when something in it is too long to send.
 pub(crate) fn shown(id: ItemId, window: &Window, is_form: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(if is_form { FORM } else { SHOWN });
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_i16(window.kind().number());
     packet.write_string(&window.group)?;
     packet.write_string(&window.title)?;
@@ -65,7 +65,7 @@ pub(crate) fn shown(id: ItemId, window: &Window, is_form: bool) -> Result<Packet
 /// Never, in practice: it is one number.
 pub(crate) fn closed(id: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(CLOSED, 4);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     Packet::seal(packet)
 }
 
@@ -76,7 +76,7 @@ pub(crate) fn closed(id: ItemId) -> Result<Packet, WriteError> {
 /// Never, in practice: it is one number.
 pub(crate) fn open_form(id: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(OPEN_FORM, 4);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     Packet::seal(packet)
 }
 
@@ -87,7 +87,7 @@ pub(crate) fn open_form(id: ItemId) -> Result<Packet, WriteError> {
 /// Never, in practice: it is two numbers.
 pub(crate) fn kept(id: ItemId, flaw: Option<Flaw>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(KEPT, 8);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_i32(flaw.map_or(0, Flaw::number));
     Packet::seal(packet)
 }
@@ -104,7 +104,7 @@ pub(crate) fn answered(
     counts: bool,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ANSWERED, 16 + name.len() + value.len());
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_i32(request);
     packet.write_string(name)?;
     packet.write_i32((!counts).into());

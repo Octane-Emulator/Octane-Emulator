@@ -57,7 +57,6 @@ fn recipe(of: &[&str]) -> StoredRecipe {
 }
 
 #[test]
-#[ignore = "craft.txt is made, and is still to be put into tests/golden by hand"]
 fn things_are_made_of_the_same() {
     let place = std::env::var("POLARIS_CRAFT_GOLDEN");
     let place = place.unwrap_or_else(|_| "tests/golden/craft.txt".to_owned());

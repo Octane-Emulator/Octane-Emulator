@@ -2,6 +2,7 @@
 
 use polaris_game::IdleChoice;
 
+use crate::event::RoomEvent;
 use crate::soundboard::Pressers;
 use crate::wired::Masks;
 
@@ -87,21 +88,6 @@ pub struct Model {
     pub squares: String,
 }
 
-/// What a room is advertised with.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Promotion {
-    /// What it is called.
-    pub title: String,
-    /// What is said of it.
-    pub text: String,
-    /// Since when, in seconds since 1970.
-    pub since: i64,
-    /// Until when, likewise.
-    pub until: i64,
-    /// What it is listed under.
-    pub category: i32,
-}
-
 /// The papers on the walls, the floor and outside the window, as the client numbers them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Papers {
@@ -115,16 +101,18 @@ pub struct Papers {
 
 impl RoomRecord {
     /// Sets the room as this one is, but for what has its own way of changing and may have done so since: how many like it,
-    /// its papers, its poll, who may press pads in it, what holds for its wired boxes, whether they are hidden, and whether
-    /// there are videos.
+    /// its papers, its poll, what is on, who may press pads in it, what holds for its wired boxes, whether they are hidden,
+    /// and whether it shows videos.
     pub(crate) fn revise(&mut self, revised: &Self) {
         let (score, papers) = (self.score, self.papers.clone());
         let (poll, soundboard) = (self.poll, self.soundboard);
+        let event = self.event.take();
         let (wired, timezone) = (self.wired, std::mem::take(&mut self.timezone));
         let switches = (self.shows_videos, self.hides_wired);
         self.clone_from(revised);
         (self.score, self.papers) = (score, papers);
         (self.poll, self.soundboard) = (poll, soundboard);
+        self.event = event;
         (self.wired, self.timezone) = (wired, timezone);
         (self.shows_videos, self.hides_wired) = switches;
     }
@@ -301,6 +289,8 @@ pub struct RoomRecord {
     pub trade_mode: i32,
     /// The group it belongs to.
     pub group: Option<RoomGroup>,
+    /// What is on in it, or was until a moment ago.
+    pub event: Option<RoomEvent>,
     /// Its floor plan.
     pub model: Model,
     /// Its papers.
@@ -309,12 +299,8 @@ pub struct RoomRecord {
     pub poll: i32,
     /// Who may press pads of the soundboard in it.
     pub soundboard: Pressers,
-    /// Whether people watch videos together in it.
+    /// Whether videos can be put on in it.
     pub shows_videos: bool,
-    /// Whether whoever comes in does not see its wired boxes.
-    pub hides_wired: bool,
-    /// What it is advertised with, if it ever was.
-    pub promotion: Option<Promotion>,
     /// Whether the walls are not drawn.
     pub hides_walls: bool,
     /// How thick the walls are, from -2 to 1.
@@ -331,6 +317,8 @@ pub struct RoomRecord {
     pub allows_walkthrough: bool,
     /// Whether they walk diagonally.
     pub allows_diagonals: bool,
+    /// Whether nobody who comes in sees its wired.
+    pub hides_wired: bool,
     /// How many cycles its rollers rest between two turns, or `-1` for them to stand still.
     pub roller_speed: i32,
     /// Whether they walk under whatever is high enough.

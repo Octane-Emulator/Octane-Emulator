@@ -40,6 +40,7 @@ pub(super) fn chest(
     FloorItem {
         item: Item {
             id,
+            borrower: None,
             definition: Arc::new(Definition {
                 id: 9,
                 sprite: 9,

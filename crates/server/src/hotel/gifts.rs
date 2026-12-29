@@ -12,10 +12,11 @@ use polaris_net::ConnectionId;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, buying, club};
 use crate::club::packet::Occasion;
-use crate::club::{Club, Joined, Joining, window};
+use crate::club::{self as clubs, Club, Joined, Joining, window};
 use crate::command::packet::closing;
 use crate::furniture::packet as furniture_packet;
 use crate::furniture::{Sort, StoredItem};
+use crate::lending::Allotment;
 use crate::purse::{Booking, Currency};
 use crate::session::{Wish, Wrap};
 use crate::shop::notice::{self, Setback};
@@ -338,6 +339,7 @@ impl Hotel {
             daily: care.daily.filter(|_| offer.is_limited()),
             rented_until: None,
             bubble: 0,
+            unlocks: Vec::new(),
             now: now.seconds(),
         })
     }
@@ -385,6 +387,7 @@ impl Hotel {
         let giver = self.connections.get(&order.user).copied();
         let refusal = match outcome {
             Ok(Outcome::Done(receipt)) => {
+                self.report_mockery(order.user, &receipt, now);
                 let Receipt {
                     furniture, paid, ..
                 } = *receipt;
@@ -443,7 +446,7 @@ impl Hotel {
     }
 
     /// Somebody has got a gift. If they are in the hotel they hear of it.
-    fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
+    pub(super) fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
         let Some(&id) = self.connections.get(&parcel.to) else {
             return;
         };
@@ -481,10 +484,6 @@ impl Hotel {
             .filter(|bill| bill.days > 0)
             .ok_or(FORBIDDEN)?;
         self.check_purse(id, (bill.credits, bill.points), bill.currency)?;
-        if window == window::BUILDERS {
-            // The builders' club is not here yet.
-            return Err(FAILURE);
-        }
         Ok(())
     }
 
@@ -493,11 +492,12 @@ impl Hotel {
         if let Err(why) = self.check_plan(id, wish, now) {
             return self.tell_setback(id, why);
         }
-        let bill = self
-            .shop
-            .plans
-            .get(wish.offer)
-            .and_then(|plan| plan.times(1));
+        let plan = self.shop.plans.get(wish.offer);
+        let club = match plan.map(|plan| plan.sort) {
+            Some(clubs::Sort::Builders) => Club::Builders,
+            _ => Club::Habbo,
+        };
+        let bill = plan.and_then(|plan| plan.times(1));
         let limits = self.limits_in_club(true);
         let limits = self.connections.contains_key(&to).then_some(limits);
         let counts_from = self.house.payday.counts_from(now.seconds());
@@ -511,10 +511,11 @@ impl Hotel {
         let joining = Joining {
             user: to,
             payer,
-            club: Club::Habbo,
+            club,
             bill,
             is_spared: buying::is_spared(&guest.account),
             limits,
+            allotment: Allotment::default(),
             counts_from,
             now: now.seconds(),
         };
@@ -560,12 +561,16 @@ impl Hotel {
         }
         if let Some(&id) = self.connections.get(&joining.user) {
             self.let_in(id, joining, (membership, is_new), now);
-            self.tell_standing(id, Club::Habbo.name(), Occasion::Any, now);
+            self.tell_standing(id, joining.club.name(), Occasion::Any, now);
             let received = self
                 .texts
                 .say("prereg.reward.you.received", "You have received:");
             let days = self.texts.say("generic.days", "days");
-            let text = format!("{received} HC ({} {days})", joining.bill.days);
+            let club = match joining.club {
+                Club::Habbo => "HC",
+                Club::Builders => "Builders Club",
+            };
+            let text = format!("{received} {club} ({} {days})", joining.bill.days);
             self.tell(id, notice::gift_notice(true, &text));
         }
         if joining.payer != joining.user {

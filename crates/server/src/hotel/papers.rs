@@ -59,7 +59,10 @@ impl Hotel {
 
     /// Somebody puts up a paper of theirs in the room they are in, which uses it up.
     pub(super) fn hang_paper(&mut self, id: ConnectionId, item: ItemId) {
-        let Some(room) = self.decorates(id) else {
+        let tries_out = self
+            .guest(id)
+            .is_some_and(|guest| guest.account.builds_nothing());
+        let Some(room) = self.decorates(id).filter(|_| !tries_out) else {
             return;
         };
         let Some(session) = self.sessions.get_mut(&id) else {

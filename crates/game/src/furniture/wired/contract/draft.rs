@@ -148,7 +148,7 @@ impl Draft {
             .collect();
         let (prices, returns) = (prices?, shown(&contract.returns, wares)?);
         Some(Self {
-            id: id.get(),
+            id: id.shown(),
             kind: kind.number(),
             prices: (!is_reward).then_some(prices),
             returns: (!is_payment).then_some(returns),
@@ -330,7 +330,7 @@ fn meant(terms: &[Term], before: &Contract, wares: &Wares) -> Option<Vec<Clause>
 /// Never.
 pub fn edit(contract: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(EDIT, 4);
-    packet.write_i32(contract.get());
+    packet.write_i32(contract.shown());
     Packet::seal(packet)
 }
 
@@ -385,7 +385,7 @@ pub fn contents(draft: &Draft) -> Result<Packet, WriteError> {
 /// Never.
 pub fn drafted(contract: ItemId, is_done: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(DRAFTED, 32);
-    packet.write_i32(contract.get());
+    packet.write_i32(contract.shown());
     packet.write_bool(is_done);
     packet.write_string(if is_done { "" } else { INVALID })?;
     Packet::seal(packet)

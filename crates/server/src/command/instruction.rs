@@ -4,6 +4,9 @@
 pub enum Verb {
     AllowTrading,
     About,
+    GivePrefix,
+    ListPrefixes,
+    RemovePrefix,
     Afk,
     Alert,
     Ban,
@@ -18,11 +21,12 @@ pub enum Verb {
     Credits,
     Dance,
     Diagonal,
-    /// Hides the boxes of the room from whoever comes in, or shows them again.
-    HideWired,
+    DisableMassMentions,
+    DisableMentions,
     Disconnect,
     Duckets,
     EjectAll,
+    Empty,
     EmptyBots,
     EmptyPets,
     Enable,
@@ -44,6 +48,8 @@ pub enum Verb {
     Pay,
     PetInfo,
     PickAll,
+    /// Everything on loan from the builders' club is out of the room.
+    PickAllLent,
     Ping,
     Points,
     PromoteDeal,
@@ -90,7 +96,13 @@ pub enum Verb {
     UpdateBots,
     UpdateBubbles,
     UpdateCatalogue,
+    UpdateConfig,
+    UpdateFurniture,
     UpdateGuildParts,
+    UpdateAll,
+    Calendar,
+    UpdateCalendar,
+    UpdateFront,
     UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
@@ -103,7 +115,39 @@ pub enum Verb {
     AddPlaylist,
     UserInfo,
     WordQuiz,
+    EpicPopup,
+    Event,
+    FilterWord,
+    GiveBadge,
+    GiveGift,
+    GiveRank,
+    HappyHour,
+    MassBadge,
+    RoomBadge,
+    MassGift,
+    Plugins,
+    RoomGift,
+    RoomSpecialEffect,
+    TakeBadge,
+    ProfilePicture,
+    UpdatePlugins,
+    Subscription,
+    PoweredBy,
+    Stats,
+    Control,
+    CopyRoom,
+    Faceless,
+    FurniData,
+    HideWired,
+    Invisible,
+    Mimic,
+    SetRoomTemplate,
+    Habnam,
+    Transform,
+    Perm,
     Wired,
+    Test,
+    DebugLoad,
 }
 
 /// Something that can be typed, and who may.
@@ -151,7 +195,25 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 101] = [
+pub(super) static ALL: [Instruction; 145] = [
+    permitted!(
+        GivePrefix,
+        "cmd_give_prefix",
+        "giveprefix",
+        "GivePrefixCommand"
+    ),
+    permitted!(
+        ListPrefixes,
+        "cmd_list_prefixes",
+        "listprefixes",
+        "ListPrefixesCommand"
+    ),
+    permitted!(
+        RemovePrefix,
+        "cmd_remove_prefix",
+        "removeprefix",
+        "RemovePrefixCommand"
+    ),
     anybody(
         Verb::About,
         None,
@@ -226,10 +288,16 @@ pub(super) static ALL: [Instruction; 101] = [
         "DiagonalCommand"
     ),
     permitted!(
-        HideWired,
-        "cmd_hidewired",
-        "hidewired;hidemywired;wiredbegone",
-        "HideWiredCommand"
+        DisableMassMentions,
+        "cmd_disablemassmentions",
+        "disablemassmentions;togglemassmentions",
+        "DisableMassMentionsCommand"
+    ),
+    permitted!(
+        DisableMentions,
+        "cmd_disablementions",
+        "disablementions;togglementions",
+        "DisableMentionsCommand"
     ),
     permitted!(
         Disconnect,
@@ -249,6 +317,7 @@ pub(super) static ALL: [Instruction; 101] = [
         "emptybots;empty_bots;deletebots",
         "EmptyBotsInventoryCommand"
     ),
+    permitted!(Empty, "cmd_empty", "empty", "EmptyInventoryCommand"),
     permitted!(
         EmptyPets,
         "cmd_empty_pets",
@@ -344,6 +413,14 @@ pub(super) static ALL: [Instruction; 101] = [
         "pickall;pickupall",
         "PickallCommand"
     ),
+    // The client sends it by itself, so that it is not up to the hotel what it is called.
+    Instruction {
+        verb: Verb::PickAllLent,
+        permission: Some("cmd_pickall"),
+        words_text: None,
+        words: "pickallbc",
+        logged_as: "PickallBuildersClubCommand",
+    },
     permitted!(Multi, "cmd_multi", "multi", "MultiCommand"),
     permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
     permitted!(Duckets, "cmd_duckets", "pixels;duckets", "PixelCommand"),
@@ -530,10 +607,41 @@ pub(super) static ALL: [Instruction; 101] = [
         "UpdateCatalogCommand"
     ),
     permitted!(
+        UpdateConfig,
+        "cmd_update_config",
+        "update_config;update_configuration",
+        "UpdateConfigCommand"
+    ),
+    permitted!(
+        UpdateFurniture,
+        "cmd_update_items",
+        "update_items;reload_items",
+        "UpdateItemsCommand"
+    ),
+    permitted!(
         UpdateGuildParts,
         "cmd_update_guildparts",
         "update_guildparts;update_guild_parts",
         "UpdateGuildPartsCommand"
+    ),
+    permitted!(
+        UpdateAll,
+        "cmd_update_all",
+        "update_all",
+        "UpdateAllCommand"
+    ),
+    permitted!(Calendar, "cmd_calendar", "calendar", "CalendarCommand"),
+    permitted!(
+        UpdateCalendar,
+        "cmd_update_calendar",
+        "update_calendar",
+        "UpdateCalendarCommand"
+    ),
+    permitted!(
+        UpdateFront,
+        "cmd_update_hotel_view",
+        "update_view;update_hotel_view;update_hotelview",
+        "UpdateHotelViewCommand"
     ),
     permitted!(
         UpdateNavigator,
@@ -610,5 +718,136 @@ pub(super) static ALL: [Instruction; 101] = [
         "update_chat_bubbles",
         "UpdateChatBubblesCommand"
     ),
+    permitted!(
+        EpicPopup,
+        "cmd_epic_popup",
+        "epicpopup;epic",
+        "EpicPopupCommand"
+    ),
+    permitted!(Event, "cmd_event", "event;roomevent", "EventCommand"),
+    permitted!(
+        FilterWord,
+        "cmd_filterword",
+        "filter;banword;filterword",
+        "FilterWordCommand"
+    ),
+    permitted!(GiveBadge, "cmd_badge", "badge;givebadge", "BadgeCommand"),
+    permitted!(GiveGift, "cmd_gift", "gift", "GiftCommand"),
+    permitted!(
+        GiveRank,
+        "cmd_give_rank",
+        "giverank;setrank;give_rank;set_rank",
+        "GiveRankCommand"
+    ),
+    permitted!(
+        HappyHour,
+        "cmd_happyhour",
+        "happyhour;happy_hour",
+        "HappyHourCommand"
+    ),
+    permitted!(
+        MassBadge,
+        "cmd_massbadge",
+        "massbadge;hotelbadge",
+        "MassBadgeCommand"
+    ),
+    permitted!(RoomBadge, "cmd_roombadge", "roombadge", "RoomBadgeCommand"),
+    permitted!(MassGift, "cmd_massgift", "massgift", "MassGiftCommand"),
+    permitted!(Plugins, "cmd_plugins", "plugins", "PluginsCommand"),
+    permitted!(
+        RoomGift,
+        "cmd_roomgift",
+        "roomgift;room_gift",
+        "RoomGiftCommand"
+    ),
+    permitted!(
+        RoomSpecialEffect,
+        "cmd_roomfx",
+        "roomfx",
+        "RoomSpecialEffectCommand"
+    ),
+    permitted!(
+        ProfilePicture,
+        "cmd_profileimage",
+        "profileimage;profilepicture",
+        "ProfileImageCommand"
+    ),
+    permitted!(
+        TakeBadge,
+        "cmd_take_badge",
+        "takebadge;take_badge;remove_badge;removebadge",
+        "TakeBadgeCommand"
+    ),
+    permitted!(
+        UpdatePlugins,
+        "cmd_update_plugins",
+        "update_plugins;updateplugins",
+        "UpdatePluginsCommand"
+    ),
+    permitted!(
+        Subscription,
+        "cmd_subscription",
+        "subscription;sub",
+        "SubscriptionCommand"
+    ),
+    anybody(
+        Verb::PoweredBy,
+        None,
+        "arcturus;emulator",
+        "ArcturusCommand",
+    ),
+    Instruction {
+        verb: Verb::Stats,
+        permission: Some("acc_modtool_room_info"),
+        words_text: None,
+        words: "emustats",
+        logged_as: "EmuStatsCommand",
+    },
+    permitted!(Control, "cmd_control", "control", "ControlCommand"),
+    permitted!(CopyRoom, "cmd_copyroom", "copyroom", "CopyRoomCommand"),
+    permitted!(Faceless, "cmd_faceless", "faceless;face", "FacelessCommand"),
+    permitted!(FurniData, "cmd_furnidata", "furnidata", "FurniDataCommand"),
+    permitted!(
+        HideWired,
+        "cmd_hidewired",
+        "hidewired;hidemywired;wiredbegone",
+        "HideWiredCommand"
+    ),
+    permitted!(
+        Invisible,
+        "cmd_invisible",
+        "invisible;hideme",
+        "InvisibleCommand"
+    ),
+    permitted!(Mimic, "cmd_mimic", "mimic;copy", "MimicCommand"),
+    permitted!(
+        SetRoomTemplate,
+        "cmd_setroom_template",
+        "setroom_template;set_room_template",
+        "SetRoomTemplateCommand"
+    ),
+    anybody(Verb::Habnam, None, "habnam;gangnam", "HabnamCommand"),
+    Instruction {
+        verb: Verb::Transform,
+        permission: Some("cmd_transform"),
+        words_text: None,
+        words: "transform",
+        logged_as: "TransformCommand",
+    },
+    Instruction {
+        verb: Verb::Perm,
+        permission: Some("cmd_perm"),
+        words_text: None,
+        words: "perm",
+        logged_as: "PermissionCommand",
+    },
     anybody(Verb::Wired, None, "wired", "WiredCommand"),
+    Instruction {
+        verb: Verb::Test,
+        permission: Some("acc_debug"),
+        words_text: None,
+        words: "test",
+        logged_as: "TestCommand",
+    },
+    permitted!(DebugLoad, "cmd_debug_load", "debugload", "DebugLoadCommand"),
 ];

@@ -23,12 +23,16 @@ const MEMBER: Keys = Keys {
     is_in_club: true,
     opens_guild_gates: false,
     moves_furniture: false,
+    owns_any_room: false,
+    has_rights: false,
     rank: 1,
 };
 const STAFF: Keys = Keys {
     is_in_club: false,
     opens_guild_gates: true,
     moves_furniture: false,
+    owns_any_room: false,
+    has_rights: false,
     rank: 1,
 };
 
@@ -71,6 +75,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
                 id: 1,
                 name: "user 1".into(),
             },
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,

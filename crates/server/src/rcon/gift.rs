@@ -5,6 +5,7 @@ use super::order::{Order, granted, is_plain};
 use super::thing::{self, Thing};
 use super::{RconCare, Reply};
 use crate::club::Club;
+use crate::finery::rules::icon_key;
 use crate::soundboard::folder::{is_blank, strip};
 
 /// How long one of an effect lasts if nothing is said of it: a day.
@@ -13,6 +14,8 @@ const A_DAY: i32 = 86_400;
 const MOST_EFFECTS: i32 = 100;
 /// The most signs in the code of a badge.
 const BADGE: usize = 32;
+/// The longest name of an icon.
+const ICON: usize = 50;
 
 /// Something of which there is a number and a name. The number goes first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,8 +78,14 @@ pub enum Gift {
         /// Which level, or 0 for the next.
         level: i32,
     },
+    /// A habbicon.
+    Habbicon(i32),
     /// Clothing.
     Clothing(i32),
+    /// The text of this offer, for before their name.
+    Prefix(i32),
+    /// An icon for beside their name.
+    NickIcon(String),
     /// More time in a club, or less.
     Club {
         /// Which club.
@@ -105,6 +114,15 @@ fn badges(data: &mut Data<'_>) -> Result<Gift, Reply> {
         }
     }
     Ok(Gift::Badges(codes))
+}
+
+fn nick_icon(data: &mut Data<'_>) -> Result<Gift, Reply> {
+    const FAULT: &str = "invalid nick icon";
+    let written = data.short("icon_key", Some(""), 64, FAULT);
+    data.verdict()?;
+    let written = written.unwrap_or_default();
+    let key = icon_key(written.trim()).filter(|key| key.len() <= ICON);
+    key.map(Gift::NickIcon).ok_or_else(|| Reply::refused(FAULT))
 }
 
 fn effect(data: &mut Data<'_>) -> Result<Gift, Reply> {
@@ -250,7 +268,10 @@ pub(super) fn read(
         "givebadge" => badges(data),
         "givechatstyle" => number(data, "style_id", "invalid chat style").map(Gift::Bubble),
         "giveeffect" => effect(data),
+        "givehabbicon" => number(data, "habbicon_id", "invalid habbicon").map(Gift::Habbicon),
         "givemarketplacetokens" => amount(data, most.tokens).map(Gift::Tokens),
+        "givenickicon" => nick_icon(data),
+        "giveprefix" => number(data, "prefix_id", "invalid prefix").map(Gift::Prefix),
         "giverecipe" => recipe(data),
         "giverewardtrackpoints" => track_points(data, most.track_points),
         "givetemporaryrank" => rank(data, most.temporary_rank),

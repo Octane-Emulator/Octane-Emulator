@@ -13,8 +13,11 @@
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{BoxKind, Deed, Effect, Raffle, Setup};
 use polaris_protocol::Packet;
-use polaris_server::badge::{Badge, Owners, is_same, packet as badges};
+use polaris_server::achievement::Worn;
+use polaris_server::achievement::packet::worn;
+use polaris_server::badge::{is_same, packet as badges};
 use polaris_server::handout::{BadLuck, Claim, Draw, Stake, Winnings, packet};
+use polaris_server::insignia::{self, Insignia};
 use polaris_server::shop::NewBadge;
 use polaris_server::wired::stored;
 
@@ -94,15 +97,22 @@ fn compare_badge(line: &str) {
         code: "ACH_1".to_owned(),
         owners,
     };
-    let badge = Badge {
-        slot: slot.parse().unwrap(),
-        ..Badge::from(&new)
+    let (id, code, slot) = (new.id, new.code.clone(), slot.parse().unwrap());
+    let on = Worn {
+        slot,
+        code: code.clone(),
+        owners,
     };
-    let counted = Owners::from([("ACH_1".to_owned(), owners)]);
+    let theirs = Insignia {
+        id,
+        code,
+        slot,
+        owners,
+    };
     let ours = [
         badges::new(&new),
-        badges::all(std::slice::from_ref(&badge), &counted),
-        badges::worn(9, std::slice::from_ref(&badge), &counted),
+        insignia::packet::all(std::slice::from_ref(&theirs)),
+        worn(9, std::slice::from_ref(&on)),
     ];
     for ours in ours {
         assert_eq!(body(&ours.unwrap()), parts.next().unwrap(), "{line}");

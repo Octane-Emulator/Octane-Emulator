@@ -67,6 +67,13 @@ impl Pace {
         true
     }
 
+    /// Whether they may hold up a habbicon in a room, which takes from what they may say if a hotel counts that. `millis`
+    /// is the time of day.
+    pub fn may_hold_up(&mut self, rules: &FloodRules, has_rights: bool, millis: i64) -> bool {
+        let is_exempt = has_rights && !rules.counts_with_rights;
+        rules.on_flood != OnFlood::Drop || is_exempt || self.budget.take(millis)
+    }
+
     /// Counts a line said in a room with this much protection, by somebody with these rights in it.
     /// `millis` is the time of day.
     pub fn count(

@@ -51,7 +51,6 @@ const TAP: Header = Header::new(10020);
 const UNDERSTAND: Header = Header::new(10029);
 const DRAW_UP: Header = Header::new(10_096);
 const BUILD: Header = Header::new(10_097);
-const DONATE: Header = Header::new(2499);
 
 /// How many bytes there are in what a client of old says of who may do what.
 const RULES_OF_OLD: usize = 8;
@@ -80,7 +79,6 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
         OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT | PAGE | SHOW_RULES | SET_RULES
         | SET_RULES_OF_OLD | COMPARE_VARIABLES | WRITE_LABEL | SET_LABEL => 250,
         UNDERSTAND | CLEAR | APPLY_SNAPSHOT | SKIP_SCENE => 500,
-        DONATE => 1_000,
         DRAW_UP => 2_000,
         BUILD => 3_000,
         REOPEN => 5_000,
@@ -160,8 +158,6 @@ pub enum WiredRequest {
     DrawUp(i32),
     /// Somebody wants the boxes in a code built in the room.
     Build(Box<BuildOrder>),
-    /// Somebody wants furniture for nothing, to try something with it.
-    Donate(Donation),
     /// A client wants something with the boards beside variables.
     Board(BoardWish),
     /// Somebody wants something in them with the variables of a room, or with what has them.
@@ -179,19 +175,6 @@ pub struct BuildOrder {
     pub takes_from_inventory: bool,
     /// Whether it is meant. If not it is only a question.
     pub is_meant: bool,
-}
-
-/// Furniture that somebody wants for nothing.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Donation {
-    /// Whether it is for walls.
-    pub hangs: bool,
-    /// The number its drawing has for clients.
-    pub sprite: i32,
-    /// Which poster it is, if it is one.
-    pub poster: String,
-    /// How many.
-    pub amount: i32,
 }
 
 impl WiredRequest {
@@ -266,12 +249,6 @@ impl WiredRequest {
                 takes_from_inventory: body.read_bool()?,
                 is_meant: body.read_bool()?,
             })),
-            DONATE => Self::Donate(Donation {
-                hangs: body.read_bool()?,
-                sprite: body.read_i32()?,
-                poster: body.read_string()?.into_owned(),
-                amount: body.read_i32()?,
-            }),
             SHOW_CONTRACT => Self::Contract(ItemId::new(body.read_i32()?)),
             SET_CONTRACT => {
                 return Ok(Draft::read(body)?.map(|draft| Self::SetContract(Box::new(draft))));

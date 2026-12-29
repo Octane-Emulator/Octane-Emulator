@@ -15,7 +15,10 @@ use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
+use crate::lending::Allotment;
 use crate::navigator::Personal;
+use crate::newcomer::Tour;
+use crate::profile::Flourish;
 use crate::purse::Purse;
 use crate::quest::Pursuits;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
@@ -50,6 +53,7 @@ pub fn account(id: i32) -> Account {
             allowance: Allowance::default(),
             permissions: BTreeMap::new(),
         },
+        own: Vec::new(),
         home_room: 0,
         favourites: Vec::new(),
         clothing: Vec::new(),
@@ -57,10 +61,14 @@ pub fn account(id: i32) -> Account {
         recipes: Vec::new(),
         effects: Vec::new(),
         badges: Vec::new(),
-        has_seen_the_tour: true,
+        icons: None,
+        tour: Tour::left(true, 1, true),
+        is_new: false,
         backdrop: Backdrop::default(),
+        flourish: Flourish::default(),
         pose: Pose::default(),
         name_style: NameStyle::default(),
+        badge_rank: None,
         favourite_group: None,
         guilds: Vec::new(),
         invitations: 0,
@@ -77,6 +85,7 @@ pub fn account(id: i32) -> Account {
         last_here: 0,
         club: Membership::default(),
         builders: Membership::default(),
+        allotment: Allotment::default(),
         club_gifts: 0,
         may_change_name: false,
         may_trade: true,
@@ -116,6 +125,7 @@ pub fn room(id: i32) -> RoomRecord {
         silences_pets: false,
         trade_mode: 0,
         group: None,
+        event: None,
         model: Model {
             name: "model_a".to_owned(),
             door_x: 0,
@@ -131,8 +141,6 @@ pub fn room(id: i32) -> RoomRecord {
         poll: 0,
         soundboard: Pressers::Off,
         shows_videos: false,
-        hides_wired: false,
-        promotion: None,
         hides_walls: false,
         wall_thickness: 0,
         floor_thickness: 0,
@@ -141,6 +149,7 @@ pub fn room(id: i32) -> RoomRecord {
         moderation: Moderation::default(),
         allows_walkthrough: true,
         allows_diagonals: true,
+        hides_wired: false,
         roller_speed: 4,
         allows_underpass: false,
         leaves_by_door: true,
@@ -186,6 +195,7 @@ pub fn article(id: i32) -> Article {
         is_storable: true,
         is_of_a_guild: false,
         is_for_pets: false,
+        behaviour: "default".to_owned(),
         sort: crate::furniture::Sort::Floor,
         details: String::new(),
         effect: 0,
@@ -199,6 +209,7 @@ pub fn article(id: i32) -> Article {
 pub fn item(id: i32, owner: i32) -> Item {
     Item {
         id: ItemId::new(id),
+        borrower: None,
         definition: article(1).definition,
         owner: Owner {
             id: owner,
@@ -228,6 +239,7 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         article: 1,
         owner,
         owner_name: format!("user-{owner}"),
+        borrower: None,
         place: Place {
             room: 0,
             x: 0,

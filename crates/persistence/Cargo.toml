@@ -11,6 +11,10 @@ repository.workspace = true
 thiserror = { workspace = true }
 tracing = { workspace = true }
 mysql = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true }
 
 [lints]
 workspace = true

@@ -6,7 +6,6 @@ use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::voucher::Means;
 use super::{Hotel, Message, Moment};
-use crate::command::packet::alert;
 use crate::purse::Currency;
 use crate::shop::deal::{deal as window, no_deal};
 use crate::shop::notice::{self, Setback};
@@ -195,7 +194,7 @@ impl Hotel {
             return self.tell(id, notice::too_poor(lacks.0, lacks.1, deal.currency));
         }
         if guest.account.is_safety_locked && (credits > 0 || points > 0) {
-            self.tell(id, alert(&self.lock_text()));
+            self.put_before(id, &self.lock_text());
             return self.tell(id, failure);
         }
         let offer = offer.record.id;
@@ -231,7 +230,7 @@ impl Hotel {
             .map(|good| match good {
                 Good::Furniture { is_pair: true, .. } => 2,
                 Good::Furniture { .. } => 1,
-                Good::Badge(_) | Good::Effect(_) | Good::Bot { .. } | Good::Pet { .. } => 0,
+                _ => 0,
             })
             .sum();
         let has = self.guest(id).map_or(0, |guest| guest.furniture.len());

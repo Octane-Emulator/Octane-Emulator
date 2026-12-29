@@ -451,3 +451,24 @@ fn a_room_that_panics_when_it_is_woken_is_removed() {
     assert_eq!(events(&log).len(), 1);
     assert_eq!(pool.shutdown(), 0);
 }
+
+#[test]
+fn a_survey_tells_how_every_room_is_doing() {
+    let log = log();
+    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(2)).unwrap();
+    for id in 1..=3 {
+        pool.insert(Recorder::new(id, &log)).unwrap();
+    }
+    wait_until(&log, "every room has run a cycle", |seen| {
+        (1..=3).all(|id| seen.contains(&Event::Ticked(id, 1)))
+    });
+
+    let mut pulses: Vec<_> = pool.survey().into_iter().flatten().collect();
+    pulses.sort_by_key(|pulse| pulse.room.get());
+    let told: Vec<_> = pulses
+        .iter()
+        .map(|pulse| (pulse.room.get(), pulse.worker))
+        .collect();
+    assert_eq!(told, [(1, 1), (2, 0), (3, 1)]);
+    assert!(pulses.iter().all(|pulse| pulse.cycles > 0));
+}

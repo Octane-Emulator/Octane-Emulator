@@ -1,9 +1,10 @@
 //! Giving furniture another colour that comes in any of several.
 
 use super::Room;
+use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::Details;
-use crate::furniture::{Item, ItemId, Shown, packet};
+use crate::furniture::{Item, ItemId, Shown, distance, packet};
 
 /// How many things somebody gives another colour at once, at most.
 const AT_ONCE: usize = 500;
@@ -62,19 +63,6 @@ fn is_colourable(item: &Item) -> bool {
     item.definition.kind.shown == Shown::Details(Details::Colour)
 }
 
-/// The colour something is seen in that comes in several.
-pub(super) fn colour_of(item: &Item) -> Option<[u8; 3]> {
-    is_colourable(item).then(|| item.colour.unwrap_or(WHITE))
-}
-
-/// How far apart two colours are.
-fn distance(one: [u8; 3], other: [u8; 3]) -> u32 {
-    let parts = one.into_iter().zip(other);
-    parts
-        .map(|(one, other)| u32::from(one.abs_diff(other)).pow(2))
-        .sum()
-}
-
 /// How much wired has given another colour in the second that began with a pulse.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Paint {
@@ -101,6 +89,14 @@ impl Paint {
 }
 
 impl<C: Client> Room<C> {
+    /// The colour something is seen in that comes in several.
+    pub(super) fn colour_of(&self, item: &Item) -> Option<[u8; 3]> {
+        if is_colourable(item) {
+            return Some(item.colour.unwrap_or(WHITE));
+        }
+        self.settings.wired.hues.of(&item.definition)
+    }
+
     /// Wired gives something on the floor the colour it comes in that is nearest to one, and says whether that is another.
     pub(super) fn paint(&mut self, id: ItemId, wanted: [u8; 3]) -> bool {
         let Some(item) = self
@@ -112,7 +108,7 @@ impl<C: Client> Room<C> {
             return false;
         };
         if !is_colourable(item) {
-            return false;
+            return self.exchange(id, wanted);
         }
         let colours = item.definition.service.colours.iter();
         let nearest = colours.min_by_key(|&&colour| distance(colour, wanted));
@@ -124,6 +120,37 @@ impl<C: Client> Room<C> {
             return false;
         }
         self.show_colour(&[id], colour);
+        true
+    }
+
+    /// Wired has something on loan become the piece like it whose colour is nearest to one, and says whether that is
+    /// another.
+    fn exchange(&mut self, id: ItemId, wanted: [u8; 3]) -> bool {
+        let Some(item) = self.ground.arrangement.floor_item(id) else {
+            return false;
+        };
+        let to = self
+            .settings
+            .wired
+            .hues
+            .nearest(&item.item.definition, wanted);
+        // A box may name it by the hotel's number alone.
+        let id = item.item.id;
+        let Some(to) = to.filter(|_| id.is_on_loan()) else {
+            return false;
+        };
+        let gone = packet::box_removed(item);
+        let now = self.wired.now();
+        if !self.wired.paint.is_left(now) {
+            return false;
+        }
+        let article = to.id;
+        self.ground.arrangement.become_another(id, to);
+        self.tell(gone);
+        if let Some(item) = self.ground.arrangement.floor_item(id) {
+            self.tell(packet::floor_item_added(item));
+        }
+        self.ledger.enter(Entry::Exchanged(id, article));
         true
     }
 

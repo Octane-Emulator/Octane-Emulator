@@ -150,7 +150,7 @@ impl HousekeepingRecords for Memory {
     fn set_rank(&self, change: &RankChange) -> Result<Option<NewBadge>, StoreError> {
         let mut tables = self.tables()?;
         tables.ranks_of.insert(change.user, change.rank);
-        match change.term {
+        match &change.term {
             Some(term) => {
                 let term = (term.until, term.then);
                 tables.temporary_ranks.insert(change.user, term);
@@ -219,14 +219,26 @@ impl HousekeepingRecords for Memory {
         self.jot(format!("{} notes about {user}: {text}", by.1))
     }
 
-    fn drop_note(&self, note: i32, _: i32, by: i32) -> Result<bool, StoreError> {
+    fn drop_note(&self, note: i32, _: i32, by: Option<i32>) -> Result<bool, StoreError> {
         drop(self.tables()?);
         // Each member of the staff has written the note with their own number.
-        Ok(note == by)
+        Ok(by.map_or(note > 0, |by| note == by))
     }
 
     fn add_word(&self, word: &str, replacement: &str) -> Result<(), StoreError> {
         self.jot(format!("{word} is read as {replacement}"))
+    }
+
+    fn coin_word(
+        &self,
+        word: &str,
+        replacement: &str,
+        is_for_prefixes: bool,
+    ) -> Result<(), StoreError> {
+        if word == "known" {
+            return Err(StoreError::Panicked);
+        }
+        self.jot(format!("{word} is {replacement}, {is_for_prefixes}"))
     }
 
     fn drop_word(&self, word: &str) -> Result<bool, StoreError> {

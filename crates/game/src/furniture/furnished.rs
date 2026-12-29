@@ -1,6 +1,7 @@
 //! The floor of a room with everything on it, as somebody walking sees it.
 
 use super::arrangement::Arrangement;
+use super::{ItemId, Nature, PetFixture};
 use crate::floor::{Layout, Position, Tile};
 use crate::walking::{Grid, Occupied, Rest, Seat, Surface, Unit};
 
@@ -16,6 +17,9 @@ pub struct FurnishedFloor<'a> {
     crossing: Option<Position>,
     /// Whether they can go onto fences, and if so, over their bars as well.
     goes_over: Option<bool>,
+    /// Whether they can go into nests that others are in, but for those with no room.
+    breeds: bool,
+    full_nests: &'a [ItemId],
 }
 
 impl<'a> FurnishedFloor<'a> {
@@ -33,7 +37,23 @@ impl<'a> FurnishedFloor<'a> {
             figures: &[],
             crossing: None,
             goes_over: None,
+            breeds: false,
+            full_nests: &[],
         }
+    }
+
+    /// The floor with these nests on it that have no room for another.
+    #[must_use]
+    pub const fn with_full_nests(self, full_nests: &'a [ItemId]) -> Self {
+        Self { full_nests, ..self }
+    }
+
+    fn may_nest(&self, position: Position) -> bool {
+        let mut there = self.arrangement.at(position);
+        there.any(|item| {
+            item.item.definition.kind.nature == Nature::ForPets(PetFixture::Breeding)
+                && !self.full_nests.contains(&item.item.id)
+        })
     }
 
     /// The same, where there are bots and pets on some squares, and no people.
@@ -48,6 +68,7 @@ impl<'a> FurnishedFloor<'a> {
         Self {
             crossing: unit.may_cross(),
             goes_over: unit.goes_over(),
+            breeds: unit.breeds(),
             ..self
         }
     }
@@ -80,6 +101,7 @@ impl Grid for FurnishedFloor<'_> {
                 let fence = self.arrangement.fence(position);
                 fence.is_some_and(|fence| over_bars || !fence.is_bar)
             })
+            || (self.breeds && self.may_nest(position))
     }
 
     fn surface(&self, position: Position) -> Surface {

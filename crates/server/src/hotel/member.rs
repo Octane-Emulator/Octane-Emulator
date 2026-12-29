@@ -8,7 +8,7 @@ use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::club::payday::{Due, Payday, Payment};
 use crate::club::{Choice, packet};
-use crate::command::packet::alert;
+use crate::earnings::Category;
 use crate::furniture::StoredItem;
 use crate::furniture::packet::{items_are_new, out_of_date};
 use crate::shop::notice::{self, Setback};
@@ -139,9 +139,13 @@ impl Hotel {
                     Ok(paid) => {
                         self.house.payday.next = Some(next);
                         tracing::info!(people = paid.len(), next, "it was payday in the club");
-                        let in_hotel = paid.into_iter().filter(|_| !self.house.payday.is_fetched);
+                        let in_hotel = paid.into_iter();
                         for user in in_hotel.filter(|user| self.connections.contains_key(user)) {
-                            self.fetch_paydays(user);
+                            if self.house.payday.is_fetched {
+                                self.tell_of_earnings(user, Category::Payday, now);
+                            } else {
+                                self.fetch_paydays(user);
+                            }
                         }
                     }
                     Err(error) => tracing::error!(%error, "there was no payday"),
@@ -261,7 +265,7 @@ impl Hotel {
         );
     }
 
-    fn paid(&mut self, user: i32, payments: Vec<Payment>) {
+    pub(super) fn paid(&mut self, user: i32, payments: Vec<Payment>) {
         for Payment { amount, booked } in payments {
             if let Some((currency, line)) = booked {
                 if let Some(guest) = self.guest_called(user) {
@@ -274,7 +278,7 @@ impl Hotel {
                 "Woohoo HC Payday has arrived! You have received %amount% credits to your purse. Enjoy!",
             );
             if let Some(&id) = self.connections.get(&user) {
-                self.tell(id, alert(&text.replace("%amount%", &amount.to_string())));
+                self.put_before(id, &text.replace("%amount%", &amount.to_string()));
             }
         }
     }

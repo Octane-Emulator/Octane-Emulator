@@ -182,7 +182,6 @@ fn ours(what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn the_window_is_told_what_the_emulator_tells_it() {
     let path = std::env::var("POLARIS_HOUSE_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/house.txt").into());

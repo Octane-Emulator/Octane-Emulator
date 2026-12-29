@@ -13,12 +13,18 @@
 //! packet does. The reference implementation keeps the same rule with a separate execution group
 //! for anything blocking.
 
-use std::time::Duration;
+use std::borrow::Cow;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
-use mysql::prelude::{AsStatement, FromRow, Queryable};
+use crate::slow::{self, Slowness};
+
+use mysql::prelude::{FromRow, Queryable};
 use mysql::{
     Binary, Conn, OptsBuilder, Params, Pool, PoolConstraints, PoolOpts, PooledConn, QueryResult,
-    Transaction, TxOpts,
+    SslOpts, Transaction, TxOpts,
 };
 
 /// How many connections the pool holds.
@@ -36,6 +42,49 @@ impl Default for PoolSizes {
             idle: 10,
             maximum: 50,
         }
+    }
+}
+
+/// Whether what goes to the database and back is encrypted, and how sure one is of who is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tls {
+    /// Anybody on the way can read it.
+    #[default]
+    Off,
+    /// It is encrypted, for whoever is there.
+    Trust,
+    /// Whoever is there has a certificate of somebody who is trusted.
+    KnownIssuer,
+    /// That certificate is for this host.
+    KnownHost,
+}
+
+/// What a transaction sees of what others do meanwhile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Isolation {
+    /// Whatever the server is set to.
+    Usual,
+    /// What they are still doing as well.
+    Uncommitted,
+    /// What they have done. A row can be read, and then be read once more to change it. `MariaDB` refuses that from 11.6 on
+    /// with the next one, if somebody else has changed it in between.
+    #[default]
+    Committed,
+    /// Nothing.
+    Repeatable,
+    /// Nothing, and nobody changes what it has read.
+    Serializable,
+}
+
+impl Isolation {
+    const fn statement(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Usual => return None,
+            Self::Uncommitted => "SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED",
+            Self::Committed => "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
+            Self::Repeatable => "SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ",
+            Self::Serializable => "SET SESSION TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+        })
     }
 }
 
@@ -63,6 +112,32 @@ pub struct DatabaseConfig {
     pub socket_timeout: Duration,
     /// How many prepared statements to keep per connection.
     pub statement_cache: usize,
+    /// Whether it is encrypted.
+    pub tls: Tls,
+    /// A file with the certificates that are trusted, beside those everybody trusts.
+    pub trusts: Option<PathBuf>,
+    /// How long to wait for a connection when all are being used.
+    pub waits: Duration,
+    /// What a transaction sees of others.
+    pub isolation: Isolation,
+    /// Which statements are reported for being slow, if any are.
+    pub slowness: Option<Slowness>,
+}
+
+impl DatabaseConfig {
+    fn ssl(&self) -> Option<SslOpts> {
+        let certificates = self.trusts.clone().map(Cow::Owned);
+        let opts = SslOpts::default().with_root_cert_path(certificates);
+        match self.tls {
+            Tls::Off => None,
+            Tls::Trust => Some(
+                opts.with_danger_accept_invalid_certs(true)
+                    .with_danger_skip_domain_validation(true),
+            ),
+            Tls::KnownIssuer => Some(opts.with_danger_skip_domain_validation(true)),
+            Tls::KnownHost => Some(opts),
+        }
+    }
 }
 
 impl Default for DatabaseConfig {
@@ -77,6 +152,11 @@ impl Default for DatabaseConfig {
             connect_timeout: Duration::from_secs(10),
             socket_timeout: Duration::from_secs(30),
             statement_cache: 500,
+            tls: Tls::Off,
+            trusts: None,
+            waits: Duration::from_secs(10),
+            isolation: Isolation::default(),
+            slowness: Some(Slowness::default()),
         }
     }
 }
@@ -101,6 +181,82 @@ pub enum DatabaseError {
 #[derive(Debug, Clone)]
 pub struct Database {
     pool: Pool,
+    uses: Arc<Uses>,
+}
+
+/// Who has connections of the pool, which the driver does not tell.
+#[derive(Debug)]
+struct Uses {
+    sizes: PoolSizes,
+    waiting: AtomicUsize,
+    lent: AtomicUsize,
+    most: AtomicUsize,
+    waits: Duration,
+    slowness: Option<Slowness>,
+}
+
+impl Uses {
+    /// Reports a statement that was begun then, if it took long.
+    fn judge(&self, how: &str, statement: &str, begun: Instant, trouble: Option<&mysql::Error>) {
+        let took = begun.elapsed();
+        let Some(slowness) = self.slowness.filter(|slowness| took >= slowness.from) else {
+            return;
+        };
+        let (state, code) = match trouble {
+            Some(mysql::Error::MySqlError(error)) => (error.state.as_str(), error.code),
+            _ => ("-", 0),
+        };
+        let pool = self.now();
+        tracing::warn!(
+            target: "database.slow_query",
+            duration_ms = took.as_millis(),
+            operation = how,
+            success = trouble.is_none(),
+            sql_state = state,
+            vendor_code = code,
+            fingerprint = slow::fingerprint(statement),
+            thread = std::thread::current().name().unwrap_or("unknown"),
+            pool_active = pool.active,
+            pool_idle = pool.open.saturating_sub(pool.active),
+            pool_total = pool.open,
+            pool_awaiting = pool.waiting,
+            sql = slow::bare(statement, slowness.longest),
+            "the database took long"
+        );
+    }
+
+    fn now(&self) -> PoolUse {
+        let PoolSizes { idle, maximum } = self.sizes;
+        PoolUse {
+            active: self.lent.load(Ordering::Relaxed),
+            open: self.most.load(Ordering::Relaxed).max(idle),
+            waiting: self.waiting.load(Ordering::Relaxed),
+            maximum,
+        }
+    }
+}
+
+/// How busy the pool is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PoolUse {
+    /// How many connections are being used.
+    pub active: usize,
+    /// How many there are. The pool makes them as they are needed and keeps them.
+    pub open: usize,
+    /// How many are waited for.
+    pub waiting: usize,
+    /// How many there may be.
+    pub maximum: usize,
+}
+
+/// A connection that is out of the pool, for as long as this lives.
+#[derive(Debug)]
+struct Loan(Arc<Uses>);
+
+impl Drop for Loan {
+    fn drop(&mut self) {
+        self.0.lent.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Database {
@@ -134,14 +290,30 @@ impl Database {
             .user(Some(config.user.clone()))
             .pass(Some(config.password.clone()))
             .db_name(Some(config.database.clone()))
+            .ssl_opts(config.ssl())
             .tcp_connect_timeout(Some(config.connect_timeout))
             .read_timeout(Some(config.socket_timeout))
             .write_timeout(Some(config.socket_timeout))
             .stmt_cache_size(config.statement_cache)
-            .pool_opts(PoolOpts::new().with_constraints(constraints));
+            .init(config.isolation.statement().into_iter().collect::<Vec<_>>())
+            // Nothing is left behind on a connection that the next one could trip over, and it keeps the statements it
+            // knows.
+            .pool_opts(
+                PoolOpts::new()
+                    .with_constraints(constraints)
+                    .with_reset_connection(false),
+            );
 
         Ok(Self {
             pool: Pool::new(opts)?,
+            uses: Arc::new(Uses {
+                sizes: config.pool,
+                waiting: AtomicUsize::new(0),
+                lent: AtomicUsize::new(0),
+                most: AtomicUsize::new(0),
+                waits: config.waits,
+                slowness: config.slowness,
+            }),
         })
     }
 
@@ -167,6 +339,7 @@ impl Database {
             .user(Some(config.user.clone()))
             .pass(Some(config.password.clone()))
             .db_name(Some(config.database.clone()))
+            .ssl_opts(config.ssl())
             .tcp_connect_timeout(Some(config.connect_timeout))
             // A migration may legitimately take far longer than a query the game makes.
             .read_timeout(None)
@@ -177,14 +350,33 @@ impl Database {
 
     /// Takes a connection from the pool.
     ///
-    /// Blocks until one is free. Not to be called from a room's shard worker — see the note at the
+    /// Blocks until one is free, or for as long as it may wait. Not to be called from a room's shard worker — see the note at the
     /// top of this module.
     ///
     /// # Errors
     ///
     /// [`DatabaseError::Driver`] if no connection could be had.
     pub fn conn(&self) -> Result<Prepared<PooledConn>, DatabaseError> {
-        Ok(Prepared(self.pool.get_conn()?))
+        self.uses.waiting.fetch_add(1, Ordering::Relaxed);
+        let conn = self.pool.try_get_conn(self.uses.waits);
+        self.uses.waiting.fetch_sub(1, Ordering::Relaxed);
+        let conn = conn?;
+        let lent = self.uses.lent.fetch_add(1, Ordering::Relaxed);
+        let loan = Loan(Arc::clone(&self.uses));
+        self.uses
+            .most
+            .fetch_max(lent.saturating_add(1), Ordering::Relaxed);
+        Ok(Prepared {
+            conn,
+            uses: Arc::clone(&self.uses),
+            _loan: Some(loan),
+        })
+    }
+
+    /// How busy the pool is.
+    #[must_use]
+    pub fn in_use(&self) -> PoolUse {
+        self.uses.now()
     }
 }
 
@@ -210,7 +402,12 @@ impl Database {
 /// the type does not let them write. Migrations, which must send whole files, use
 /// [`Database::migration_conn`] instead, and nothing a client sends reaches it.
 #[derive(Debug)]
-pub struct Prepared<C>(C);
+pub struct Prepared<C> {
+    conn: C,
+    uses: Arc<Uses>,
+    /// Not read: that it lasts as long as the connection is what counts.
+    _loan: Option<Loan>,
+}
 
 impl<C: Queryable> Prepared<C> {
     /// Runs a statement and reads its rows.
@@ -221,10 +418,18 @@ impl<C: Queryable> Prepared<C> {
     pub fn exec<T, S, P>(&mut self, statement: S, params: P) -> Result<Vec<T>, mysql::Error>
     where
         T: FromRow,
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
     {
-        self.0.exec(statement, params)
+        let begun = Instant::now();
+        let answer = self.conn.exec(statement.as_ref(), params);
+        self.uses.judge(
+            "executeQuery",
+            statement.as_ref(),
+            begun,
+            answer.as_ref().err(),
+        );
+        answer
     }
 
     /// Runs a statement and reads its first row, if it has one.
@@ -239,10 +444,18 @@ impl<C: Queryable> Prepared<C> {
     ) -> Result<Option<T>, mysql::Error>
     where
         T: FromRow,
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
     {
-        self.0.exec_first(statement, params)
+        let begun = Instant::now();
+        let answer = self.conn.exec_first(statement.as_ref(), params);
+        self.uses.judge(
+            "executeQuery",
+            statement.as_ref(),
+            begun,
+            answer.as_ref().err(),
+        );
+        answer
     }
 
     /// Runs a statement and throws its rows away.
@@ -252,10 +465,18 @@ impl<C: Queryable> Prepared<C> {
     /// Whatever the database says.
     pub fn exec_drop<S, P>(&mut self, statement: S, params: P) -> Result<(), mysql::Error>
     where
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
     {
-        self.0.exec_drop(statement, params)
+        let begun = Instant::now();
+        let answer = self.conn.exec_drop(statement.as_ref(), params);
+        self.uses.judge(
+            "executeUpdate",
+            statement.as_ref(),
+            begun,
+            answer.as_ref().err(),
+        );
+        answer
     }
 
     /// Runs one statement once per set of values, preparing it once.
@@ -265,11 +486,20 @@ impl<C: Queryable> Prepared<C> {
     /// Whatever the database says.
     pub fn exec_batch<S, P, I>(&mut self, statement: S, params: I) -> Result<(), mysql::Error>
     where
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
         I: IntoIterator<Item = P>,
     {
-        self.0.exec_batch(statement, params)
+        let mut count = 0_usize;
+        let params = params
+            .into_iter()
+            .inspect(|_| count = count.saturating_add(1));
+        let begun = Instant::now();
+        let answer = self.conn.exec_batch(statement.as_ref(), params);
+        let said = format!("BATCH size={count} first={}", statement.as_ref());
+        self.uses
+            .judge("executeBatch", &said, begun, answer.as_ref().err());
+        answer
     }
 
     /// Runs a statement and turns each row into something else.
@@ -285,11 +515,19 @@ impl<C: Queryable> Prepared<C> {
     ) -> Result<Vec<U>, mysql::Error>
     where
         T: FromRow,
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
         F: FnMut(T) -> U,
     {
-        self.0.exec_map(statement, params, f)
+        let begun = Instant::now();
+        let answer = self.conn.exec_map(statement.as_ref(), params, f);
+        self.uses.judge(
+            "executeQuery",
+            statement.as_ref(),
+            begun,
+            answer.as_ref().err(),
+        );
+        answer
     }
 
     /// Runs a statement and folds its rows, without holding them all at once.
@@ -306,11 +544,19 @@ impl<C: Queryable> Prepared<C> {
     ) -> Result<U, mysql::Error>
     where
         T: FromRow,
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
         F: FnMut(U, T) -> U,
     {
-        self.0.exec_fold(statement, params, init, f)
+        let begun = Instant::now();
+        let answer = self.conn.exec_fold(statement.as_ref(), params, init, f);
+        self.uses.judge(
+            "executeQuery",
+            statement.as_ref(),
+            begun,
+            answer.as_ref().err(),
+        );
+        answer
     }
 
     /// Runs a statement and hands back its rows to be read as they come.
@@ -324,10 +570,18 @@ impl<C: Queryable> Prepared<C> {
         params: P,
     ) -> Result<QueryResult<'_, '_, '_, Binary>, mysql::Error>
     where
-        S: AsStatement,
+        S: AsRef<str>,
         P: Into<Params>,
     {
-        self.0.exec_iter(statement, params)
+        let begun = Instant::now();
+        let answer = self.conn.exec_iter(statement.as_ref(), params);
+        self.uses.judge(
+            "executeQuery",
+            statement.as_ref(),
+            begun,
+            answer.as_ref().err(),
+        );
+        answer
     }
 }
 
@@ -341,7 +595,11 @@ impl Prepared<PooledConn> {
         &mut self,
         options: TxOpts,
     ) -> Result<Prepared<Transaction<'_>>, DatabaseError> {
-        Ok(Prepared(self.0.start_transaction(options)?))
+        Ok(Prepared {
+            uses: Arc::clone(&self.uses),
+            conn: self.conn.start_transaction(options)?,
+            _loan: None,
+        })
     }
 }
 
@@ -352,7 +610,7 @@ impl Prepared<Transaction<'_>> {
     ///
     /// [`DatabaseError::Driver`] if the commit fails.
     pub fn commit(self) -> Result<(), DatabaseError> {
-        Ok(self.0.commit()?)
+        Ok(self.conn.commit()?)
     }
 
     /// Undoes what the transaction did.
@@ -363,6 +621,6 @@ impl Prepared<Transaction<'_>> {
     ///
     /// [`DatabaseError::Driver`] if the rollback fails.
     pub fn rollback(self) -> Result<(), DatabaseError> {
-        Ok(self.0.rollback()?)
+        Ok(self.conn.rollback()?)
     }
 }

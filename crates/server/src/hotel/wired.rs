@@ -163,7 +163,6 @@ impl Hotel {
             WiredRequest::KeepMenu(menu) => self.keep_menu(id, &menu, now),
             WiredRequest::DrawUp(version) => self.draw_up(id, version),
             WiredRequest::Build(order) => self.build_boxes(id, *order),
-            WiredRequest::Donate(donation) => self.donate(id, &donation),
         }
     }
 
@@ -286,6 +285,7 @@ impl Hotel {
             own_chests_only: self.house.wired.own_chests_only,
             wares: self.catalogue.wares(),
             articles: self.catalogue.articles(),
+            hues: self.archive.hues.clone(),
             hides_boxes: room.hides_wired,
             achievements: Arc::clone(&self.house.wired.achievements.allowed),
             syllabus: Arc::clone(&self.gains.syllabus),

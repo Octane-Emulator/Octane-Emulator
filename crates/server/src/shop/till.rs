@@ -19,7 +19,7 @@ use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::store::StoreError;
 use crate::wired::api::{Enough, boxes};
-use crate::{bot, furniture, pet};
+use crate::{bot, furniture, habbicon, pet};
 
 type Work<'a> = Prepared<Transaction<'a>>;
 
@@ -72,6 +72,7 @@ pub(crate) fn grant_within(
         daily: None,
         rented_until: None,
         bubble: 0,
+        unlocks: Vec::new(),
         now,
     };
     for good in goods {
@@ -122,7 +123,34 @@ pub(crate) fn buy_within(
     if !order.is_free {
         write_down(work, order, &receipt)?;
     }
+    unlock(work, order, &mut receipt)?;
     Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Puts clothing somebody has just bought into their wardrobe, once of each, and takes away what it came as.
+fn unlock(work: &mut Work<'_>, order: &Order, receipt: &mut Receipt) -> Result<(), StoreError> {
+    for &(article, cloth) in &order.unlocks {
+        let place = receipt
+            .furniture
+            .iter()
+            .position(|item| item.article == article);
+        let Some(place) = place else { continue };
+        let has_it: Option<i32> = work.exec_first(
+            "SELECT 1 FROM users_clothing WHERE user_id = ? AND clothing_id = ? LIMIT 1",
+            (order.user, cloth),
+        )?;
+        if has_it.is_some() {
+            continue;
+        }
+        work.exec_drop(
+            "INSERT INTO users_clothing (user_id, clothing_id) VALUES (?, ?)",
+            (order.user, cloth),
+        )?;
+        let item = receipt.furniture.remove(place);
+        work.exec_drop("DELETE FROM items WHERE id = ?", (item.id,))?;
+        receipt.unlocked.push(cloth);
+    }
+    Ok(())
 }
 
 /// Gives somebody a deal so many times and takes what that costs. The order is for one of them. When
@@ -486,7 +514,10 @@ fn hand_over(
             guild,
         } => {
             let state = match badge {
-                Some((code, otherwise)) if !has_badge(work, order.user, code)? => otherwise,
+                Some((code, otherwise)) if !has_badge(work, order.user, code)? => {
+                    receipt.is_mocked_for = Some(code.clone());
+                    otherwise
+                }
                 _ => state,
             };
             if let Some(mark) = guild
@@ -504,12 +535,10 @@ fn hand_over(
                     "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
                     (first, second),
                 )?;
-                receipt
-                    .furniture
-                    .extend(furniture::table::one(work, first)?);
-                receipt
-                    .furniture
-                    .extend(furniture::table::one(work, second)?);
+                for item in [first, second] {
+                    let item = furniture::table::one(work, item)?;
+                    receipt.furniture.extend(item);
+                }
                 return Ok(true);
             }
             if *is_hopper {
@@ -524,6 +553,18 @@ fn hand_over(
         }
         Good::Badge(code) => {
             receipt.badges.extend(award(work, order.user, code)?);
+        }
+        Good::Habbicon { id, is_sold } => {
+            match habbicon::table::give_within(work, order.user, *id, *is_sold)? {
+                Ok(change) => receipt.icons = Some(Box::new(change)),
+                Err(_) if *is_sold => return Ok(false),
+                Err(refusal) => tracing::warn!(
+                    user = order.user,
+                    icon = id,
+                    ?refusal,
+                    "a habbicon is not given"
+                ),
+            }
         }
         Good::Effect(effect) => receipt
             .effects

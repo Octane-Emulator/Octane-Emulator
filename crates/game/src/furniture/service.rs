@@ -33,6 +33,8 @@ pub struct Service {
     pub grows: Option<(i32, i32)>,
     /// The times it can be set to, in seconds and the shortest first, if it is a clock.
     pub times: Vec<i32>,
+    /// The part of a figure that whoever walks onto it has from then on. Empty for none.
+    pub clothes: String,
     /// What it is worth to whoever takes it, if it is a blob of the games.
     pub worth: Option<Worth>,
 }

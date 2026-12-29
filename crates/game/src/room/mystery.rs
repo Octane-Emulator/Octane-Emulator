@@ -79,11 +79,11 @@ impl<C: Client> Room<C> {
         let key = floor.find(|key| {
             key.definition.kind.nature == Nature::MysteryKey
                 && key.owner.id != owner
-                && key.rented_for < 0
+                && !key.is_borrowed()
                 && (is_theirs || key.owner.id == user)
                 && mystery_colour(&key.definition.name) == colour
         });
-        let Some(key) = key.filter(|_| casket.rented_for < 0) else {
+        let Some(key) = key.filter(|_| !casket.is_borrowed()) else {
             self.ledger
                 .enter(Entry::Objected(visit, Objection::NoKeyFits { is_theirs }));
             return;

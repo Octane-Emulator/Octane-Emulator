@@ -9,7 +9,7 @@ use crate::room::packet::Balloon;
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId, Visitor};
 use crate::room::wired::{Answer, Audience, Event, Who};
-use crate::room::{Rights, Room, packet};
+use crate::room::{Entry, Rights, Room, packet};
 use crate::walking::Status;
 
 /// How many cycles somebody looks at whoever has said something. It is five seconds, and whoever speaks does so
@@ -34,7 +34,11 @@ impl<C> Visitor<C> {
             || [Status::Move, Status::Sit, Status::Lay]
                 .into_iter()
                 .any(|status| self.unit.status(status).is_some());
-        if !is_busy && !self.idleness.is_asleep() && self.unit.glance_at(speaker) {
+        if !is_busy
+            && !self.guise.is_unseen
+            && !self.idleness.is_asleep()
+            && self.unit.glance_at(speaker)
+        {
             self.glance = Some(Glance {
                 head: self.unit.head(),
                 cycles_left: GLANCE_CYCLES,
@@ -123,6 +127,9 @@ impl<C: Client> Room<C> {
                 mark,
                 ..Balloon::default()
             };
+            if !is_whispered && line.text.contains('@') {
+                self.name_aloud(visit, line.text.clone());
+            }
             self.utter(visit, line, balloon, tent.as_ref(), audience.as_ref())
         };
         self.answer_signals();
@@ -131,6 +138,20 @@ impl<C: Client> Room<C> {
             self.command_pets(visit, &said);
             stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
         }
+    }
+
+    /// Has the hotel see whom a line names. Whoever is called what a bot or a pet here is, is not meant.
+    fn name_aloud(&mut self, visit: VisitId, text: String) {
+        let bots = self
+            .residents
+            .iter()
+            .map(|resident| resident.bot.name.clone());
+        let pets = self
+            .companions
+            .iter()
+            .map(|companion| companion.pet.name.clone());
+        let beasts = bots.chain(pets).collect();
+        self.ledger.enter(Entry::Called(visit, text, beasts));
     }
 
     /// Has wired hear a line that nobody else does.
@@ -200,6 +221,8 @@ impl<C: Client> Room<C> {
         }
         if let Some(tent) = tent {
             self.tell_of_tent(speaker, &line, balloon, tent, is_meant);
+        } else if audience.is_none() {
+            self.show_outside(&spoken.line);
         }
         if let Voice::Whisper(to) = line.voice {
             self.repeat_whisper(speaker, to, line);

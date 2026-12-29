@@ -367,7 +367,7 @@ impl ReceptionRecords for MySqlStore {
             (user,),
         )?;
         if newcomer.template > 0 {
-            furnish(&mut work, newcomer, user)?;
+            furnish(&mut work, newcomer.template, &newcomer.name, user)?;
         }
         work.commit()?;
         Ok(user)
@@ -439,8 +439,12 @@ fn insert(work: &mut Work<'_>, newcomer: &Newcomer, welcome: &Welcome) -> Result
 
 /// Gives somebody a room like the one they chose, and has them live there. When there is no such room
 /// they have none.
-fn furnish(work: &mut Work<'_>, newcomer: &Newcomer, user: i32) -> Result<(), StoreError> {
-    let template = newcomer.template;
+pub(crate) fn furnish(
+    work: &mut Work<'_>,
+    template: i32,
+    name: &str,
+    user: i32,
+) -> Result<Option<i32>, StoreError> {
     let shape: Option<(String, String, i32, i32, i32)> = work.exec_first(
         "SELECT override_model, heightmap, door_x, door_y, door_dir FROM room_templates \
          WHERE template_id = ? AND enabled = '1' LIMIT 1",
@@ -452,7 +456,7 @@ fn furnish(work: &mut Work<'_>, newcomer: &Newcomer, user: i32) -> Result<(), St
             user,
             "somebody wants to begin with a room that is not there"
         );
-        return Ok(());
+        return Ok(None);
     };
     let inserted = work.exec_iter(
         "INSERT INTO rooms (owner_id, owner_name, name, description, model, password, state, \
@@ -462,7 +466,7 @@ fn furnish(work: &mut Work<'_>, newcomer: &Newcomer, user: i32) -> Result<(), St
              paper_floor, paper_wall, paper_landscape, thickness_wall, thickness_floor, \
              moodlight_data, override_model, trade_mode \
          FROM room_templates WHERE template_id = ?",
-        (user, &newcomer.name, template),
+        (user, name, template),
     )?;
     let room = number(inserted.last_insert_id())?;
     drop(inserted);
@@ -488,5 +492,6 @@ fn furnish(work: &mut Work<'_>, newcomer: &Newcomer, user: i32) -> Result<(), St
               OR item_name = 'wf_xtra_var_web_api')",
         (user, room, template),
     )?;
-    Ok(work.exec_drop("UPDATE users SET home_room = ? WHERE id = ?", (room, user))?)
+    work.exec_drop("UPDATE users SET home_room = ? WHERE id = ?", (room, user))?;
+    Ok(Some(room))
 }

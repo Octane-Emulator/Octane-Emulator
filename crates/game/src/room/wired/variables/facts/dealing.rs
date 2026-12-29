@@ -1,6 +1,6 @@
 //! What effects do with the variables that are there by themselves.
 
-use super::setting::{HAND, WIRED_EFFECT};
+use super::setting::{HABBICON, HAND, WIRED_EFFECT};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Holder, Operand, Operation, Subject};
 use crate::room::Room;
@@ -77,7 +77,7 @@ impl<C: Client> Room<C> {
         for target in self.targets(what, scene) {
             match name {
                 RIGHTS => self.settle_rights(target, false),
-                HAND if self.has_fact(target, name, scene) => {
+                HAND | HABBICON if self.has_fact(target, name, scene) => {
                     self.set_fact(target, name, 0, &manner);
                 }
                 _ => {}

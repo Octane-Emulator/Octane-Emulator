@@ -19,11 +19,12 @@ use tokio::net::TcpStream;
 use tokio::sync::watch;
 use tokio::time::timeout;
 use tokio_tungstenite::WebSocketStream;
-use tokio_tungstenite::tungstenite::http::StatusCode;
+use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role, WebSocketConfig};
 use tokio_tungstenite::tungstenite::{Bytes, Error, Message, handshake::server as handshake};
 
+use crate::cipher::{Cipher, Half, PER_WAY};
 use crate::connection::{CloseReason, ConnectionEvent, ConnectionId, Outbound, Queue, Source};
 use crate::keepalive::{Action, Keepalive};
 use crate::policy::{self, CROSS_DOMAIN_POLICY, FirstByte};
@@ -31,6 +32,7 @@ use crate::rate_limit::{GlobalLimit, RateLimiter, UnixSeconds, Verdict};
 use crate::server::ServerConfig;
 use crate::stream::{Packets, Received};
 use crate::web::{Head, Line, Manner, WebReply};
+use crate::wire::Wire;
 
 /// Serves a client until it goes, telling `events` of everything it does.
 pub(crate) async fn serve<E: From<ConnectionEvent>>(
@@ -40,8 +42,20 @@ pub(crate) async fn serve<E: From<ConnectionEvent>>(
     events: &Sender<E>,
     is_closing: watch::Receiver<bool>,
 ) {
-    let Some((socket, source)) = shake_hands(id, stream, config, is_closing).await else {
+    let Some((mut socket, source, is_per_way)) = shake_hands(id, stream, config, is_closing).await
+    else {
         return;
+    };
+    let cipher = if config.sealing.is_some() {
+        // Nothing is told of it yet, so there is nobody to tell when it comes to nothing.
+        let agreed = timeout(config.web_patience, agree(&mut socket, is_per_way, config));
+        let Some(cipher) = agreed.await.ok().flatten() else {
+            tracing::debug!(%id, "no key was agreed on");
+            return;
+        };
+        Some(cipher)
+    } else {
+        None
     };
     let (outbound, queue) = Outbound::new(id, config.write_queue);
     let opened = ConnectionEvent::Opened {
@@ -53,7 +67,7 @@ pub(crate) async fn serve<E: From<ConnectionEvent>>(
         return;
     }
 
-    let mut conversation = Conversation::new(id, socket, queue, config, events);
+    let mut conversation = Conversation::new(id, (socket, cipher), queue, config, events);
     let reason = conversation.run().await;
     tracing::debug!(%id, ?reason, "closing");
     // Told now and not once the client has taken its leave, which is no concern of the session's.
@@ -74,13 +88,21 @@ async fn shake_hands(
     stream: TcpStream,
     config: &ServerConfig,
     mut is_closing: watch::Receiver<bool>,
-) -> Option<(WebSocketStream<TcpStream>, Source)> {
+) -> Option<(WebSocketStream<Wire>, Source, bool)> {
     // What a room says is small and has to arrive now, not once there is more to go with it.
     if let Err(error) = stream.set_nodelay(true) {
         tracing::debug!(%id, %error, "the socket will batch small packets");
     }
     let peer = stream.peer_addr().ok()?;
-    let mut line = Line::new(stream);
+    let wire = Wire::over(stream, config.certificate.as_ref());
+    let wire = match timeout(config.patience, wire).await.ok()? {
+        Ok(wire) => wire,
+        Err(error) => {
+            tracing::debug!(%id, %error, "the client does not go on with TLS");
+            return None;
+        }
+    };
+    let mut line = Line::new(wire);
     let mut patience = config.patience;
     loop {
         let head = tokio::select! {
@@ -95,12 +117,38 @@ async fn shake_hands(
         if head.asks_for_the_game() {
             let upgraded = timeout(config.patience, upgrade(id, line, &head, config));
             let socket = upgraded.await.ok().flatten()?;
-            return Some((socket, source));
+            return Some((socket, source, asks_per_way(&head)));
         }
         if !answer(&mut line, head, source, config).await? {
             return None;
         }
         patience = config.web_patience;
+    }
+}
+
+/// Whether a client wants a key for each way.
+fn asks_per_way(head: &Head) -> bool {
+    let asked = head.headers.get("sec-websocket-protocol");
+    let asked = asked.and_then(|asked| asked.to_str().ok());
+    asked.is_some_and(|asked| asked.split(',').any(|one| one.trim() == PER_WAY))
+}
+
+/// Agrees on a key with a client, before anything else is said. `None` if that comes to nothing.
+async fn agree(
+    socket: &mut WebSocketStream<Wire>,
+    is_per_way: bool,
+    config: &ServerConfig,
+) -> Option<Cipher> {
+    let half = Half::make()?;
+    let sealing = config.sealing.as_ref()?;
+    let hello = half.hello(sealing.signs_with.as_deref())?;
+    socket.send(Message::binary(hello)).await.ok()?;
+    loop {
+        match socket.next().await?.ok()? {
+            Message::Binary(answer) => return half.agree(&answer, is_per_way),
+            Message::Close(_) => return None,
+            _ => {}
+        }
     }
 }
 
@@ -151,7 +199,9 @@ async fn answer(
         }
         Ok(body) => {
             let address = source.passed_on.unwrap_or_else(|| source.peer.ip());
-            let request = head.into_request(address.to_canonical(), body);
+            let mut request = head.into_request(address.to_canonical(), body);
+            request.peer = source.peer.ip().to_canonical();
+            request.has_tls = matches!(line.stream, Wire::Tls(_));
             web.answer(request, config.patience).await
         }
     };
@@ -167,7 +217,7 @@ async fn upgrade(
     mut line: Line,
     head: &Head,
     config: &ServerConfig,
-) -> Option<WebSocketStream<TcpStream>> {
+) -> Option<WebSocketStream<Wire>> {
     let mut request = handshake::Request::new(());
     request.method_mut().clone_from(&head.method.parse().ok()?);
     *request.uri_mut() = head.target.parse().ok()?;
@@ -178,9 +228,16 @@ async fn upgrade(
     let is_welcome = config.origins.allow(origin);
     let mut answer = Vec::new();
     if is_welcome {
-        let response = handshake::create_response(&request)
+        let mut response = handshake::create_response(&request)
             .inspect_err(|error| tracing::debug!(%id, %error, "the handshake failed"))
             .ok()?;
+        // It is told so whether or not anything is sealed, as it was by the emulator.
+        if asks_per_way(head) {
+            let answer = HeaderValue::from_static(PER_WAY);
+            response
+                .headers_mut()
+                .insert("sec-websocket-protocol", answer);
+        }
         handshake::write_response(&mut answer, &response).ok()?;
     } else {
         tracing::warn!(%id, ?origin, "a page the hotel is not open to");
@@ -190,6 +247,7 @@ async fn upgrade(
         );
     }
     line.stream.write_all(&answer).await.ok()?;
+    line.stream.flush().await.ok()?;
     if !is_welcome {
         return None;
     }
@@ -204,8 +262,10 @@ async fn upgrade(
 /// An open connection.
 struct Conversation<'a, E> {
     id: ConnectionId,
-    outgoing: SplitSink<WebSocketStream<TcpStream>, Message>,
-    incoming: SplitStream<WebSocketStream<TcpStream>>,
+    outgoing: SplitSink<WebSocketStream<Wire>, Message>,
+    incoming: SplitStream<WebSocketStream<Wire>>,
+    /// What everything is sealed with, if it is.
+    cipher: Option<Cipher>,
     queue: Queue,
     packets: Packets,
     /// Whether the first byte has been looked at; see [`policy`].
@@ -219,7 +279,7 @@ struct Conversation<'a, E> {
 impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
     fn new(
         id: ConnectionId,
-        socket: WebSocketStream<TcpStream>,
+        (socket, cipher): (WebSocketStream<Wire>, Option<Cipher>),
         queue: Queue,
         config: &'a ServerConfig,
         events: &'a Sender<E>,
@@ -233,6 +293,7 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             id,
             outgoing,
             incoming,
+            cipher,
             queue,
             packets: Packets::new(),
             is_probed: false,
@@ -269,7 +330,13 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
                 None => Err(self.queue.ending.reason()),
             },
             message = self.incoming.next() => match message {
-                Some(Ok(Message::Binary(payload))) => self.hear(&payload).await,
+                Some(Ok(Message::Binary(payload))) => match self.cipher.as_mut() {
+                    None => self.hear(&payload).await,
+                    Some(cipher) => {
+                        let opened = cipher.open(&payload).ok_or(CloseReason::BadSeal)?;
+                        self.hear(&opened).await
+                    }
+                },
                 Some(Ok(Message::Close(_))) | None => Err(CloseReason::PeerClosed),
                 // Pings and pongs are answered by the WebSocket layer itself, and this protocol
                 // sends nothing as text; neither is a reason to drop a client.
@@ -300,7 +367,7 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
         {
             self.is_probed = true;
             if policy::classify(first) == FirstByte::PolicyRequest {
-                self.write_message(Message::binary(CROSS_DOMAIN_POLICY))
+                self.write_bytes(Bytes::from_static(CROSS_DOMAIN_POLICY))
                     .await?;
                 return Err(CloseReason::PolicyRequest);
             }
@@ -340,11 +407,15 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             GlobalLimit::Enforced
         };
         match self.limiter.admit(packet.header, unix_now(), exemption) {
-            Verdict::Accept => self.tell(ConnectionEvent::Packet {
-                id: self.id,
-                header: packet.header,
-                body: packet.body,
-            }),
+            Verdict::Accept => {
+                self.config.traffic.came(packet.body.len());
+                self.tell(ConnectionEvent::Packet {
+                    id: self.id,
+                    header: packet.header,
+                    body: packet.body,
+                    at: Instant::now(),
+                })
+            }
             Verdict::Drop => Ok(()),
             Verdict::Close => Err(CloseReason::RateLimited),
         }
@@ -357,8 +428,18 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
     }
 
     async fn write(&mut self, packet: Packet) -> Result<(), CloseReason> {
-        self.write_message(Message::Binary(Bytes::from_owner(packet)))
-            .await
+        let bytes = Bytes::from_owner(packet);
+        self.config.traffic.went(bytes.len());
+        self.write_bytes(bytes).await
+    }
+
+    /// Seals something, if everything is, and writes it.
+    async fn write_bytes(&mut self, bytes: Bytes) -> Result<(), CloseReason> {
+        let bytes = match self.cipher.as_mut() {
+            None => bytes,
+            Some(cipher) => cipher.seal(&bytes).ok_or(CloseReason::BadSeal)?.into(),
+        };
+        self.write_message(Message::Binary(bytes)).await
     }
 
     /// Writes to the socket, for as long as a client that reads at all could need.
@@ -421,6 +502,7 @@ const fn close_code(reason: CloseReason) -> Option<CloseCode> {
         CloseReason::MalformedStream => Some(CloseCode::Protocol),
         CloseReason::PeerClosed
         | CloseReason::PongTimeout
+        | CloseReason::BadSeal
         | CloseReason::Backlogged
         | CloseReason::Transport => None,
     }

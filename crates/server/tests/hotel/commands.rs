@@ -457,6 +457,55 @@ async fn a_whole_room_does_as_it_is_told() {
     }
 }
 
+/// Has their rank be what those in the hotel have it as.
+fn ranks_as_held(tables: &mut Tables) {
+    let mut boss = None;
+    with(tables, 4, |account| boss = Some(account.rank.clone()));
+    tables.ranks = Ranks::new(boss, [].into());
+}
+
+#[tokio::test]
+async fn a_client_knows_what_can_be_typed() {
+    let world = World::with(|tables| {
+        staff(&[
+            "cmd_commands",
+            "cmd_coords",
+            "cmd_ping",
+            "cmd_staffonline",
+            "cmd_stalk",
+        ])(tables);
+        ranks_as_held(tables);
+        for (name, text) in [
+            ("commands.description.cmd_coords", ":coords <x> <y>"),
+            ("commands.description.cmd_ping", "How far one is."),
+        ] {
+            tables.texts.insert(name.to_owned(), text.to_owned());
+        }
+    })
+    .await;
+    let mut boss = world.connect().await;
+    boss.offer("a-ticket-for-4").await;
+    let offered = boss.until(4050).await;
+    let mut body = PacketReader::new(&offered);
+    assert_eq!(body.read_i32().unwrap(), 5);
+    let words: Vec<_> = (0..10).map(|_| body.read_string().unwrap()).collect();
+    assert_eq!(
+        words,
+        [
+            "commands",
+            "cmd_commands",
+            "coords",
+            ":coords <x> <y>",
+            "ping",
+            "How far one is.",
+            "staffonline",
+            "cmd_staffonline",
+            "stalk",
+            "cmd_stalk"
+        ]
+    );
+}
+
 #[tokio::test]
 async fn somebody_asks_what_there_is_to_know() {
     let world = World::with(|tables| {
@@ -467,6 +516,7 @@ async fn somebody_asks_what_there_is_to_know() {
             "cmd_staffonline",
             "cmd_stalk",
         ])(tables);
+        ranks_as_held(tables);
         tables.texts.extend(
             [
                 ("commands.description.cmd_coords", ":coords <x> <y>"),

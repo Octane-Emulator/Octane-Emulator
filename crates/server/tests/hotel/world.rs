@@ -12,7 +12,8 @@ use polaris_game::{BotId, PetId};
 use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
-use polaris_server::{Doors, House, RunError, run, sample};
+use polaris_server::returning::ReturnCare;
+use polaris_server::{Doors, House, RunError, Window, run, sample};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -57,13 +58,18 @@ pub(crate) struct World {
 impl World {
     /// A hotel with this in its database.
     pub(crate) async fn with(fill: impl FnOnce(&mut Tables)) -> Self {
-        Self::open(Self::house(), fill).await
+        Box::pin(Self::open(Self::house(), fill)).await
     }
 
     /// How a hotel is set that clients of tests can get into.
     pub(crate) fn house() -> House {
         House {
             releases: "TEST".to_owned(),
+            // Whoever hangs up is gone at once, other than in most hotels.
+            returning: ReturnCare {
+                waits_for: 0,
+                ..House::default().returning
+            },
             ..House::default()
         }
     }
@@ -71,7 +77,7 @@ impl World {
     pub(crate) async fn open(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {
         // These clients are no browsers, and name no page they come from.
         house.origins = Origins::parse("*");
-        // How a hotel is set is a lot to carry through one test after the other.
+        // On the heap, as what a hotel goes by is large and would be in every test several times.
         Box::pin(Self::open_to_its_own(house, fill)).await
     }
 
@@ -89,6 +95,7 @@ impl World {
         let doors = Doors {
             web: listener,
             rcon: Some(rcon),
+            window: Window::default(),
         };
         let (shutdown, asked) = oneshot::channel();
         let server = tokio::spawn(run(doors, house, store.clone(), async {
@@ -291,27 +298,31 @@ impl World {
         method: &str,
         path: &str,
         headers: &str,
-        body: &str,
+        body: impl AsRef<[u8]>,
     ) -> WebAnswer {
+        let body = body.as_ref();
         let mut stream = TcpStream::connect(self.address).await.unwrap();
         let length = body.len();
         let request = format!(
             "{method} {path} HTTP/1.1\r\n{FORWARDED}: 203.0.113.7\r\nConnection: close\r\n\
-             Content-Length: {length}\r\n{headers}\r\n{body}"
+             Content-Length: {length}\r\n{headers}\r\n"
         );
+        // Whoever has read enough may hang up before all of it is there.
         stream.write_all(request.as_bytes()).await.unwrap();
-        let mut told = String::new();
-        let reading = stream.read_to_string(&mut told);
+        stream.write_all(body).await.unwrap();
+        let mut told = Vec::new();
+        let reading = stream.read_to_end(&mut told);
         // Hashing a password takes a while on a machine that is busy with other tests.
         timeout(PATIENCE * 4, reading).await.unwrap().unwrap();
+        let told = String::from_utf8_lossy(&told);
         let (head, body) = told.split_once("\r\n\r\n").expect("an answer");
         WebAnswer {
             status: head[9..12].parse().unwrap(),
             head: head.to_owned(),
-            body: if body.is_empty() {
-                serde_json::Value::Null
-            } else {
-                serde_json::from_str(body).unwrap()
+            // What is no JSON is a text to whoever asks.
+            body: match body {
+                "" => serde_json::Value::Null,
+                body => serde_json::from_str(body).unwrap_or_else(|_| body.into()),
             },
         }
     }
@@ -421,6 +432,14 @@ impl Client {
         self.until(1840).await;
         self.say(2300, |_| {}).await;
         self.until(687).await;
+    }
+
+    /// Goes to a room and reads all that comes with that, what the hotel says of it as well. That comes a moment after what
+    /// the room says, so that whoever only asks for what there is so far may find it among the next things.
+    pub(crate) async fn settle_in(&mut self, room: i32) {
+        self.go_to(room).await;
+        self.until(2671).await;
+        self.so_far().await;
     }
 
     pub(crate) async fn walk(&mut self, x: i32, y: i32) {

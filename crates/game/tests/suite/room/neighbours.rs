@@ -91,7 +91,6 @@ fn answer(what: &str) -> String {
 }
 
 #[test]
-#[ignore = "neighbours.txt is made, and is still to be put into tests/golden by hand"]
 fn water_and_totems_are_as_the_emulator_has_them() {
     let path = std::env::var("POLARIS_NEIGHBOURS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/neighbours.txt").into()

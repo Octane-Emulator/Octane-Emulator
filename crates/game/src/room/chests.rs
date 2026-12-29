@@ -17,6 +17,7 @@ use crate::furniture::ItemId;
 use crate::furniture::chest::{
     self, Alerts, Chest, Keeps, Lid, Lock, Plan, Refusal, Sort, Spot, Stowed, Term, appearance,
 };
+use crate::furniture::wired::Earnings;
 use crate::furniture::wired::contract::Proposal;
 
 /// What somebody is told who may not look into a chest.
@@ -127,6 +128,8 @@ pub struct ChestGift {
     pub about: String,
     /// Why they get it.
     pub why: Reason,
+    /// What the coins among it are earned by.
+    pub earned_by: Earnings,
     /// How many times they get what they would get once.
     pub times: i32,
     /// Whom triggers hear of it about, if anybody.

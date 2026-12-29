@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use super::STAFF;
+use crate::habbicon::Icon;
 use crate::store::{Store, StoreError};
 
 /// How long something written may be, as the client counts.
@@ -140,6 +141,8 @@ impl Addressee {
 pub struct Draft {
     /// Who writes it.
     pub from: i32,
+    /// What it is: [`TEXT`] or [`PICTURE`].
+    pub kind: i32,
     /// What it says.
     pub text: String,
     /// What their client has added, if it has anything to add.
@@ -153,6 +156,15 @@ pub struct Sent {
     pub letter: Letter,
     /// To whom, without whoever wrote it.
     pub to: Vec<i32>,
+    /// Which picture it is, if it is one.
+    pub picture: Option<Icon>,
+}
+
+/// Whether this is how a picture is written: its number, and nothing before that.
+fn is_picture(text: &str) -> bool {
+    (1..=9).contains(&text.len())
+        && !text.starts_with('0')
+        && text.bytes().all(|digit| digit.is_ascii_digit())
 }
 
 impl Draft {
@@ -163,12 +175,37 @@ impl Draft {
         if text.is_empty()
             || text.encode_utf16().count() > LONGEST
             || extra.encode_utf16().count() > MOST_EXTRA
+            || (self.kind == PICTURE && !(is_picture(text) && extra.is_empty()))
         {
             return Err(Unsent::Unfit);
         }
         Ok(Self {
             text: text.to_owned(),
             ..self.clone()
+        })
+    }
+
+    /// The picture that it is, if it is one, and one that whoever sends it has.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn picture(&self, store: &dyn Store) -> Result<Result<Option<Icon>, Unsent>, StoreError> {
+        if self.kind != PICTURE {
+            return Ok(Ok(None));
+        }
+        let Ok(id) = self.text.trim_matches(|sign| sign <= ' ').parse::<i32>() else {
+            return Ok(Err(Unsent::Unfit));
+        };
+        let album = store.album(self.from)?;
+        let Some(icon) = album.icon(id) else {
+            return Ok(Err(Unsent::Unfit));
+        };
+        let has_extra = self.extra.as_ref().is_some_and(|extra| !extra.is_empty());
+        Ok(if icon.standing.is_owned() && !has_extra {
+            Ok(Some(icon.clone()))
+        } else {
+            Err(Unsent::NotAllowed)
         })
     }
 
@@ -183,6 +220,10 @@ impl Draft {
         store: &dyn Store,
         now: i64,
     ) -> Result<Result<Sent, Unsent>, StoreError> {
+        let picture = match self.picture(store)? {
+            Ok(picture) => picture,
+            Err(why) => return Ok(Err(why)),
+        };
         let draft = match self.fit() {
             Ok(draft) if user > 0 && user != draft.from => draft,
             Ok(_) => return Ok(Err(Unsent::Unfit)),
@@ -192,6 +233,7 @@ impl Draft {
         Ok(Ok(Sent {
             letter,
             to: vec![user],
+            picture,
         }))
     }
 
@@ -216,12 +258,20 @@ impl Draft {
         if !to.iter().all(|member| friends.contains(member)) {
             return Ok(Err(Unsent::NotAllowed));
         }
+        let picture = match self.picture(store)? {
+            Ok(picture) => picture,
+            Err(why) => return Ok(Err(why)),
+        };
         let draft = match self.fit() {
             Ok(draft) => draft,
             Err(why) => return Ok(Err(why)),
         };
         let letter = store.write_in(conversation, &draft, now)?;
-        Ok(Ok(Sent { letter, to }))
+        Ok(Ok(Sent {
+            letter,
+            to,
+            picture,
+        }))
     }
 }
 
@@ -312,6 +362,7 @@ mod tests {
         let fit = |text: &str, extra: usize| {
             let draft = Draft {
                 from: 1,
+                kind: super::TEXT,
                 text: text.to_owned(),
                 extra: Some("x".repeat(extra)),
             };

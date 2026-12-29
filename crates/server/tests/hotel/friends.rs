@@ -406,8 +406,7 @@ async fn a_friend_is_followed_to_where_they_are() {
     let mut four = world.log_in(4).await;
     follow(&mut four, 2).await;
     assert_eq!(number(&four.until(FORWARD).await), 1);
-    three.go_to(1).await;
-    three.so_far().await;
+    three.settle_in(1).await;
     follow(&mut three, 2).await;
     crate::people::told(&mut three, "user-2 is right here").await;
 }

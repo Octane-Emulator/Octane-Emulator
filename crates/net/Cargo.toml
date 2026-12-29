@@ -13,10 +13,14 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt", "sync", "time", "macros", "io-util"] }
 httparse = { workspace = true }
+ring = { workspace = true }
+rustls = { workspace = true }
+tokio-rustls = { workspace = true }
 tokio-tungstenite = { workspace = true }
 futures-util = { workspace = true }
 
 [dev-dependencies]
+base64 = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
 tokio-tungstenite = { workspace = true, features = ["connect"] }
 

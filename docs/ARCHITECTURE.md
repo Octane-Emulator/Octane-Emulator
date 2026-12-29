@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1403 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1465 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1541 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1896 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -174,11 +174,26 @@ Two consequences worth stating, because both are decisions rather than accidents
   a write fails with `Backlogged` and the connection is asked to close. An unbounded queue is a
   server one slow client can exhaust, and a client that far behind is not playable anyway.
 
-Deliberately not here yet: TLS, the optional WebSocket crypto handshake (`crypto.ws.enabled`, off by
-default in the reference implementation), and the HTTP side-services its pipeline also carries —
-auth, the CMS API, badge and profile images, stats. Those are a web server's work that happens to
-share a port, not the game transport, and mixing them in would make the transport harder to reason
-about than it needs to be.
+### Keeping what is said to oneself
+
+A hotel can speak TLS itself: with `ssl/cert.pem` and `ssl/privkey.pem` where it runs, pages connect with `wss` and nobody comes in without. A certificate that is of no use is reported, and
+the hotel opens without TLS, as the emulator does. [`wire`](../crates/net/src/wire.rs) has it.
+
+Where something else ends TLS, or nobody has it, the hotel and the client can agree on a key of their own (`crypto.ws.enabled`, off by default). [`cipher`](../crates/net/src/cipher.rs) says how that goes. The
+hotel says hello first; once the client has answered, each message is sealed with AES-256-GCM. A client that asks for the subprotocol `octane-ws-v2` gets a key and a count for each way, so that
+nothing is heard twice. With `crypto.ws.signing.enabled` the hotel signs its half with a key that is made up once, kept in `emulator_settings`, and told at `GET /api/auth/server-key`.
+
+| | The emulator | Here |
+|---|---|---|
+| A client that never answers the hello | is pinged in the open, and let go after a minute | is let go after half a minute |
+| When it counts as connected | once it has been told hello | once there is a key |
+| `crypto.ws.enabled` | is looked at for each connection | when the hotel opens |
+| Clients that are no web page and come in over a port of their own (`game.tcp`), with the older key exchange (3110 and 773) | are served, encrypted if it has been given keys (`enc.*`) | are not: there is no such port. Whoever asks for a key that way is shown out, as the emulator does without `enc.enabled` |
+
+`golden/seal.txt` in `net` holds 200 keys to sign with, as the emulator writes them, 200 agreements and 2,400 messages it sealed or opened: all are read, opened and sealed the same. The emulator in
+turn took 50 keys and signed hellos made here. TLS and the whole exchange are tested over a real socket. Nobody has tried it in a real client.
+
+The other things its pipeline carries over HTTP are a web server's work that happens to share a port, and are in `server`.
 
 ## The front door
 
@@ -266,8 +281,42 @@ compared with the emulator's own classes. The rest was read from it and is held 
 
 Mail and Turnstile were tried against servers of the tests' own, never against real ones.
 
-Not here yet: `server-key` and encrypted connections (`crypto.ws.enabled`), which is answered with 501; and the
-emulator's other pages, such as those for badges, profile pictures and the hotel's website.
+### Requests that are encrypted by themselves
+
+The client can encrypt each request it sends (`X-Nitro-Api: 1`), and have the files it begins with encrypted, whether or not there is TLS. [`whisper`](../crates/server/src/whisper/mod.rs) stands in front of
+the reception for that: it reads what was asked, has it answered as ever, and encrypts the answer. It is on unless `nitro.secure.api.enabled` or `nitro.secure.assets.enabled` says otherwise, as in the
+emulator. What changes something carries the time, a word that is used once, and what it is for, so that it cannot be sent again or to another address.
+
+The hotel's key follows from `nitro.secure.master_key`, and is the same as the emulator makes of that. That took Java's `SHA1PRNG`, which is twenty lines in [`key`](../crates/server/src/whisper/key.rs).
+
+| The emulator | Here | Why |
+|---|---|---|
+| reads its settings for each request | when the hotel opens | as with all that belongs to web pages |
+| says which character is wrong in what is no base64 | says that one is | no page can do anything with it |
+| reads JSON that is not quite right | does not | no client writes that |
+| hands on what it reads of a file that is almost JSON (names without quotes) as JSON | hands it on as it is | the client cannot read the file without encryption either |
+
+`golden/whisper.txt` has 300 secrets, 60 keys of pages, 3,000 requests whole and broken, and what became of some 270 questions for files, all from the emulator's own handlers. Two more recordings
+with other chances agreed as well.
+
+### How the hotel is doing
+
+`/api/emustats` ([`gauges`](../crates/server/src/gauges/mod.rs)) tells whoever holds `acc_emustats` who is in, which rooms are open and what they take, how busy the connections to the database and to clients
+are, and whether anything is wrong. The hotel says what it knows and has its rooms asked; the page waits for their answers, on a thread that may. What was found out is good for a second.
+Who hides is left out, and where somebody is who does not want to be followed is not said, except to those with `acc_can_stalk`. A hotel whose database has no `acc_emustats` shows it to nobody.
+
+Every name is there that the emulator has, so that the client's window works. What some of them hold is something else, as there is no Java here:
+
+| | The emulator | Here |
+|---|---|---|
+| Memory | what Java has set aside, uses and may use | what the whole program uses, and what the machine has |
+| Threads | those of Java | those of the program, which only Linux tells; 0 elsewhere |
+| `persistence`, `persistenceOperations` | what is written down | all that the database is asked from the hotel's thread, reading as well |
+| `scheduler` | the threads for everything | the threads the rooms are on, and how many cycles those that are open have run |
+| What Java throws away, holding clients up when it is too busy, no longer asking outside when that fails | counted | 0, as nothing here does it |
+| Wired: `wired`, `wiredTopRooms`, `tickables`, delays | counted | empty, and belongs to wired |
+
+`golden/gauges.txt` has 60 judgements of how it is doing, 80 series of waits, 40 lists of who may be seen, and the whole page name by name.
 
 ## Where the settings come from
 
@@ -282,7 +331,20 @@ to the settings the server asks for, and to what it takes without them.
 | Letters outside ASCII | Latin-1 | UTF-8 |
 | Connections | 25 to 100 in its example | 10 to 50 unless the file says so |
 
-Not here yet: TLS to the database, `db.params`, and the settings of what is not here itself.
+The settings of wired are in a table of their own, `wired_emulator_settings`. One that is not there is looked for among the others.
+
+**The way to the database** is encrypted as `db.ssl.mode` says: never (`disable`), whoever is there (`trust`), or only if its certificate is good
+(`verify-ca`, `verify-full`). `auto` takes `disable` on this machine and `verify-full` to any other. Of `db.params`, which is meant for Java's driver, only `sslMode`, `useSSL` and
+`serverSslCert` are looked at, and they go first.
+
+**A transaction** sees what others have done by then, `READ COMMITTED`, unless `db.pool.transaction_isolation` says otherwise. It is no matter of taste: MariaDB 11.6 and later refuses to lock a row that somebody else has changed since it was
+read, and several of the hotel's transactions read first and lock afterwards. A connection keeps the statements it knows from one use to the next, and somebody who waits for one gives up after `db.pool.connection_timeout_ms`.
+
+**A statement that takes a quarter of a second or more** is reported, as the emulator does it: how long it took, whether it went well, how busy the pool is, and the statement without the values in it, with a number to tell it by
+([`slow.rs`](../crates/persistence/src/slow.rs)). `db.slow_query.*` says from when on and how much of it. What is left of a statement was compared with the emulator's own in 4000 cases (`slow.txt`). With a number outside of
+what is allowed the emulator does not open; here the nearest one is taken.
+
+Not here yet: closing connections that are idle or old (`db.pool.idle_timeout_ms`, `db.pool.max_lifetime_ms`), and saying who keeps one for too long (`db.pool.leak_detection_ms`), which the driver used here has no room for. One that the server has closed is noticed when it is taken.
 
 ## The program
 
@@ -291,9 +353,9 @@ Only then does it mark everybody as offline, so that starting it a second time d
 hotel that is open already.
 
 Where somebody is watching it shows a console: what it is doing, what is wrong and what to do about that, and
-a few commands. It never closes by itself while there is something to read. Where nobody is, because its input
-or output is no terminal, it only reports, and ends with an error when it cannot go on. The emulator has a
-console of its own with other commands, which are not here yet.
+the emulator's commands `info`, `rconcommands`, `thankyou` and `stop`. It never closes by itself while there is something to read. Where nobody is, because its input
+or output is no terminal, it only reports, and ends with an error when it cannot go on. Two of the emulator's are not here: `interactions`,
+which lists the names of its classes, and `test`, which does nothing.
 
 ## The hotel
 
@@ -346,10 +408,25 @@ Where it differs from the reference implementation, and on purpose:
 - **A ticket has to match exactly.** The column it is in ignores case and accents; comparing them again,
   byte for byte, does not.
 
-Not here yet: permissions
-given to one user, and going on with a session after the connection was lost. The last one shows: the
-emulator puts the ticket back for a while when a line drops, so its client gets in again by itself. Here
-the ticket is spent, and whoever loses their connection has to load the page again.
+### Coming back after the line has dropped
+
+Whoever loses their line ([`returning`](../crates/server/src/returning/mod.rs), [`hotel/returning.rs`](../crates/server/src/hotel/returning.rs)) stays where they are for `session.reconnect.grace.seconds`
+(30), wearing effect `session.reconnect.effect.id` (170), and their ticket is good once more, unless they have a newer one. Whoever comes with either goes on: the client is told so and in which room, and
+puts nothing up anew. After that they are gone; the ticket is good for two minutes at the least. Saying goodbye, being shown out and coming in somewhere else with another ticket are no lost line.
+
+**They are known by the connection they came on first.** What comes in on the new line is taken as if it came on that one, so that a purchase or a trade that was under way goes on. The room is given another line to
+write to; the visit stays the same.
+
+With `session.recovery.enabled` everybody also gets a token when they come in, of which the database keeps a hash (`session_recovery_tickets`). When the hotel closes, the tokens of those who are in are good for
+`session.recovery.ttl.seconds`, once, for whoever comes with a ticket that is not.
+
+| | The emulator | Here |
+|---|---|---|
+| Somebody comes with the ticket of a line that is still open | the line is closed, the ticket put back, and then looked for | the same, and one that is quicker than the ticket is put back is let in as well |
+| The same, in a hotel that waits for nobody | the line is closed, and nobody is in any more | whoever is in stays, and the ticket is no good |
+| Somebody banned for their address or machine wants to come back | they are gone at once | they are refused, and gone when the time is over |
+
+`golden/returning.txt` has 60 greetings with their tokens, 80 tokens that may be none, and how long a ticket is good.
 
 ## The navigator
 
@@ -375,10 +452,15 @@ everybody, though they cannot be opened.
 | Hidden rooms among staff picks | gone for everybody once somebody has looked who may not see them, until the navigator is read again | hidden from those who may not see them |
 | Popular rooms | are up to a second old | are as they are |
 | Where the window is | is written down together with somebody's statistics | at once |
+| What a text finds for older clients | is kept for as long as the hotel is open, or until 200 others have been found by people of that rank | is looked up each time |
 | A search that could not be written down | is listed until they leave | is not listed |
 
-Not here yet: putting something on, picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
-like), rooms by the ids of another hotel, and plugins that change what is found.
+Older clients ask for one list at a time ([`older`](../crates/server/src/navigator/older.rs)): what is popular, their own, where friends are, what a
+text finds, what the hotel lists itself, tags, and a room by its number or name. `golden/older.txt` holds 1,600 of those requests to the emulator's
+own handlers over a database, in 40 hotels. Where the names of rooms tell small from capital letters, as the newer structure of the database has it, so
+do those of these lists that ask it; the old structure does not.
+
+Not here yet: plugins that change what is found.
 
 ## Having rooms
 
@@ -522,7 +604,7 @@ looked for in small letters: a database whose `users` table tells those from cap
 | A new heading | the client is told after the database has it, on its own thread | the same, but others may be told of the heading as number 0 in between |
 | A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
 
-Not here yet: what the friend bar shows them doing beside achievements and quests, and relationships on a profile.
+The friend bar shows them what the emulator tells it: achievements, quests and events. It knows of games as well, but nothing in the emulator tells of them.
 
 ## What friends write to each other
 
@@ -549,8 +631,7 @@ mutes does so for what is written to friends, and not for what is said in a room
 | Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
 | A line in the log | is written some time later, with others | at once |
 
-Not here yet: pictures of a collection (type 4), which are refused as if nobody had any; and reporting a conversation
-(2950).
+Pictures of a collection (type 4) are the habbicons, which have a section of their own.
 
 ## Money
 
@@ -574,7 +655,7 @@ what somebody loses is something they have received, below zero.
 | Exchanging something in a room | the squares under it are told of | the squares of the whole floor are |
 | `:points` with currency -1 | the client is told of a currency -1 | it is told of its credits |
 
-Not here yet: `:rewardpoints`, and what plugins may do to a payment.
+Not here yet: what plugins may do to a payment.
 
 ## Trading
 
@@ -609,7 +690,7 @@ It is held to the emulator in two ways: a small shop with one of everything that
 default shop, some 11 000 offers on 770 pages.
 
 What looks odd and is the emulator's, and is therefore reproduced in
-[`order.rs`](../crates/server/src/shop/order.rs): offers on the same place of a page, and rank inherited from a page
+[`order.rs`](../crates/server/src/order.rs): offers on the same place of a page, and rank inherited from a page
 above, go by the order of its hash maps. Players see that order.
 
 | | The emulator | Here |
@@ -627,9 +708,64 @@ once. What is in the offer is made into a list of [`Good`](../crates/server/src/
 somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
-Not here yet: clothes that are worn at once and icons of
-one's own, which are refused; and how a member of the
-builders' club stands, which follows their index.
+### Changing the shop from within it
+
+Whoever has `acc_catalogfurni` changes the shop in their client: a page or an offer at a time (10050 to 10066), or all of it at once as SQL in what the
+client calls the studio (10067 to 10080). Both are in [`studio/`](../crates/server/src/studio/mod.rs). A request is looked at without the database first
+(`wish.rs`), and is then done in one transaction (`work.rs`; `overhaul.rs` for documents and taking back). What the rules of the shop are is in `judge.rs`.
+
+Everybody works on the same count of changes. A client says at which count it last looked, and is refused when somebody changed the same thing since. Every
+change is written down in `catalog_manager_history` with what was there before, so that it can be taken back. Something that is asked twice under the same
+name is done once.
+
+The SQL that is accepted is not SQL that is run: `sql.rs` reads the few statements an export is made of, and refuses anything else.
+
+What is saved about an offer is in the shop at once. Of a page only whether it is listed and can be opened is: another name, another place, a new page or one
+that is gone show after `:update_catalogue`. Both are the emulator's.
+
+A text of a page may have some HTML. The emulator has it cleaned by Jsoup; [`html.rs`](../crates/server/src/studio/html.rs) does the same on top of
+`html5ever`, which reads HTML as browsers do. Of 100 142 random texts 7 came out otherwise.
+
+It is held to the emulator in two ways: `studio.txt` has what the emulator's own handlers told, left in the
+database and had in their shop after each of some thousand requests, over both structures; `html.txt` has what Jsoup keeps of some thousand texts.
+
+| | The emulator | Here |
+|---|---|---|
+| A limited offer that was deleted and is brought back | has no numbers left until the shop is read again | has them at once |
+| Offers on the same place of a page, after a change | go by where its lists put them | may go in another order until the shop is read again |
+| Half of a surrogate in a text (`&#xD800;`) | is kept | becomes `�` |
+| `\r` within an attribute | is kept | becomes `\n` |
+| Scripts within `<svg>`, a doctype within a table, `<noscript>`, more than 512 tags within each other | are read as Jsoup does | are read as a browser does |
+| Packed documents | are packed by Java | have other bytes, and the same content |
+
+Answers here may be longer than the 417 792 bytes of other packets, up to 16 MiB. Not tried in a real client.
+
+### Changing furniture from within it
+
+Whoever has `acc_catalogfurni` can look for furniture in their client and change it (10040 to 10049): what the database says of it, and what the client's own
+file calls it. The first is in [`refit/`](../crates/server/src/refit/mod.rs); the file, or the folder of them that it may be, is in
+[`gamedata/`](../crates/server/src/gamedata/mod.rs).
+
+Where the file is comes from `furni.editor.renderer.config.path` (the client's own configuration), from `furni.editor.asset.base.path` or from
+`items.furnidata.path`, in that order. It may have remarks and last commas, and may be one file or a folder with a `manifest.json` that lists `core`, `custom`
+and `seasonal` ones. An address on the web is read, and cannot be changed.
+
+A change leaves everything else in the file as it stands, remarks included. The file is put aside first (`.bak.<when>`), and nothing is written when too much
+of the furniture would be gone by it. Taking back goes through what was put aside, one change of one piece at a time, and removes a piece only if
+`furnidata_edit_log` says that it was added here. When a name is another one afterwards, everybody hears of it (10047), and so they do when somebody changes the file by
+hand while the hotel is open.
+
+It is held to the emulator by `refit.txt`: what its own handlers told, wrote into the files, put aside and left in the database after each of some thousand requests, with
+files made at random and over both structures.
+
+| | The emulator | Here |
+|---|---|---|
+| What a client sends as JSON | is read by a parser that forgives much | has to be JSON |
+| A file that somebody changes by hand | is noticed by the system, and pieces are shown with it at once in the editor | is looked at once a second, and shown when it has been left alone for `items.furnidata.watch.debounce.ms` |
+| A changed or removed piece | is taken over by itself | has all furniture read again, which is the same to everybody |
+| The names of the real hotel | may be of any length | may be 64 MiB |
+
+Not tried in a real client.
 
 ## The club and vouchers
 
@@ -657,9 +793,44 @@ its code, and what it is good for is given in one transaction with the line that
 | A gift of the club | is counted before it is made and given back when it is not | is counted and made in one transaction |
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
-Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
-only for the club, which stay on when it is over; the badge for being in it; the window for what
-people have earned, in which a payday waits when `earnings.enabled` is on.
+Clothes that are only for the club stay on when it is over, unless `hotel.users.clothingvalidation.onhcexpired` has them made over.
+
+## The builders' club
+
+[`lending/`](../crates/server/src/lending/mod.rs) and [`hotel/lending.rs`](../crates/server/src/hotel/lending.rs) lend furniture. What somebody has on loan is
+in a room and nowhere else: it never comes into an inventory, and is gone once it is picked up. The table `builders_club_items` says on whose account it is and
+in which room. Whoever owns the room borrows for themselves. Whoever runs the group of a room borrows for the head of that group, when both are in the club.
+
+Anybody may have 50 pieces, somebody in the club 500, or 1000 or 1500 once they have joined for one or three months at once, and what they have bought on top of
+that. Whoever is not in the club can only build while nobody else is there, and their room is hidden for as long as there is anything on loan in it. What it was
+before is kept in the database. That is looked at whenever something is put down or taken away, when the owner comes in, joins or is out of the club.
+
+In a room a loan goes by a number of its own, from 2147418112 on, so that a client can tell it from furniture somebody has. `ItemId` holds both numbers: the
+one of the database to find it by, and the one clients are shown. Loans have those numbers in the order they are read in, and what is put down has the next.
+
+What clients are told, how much anybody may have and what becomes of how open a room is were compared with a recording of the emulator (`lending.txt`). Who may
+borrow where was read from the Java and tested.
+
+| | The emulator | Here |
+|---|---|---|
+| Lending | writes the piece and that it is on loan one after the other, and undoes the first when the second fails | writes both in one transaction |
+| Whoever leaves the room while something is being written for them | cannot, as it all happens at once | does not have it, and it is written off again |
+| A piece on loan that is in no room, after something went wrong | stays in the database, and counts for whoever has it | is written off when the room is opened next |
+| The numbers of loans, once 65536 of them were put down in a room without it closing | begin again and pass over what is taken | begin again |
+| How much somebody has on loan after a room was deleted | is told at once | is told when they ask or build next |
+| How somebody stands after their rank or the index of the shop | comes right behind it | comes once the database has answered |
+
+Wired knows that something is on loan (`@type` is 1, `@id` the number clients have, and its owner is the club), and may change the colour of a piece that has a sort of its own
+for each, such as `chair*3`. Which colour that is, is in the files of the client; `Hues` in `furniture/hues.rs` is shared by the hotel, which mixes it anew
+when the shop, the furniture or those files change, and all rooms. The piece becomes another one of the same family that the club lends too and that is
+like it in everything else. Only loans do.
+
+| | The emulator | Here |
+|---|---|---|
+| Which colours there are and what the club lends | is read again once a minute | is known as soon as the hotel has read it |
+| Whether two pieces work the same way | is whether the class of the emulator is the same | is whether the room makes the same of them |
+
+Nobody has tried any of it in a real client.
 
 ## Gifts
 
@@ -683,9 +854,7 @@ number negated for the client, until it is put down.
 | What is in a gift, and its box | are saved one by one, so both or neither may be left | change hands in one transaction |
 | A gift whose number of things cannot be read | fails when it is opened, and is stuck after that | is not opened, and can be picked up |
 
-Not here yet: gifts from
-the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
-furniture of a guild and the builders' club.
+Furniture of a guild cannot be given, which is the same in the emulator.
 
 ## Deals
 
@@ -729,7 +898,7 @@ A search for nothing in particular is answered from memory for a minute, until s
 
 What is told, the commission, what the hotel keeps, and what is found for 607 questions over the same rows are held to the emulator's own classes, over both structures of the database.
 
-Not here yet: the notice about what somebody has earned in the window for earnings. Nobody has tried any of it in a real client.
+Nobody has tried any of it in a real client.
 
 ## Crafting
 
@@ -751,7 +920,7 @@ a recipe counts once; and the same thing laid down twice counts twice while it i
 
 What comes of what, and the packets, are held to the emulator's own classes, over its own 246 recipes. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
-Not here yet: giving somebody a recipe from the hotel's website. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## The recycler
 
@@ -774,7 +943,8 @@ What looks odd and is the emulator's: a level that has no prizes makes the excha
 
 What is drawn and all packets are held to the emulator's own classes. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
-Not here yet: a chest of wired that is given gives back what it holds. Nobody has tried it in a real client.
+A chest that is given or used up, here or at a table for crafting, gives back what it holds to whoever gave it, once the box or what is made is theirs. The emulator does that before, so that
+the chest is empty even if nothing comes of it. Nobody has tried it in a real client.
 
 ## Collectibles
 
@@ -826,7 +996,7 @@ and get a pad each. The list is written anew only when something is added, with 
 Which addresses and names will do, what files are called and what becomes of a folder, who may press what when, every packet, and what hundreds of changes leave in the database and its log are held to the emulator's own
 classes, the last in both structures of the database. The rest was read from the Java and tested over a real connection.
 
-Not here yet: going through the folder over RCON. Nobody has tried it in a real client.
+Over RCON the pads are only read again, there as here. Nobody has tried it in a real client.
 
 ## Polls
 
@@ -845,7 +1015,7 @@ everybody hears each vote and, when the time is over, how many there were. A vot
 What is read from the tables, every packet, what thousands of answers leave in the database and who gets a badge for them are held to the emulator's own classes, in both structures of the database. So is a room that is
 asked one thing after another. The commands were read from the Java and tested over a real connection.
 
-Not here yet: reading polls again over RCON. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## The wheel of fortune
 
@@ -868,7 +1038,7 @@ How often somebody can spin is in the database alone and looked up each time, so
 Every request, all that comes of it for the client, and what thousands of them leave in the database are held to the emulator's own classes, with their wallets and inventories, in both structures of the database. By which slice
 the wheel stops is up to chance there: it was read from the Java and tested by itself.
 
-Not here yet: reading the slices again over RCON. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## RCON
 
@@ -880,28 +1050,32 @@ sees it at once, and of whoever is not only the database is changed.
 
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
-These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
-`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `ignoreuser`,
-`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
+These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `executecommand`, `forwarduser`, `giveroomad`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
+`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `housekeeping`, `ignoreuser`,
+`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `reloadcontent`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser`, `updatecatalog`, `updateitems`, `updatesoundboard`, `updateuser`, `updatewheel` and `updatewordfilter`.
 
 | | The emulator | Here |
 |---|---|---|
 | `rcon.disabled_commands` with `setrank` | does not stop `set_rank`, which is the same | stops both |
 | `giveeffect` and `giveachievementscore` for somebody who is there | are written down when they leave | are written down at once |
 | `givewheelspins` for somebody who comes in while it is written down | tells their client | they see it when they go to the wheel |
-| `modifysubscription` with `BUILDERS_CLUB` for somebody who is there | tells their client how they stand | is only written down, as the builders' club is not here yet |
 | `givecollectible` when the token can be written down and what it stands for cannot | gives the token, and says `offline, item failed` | gives neither, and says that it failed |
 | What a wired box in a copied room remembers | is written anew | is as it was, but for the numbers that change |
 | `sendgift` when the box that is drawn is a piece that comes in colours | writes the colour over the present, which is lost | keeps the present |
 | `updateuser` with nothing (`null`) for a look | changes the rest and says that it failed | says that it failed, and has changed nothing |
 | `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
+| The settings, read again | are looked up each time, so open rooms follow | are followed by rooms that open from then on; addresses, thread counts and what else is settled at the start stay as they were |
+| `updateitems`, `:update_items` | reads the furniture | reads the shop, recipes, prizes, clothing and talents with it, as those point at it |
+| `reloadcontent` when the database does not answer | says for most things that it is done | says that they could not be read |
+| `housekeeping` with `hotel.reload` that fails | names a class of Java | says what could not be read |
+| `executecommand` for somebody who is in no room | tries, and what comes of it depends on the command | says that the command failed |
 | Somebody who connects and does not say anything whole | may stay | is let go after 30 seconds |
 | Something after the object that was asked | is another thing that is asked | is not looked at |
 | What is not quite JSON, such as names without quotes | is read | is an invalid request |
 | A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
 | `RCON_HOST`, `RCON_PORT`, `RCON_ALLOWED` and `RCON_SECRET` of the environment | go before the settings | are not looked at |
 
-About 6,500 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
+About 8,200 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
 stood in for there. What people see who are in the hotel was read from the Java and tested over real connections, and so was how often somebody may ask.
 
 Furniture is given as plain single copies, whatever it is: a teleporter comes without the other one. That is how the emulator does it.
@@ -909,8 +1083,34 @@ Furniture is given as plain single copies, whatever it is: a teleporter comes wi
 `giveroom` copies a room with all that is in it ([`room/replica`](../crates/server/src/room/replica/mod.rs)), wired boxes included, and those then work on the copies: what a box remembers has the numbers of other furniture in it, and they are told by the
 names of their fields. Pets, those with rights, the score and furniture of a limited number stay behind. `sendroombundle` gives what the shop sells, for nothing.
 
-Not here yet: promotions of a room (`giveroomad`), of which only boxes make any here; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
-same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
+`housekeeping` is the window of the staff without the window ([`errand.rs`](../crates/server/src/rcon/errand.rs) reads the 31 things it can ask, [`housekeeping/site.rs`](../crates/server/src/hotel/housekeeping/site.rs) answers what only a website asks). Both go the same way: an `Operator` has a
+`Seat`, which is somebody's window or a website that waits, and only the last step differs. A website may do everything, and what it does is written down under the name `All-in-1 Manager`.
+
+`executecommand` has somebody type a command. What may be typed for them is in `rcon.execute_command.*`: those that change the hotel or give things away are not, until somebody allows them there.
+
+`updatecatalog`, `updateitems`, `updatesoundboard`, `updatewheel`, `updatewordfilter` and `reloadcontent` have the hotel read what a website has changed, as `:update_items`, `:update_config` and the window's own buttons do. Rooms that are open have their furniture changed under them, and go on
+([`rcon/reading.rs`](../crates/server/src/rcon/reading.rs)).
+
+`giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
+
+`stressstart`, `stressstatus` and `stressstop` have a room filled to see how much it carries; see "Filling rooms to measure". They are unknown unless `stress.enabled` is on.
+Nobody has tried it with a real website.
+
+### The same over HTTP
+
+A website can also ask at `/api/cms`, on the port the game is on ([`website`](../crates/server/src/website/mod.rs)). `cms.api.enabled` turns it on, and `cms.api.allowed` says from where: addresses, and networks such as `10.0.0.0/8`. Everything else is in the table
+`emulator_api`, which is read again every 15 seconds, so a key can be changed while the hotel is open; `cms.api.keys` has `id|secret|scopes` for each website. A website signs who it is, when, a word it says once and what it asks with its secret, which is never sent. What it may
+ask is `*`, a group (`economy:*`) or one order. The orders are those of RCON and go the same way, and the answer is the same, with a status of HTTP that fits it. `GET /api/cms` tells what there is, and `/api/cms/commands` what a key is for.
+
+| | The emulator | Here |
+|---|---|---|
+| `::1` in `cms.api.allowed`, as it is unless somebody says otherwise | is no address anybody has: Java writes it in full | is this machine |
+| `GET /api/cms/commands` | names `givewiredreward` too | names what the hotel does |
+| Something else than a text for the name of an order | ends the connection | is no name |
+| A page in a browser that may read the hotel's answers (`ws.whitelist`) | may not read these | may, if it can sign |
+| What a key may do in a second (`rate_limit.*`), once it is changed | holds for who has not asked for ten minutes | holds at once |
+
+`golden/website.txt` has some 1,200 orders against scopes, 1,500 signed requests, right and wrong ones, each sent twice, and addresses, from the emulator's own classes. The way from there to the hotel is tested over real connections. Nobody has tried it with a real website.
 
 ## Rooms for sale
 
@@ -927,7 +1127,34 @@ there are only so many of: the copy is an ordinary one.
 | Somebody who has as many rooms as they may | is told before they pay, by a count from before | is told by a count in that transaction |
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
 | Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
-| Whoever gets the room as a new user | is given it | not here yet, as that is not |
+
+## Events in rooms
+
+Somebody pays for an event in a room, which the emulator calls a promotion and the shop a room ad: for two hours the room is
+found under events in the navigator, and whoever is in it sees what is on and for how long
+([`event`](../crates/server/src/event/mod.rs), [`events.rs`](../crates/server/src/hotel/events.rs)). They are sold on the page
+with the layout `roomads`, to the owner, whoever has rights and those who run the group of the room. Buying one where there is one has it go on for
+two hours longer and changes nothing else. Friends hear of a new one, and whoever has it gets the badge in
+`room.promotion.badge`. The title and what is said go through the word filter.
+
+The room keeps it in its `RoomRecord`, and `Hotel.events_at` is when the next one ends.
+
+Kept as they are there: the list of rooms to have one in leaves out those with an event only while there are people in them; an
+empty text is allowed, and an empty title is only refused for one that is changed, which keeps the old; in a room of a group, whoever may only build there
+can buy an event while they are in it.
+
+`golden/events.txt` holds what clients are told and how texts are cut, 1,124 of them, and `golden/rcon_events.txt` what comes of 705
+requests for `giveroomad`. Both agree. What happens when somebody buys, changes or ends one was read from the Java and is
+tested, not compared.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying, the event and the badge | are written one after the other | are one transaction |
+| `rooms.promoted` | is written when the room is saved for something else | is written at once |
+| Changing an event in a room that nobody is in | works while the room is still in memory | is answered as for a room that is not open |
+| An event that is over | is noticed in the cycle of its room | is noticed by the hotel, within a second |
+
+A box of wired has an event begin as well (`EventRecords::advertise`), for two hours, unless there is one.
 
 ## Groups
 
@@ -973,8 +1200,7 @@ where only members may, and then cannot.
 | Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: reporting what is written in a forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
-is in a group; and what plugins may do about any of it.
+Not here yet: what plugins may do about any of it.
 
 ## Achievements
 
@@ -1042,9 +1268,425 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
-the filter of a room, respect between people, monster plants, guides and
-their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; and doing it from the hotel's website.
+### What people look like and say of themselves
+
+[`looks/`](../crates/server/src/looks/mod.rs) checks a figure somebody sends, keeps it, and has the looks in their wardrobe. A figure
+that is none is reported as a forgery. One with clothing in it that some furniture holds is only for those who have that, unless the client's
+`FigureData.json` says that it is free; `hotel.users.clothingvalidation.clubsets` has the hotel mind what is for the club as
+well, and keep looks only for those in it. That file is looked at when somebody wants to wear something that depends on it, at the desk and not on
+the hotel's thread, and is read again once it has changed. Whoever is refused is shown what they look like.
+
+A motto goes through the filter, and nothing happens when it stays what it was.
+
+`golden/looks.txt` holds 1,228 answers of the emulator's own classes: figures, data of figures with comments and errors in it, what is not
+somebody's own, and wardrobes. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| A figure with blanks around it that is longer than there is room for | worn, and not kept by the database | none |
+| Two looks at one place of a wardrobe, as an old database may have | whichever comes last | the one that was written last |
+
+`items.figuredata.path` says where the client's `FigureData.json` is, as a file or as an address on the web. Without it the hotel looks beside what the client knows of
+furniture, wherever that is. Without the file sold clothing has to be somebody's own, which the hotel says as it starts. One on the web is fetched while the hotel opens.
+
+#### Making clothes over
+
+With `gamedata.figuredata.url`, which is the client's older `figuredata.xml` as a file or an address, and one of
+`hotel.users.clothingvalidation.on…`, what people wear is made over so that all of it is for them
+([`looks/pattern.rs`](../crates/server/src/looks/pattern.rs)): as they come in, dress, copy somebody, use a mannequin or the gate of a
+changing room, or once their time in the club is over. What is not for them is left off, or is something plain where nobody goes without. A room that
+has a mannequin or a gate asks the hotel first then (`Settings::fitted`), so nobody sees what is not for them.
+
+What looks odd and is the emulator's: the parts come in the order of a hash map, whether something was changed or not; a colour that
+nobody can pick any more stays, and one that is not said at all is the first there is.
+
+`golden/pattern.txt` has 60 files that are made up and what becomes of 4,800 figures by them. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| A file that cannot be read | turns all of it off, and what was known before is half gone | turns all of it off |
+| `:update_config` | reads the file again if it is another one | reads it again |
+| Somebody who hands a team's clothes in as they leave a room | keeps them on | has their own again, as they were |
+
+With `hotel.catalog.clothing.unlock_on_purchase` clothing that is bought goes into somebody's wardrobe in the same transaction, once of each, and what it came as
+is gone. The emulator tells them of an empty list of new furniture then; here it says nothing of furniture.
+
+### The window about somebody
+
+[`profile/`](../crates/server/src/profile/mod.rs) has what others see of somebody: who they are, their groups, how far they are, and what they
+have picked for around their picture. The database is asked for all of it, and what the hotel itself knows of somebody who is there goes over
+it. A profile that is hidden is the same packet with the counts, the groups and the last visit left out, but for whoever it is about and the
+staff with `acc_supporttool`.
+
+What can be picked is in `infostand_backgrounds`: with nothing in it anything can be, and otherwise only what is there, by rank, club or
+ambassadors. Whoever sends something else keeps what they had. A colour of somebody's own is a number with 1 above its 24 bits.
+
+Whoever is blocked leaves the room of whoever does it, as they could not come in any more. How somebody likes their client
+([`session/profile.rs`](../crates/server/src/session/profile.rs)) is written down as they change it.
+
+`golden/portraits.txt` holds 4,540 answers of the emulator's own classes: windows, whom people have a feeling for, what comes of picking, and how each
+preference is taken. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| What there is to pick | is read when it starts | is read each time |
+| Preferences | most are written down when somebody leaves | are written down at once |
+| A preference that nothing was changed by | is not always written | is |
+
+
+### Taking another name
+
+[`naming/`](../crates/server/src/naming/mod.rs) has what a name can be, and paying to be allowed another one. A name is looked at first and taken after
+that, and only the one that was looked at can be taken. Whoever says their own again has used what they were allowed as well. The rooms
+somebody owns, their place in the list of who is there, their friends and everybody in the room hear of it at once; what they had said before
+keeps the name it was said under.
+
+`golden/namings.txt` holds 674 answers of the emulator's own classes: names that can be had and that cannot, how many days are left, and what comes
+of paying. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying | is given back when the permission cannot be written down | is one change with the permission |
+| Taking a name, with rooms and the log of it | are changes by themselves | is one change |
+| Somebody who says their own name again in a room | hears it alone | everybody there does, and nothing is different for them |
+
+### People who are new
+
+[`newcomer/`](../crates/server/src/newcomer/mod.rs) has what the hotel does for them. A client is told at the door how new somebody is. The tour
+begins in the first room that is theirs or public, points at eleven things, and goes on where it was left. After it comes a gift,
+if the hotel gives any: a piece of furniture or a room like another. Somebody whose account was made by a website chooses a look and
+a room when they first come in, and is asked again until they have answered. Where their mail goes can be said in the client once.
+
+`golden/newcomers.txt` holds 995 answers of the emulator's own classes: how new somebody is, 150 tours of six steps each, and addresses. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| How far a tour is | is written down when somebody leaves | is written down at each step |
+| The gifts there are | are read when the hotel starts | are read when they are held out and when one is taken |
+| What somebody can begin with | comes among the first things a client is told | comes when the database has answered, a little later |
+| Where mail goes | is kept from when somebody came in | is looked up when it is asked, so that what a website has changed counts |
+
+### What names are dressed up with
+
+[`finery/`](../crates/server/src/finery/mod.rs) has the texts before a name, the icons beside it and the order these stand in. The database is
+what is true: whatever somebody asks is answered from what it has then, in the turn of that person, so nobody buys twice at once.
+[`rules.rs`](../crates/server/src/finery/rules.rs) says who can have what, and what it costs.
+
+A text is made up by whoever pays for it, bought from the shop, or given by the staff (`:giveprefix`, `:listprefixes`, `:removeprefix`) or by a
+website (`giveprefix`, `givenickicon`). It has at most as many letters as the hotel says, a colour for all of it or for each letter, and no word
+of the filter in it, however it is written: accents and signs that nobody sees are taken out before it is looked at. Words that are kept for
+the staff only they can give. What is bought is worn at once, but for an icon, and everybody in the room sees it.
+
+The place somebody has among everybody by how many different badges they have goes with them into a room. It is asked for once a minute at most,
+and nobody waits for it: the first who comes in has none.
+
+`golden/finery.txt` holds 6,912 answers of the emulator's own classes: what is refused and why, what is paid, and what clients are told of it all. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| What is not paid after all | is stored, and taken out again | is not stored: paying and having are one change |
+| An icon that the database has and the hotel does not | is bought, and refused by the database | is theirs already |
+| The settings a client is told | each is asked of the database by itself | all are of one moment |
+
+### Pictures that people put on their profiles
+
+A banner of 1280 by 220 points and a background of 1280 by 1380. The client cuts them to size and sends them to `/profile-images/upload` ([`likeness`](../crates/server/src/likeness/mod.rs)); it is written
+anew as a JPEG, so that nothing else that was in the file is kept. A banner may also move: then the client sends the GIF and where somebody has put it, and each picture of it is placed here
+([`strip`](../crates/photo/src/strip.rs)), at half the size. Somebody keeps the last six of each kind (`library`, `select`), and can have two colours with a card over them instead (`style`).
+`options` says what of the gallery somebody may pick, and why not the rest. Staff take pictures down with `:profileimage` and in their own window.
+
+| | The emulator | Here |
+|---|---|---|
+| The file, its row and who shows it | one after the other | the row and who shows it go together, and the file goes again when that fails |
+| A laced GIF of four rows or fewer | loses rows: Java's own reader mixes them up | is seen as in a browser |
+| The colours of an animated banner of more than 256 | are chosen by Java | are chosen otherwise, as near |
+| Folder, pause and what is on | are read again now and then | when the hotel opens, as with all that belongs to web pages |
+
+`golden/likeness.txt` has 43 pictures that move, placed in all sorts of ways, whose points are all exactly the emulator's; pictures that stay, which come within what two JPEGs of the same differ; and
+what of them is refused.
+
+### Badges that people draw
+
+Somebody draws a badge of 40 by 40 points in the client, which sends it to `/api/badges/custom` with what it was let in with ([`emblem`](../crates/server/src/emblem/mod.rs)). It becomes a GIF in the folder that
+`users_custom_badge_settings` names, a row in `user_custom_badge` and a badge of theirs, for the price in that table. Somebody may have five and do five things a minute. Drawn anew it has another
+code, so that no client shows the old one. `/api/badges/custom/texts` has what all of them are called, for clients to put with their texts.
+
+`/api/badges/leaderboard` says who has the most badges, the most of each rarity, and has achieved the most ([`standing`](../crates/server/src/standing/mod.rs)). It is made at most once every 15 seconds.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying, the row and the badge | one after the other, and money is given back when the row fails | all of it or nothing |
+| Somebody who has too little | is charged before the file is written | the file is written first, and goes again |
+| A picture that is only grey | becomes lighter: Java reads grey otherwise than colour | stays as it is. No client sends one |
+| A file with a wrong checksum | is read | is not |
+| An error of the database when the codes of badges are read | leaves the texts empty until the hotel opens again | is one, and it is asked again |
+
+`golden/emblems.txt` has 180 pictures whole and broken with every point the emulator makes of them, texts, codes, and the lists of 12 crowds, from its own classes.
+
+### Badges that people wear
+
+[`insignia/`](../crates/server/src/insignia/mod.rs) has the badges somebody has, whoever gave them. A client sends five places with a code or
+nothing at each; what is no badge of theirs, is there already or is for a place that is taken is passed over, and a place that is none has the whole choice passed over.
+Everybody in the room sees what is worn from then on. Whoever comes in loses the badges of ranks that are not theirs, which are known by
+the codes the ranks have.
+
+`golden/badges.txt` holds 1,270 answers of the emulator's own handler and composers. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| The badges somebody has | in the order of a hash set | in the order they came |
+| How many people have a badge | as it was up to a minute ago | as it is |
+| A badge that is thrown away | is gone for a client before it is in the database | is gone for both, or for neither |
+
+### Habbicons
+
+[`habbicon/`](../crates/server/src/habbicon/mod.rs) has the small pictures people collect. The hotel does not remember who has which: it reads
+all of them for somebody whenever that is asked for, so that what a website changes counts at once. `Album` says how they
+stand with each, and what comes of buying, claiming and liking one. A reward can be claimed once the rest of its collection is theirs. Somebody
+gets one from the shop, a task, a reward track or the website as well, holds it up for the room, and sends it to a friend.
+
+`golden/habbicons.txt` holds 1,560 deeds in 60 hotels, done by the emulator's own service on a database. The same deeds on both structures of the
+database come to the same, packet for packet.
+
+| | The emulator | Here |
+|---|---|---|
+| A habbicon as a prize that cannot be written down | is lost, and the prize counts as taken | leaves the prize to be taken again |
+| What somebody types to a friend that has nothing but blanks around a number | the hotel takes any digits Unicode has | only plain digits are a number |
+
+Wired hears of one that is held up (`@habbicon`, `@event.habbicon`).
+
+### The front of the hotel
+
+Whoever is in no room sees what the hotel puts in front ([`front/`](../crates/server/src/front/mod.rs)): a scene with who has done best, and up to
+six slots of which staff change five, one of which can ask people to choose. What a slot does is JSON that staff write; the hotel adds how many
+have chosen what, when it ends and what is sold next, and leaves the rest and its order as it was. The older front is here as well: news, a list of
+what is going on, the bonus rare, the countdown and badges that can be asked for by name. `:update_hotel_view`, `:update_all` and RCON read all of it again.
+
+What everybody works for is in [`goal/`](../crates/server/src/goal/mod.rs): how far they are, who did most, what somebody has won and still has to fetch,
+and the badge for being in at the same time. The hotel only shows how far a goal is. Nothing in the emulator adds to it, so what people do for one is written into the
+database from outside.
+
+`golden/front.txt` holds 1,190 requests to the emulator's own handlers over a database, in 35 hotels. Both structures of the database give the
+same, packet for packet; long packets are kept in it as a digest.
+
+| | The emulator | Here |
+|---|---|---|
+| A choice in front, or something won, that cannot be given | counts as given | can be made or fetched again |
+| The front, when the database does not answer | is empty from then on | stays as it was |
+| Times without a zone | are in the zone the machine is in | are in `hotel.timezone` |
+| JSON of a slot that breaks the rules of JSON a little | is read all the same | is left out, as other JSON is |
+| `:update_all` | reads everything in turn | reads the settings first, and the rest as one piece of work |
+
+Not here yet: a goal that begins while the hotel is open is only seen once it opens again, which is the same in the emulator. Nobody has tried it in a real client.
+
+### The calendar
+
+A calendar ([`calendar/`](../crates/server/src/calendar/mod.rs)) has a door for each day, and it opens in the window of whoever comes in while it runs. A door
+can be opened on its day and, where doors close again, up to two days later. Behind it is one of the rewards for that day, or else one of
+those for no day: money, a badge, a piece of furniture, time in a club, or all of them. That a door is open and what was behind it are
+written down in one transaction. A door that stays closed is answered as well, with the calendar as it is now. `:calendar`, `:update_calendar`, RCON's
+`reloadcontent` and the offer of the day for the seasonal catalogue are here too.
+
+`golden/calendar.txt` holds 1,870 answers of the emulator's own classes, in 70 hotels, over both structures of the database.
+
+| | The emulator | Here |
+|---|---|---|
+| A reward that cannot be given | leaves the door open, and whoever opened it without the rest of it | leaves the door closed |
+| Time in a club that is neither of the two there are | is written down, and means nothing | is nothing |
+| Doors that were opened | are read when somebody comes in | are looked up when they are to be shown |
+
+In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Nobody
+has tried it in a real client.
+
+### Treasure hunts
+
+Furniture that is hidden in rooms ([`treasure`](../crates/server/src/treasure/mod.rs), [`hotel/treasure.rs`](../crates/server/src/hotel/treasure.rs)): `treasure_hunts` says what there is for whoever finds it all,
+`treasure_hunt_items` what is hidden. Both are read when the hotel opens, and only then. A client asks for nothing: whoever clicks a piece that is in their room has found it, if they have the points for
+achievements it takes, of which there may be fewer for the club. What they get is written down together with the find. The first who is through is made known to everybody. A hotel without the tables has no hunts.
+
+`golden/treasure.txt` has 40 hotels with 1200 clicks, everything that is said and given for each, and what is left in the database.
+
+### Guides and guardians
+
+Whoever has the tool goes on duty with it ([`guide/`](../crates/server/src/guide/mod.rs)). A guide is offered those who ask for help, for a minute each,
+until one takes them; the two talk until either has had enough, and the newcomer says whether they would recommend the guide. What became of it goes into
+`guide_tours`, which the staff's window lists. A report of a bully goes to up to five guardians, who read what was said in the room and vote; without
+enough votes more are looked for, and in the end moderators get it.
+
+`Guides` decides all of it without knowing the hotel: it is told who does what and what time it is, and answers with effects. Alarms (an offer or a call
+runs out, a round ends, more guardians are looked for) wake the hotel's thread. `golden/guides.txt` holds more than 5,000 answers of the emulator's own
+manager and handlers to it.
+
+What looks odd and is the emulator's: guardians who are busy count towards the five; whoever goes on duty again in the middle of a case can no longer vote
+in it; a guardian who lets a call run out after that case was decided loses whichever one they have been called for since; somebody who logs in again can
+report again at once.
+
+| | The emulator | Here |
+|---|---|---|
+| Which guide is asked first | whichever its table has first | whoever has been on duty longest |
+| Guardians for a case that is decided | are still looked for every three seconds, and called for nothing | are not |
+| A hotel without the settings `guardians.*` | takes 0 for each, so that a case is over at the first vote | takes what its migrations write there |
+
+Not here yet: nothing. Nobody has tried it in a real client.
+
+### Competitions between rooms
+
+For a while people enter a room of theirs, and then others vote for the ones they visit ([`contest/`](../crates/server/src/contest/mod.rs)). What one
+asks of a room and when it runs is in `room_competitions`; nobody can set that from the hotel. `contest::answer` decides everything over the
+database, and `golden/contests.txt` holds 3,600 answers of the emulator's own handlers to it.
+
+What looks odd and is the emulator's: each page of the list has the rooms with the most votes first, but within a page the navigator puts the busiest
+first; somebody who may vote no more today can still be told that they may, with no votes left; the goal of a hall of fame sends the number of a user
+where a room's belongs, so a number that is no room in it is looked up as a user.
+
+| | The emulator | Here |
+|---|---|---|
+| Changes to a competition in the database | are seen within a minute | are seen at once |
+| Furniture in a room of theirs that nobody has opened | is not there, so that room is passed over when something is asked for | is there |
+
+Not here yet: nothing. Nobody has tried it in a real client.
+
+### Making songs, and games played elsewhere
+
+People can make songs of their own ([`composer/`](../crates/server/src/composer/mod.rs)). Somebody pays for an empty one and gets a disc of it, all in
+one transaction; they change it as often as they like, and when they do away with it the discs of it they have with them go too. The settings are
+`trax.editor.*`. `golden/composing.txt` holds 2,740 answers of the emulator's own editor over a database, with what was charged and what was
+written on each disc.
+
+What looks odd and is the emulator's: discs of a song that is gone stay where they are if they are in a room, in a jukebox or somebody else's, and
+the text on a disc keeps the name and the length the song began with.
+
+| | The emulator | Here |
+|---|---|---|
+| Two orders for a song at once | can both be let through when there is place for one | the second waits for the first |
+| A disc that cannot be made | has been paid for, and there is a song without a disc | nothing is paid and there is no song |
+| A song changed while it plays | is as long as it now is from the next time the room asks | is as long as it was until its disc is put in again |
+
+The hub of games ([`arcade/`](../crates/server/src/arcade/mod.rs)) is empty: the hotel has no game of its own, and answers so. A client is told at login.
+Somebody can also ask to be taken to any room under the hotel's own headings that is not full.
+
+Four things a client can ask are only ever answered by extensions of the emulator, of which there are none here: talking to a bot (10211, 10212) and
+the channel for extensions (10201) are read and left unanswered, and 1371 is answered with an empty list.
+
+Nobody has tried any of it in a real client.
+
+### Videos in a room, and translations
+
+People can watch `YouTube` together in a room ([`cinema/`](../crates/server/src/cinema/mod.rs)). Its owner says whether that is done there, whoever has
+rights puts something on, and it goes when they leave. The hotel only passes on what is on and who is watching; it is the clients that show it.
+Screens, which are furniture, have nothing to do with it.
+
+A line of chat can be translated ([`translation/`](../crates/server/src/translation/mod.rs)). **It goes to Google for that**, by its page for everybody,
+unless `translate.google.enabled` is 0, which it is not to begin with. Two threads do the asking and 32 texts can wait for them, so the
+hotel waits for nothing. No test asks Google itself.
+
+`golden/talk.txt` holds 3,744 answers of the emulator's own classes, its translations asked of a server of the test's own.
+
+What looks odd and is the emulator's: the names of languages are English, whatever language they are wanted in; a room keeps what is on for as long as
+it is open; whoever leaves hears that what they had put on is no longer on.
+
+| | The emulator | Here |
+|---|---|---|
+| A number where Google should give a text | is passed on as it was written, such as 7.50 | is passed on as 7.5 |
+
+A box of wired puts one on as well. Nobody has tried any of it in a real client.
+
+### Raids
+
+A room looks out for raids ([`raid/`](../crates/server/src/raid/mod.rs)): many people it does not know who come within a minute, or a crowd of newcomers
+who say a lot within ten seconds. With its protection on, whoever takes part is shown out or banned for a while, and people like them can be kept
+out for as long. With it off the owner is told, with a link to where they can turn it on. Those with rights, friends of the owner and staff who
+cannot be shown out are never taken for raiders. `raid::Watch` decides all of it and knows no clock and no connections; the hotel
+([`hotel/raid.rs`](../crates/server/src/hotel/raid.rs)) asks it at the door and for every line, and does what it says.
+
+`golden/raids.txt` holds more than 4,000 answers of the emulator's own manager in 60 rooms, with a clock that is set.
+
+What looks odd and is the emulator's: what somebody says counts even if they are muted; what those who are trusted say counts towards a raid if they
+came as strangers, though nothing comes of it for them; somebody who is shown out at the door counts as a stranger afterwards, however often they have been there; a room counts as
+visited once somebody was at its door, even if it was full.
+
+| | The emulator | Here |
+|---|---|---|
+| How a room is protected | is looked up when somebody first comes to it, while they wait | is looked up with the rest about the room |
+| The end of a raid that is not written down yet | can be lost | comes after its beginning, always |
+
+Nobody has tried it in a real client.
+
+### Small windows
+
+What has little to do with anything else is in [`sundry/`](../crates/server/src/sundry/mod.rs): the looks somebody can begin with, what rarities
+are worth, the two quizzes, what Discord may be told, things that are had for nothing, in which rooms somebody's furniture stands and taking it
+back from there, the tool for giving oneself furniture, and an ambassador who warns somebody or goes to them.
+
+Rarities are worth what the shop asks for them. The first offer counts, so the order in which the emulator goes through its pages shows. Once
+they are up, that is the order of a map of another kind than the one they were linked in, which looking for an offer to rent goes by as well.
+
+`golden/sundry.txt` holds 1,921 answers of the emulator's own classes, those with a database over both structures of it.
+
+What looks odd and is the emulator's: something that is not to be had for nothing counts as had; a first look at a quiz shows no questions to
+whoever has to wait, and says no more; notes on a wall are counted among what comes back from a room, and stay.
+
+| | The emulator | Here |
+|---|---|---|
+| Something for nothing | the furniture is made first, then the pet and the badge, each by itself | all of it is given in one transaction, or none |
+| Taking furniture back from a room nobody is in | opens the room for it | is done in the database |
+| Taking it back from a room somebody is in | says how much it was once it is back | says so at once, and it follows |
+| The tool for giving oneself furniture | can stop halfway | gives all of it, or none |
+
+Nobody has tried any of it in a real client.
+
+### A hotel's habits
+
+Small choices of a hotel about how it treats people, in [`habits.rs`](../crates/server/src/habits.rs) and `hotel/habits.rs`: what somebody
+reads who comes in (`hotel.welcome.alert.*`), in which of two windows they are told something that is for them alone (`hotel.alert.oldstyle`),
+whether the staff read in their chat who has used a word that is reported (`notify.staff.chat.auto.report`), whether visits are written
+down (`hotel.room.enter.logs`), and two jokes (`easter_eggs.enabled`): whoever says "i am a pirate" sings of it, a line at a time and dressed
+for it, and whoever makes "crickey!" their motto is a crocodile to those in the room, until somebody comes in who sees a person. Rooms go by
+`hotel.rooms.auto.idle`, `hotel.room.public.doortile.kick` and `custom.stacking.enabled` as they open.
+
+Whoever comes in for the first time is given three searches in the navigator to begin with, once.
+
+| | The emulator | Here |
+|---|---|---|
+| Somebody sings where nobody may speak | says nothing at all | is dressed as a pirate, and is not heard |
+| Whoever sings is in a team of a game | sings in the bubble of pirates | in that of their team |
+| A crocodile in no room | is told so in a bubble nobody can see | is told nothing |
+| `hotel.rooms.auto.idle` or `hotel.room.enter.logs` is nowhere in the database | counts as off | counts as on, as its database has it |
+
+What the emulator reads and nothing in it goes by is left out: `pet.behavior.*`, `pet.stats.*`, `pet.threshold.*`,
+`pet.breeding.timeout_seconds`, `hotel.navigator.sort.ordernum` and `hotelview.promotinal.points`. These are checked by tests of this
+project only, and nobody has tried them in a real client.
+
+### What people have earned
+
+The window for earnings ([`earnings/`](../crates/server/src/earnings/mod.rs)) has twelve rows. Some hold what the hotel owes somebody: what they
+have sold on the marketplace, paydays of the club, and the credits wired gives them. Two are opened by getting further: every so many points for
+achievements, and every level of a talent. The rest give what the settings say, once in so many seconds. A row says whether it can be collected,
+when it can be again, and what is in it. What somebody collects is written down and handed over in one transaction. Somebody in the hotel is told at
+once when a sale, a payday, their score or their level puts something in a row.
+
+The window asks the database in a question of its own ([`hotel/earnings.rs`](../crates/server/src/hotel/earnings.rs)), so the hotel's thread waits for nothing.
+
+`golden/earnings.txt` holds 852 answers of the emulator's own classes, in 60 hotels with settings by chance, over both structures of the database.
+
+What looks odd and is the emulator's: the step from a score of nothing counts as one; a row says after it was collected how it stands then; a payday in
+a currency there is not is collected and gives nothing; a badge is given once however many steps there are.
+
+| | The emulator | Here |
+|---|---|---|
+| A reward that cannot be given | stays written down as collected, for somebody to look into | is not written down, so it can be collected once it can be given |
+| Sales the database is busy with | can be collected twice at once | are left out until it is done |
+| Whether there is something new after a change | is worked out on the spot | is asked of the database, and told after that |
+
+Credits that wired hands out of a chest or by a contract go into the row they belong to, if the window is on and has that row. Whoever gets them has the mark for something new,
+and nothing in their purse until they collect it. Nobody has tried it in a real client.
+
+### What people throw away
+
+Furniture goes from an inventory by as many pieces as a client shows in one pile, up to a thousand, or not at all: a poster only with others of
+its picture, a group's furniture with that of the same group, a seed with those as rare. A limited or rented piece goes alone. `:empty` does away
+with all of it. A chest goes with others only if they are empty and have no name, and whoever throws it away has what was in it. If that cannot be given to them the chest
+stays, where the emulator deletes it and gives what was in it back at its next start.
 
 ## Quests
 
@@ -1075,9 +1717,6 @@ and a hopper never; a drink from furniture that gives one to whoever is beside i
 
 The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
 
-Not here yet: what counts for things that are not
-here themselves, which are dancing, waving, respect between people, changing one's motto, looks and badges, habbicons, pictures, and what
-is put down from the builders' club; and reading quests again while the hotel is open.
 
 ## Tasks of the day and reward tracks
 
@@ -1110,7 +1749,6 @@ and what is taken away is forgotten by all. `:reloadrewards` reads the tracks ag
 
 The packets are held to what the emulator's own managers answer, with each kind of reward there is and for people who are at different points.
 
-Not here yet: rewards that are habbicons, which are shown and cannot be taken; giving points from outside the hotel, which waits for its remote control.
 
 ## The camera
 
@@ -1164,6 +1802,23 @@ What clients are told, what the furniture says, who took it, what is done with w
 
 Nobody has looked at a photo in a real client yet.
 
+### The livecam
+
+Whoever is on the hotel's website can watch a room without being in the hotel ([`livecam`](../crates/server/src/livecam/mod.rs), [`hotel/livecam.rs`](../crates/server/src/hotel/livecam.rs)). The website asks for a ticket with
+`livecamticket`, and a client that logs in with it is let in as nobody: it is told which room is on (10325), may go to that one, and is shown what a guest would see. All see the same room. `hotel.livecam.rotate.seconds` later it is the turn of the
+next one in the table `livecam_rooms` that anybody may go into. A room with a doorbell or a password is off within a second, and one that nobody is in is opened and kept open as long as it is watched. Everything else a viewer asks is ignored; whoever
+asks more than 300 things in a turn is cut off.
+
+What happens in the room goes to them as it does to everybody in it, but what is said is put into made-up words of about the same length, the same ones each time, and what is whispered or said in a tent is left out
+([`room/filming.rs`](../crates/game/src/room/filming.rs)). The room does it, so that the words themselves never leave it. Nobody in the room is told that it is watched.
+
+The words, the lines that are said with them and what is on are compared with the emulator's own in 1850 cases (`livecam.txt`). Whose turn it is, tickets and what a viewer is shown are checked by tests of our own only.
+
+| | The emulator | Here |
+|---|---|---|
+| A room that is looked up for it | holds up everybody who watches until it is loaded | is looked up aside. The one before stays on until then |
+| How long a made-up word is, for a word with marks that are no letters by themselves, as in Hindi | counts the letters | counts those marks as well |
+
 ## Looking after the hotel
 
 Whoever is bothered calls for help, and moderators see to it. [`moderation/`](../crates/server/src/moderation/mod.rs)
@@ -1202,11 +1857,9 @@ and what was said is marked as evidence only when it really is in the log.
 | The text of a call that is longer than its column, as it may be in an older database | the call is lost when the hotel restarts | is cut to what fits |
 | Whoever is at the highest step | is told nothing, since the next is not there | is told that the next is the same |
 | How somebody stands in a hotel without steps | an empty packet | nothing is sent |
-| Reporting a bully, and topics for guardians | go to guardians | are calls for help like others, since there are none yet |
 | A second call while the first is being written down | makes two | is ignored |
 
-Not here yet: guardians and helpers; the quiz about safety; and the calls that the background toner, notes, badge
-displays and furniture put where there is no floor make by themselves.
+The background toner, notes, badge displays and furniture put where there is no floor make such calls by themselves, when a client asks for what it never would.
 
 ## The staff's own window
 
@@ -1225,7 +1878,6 @@ needs that: here there are thirty small things that each ask one question.
 
 | The emulator | Here | Why |
 |---|---|---|
-| says that `items` and `config` are read again | answers `reload_failed` | both are read only when the hotel opens |
 | looks at who may do something, and then does it | the same clerk does both | nobody changes rank in between |
 | takes the most people there were today and ever from its own count | says how many there are | nobody counts that yet |
 | says `Polaris 4.1.0` | says `Polaris` | it is not that version |
@@ -1238,7 +1890,6 @@ long it is, and then sends home whoever is below `hotel.maintenance.min_rank`; t
 Compared with the emulator's own classes: every packet of it, with 176 answers. What each action decides, and in which order, was
 read from the emulator and is held by the tests over a real connection. It was not compared by running both.
 
-Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; and RCON.
 
 ## The database of a hotel that already exists
 
@@ -1410,16 +2061,53 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
-**What people do with a button** (`room/gestures.rs`): they wave, laugh, blow a kiss, show their thumb, go to sleep, dance,
-hold up a sign, sit down and get up. Some of that is for the club, and from anybody else nobody sees it. A sign is part of
-how somebody stands and is told of with the cycle, once. One with a number is a vote for every counter that is open, and each
-person has one in a round. The tags somebody has are shown to whoever asks for them.
+An empty room asks its shard to close it after half a minute. 
 
-An empty room asks its shard to close it after half a minute. Not here yet: the place people have among those with
-most badges, which their client is told is none, and the reading of the client's own packets, which
-comes with joining this to `net` and `session`.
+### Dancing, waving, signs and respect
+
+What somebody does for the others to see is a [`Gesture`](../crates/game/src/room/gesture.rs). Whether they may is settled before it gets to the room: dances 2 to 4, and
+blowing a kiss, laughing and three more, are for the club. A wave ends a dance, and going to sleep does as well. A sign is told with the next cycle and is
+gone after it, without that being told: the client takes it down by itself. Up to 10 it is also a vote for every `vote_counter`
+that is open, once for everybody until somebody opens it again.
+
+Respect takes three steps, as the room knows who is there and the hotel who may: `Command::WantToRespect`, `Entry::Respects`,
+and `Command::Respected` once it counts ([`gestures.rs`](../crates/server/src/hotel/gestures.rs)). With `hotel.talent.show.enabled` only who is on a
+stage is respected in a room that has one, and only while enough people are there. Somebody can buy their respects of the day back with
+duckets. Everybody has them again every `hotel.refill.daily` seconds, by what `hotel.refill.daily.last` says in `emulator_settings`, where the emulator keeps it too.
+
+`golden/gestures.txt` holds 4,200 things people do in 60 rooms and what everybody is told of each, from the emulator's own handlers, and 389 smaller answers. All agree.
+Which of several statuses of a person comes first is by chance there; here a sign comes after what they may do. Buying respects
+back and the end of the day were read from the Java and are tested, not compared.
+
+| | The emulator | Here |
+|---|---|---|
+| Respects that are given and received | are written with everything else that is known of both | are added to what the database has |
+| Paying for respects and having them | are two steps, and the money goes back when the second fails | are one transaction |
+| The end of a day | is looked for every ten seconds | is looked for when it is due |
+
+Boxes of wired wait for what people do this way (`room/gestures.rs` remembers it for them), and the tags somebody has are shown to whoever asks for them.
+
+### Floor plans that people draw
+
+Whoever holds `acc_floorplan_editor` draws a plan of its own for a room of theirs. What is wrong with it is found in
+[`drawing.rs`](../crates/server/src/room/drawing.rs) before the room hears of it; what is in its way is for the room to say
+([`redrawing.rs`](../crates/game/src/room/redrawing.rs)), which takes the furniture out first if it is to. Then it is written down,
+and the room is closed and opened again for everybody in it, as by `:reload`.
+
+`golden/plans.txt` holds 3,000 plans for 120 rooms with furniture in them, right and wrong ones, sent to the emulator's own handler: what is said, what is taken out and
+what is kept. All agree but for which square is named first when several are left out of a plan, which is by chance there.
+
+| | The emulator | Here |
+|---|---|---|
+| Squares with furniture on them, for the one who draws | misses some of a piece that begins on a square another piece covers | are all of them |
+| A new plan for a room that has one of its own already | is written while the room is being opened again, which may still find the old one | is written first |
+| Furniture that is in the way | goes piece by piece | goes at once, as with `:ejectall`; notes stay on the walls and gifts that are being opened stay as well |
 
 ## Furniture
+
+People pick up what is theirs in any room. Whoever has rights that are more than decorating as a member of the group may also pick up what is somebody else's, which goes back to them; but what is
+the owner's only the owner may, and staff who hold `acc_anyroomowner`, to whom it all becomes theirs. Several things can be picked up at once (10017), up to a hundred. A box of wired that has a variable
+for good is passed over then, as nobody is asked first. Picked up alone, their client asks (3488), and what they answer comes with the request the second time.
 
 `furniture/` in `game` knows what a thing is, where it may stand and what stands where. It says nothing
 to anybody: `room/furnishing.rs` takes the requests, tells the clients, and enters in the room's
@@ -1643,15 +2331,25 @@ Where this differs from the emulator, on purpose:
 | A plant that has just been taken away | shows in an inventory how far it was, until its owner logs in again | is as it will be once it is put down |
 | A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
+| `clothing_on_walk` that holds no clothes, such as the `0` an older database has everywhere | is put behind everybody's figure as `.0` | does nothing |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
+
+**Furniture can dress people.** Whoever goes to a piece and stops there wears what its `clothing_on_walk` says, in place of what they had of the same sort, unless they
+have come back to the square they were on just before. It is kept, unless they have a kit for football on: then it is what they wear once that is off.
+
+Not every step onto something is told to wired. Toys, trampolines and trees are nothing to those who cannot use them, and nests, fields for games, mannequins and eggs never
+are, as in the emulator.
+
+The background toner has a joke of the emulator's: whoever sits on the floor wearing effect 1337 and uses it has the colour behind the room run through all there are, twice a
+second, for a little over eight minutes.
 
 **The effects somebody has** are in `effect/closet.rs` of `server`. They are told of them as they come in, wear one from room to
 room, and take it off again. One that lasts for a while begins when it is first worn, and goes on whether it is worn or
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -1727,8 +2425,7 @@ What people do in Freeze, football and tag, and with pucks and teleporters, was 
 the emulator's own classes. Clocks, teams, scores and the field of Battle Banzai were, together with wired: see `wired_rounds.txt`
 under "Wired". Nobody has played any of it in a client.
 
-Not here yet: whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
-Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). A panel that ranks
+A panel that ranks
 whoever has a variable (`wf_xtra_var_leaderboard`) has nothing to do with boards, and is among [the creator tools](#what-the-creator-tools-do-with-variables).
 
 ## Talking
@@ -1766,8 +2463,33 @@ whisper to staff outside who may read it. A whisper goes as far as ever. Furnitu
 says one of its lines when somebody talks near it, as if they had said it themselves. In which bubbles it hears people is in
 `chat_bubbles`; what it says is in the hotel's texts and how much there is of it in the settings, both by its name.
 
-Not here yet: mentions; the notice to staff that a
-reported word raises; and changing the words of a room or one's own.
+**The words of a room and one's own** ([`words.rs`](../crates/server/src/hotel/words.rs)) can be changed while people talk. The owner of a room
+says what nobody says in it, up to 200 words, and is answered nothing; whoever has rights sees them. Everybody has 100 of their own, which only
+they do not read. A word has 25 letters at most, and one's own is trimmed twice, once before it is told and once before it is kept.
+`golden/words.txt` holds 1,214 answers of the emulator's own handlers to words of every kind.
+
+| | The emulator | Here |
+|---|---|---|
+| The words of a room, when its owner looks | in the order of a hash set | in the order of the database, and new ones last |
+| A word of which the 25th letter is half an emoji | has a question mark in its place when it is told | ends before it |
+
+### Naming somebody
+
+Whoever is named with an `@` in what is said aloud hears of it wherever they are, and finds it later in a list ([`mention/`](../crates/server/src/mention/mod.rs)).
+One of a few words names the room, all friends or everybody; the last two need a permission. The room says what has been said,
+since only it knows whether wired has kept it from the others, and which bots and pets have a name that is not a user's. The words
+are told to a client at the door, with how long texts may be.
+
+`golden/mentions.txt` holds 1,133 deeds of the emulator's own manager on a database: lines of all kinds, and looking at, reading and throwing away what
+came of them. The same on both structures of the database comes to the same, packet for packet.
+
+| | The emulator | Here |
+|---|---|---|
+| Who hears of a line that names more people than it may | the first of a map | those with the lowest numbers |
+| How soon somebody may name people again, when all of them are away | counts from before the database is asked | counts from its answer |
+| A name of a room or a line that is cut within an emoji | ends in a question mark | ends before it |
+
+
 
 ## Commands
 
@@ -1775,7 +2497,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 99 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 142 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -1816,8 +2538,53 @@ told the same, but for this:
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
-Not here yet, and said aloud until then: what gives and takes badges and furniture; `:mimic`, `:transform` and `:control`; what
-has the shop and other unwritten parts read anew.
+The staff give badges, ranks, presents and time in a club (`hotel/command/bestowing.rs`, `enrolling.rs`) and call out to the hotel
+(`calling.rs`). What a website may order as well goes the same way as its orders do. `:plugins` says that there are none, as there can be none here.
+What these say was read from the Java and tested, not compared with a recording.
+
+They also look like others or like animals, go out of sight and have others do things (`hotel/command/disguising.rs`, `room/guise.rs`), and copy
+rooms, keep them as templates and hide their wired (`copying.rs`). These too were read from the Java and tested, not compared with a recording.
+How that works:
+
+- Who is out of sight, looks like an animal or leads somebody stays so until they leave the room, and the room keeps it.
+- Whoever leads somebody has them walk, turn, dance and wave, and does none of it themselves. Nobody gets on in an achievement or a quest by being led.
+- `:furnidata` has furniture that is used told about instead. The room answers where it is and in what state, and the hotel writes the text.
+- Hidden wired goes out of sight for everybody at once and is left out for those who come in later. When it is shown again the boxes come in as few packets as
+  they fit in; the emulator sends one for each sort of box, also when it has none.
+- `:copyroom` and `:setroom_template` do all or nothing, in one transaction. What is limited is left out of a copy.
+
+**Somebody may have a value of their own for a permission**, for good or until some time, and it comes before that of their rank (`permission/`,
+`hotel/permissions.rs`). `:perm` sets, takes away and lists them, says why somebody may do something, lists what was done and lends a rank for a while. The rank
+an account holds is that of the hotel with their own values laid over it, so whatever asks a rank need not know of them. What `:perm` explains was compared
+with a recording (`perms.txt`), with three differences:
+
+| The emulator | Here |
+|---|---|
+| tells a client that a value is over within a minute after it is | tells it when it is over |
+| reads somebody's values again when they are asked for and more than five minutes old | reads those of everybody in the hotel again every five minutes, and tells them when a website has changed one |
+| sends permissions in the order of its hash table, and those somebody has only themselves last | sends them all by name |
+
+`:test` (with `debug.mode`) and `:debugload` (with `debug_load`) are for those who work on the server, and are off unless the settings say so.
+
+## Filling rooms to measure
+
+To see how much a room carries it can be filled with bots, furniture, rollers and stacks of wired that nobody owns and nothing writes down (`room/load/` in `game`,
+`stress/` and `hotel/stress.rs` in `server`). A program asks for it over RCON, says how much of everything, and hears what the room took for its cycles while it went on;
+`stress.*` in the settings says how much there may be. `:debugload` fills the room somebody is in with furniture and bots, and `:debugload clear` empties it.
+Where everything goes was recorded from Java's own way of shuffling, and is the same.
+
+| | The emulator | Here |
+|---|---|---|
+| A server that has too much to do already | refuses a run | begins it |
+| Filling a room | goes on in parts, between which others have their turn | is done in one go, within the room |
+| The numbers of what is put there | are negative, and the hotel's | are the room's own |
+| A run that is stopped once it has ended | leaves the rollers of the room standing still | does nothing |
+| What the squares are like after a run | is what it was before | is worked out again |
+| `:debugload` twice | gives the second the numbers of the first | gives it others |
+| A room that closes | leaves the run going | ends it |
+| How much memory there is | is what Java has set aside | is what the process has |
+
+As in the emulator, clients that are there are not told when the furniture of a run is gone.
 
 ## Bots
 
@@ -1857,7 +2624,22 @@ hundred things to say, sent by clients that mean well and by others. Beyond that
 | A "yes" to a doorman with nobody to tell of | is answered with a list of 0 visits | is not answered |
 | Dates by the pattern hotels come with, `yyyy-mm-dd HH:mm` | have the minute in place of the month, by the clock of the machine | have the month, by the clock of the hotel |
 
-Not here yet: Frank, who has a conversation to hold and stands about like any other bot; and buying one, as there is no shop.
+### Frank
+
+The mascot (`frank`, [`room/bot/escort.rs`](../crates/game/src/room/bot/escort.rs) in `game`) serves like a barkeeper, and has an answer to some words (`bot_chat_responses`). Whoever asks to be let out is shown out: he goes to the door,
+or waits a second and a half where he cannot, and is back as soon as they are gone. All he can be taught is to turn.
+
+What looks odd and is the emulator's: whatever anybody says keeps him busy for the better part of a second, however far off they are, and whoever says something meanwhile is told so in a whisper, once in five seconds. He turns
+back to where he was looking before he has handed something over. Somebody who runs the room is shown out like anybody else.
+
+| Thing | The emulator | Here |
+|---|---|---|
+| Two of his words in one line | either answers | the first that is written down answers |
+| A word with an accent at its beginning or end | is never heard | is heard |
+
+`golden/frank.txt` has 60 ways to write down what he says, and what he makes of 1500 lines.
+
+A bot's menu can have a conversation in it (10211 and 10212) that somebody has written a plugin for. The emulator has none of its own, and does nothing without; nothing is what is done here.
 
 ## Pets
 
@@ -1928,8 +2710,31 @@ aside knocks it. Somebody who stops at the bar is only sent on if the square bef
 fence, as those squares count as taken there too; that is so in the emulator. Riding and fences were read from the Java
 and tested, not compared with the emulator's own classes.
 
-Not here yet: breeding and monster plants, which are left alone in the database; what is fed to
-pets and what they retire to; swimming; toys that only pets can walk on; and buying one, as there is no shop.
+**Monster plants are pets that grow** (`room/pet/monster.rs`, `gardening.rs`). One comes out of a seed that its owner uses, the better the rarer the seed was
+([`pet/seedling.rs`](../crates/server/src/pet/seedling.rs)). It takes half an hour to be grown, in seven stages, and dies three days after somebody last
+treated it or gave it water or light. How far it is goes by when it was planted and is never written down. Potions grow it, bring it back or let it breed
+again; a dead one can be made into compost. Two that are grown breed once: whoever has only one of them asks whoever has the other, and each gets a seed that
+is as rare as their plant.
+
+**Two animals of a kind breed in a nest** (`room/pet/breeding.rs`). Their owners tell them to. Once both are in it, the owners are asked for a name, with how
+likely each kind of young is, which goes by the parents' levels (`room/pet/odds.rs`). The nest is gone when the young one is there.
+
+**A pet retires** for a price, for good, where the hotel offers it (`pets.retirement.enabled`, `pets.retirement.credits`).
+
+`golden/monsters.txt` holds every body and colour of a plant with all the packets about it, how plants grow, the chances for every two levels, and the other
+packets of breeding and retiring, as the emulator's own classes made them. How a seed's luck and a young one's breed are drawn was read from the Java and
+tested, not compared, as the emulator draws them from numbers nobody can set.
+
+| Thing | The emulator | Here |
+|---|---|---|
+| The nest two breed in | is deleted as soon as there is a name, two seconds before the young one is made | is gone when the young one is written down, both or neither; if the database fails, the nest stays |
+| A plant's death | is seen to again at every cycle | is told once |
+| A pet that leaves a nest | leaves the nest in the state it was in now and then | leaves it empty |
+| Telling a pet in a nest that it is free | leaves the nest counting it for one of the two | frees its place |
+| Seeds, compost and young ones | are made before the database has them | are there once it has |
+| What it costs to have a pet retire, if that fails | is paid back afterwards | is never taken |
+
+Pets that can swim do, and toys are walked on by those who play with them.
 
 ## Wired
 
@@ -2050,7 +2855,7 @@ people there are and what time it is where the room is: boxes read all of it as 
 Nobody keeps these. `variables/facts/` works out what is so when it is asked, and changing one does what it says, so
 that a piece goes to the column it is given, or somebody has rights in the room. What they are called, and which can be
 given, asked for or changed, is in `built_in.rs` in `furniture/wired/variable/`. Those for things this hotel does not
-have yet, such as monster plants, are on the client's list, and nothing has them.
+have are on the client's list, and nothing has them.
 
 Two of those that can be changed go by what there is to choose from. Furniture that comes in several colours gets the one nearest to what is asked for,
 a hundred pieces in a second at most in one room. What a box has somebody wear can only be put on them and never reckoned with, and
@@ -2316,9 +3121,9 @@ case, and `room/wired/approaching.rs` what a room makes of it. To look for ways 
 What has not had its turn by then has the first one the next time.
 
 **Boxes have a room heard and seen** (`room/wired/media.rs`): one of the nine sounds of a pack that songs are made of, if something in the
-room or a song in its jukebox has that pack; a video that everybody watches; and an advertisement, which is what the navigator lists as an event
-and what whoever comes in is told of. The hotel remembers until when an open room is advertised, so a box that goes off again and again
-does not have the database asked each time. Videos are a matter of their own ([`broadcast`](../crates/server/src/broadcast/mod.rs)): the
+room or a song in its jukebox has that pack; a video that everybody watches; and an advertisement, which is [an event](#events-in-rooms) that the navigator lists
+and whoever comes in is told of. A box that goes off while there is one asks nothing of the
+database. Videos are a matter of their own ([`cinema`](../crates/server/src/cinema/mod.rs)): the
 owner says whether there are any, whoever has rights starts them, and when whoever has started one leaves it is over.
 
 **Boxes treat people** (`room/wired/treating.rs`): hand them something, open a window of their client, dress them and send them to
@@ -2358,7 +3163,7 @@ closes it, or whoever has said it leaves. For each of those a box can have a var
 that is done with is looked up then, by what the stack was about when it was said. A client says that somebody went on or that the time is over, once, and
 the room only believes it if that can be so by its own time. Whoever skips what they are shown has their view back first, with nothing
 coming of what was said, and then triggers hear of it. They can if the box lets them, or if they may set boxes and are not trying the room out.
-Whoever may move furniture anywhere can try a room out as well: they build as ever then, but they see what a guest sees (`tries_out` beside `is_testing`).
+Whoever may move furniture anywhere can try a room out as well: they build as ever then, but they see what a guest sees (`tries_out` beside `is_testing`, in `room/testing.rs`).
 
 **Furniture has windows that boxes open for people** ([`furniture/window/`](../crates/game/src/furniture/window/mod.rs), `room/wired/windows.rs`): something
 to read with a button or two, a keyboard, or a question. What is in one belongs to the piece and goes along with it, into the inventory as well, and whoever may set
@@ -2501,7 +3306,7 @@ and were told the same, but for the order within one packet, and this:
 | Two networks | are called the same if their names are by any rule of upper and lower case | are if they are in small letters |
 | How much goes through the Links of a room in a second | is counted by the clock | is counted in cycles |
 | A text in the row of a frame that sends a number, which only a hand in the database can have put there | is shown on the form | is left out |
-| The number of a Link that is on loan from a builders' club and is not there | is answered as 0 | is as it was asked for, as there are no loans here |
+| The number of a Link that is on loan from a builders' club and is not there | is answered as 0 | is as it was asked for |
 | A room of which others use a variable | goes on by what it had when others write to it, until it is opened again | goes by what they have written |
 | Writing to a variable of a room that is just being opened or closed | is refused | is not |
 | A variable that another room no longer shares | is as the database has it | is what it was last |
@@ -2669,7 +3474,7 @@ do, it is looked up in `Hotel::look_around_for`, and `plan_copy` has to ask for 
 Codes were compared with the emulator's own classes both ways (`wired_blueprints.txt`): what it writes for rooms with boxes of 346 sorts, what it makes of that code in another room before
 and after it is meant, and how each box is set then. `wired_codes.txt` has what it reads of codes that somebody has made up. Nobody has tried it in a real client.
 
-**Staff can give themselves furniture** to try something with it (`hotel/donating.rs`), if they hold `acc_debug` and the hotel allows it (`hotel.selfdonation.enabled`), which it does
+**Staff can give themselves furniture** to try something with it (`hotel/sundry.rs`), if they hold `acc_debug` and the hotel allows it (`hotel.selfdonation.enabled`), which it does
 not unless it says so. It has nothing to do with wired but for the window for it, which is in this menu.
 
 | | The emulator | Here |
@@ -2701,12 +3506,10 @@ not unless it says so. It has nothing to do with wired but for the window for it
 | A code that is refused for how far something is from the corner | can be let through by a number so low that it has no opposite | cannot |
 | A box that somebody has only just put there when a code is built | is set | is not, and is said to be refused: its form was not worded yet |
 | Furniture that staff give themselves, if something goes wrong in the middle | is as much as was made by then | is none |
-| `hotel.selfdonation.max.amount` | is good for any number | is good for 10,000 at most, for all of it is one packet and one transaction. Whoever asks for more is told that it failed |
+| `hotel.selfdonation.max.amount` | is good for any number | is good for 65,535 at most, for all of it is one transaction. Whoever may have more gets that many |
 | Which of several pieces with one drawing it is | is up to a hash map | is the one with the lowest number |
 
-Not here yet: what variables say of habbicons and of monster plants, neither of which are here; and the colour of furniture that has a sort of its own for each
-(`chair*3`), which `furnidata` says and which wired changes for what is on loan from the builders' club.
-The window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
+Not here yet: names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
 
 ### What the creator tools do with variables
 
@@ -2775,7 +3578,19 @@ Three things are kept because every badge in the hotel depends on them: the colo
 up among those of bases, a colour that cannot be read is white, and a layer that is tinted can no longer
 be seen through anywhere, not even where it was half transparent.
 
-The camera reads the pictures from the hotel's folder (`imager.location.badgeparts`) and draws badges on photos with them. Not here yet: writing the badges out for the client.
+The camera reads the pictures from the hotel's folder (`imager.location.badgeparts`) and draws badges on photos with them.
+
+### Pictures of them for a website
+
+With `imager.internal.enabled` the hotel puts a picture of every badge into `imager.location.output.badges`, named after its code
+([`guild/painter.rs`](../crates/server/src/guild/painter.rs)): as a group is founded or has another badge, and as the hotel opens for all that have none
+yet. One thread draws them. What somebody has just made goes before those; when 500 of them wait, others are left to the client.
+
+| | The emulator | Here |
+|---|---|---|
+| Parts whose folder is missing as the hotel opens | can be put right with `:update_guildparts` | need the hotel to be opened again |
+| The file | is what Java makes of the picture | has the same pixels, packed otherwise |
+
 
 ## One decision that needs a second opinion
 

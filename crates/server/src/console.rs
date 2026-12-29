@@ -11,17 +11,30 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::oneshot;
+use tokio::task::spawn_blocking;
+
+use polaris_server::command::{Statistics, credits, for_the_house};
+use polaris_server::rcon;
 
 use crate::opening::{Ready, Trouble};
 
-const HELP: &str = "  status   where the hotel is, and for how long it has been open
-  stop     closes it; so do Ctrl-C and closing the window
-  help     this";
+const HELP: &str = "  status        where the hotel is, and for how long it has been open
+  info          how many are in, and what there is
+  rconcommands  what a website can ask over RCON
+  thankyou      whom this is owed to
+  stop          closes it; so do Ctrl-C and closing the window
+  help          this";
 
 /// A hotel that can be shown in a window.
 pub(crate) trait Shown {
     /// What there is to know about it, a line each.
     fn about(&self) -> Vec<String>;
+
+    /// What a website can ask it.
+    fn wishes(&self) -> Vec<String>;
+
+    /// How it can be asked how it is, which may take a moment.
+    fn asks(&self) -> impl Fn() -> Option<Statistics> + Send + Clone + 'static;
 
     /// Runs it until `shutdown` completes.
     async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), Trouble>;
@@ -39,6 +52,15 @@ impl Shown for Ready {
         lines
     }
 
+    fn wishes(&self) -> Vec<String> {
+        rcon::Order::keys(self.rcon()).map(str::to_owned).collect()
+    }
+
+    fn asks(&self) -> impl Fn() -> Option<Statistics> + Send + Clone + 'static {
+        let window = self.window();
+        move || window.ask()
+    }
+
     async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), Trouble> {
         Self::run(self, shutdown).await
     }
@@ -49,6 +71,9 @@ impl Shown for Ready {
 enum Order {
     Nothing,
     Status,
+    Info,
+    Wishes,
+    Thanks,
     Stop,
     Help,
     Unknown,
@@ -59,6 +84,9 @@ impl Order {
         match line.trim().to_lowercase().as_str() {
             "" => Self::Nothing,
             "status" => Self::Status,
+            "info" => Self::Info,
+            "rconcommands" => Self::Wishes,
+            "thankyou" => Self::Thanks,
             "stop" | "quit" | "exit" | "close" => Self::Stop,
             "help" | "?" => Self::Help,
             _ => Self::Unknown,
@@ -136,6 +164,8 @@ impl<W: Write> Console<W> {
     async fn stay(&mut self, hotel: impl Shown, asked: &impl AsyncFn()) -> Result<(), Trouble> {
         let since = Instant::now();
         let about = hotel.about();
+        let wishes = hotel.wishes();
+        let asks = hotel.asks();
         self.say("The hotel is open. Type help for what you can do here.");
         self.tell(&about);
 
@@ -164,6 +194,15 @@ impl<W: Write> Console<W> {
                     self.tell(&about);
                     self.say(&format!("  open for  {}", long(since.elapsed())));
                 }
+                Order::Info => {
+                    let asks = asks.clone();
+                    match spawn_blocking(asks).await.ok().flatten() {
+                        Some(statistics) => self.tell(&for_the_house(&statistics)),
+                        None => self.say("The hotel does not say."),
+                    }
+                }
+                Order::Wishes => self.tell(&wishes),
+                Order::Thanks => self.tell(&credits().map(str::to_owned)),
                 Order::Stop => {
                     if let Some(stop) = stop.take() {
                         self.say("Closing the hotel...");
@@ -218,6 +257,24 @@ mod tests {
             vec!["address   ws://here".to_owned()]
         }
 
+        fn wishes(&self) -> Vec<String> {
+            rcon::Order::KEYS.map(str::to_owned).into()
+        }
+
+        fn asks(&self) -> impl Fn() -> Option<Statistics> + Send + Clone + 'static {
+            || {
+                Some(Statistics {
+                    people: 3,
+                    rooms: 2,
+                    pages: 40,
+                    offers: 500,
+                    furniture: 600,
+                    open_for: Duration::from_secs(61),
+                    processors: 4,
+                })
+            }
+        }
+
         async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), Trouble> {
             if self.breaks {
                 return Err(Trouble::Panicked);
@@ -257,6 +314,21 @@ mod tests {
         assert_eq!(shown.matches("ws://here").count(), 2);
         assert!(shown.contains("open for  0 min") && shown.contains("no such command"));
         assert!(shown.ends_with("Closing the hotel...\nThe hotel is closed.\n"));
+    }
+
+    #[tokio::test]
+    async fn what_the_emulator_tells_at_its_window_can_be_asked_here() {
+        let typed = ["info", "rconcommands", "thankyou", "stop"];
+        let (_, shown) = show(&typed, vec![Ok(SOUND)], pending).await;
+        for line in [
+            "- Users: 3",
+            "- Shop:  40 pages and 500 items.",
+            "1 minute, 1 second!",
+            "  givecredits\n",
+            "  The General\n",
+        ] {
+            assert!(shown.contains(line), "{line} in {shown}");
+        }
     }
 
     #[tokio::test]

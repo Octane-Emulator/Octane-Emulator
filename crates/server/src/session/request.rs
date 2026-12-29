@@ -3,47 +3,71 @@
 use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
-use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, PromiseWish};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
-use super::badges::{self, BadgeRequest};
-use super::broadcast::{self, VideoRequest};
+use super::arcade::ArcadeRequest;
+use super::calendar::{self, CalendarRequest};
 use super::camera::{self, CameraRequest};
 use super::chest::{self, ChestRequest};
+use super::cinema::{self, CinemaRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
+use super::composer::{self, ComposerRequest};
+use super::contest;
 use super::door::DoorRequest;
+use super::drawing::{self, DrawingRequest};
+use super::earnings::{self, EarningsRequest};
 use super::effects::EffectRequest;
 use super::estate::{self, EstateRequest};
+use super::events::{self, EventRequest};
+use super::finery::{self, FineryRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
+use super::front::{self, FrontRequest};
 use super::furniture::{self, FurnitureRequest};
-use super::gestures::GestureRequest;
+use super::gestures::{self, GestureRequest};
+use super::guide::{self, GuideRequest};
 use super::guilds::{self, GuildRequest};
+use super::habbicon::{self, HabbiconRequest};
 use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
+use super::insignia::{self, InsigniaRequest};
 use super::invitations::{self, InvitationRequest};
+use super::lending::LendingRequest;
 use super::letters::{self, LetterRequest};
+use super::looks::{self, LooksRequest};
 use super::market::{self, MarketRequest};
+use super::mention::MentionRequest;
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
+use super::naming::{self, NamingRequest};
 use super::navigator::{self, NavigatorRequest};
+use super::newcomer::{self, NewcomerRequest};
+use super::pets::{self, PetRequest};
 use super::polls::{self, PollRequest};
+use super::profile::{self, ProfileRequest};
 use super::promises;
 use super::quests::QuestRequest;
+use super::raid::{self, RaidRequest};
+use super::refit::RefitRequest;
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
 use super::soundboard::{self, SoundRequest};
+use super::studio::StudioRequest;
+use super::sundry::{self, SundryRequest};
 use super::talents::{self, TalentRequest};
 use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
+use super::translation::{self, TranslationRequest};
 use super::wheel::{self, WheelRequest};
 use super::wired::{self, WiredRequest};
+use super::words::WordRequest;
 use crate::chat::{Said, Tone};
+use crate::contest::Question;
 
 const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
@@ -60,45 +84,41 @@ const TALK: Header = Header::new(1314);
 const STOP_TYPING: Header = Header::new(1474);
 const WHISPER: Header = Header::new(1543);
 const PLACE_BOT: Header = Header::new(1592);
-const PICK_UP_PET: Header = Header::new(1581);
 const START_TYPING: Header = Header::new(1597);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
 const ACHIEVEMENTS: Header = Header::new(219);
-const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
-const ROOM_FLOOR: Header = Header::new(2300);
-const LOAD_ROOM: Header = Header::new(2312);
+/// A client asks what is in the room it has put up.
+pub const ROOM_FLOOR: Header = Header::new(2300);
+/// A client asks to go to a room.
+pub const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
+/// What an old client that is no web page asks for a key with, and gives its half of one with. It is shown out, as it
+/// is by the emulator unless that has been given keys for it.
+const ASK_FOR_KEY: Header = Header::new(3110);
+const GIVE_KEY: Header = Header::new(773);
 const MACHINE: Header = Header::new(2490);
 const TEACH_BOT: Header = Header::new(2624);
-const PLACE_PET: Header = Header::new(2647);
-const GIVE_PET: Header = Header::new(2768);
-const INSPECT_PET: Header = Header::new(2934);
-const PETS: Header = Header::new(3095);
 const INVENTORY: Header = Header::new(3150);
-const SCRATCH_PET: Header = Header::new(3202);
 const LOOK: Header = Header::new(3301);
 const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
 const PICK_UP_BOT: Header = Header::new(3323);
-const MOVE_PET: Header = Header::new(3449);
 const PICK_UP: Header = Header::new(3456);
+/// What it picks up several things with that are ticked in the list of what is in a room.
+const PICK_UP_MANY: Header = Header::new(10017);
 /// What a client asks for the inventory with when it is in front of the hotel.
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 const BOTS: Header = Header::new(3848);
 const IGNORED_USERS: Header = Header::new(3878);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
-const FIRST_FLOOR: Header = Header::new(3898);
+pub const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
 const CLICK: Header = Header::new(6002);
 const MOVE_BOT: Header = Header::new(9498);
-const LET_PET_GO: Header = Header::new(10030);
-const RENAME_PET: Header = Header::new(10300);
-const FIND_PETS: Header = Header::new(10306);
-const NAME_TRICKS: Header = Header::new(10324);
 
 /// The packet a client answers a ping with. It is not a request: whoever sent the ping sees to it.
 pub const PONG: Header = Header::new(2596);
@@ -106,6 +126,9 @@ pub const PONG: Header = Header::new(2596);
 /// What a client sends all at once when it goes to a room, right after everything it sends on
 /// logging in. See [`GlobalLimit::Exempt`](polaris_net::GlobalLimit::Exempt).
 pub const ENTRY_BURST: [Header; 4] = [LOAD_ROOM, FIRST_FLOOR, ROOM_FLOOR, ROOM_DATA];
+
+/// How many things may be picked up at once.
+const MOST_PICKED_UP: usize = 100;
 
 /// How much of a machine's name is kept, which is as much as the client makes up.
 const MACHINE_LENGTH: usize = 64;
@@ -121,16 +144,12 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
         TEACH_BOT => Some(Duration::from_millis(200)),
-        INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS => {
-            Some(Duration::from_millis(500))
-        }
-        RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
+        INVENTORY | INVENTORY_FROM_OUTSIDE => Some(Duration::from_millis(500)),
         _ => first([
             navigator::pause_after(header),
             moderation::pause_after(header),
             regime::pause_after(header),
             wired::pause_after(header),
-            badges::pause_after(header),
             friends::pause_after(header),
             letters::pause_after(header),
             estate::pause_after(header),
@@ -150,9 +169,29 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             market::pause_after(header),
             collectibles::pause_after(header),
             soundboard::pause_after(header),
-            broadcast::pause_after(header),
             polls::pause_after(header),
             wheel::pause_after(header),
+            events::pause_after(header),
+            gestures::pause_after(header),
+            drawing::pause_after(header),
+            insignia::pause_after(header),
+            looks::pause_after(header),
+            finery::pause_after(header),
+            profile::pause_after(header),
+            naming::pause_after(header),
+            newcomer::pause_after(header),
+            front::pause_after(header),
+            calendar::pause_after(header),
+            sundry::pause_after(header),
+            raid::pause_after(header),
+            cinema::pause_after(header),
+            translation::pause_after(header),
+            composer::pause_after(header),
+            contest::pause_after(header),
+            guide::pause_after(header),
+            earnings::pause_after(header),
+            habbicon::pause_after(header),
+            pets::pause_after(header),
         ]),
     }
 }
@@ -165,8 +204,78 @@ fn first<const COUNT: usize>(pauses: [Option<Duration>; COUNT]) -> Option<Durati
 /// A square that is on no floor.
 pub(super) const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
 
-/// The square a client means nothing by.
-const CORNER: Position = Position::new(0, 0);
+/// Something about one of the windows that stand by themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Window {
+    /// The calendar with doors.
+    Calendar(CalendarRequest),
+    /// What somebody has earned.
+    Earnings(EarningsRequest),
+    /// The videos in a room.
+    Cinema(CinemaRequest),
+    /// The protection of a room.
+    Raid(RaidRequest),
+    /// Having something translated.
+    Translation(TranslationRequest),
+    /// The games that are played elsewhere.
+    Arcade(ArcadeRequest),
+    /// The songs somebody makes.
+    Composer(ComposerRequest),
+    /// The competition between rooms.
+    Contest(Question),
+    /// Guides, guardians, and those who need them.
+    Guide(GuideRequest),
+    /// Something small that has little to do with the rest.
+    Sundry(SundryRequest),
+    /// The builders' club.
+    Lending(LendingRequest),
+    /// Something about changing the shop.
+    Studio(Box<StudioRequest>),
+    /// Changing furniture.
+    Refit(RefitRequest),
+}
+
+impl Window {
+    fn read(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Self>, ReadError> {
+        if let Some(request) = CalendarRequest::read(header, body)? {
+            return Ok(Some(Self::Calendar(request)));
+        }
+        if let Some(request) = EarningsRequest::read(header, body)? {
+            return Ok(Some(Self::Earnings(request)));
+        }
+        if let Some(request) = RaidRequest::read(header, body)? {
+            return Ok(Some(Self::Raid(request)));
+        }
+        if let Some(request) = CinemaRequest::read(header, body)? {
+            return Ok(Some(Self::Cinema(request)));
+        }
+        if let Some(request) = TranslationRequest::read(header, body)? {
+            return Ok(Some(Self::Translation(request)));
+        }
+        if let Some(request) = ArcadeRequest::read(header, body)? {
+            return Ok(Some(Self::Arcade(request)));
+        }
+        if let Some(request) = GuideRequest::read(header, body)? {
+            return Ok(Some(Self::Guide(request)));
+        }
+        if let Some(question) = contest::read(header, body)? {
+            return Ok(Some(Self::Contest(question)));
+        }
+        if let Some(request) = ComposerRequest::read(header, body)? {
+            return Ok(Some(Self::Composer(request)));
+        }
+        if let Some(request) = RefitRequest::read(header, body) {
+            return Ok(Some(Self::Refit(request)));
+        }
+        if let Some(request) = StudioRequest::read(header, body) {
+            return Ok(Some(Self::Studio(Box::new(request))));
+        }
+        if let Some(request) = LendingRequest::read(header, body)? {
+            return Ok(Some(Self::Lending(request)));
+        }
+        Ok(SundryRequest::read(header, body)?.map(Self::Sundry))
+    }
+}
 
 /// Something a client asks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,8 +284,8 @@ pub enum Request {
     Release(String),
     /// It says which machine it is on.
     Machine(String),
-    /// Somebody wants to come in with this ticket.
-    LogIn(String),
+    /// Somebody wants to come in with this ticket, or else with a token they got when they were in last.
+    LogIn(String, String),
     /// It wants this number back, to see how long that takes.
     Echo(i32),
     /// It wants to hear who it is.
@@ -209,8 +318,10 @@ pub enum Request {
     Move(ItemId, Position, Direction),
     /// Somebody moves something on a wall. `None` is no place on one.
     MoveOnWall(ItemId, Option<WallPlace>),
-    /// Somebody takes something out of the room.
-    PickUp(ItemId),
+    /// Somebody takes something out of the room, and whether they were asked if they mean it.
+    PickUp(ItemId, bool),
+    /// To pick several things up at once.
+    PickUpMany(Vec<ItemId>),
     /// Somebody uses something.
     Use(ItemId, i32),
     /// Somebody has clicked something, whether they may use it or not.
@@ -234,31 +345,32 @@ pub enum Request {
     BotSetting(BotId, i32),
     /// Somebody changes something about a bot, by the client's number for it, to this.
     TeachBot(BotId, i32, String),
-    /// It wants to know what pets somebody has that are in no room.
-    Pets,
-    /// Somebody puts a pet of theirs in the room, on this square, or wherever there is space beside
-    /// them.
-    PlacePet(PetId, Option<Position>),
-    /// Somebody sets a pet down somewhere else, or turns it.
-    MovePet(PetId, Position, Direction),
-    /// Somebody takes a pet out of the room.
-    PickUpPet(PetId),
-    /// Somebody scratches a pet.
-    ScratchPet(PetId),
-    /// Somebody gives a pet what they hold.
-    GivePet(PetId),
-    /// Somebody has clicked a pet, and wants to know how it is.
-    InspectPet(PetId),
-    /// Somebody wants to know what a pet can do.
-    AskPet(PetId),
-    /// It has other words for what pets can do.
-    NameTricks(Words),
-    /// Somebody calls a pet something else.
-    RenamePet(PetId, String),
-    /// Somebody lets a pet go that is in no room, for good.
-    LetPetGo(PetId),
-    /// It wants to know where somebody's pets are that are in rooms.
-    FindPets,
+    /// Something about what somebody is like.
+    Looks(LooksRequest),
+    /// Something about what names are dressed up with.
+    Finery(FineryRequest),
+    /// Something about another name.
+    Naming(NamingRequest),
+    /// Something of somebody who is new.
+    Newcomer(NewcomerRequest),
+    /// Something about habbicons.
+    Habbicon(HabbiconRequest),
+    /// Something about who has named somebody.
+    Mention(MentionRequest),
+    /// Something about what people see who are in no room.
+    Front(FrontRequest),
+    /// Something about a window of its own.
+    Window(Window),
+    /// Something about people.
+    Profile(ProfileRequest),
+    /// Something about badges.
+    Insignia(InsigniaRequest),
+    /// Something about the floor plan of a room.
+    Drawing(DrawingRequest),
+    /// Something about words that are filtered.
+    Words(WordRequest),
+    /// Something about pets.
+    Pet(PetRequest),
     /// Somebody says something.
     Say(Said),
     /// Somebody starts typing, or stops.
@@ -323,14 +435,14 @@ pub enum Request {
     Camera(CameraRequest),
     /// Something about collectibles.
     Collectible(CollectibleRequest),
+    /// Something about events in rooms.
+    Event(EventRequest),
     /// Something about the wheel of fortune.
     Wheel(WheelRequest),
     /// Something about a poll.
     Poll(PollRequest),
     /// Something about the soundboard.
     Sound(SoundRequest),
-    /// Something about the video that is on in the room.
-    Video(VideoRequest),
     /// Something about the marketplace.
     Market(MarketRequest),
     /// Something about reward tracks.
@@ -339,8 +451,6 @@ pub enum Request {
     Club(ClubRequest),
     /// Something about money.
     Money(MoneyRequest),
-    /// About badges.
-    Badges(BadgeRequest),
     /// It wants something for its navigator.
     Navigator(NavigatorRequest),
     /// It is going.
@@ -361,9 +471,17 @@ impl Request {
                 let machine = body.read_string()?;
                 Self::Machine(machine.chars().take(MACHINE_LENGTH).collect())
             }
-            // How long the client took to load, and a token to take up an earlier session with,
-            // follow. The first is of no use and the second comes with taking up sessions.
-            LOG_IN => Self::LogIn(body.read_string()?.into_owned()),
+            LOG_IN => {
+                let ticket = body.read_string()?.into_owned();
+                // How long the client took to load, which is of no use. Older ones end after it, or before.
+                let is_known_to = body.remaining() >= 4 && body.read_i32().is_ok();
+                let token = if is_known_to && body.remaining() > 0 {
+                    body.read_string()?.into_owned()
+                } else {
+                    String::new()
+                };
+                Self::LogIn(ticket, token)
+            }
             PONG_ASKED => Self::Echo(body.read_i32()?),
             USER_DATA => Self::WhoAmI,
             ROOM_DATA => Self::RoomData {
@@ -399,8 +517,12 @@ impl Request {
             PICK_UP => {
                 // Whether it is on the floor or on a wall, which its number says as well.
                 body.read_i32()?;
-                Self::PickUp(ItemId::new(body.read_i32()?))
+                let item = ItemId::new(body.read_i32()?);
+                // Their client has asked them, if it had to.
+                let is_meant = !body.is_empty() && body.read_bool()?;
+                Self::PickUp(item, is_meant)
             }
+            PICK_UP_MANY => Self::PickUpMany(several(&mut body)?),
             // Which state the client expects it to get follows. It gets the one that comes next.
             USE_FLOOR_ITEM | USE_WALL_ITEM => use_of(&mut body)?,
             // What follows is for things that do something else for each way they are clicked. The
@@ -422,26 +544,6 @@ impl Request {
                 body.read_i32()?,
                 body.read_string()?.into_owned(),
             ),
-            PETS => Self::Pets,
-            // The client leaves the square at nothing when it is not for whoever does it to choose.
-            PLACE_PET => Self::PlacePet(
-                pet(&mut body)?,
-                Some(position(&mut body)?.unwrap_or(NOWHERE)).filter(|&at| at != CORNER),
-            ),
-            MOVE_PET => Self::MovePet(
-                pet(&mut body)?,
-                position(&mut body)?.unwrap_or(NOWHERE),
-                Direction::from_rotation(body.read_i32()?),
-            ),
-            PICK_UP_PET => Self::PickUpPet(pet(&mut body)?),
-            SCRATCH_PET => Self::ScratchPet(pet(&mut body)?),
-            GIVE_PET => Self::GivePet(pet(&mut body)?),
-            INSPECT_PET => Self::InspectPet(pet(&mut body)?),
-            ASK_PET => Self::AskPet(pet(&mut body)?),
-            NAME_TRICKS => Self::NameTricks(Words::parse(&body.read_string()?)),
-            RENAME_PET => Self::RenamePet(pet(&mut body)?, body.read_string()?.into_owned()),
-            LET_PET_GO => Self::LetPetGo(pet(&mut body)?),
-            FIND_PETS => Self::FindPets,
             TALK => said(&mut body, |text| (Tone::Talk, text))?,
             SHOUT => said(&mut body, |text| (Tone::Shout, text))?,
             // Whom to, and then what: a name has no space in it.
@@ -460,21 +562,10 @@ impl Request {
                 Self::ChooseBubble(bubble, size)
             }
             LEAVE_ROOM => Self::LeaveRoom,
-            DISCONNECT => Self::Disconnect,
+            DISCONNECT | ASK_FOR_KEY | GIVE_KEY => Self::Disconnect,
             _ => return elsewhere(header, &mut body),
         }))
     }
-}
-
-/// The same for what is about sounds and videos for everybody in a room.
-fn heard_or_seen(
-    header: Header,
-    body: &mut PacketReader<'_>,
-) -> Result<Option<Request>, ReadError> {
-    if let Some(request) = SoundRequest::read(header, body)? {
-        return Ok(Some(Request::Sound(request)));
-    }
-    Ok(VideoRequest::read(header, body)?.map(Request::Video))
 }
 
 /// Reads a request that is in another file, with those like it.
@@ -503,8 +594,8 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = PollRequest::read(header, body)? {
         return Ok(Some(Request::Poll(request)));
     }
-    if let Some(request) = heard_or_seen(header, body)? {
-        return Ok(Some(request));
+    if let Some(request) = SoundRequest::read(header, body)? {
+        return Ok(Some(Request::Sound(request)));
     }
     if let Some(request) = MarketRequest::read(header, body)? {
         return Ok(Some(Request::Market(request)));
@@ -530,11 +621,58 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some((horse, request)) = HorseRequest::read(header, body)? {
         return Ok(Some(Request::Horse(horse, request)));
     }
-    if let Some(request) = EffectRequest::read(header, body)? {
-        return Ok(Some(Request::Effect(request)));
+    if let Some(request) = EventRequest::read(header, body)? {
+        return Ok(Some(Request::Event(request)));
+    }
+    in_a_room(header, body)
+}
+
+/// The same for what somebody does in a room, and for what is about the hotel's people.
+fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
+    if let Some(request) = PetRequest::read(header, body)? {
+        return Ok(Some(Request::Pet(request)));
+    }
+    if let Some(request) = LooksRequest::read(header, body)? {
+        return Ok(Some(Request::Looks(request)));
+    }
+    if let Some(request) = NamingRequest::read(header, body)? {
+        return Ok(Some(Request::Naming(request)));
+    }
+    if let Some(request) = MentionRequest::read(header, body)? {
+        return Ok(Some(Request::Mention(request)));
+    }
+    if let Some(request) = Window::read(header, body)? {
+        return Ok(Some(Request::Window(request)));
+    }
+    if let Some(request) = FrontRequest::read(header, body)? {
+        return Ok(Some(Request::Front(request)));
+    }
+    if let Some(request) = HabbiconRequest::read(header, body)? {
+        return Ok(Some(Request::Habbicon(request)));
+    }
+    if let Some(request) = NewcomerRequest::read(header, body)? {
+        return Ok(Some(Request::Newcomer(request)));
+    }
+    if let Some(request) = ProfileRequest::read(header, body)? {
+        return Ok(Some(Request::Profile(request)));
+    }
+    if let Some(request) = FineryRequest::read(header, body)? {
+        return Ok(Some(Request::Finery(request)));
+    }
+    if let Some(request) = InsigniaRequest::read(header, body)? {
+        return Ok(Some(Request::Insignia(request)));
+    }
+    if let Some(request) = DrawingRequest::read(header, body)? {
+        return Ok(Some(Request::Drawing(request)));
+    }
+    if let Some(request) = WordRequest::read(header, body)? {
+        return Ok(Some(Request::Words(request)));
     }
     if let Some(request) = GestureRequest::read(header, body)? {
         return Ok(Some(Request::Gesture(request)));
+    }
+    if let Some(request) = EffectRequest::read(header, body)? {
+        return Ok(Some(Request::Effect(request)));
     }
     if let Some(request) = MusicRequest::read(header, body)? {
         return Ok(Some(Request::Music(request)));
@@ -580,9 +718,6 @@ fn among_people(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Re
     if let Some(request) = ShopRequest::read(header, body)? {
         return Ok(Some(Request::Shop(request)));
     }
-    if let Some(request) = BadgeRequest::read(header, body)? {
-        return Ok(Some(Request::Badges(request)));
-    }
     if let Some(request) = MoneyRequest::read(header, body)? {
         return Ok(Some(Request::Money(request)));
     }
@@ -622,10 +757,6 @@ fn bot(body: &mut PacketReader<'_>) -> Result<BotId, ReadError> {
     Ok(BotId::new(body.read_i32()?.checked_abs().unwrap_or(0)))
 }
 
-fn pet(body: &mut PacketReader<'_>) -> Result<PetId, ReadError> {
-    Ok(PetId::new(body.read_i32()?))
-}
-
 /// What is to be put down, and where: `12 3 4 2` on the floor, `12 :w=3,4 l=12,30 l` on a wall.
 fn placement(text: &str) -> (ItemId, Option<Placement>) {
     let mut words = text.splitn(2, ' ');
@@ -650,6 +781,16 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
 }
 
 /// Somebody uses something. Which of the things it does they want follows, which matters to a jukebox.
+/// What is to be picked up at once: as much of it as arrived, and nothing when it is more than may be asked.
+fn several(body: &mut PacketReader<'_>) -> Result<Vec<ItemId>, ReadError> {
+    let count = usize::try_from(body.read_i32()?).unwrap_or(0);
+    if count > MOST_PICKED_UP {
+        return Ok(Vec::new());
+    }
+    let items = std::iter::from_fn(|| body.read_i32().ok());
+    Ok(items.take(count).map(ItemId::new).collect())
+}
+
 fn use_of(body: &mut PacketReader<'_>) -> Result<Request, ReadError> {
     let item = ItemId::new(body.read_i32()?);
     Ok(Request::Use(item, body.read_i32().unwrap_or(0)))
@@ -662,7 +803,7 @@ mod tests {
     use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
     use polaris_protocol::{Header, PacketWriter, frame};
 
-    use super::{NOWHERE, Request, WiredRequest};
+    use super::{NOWHERE, PetRequest, Request, WiredRequest};
     use crate::chat::{Said, Tone};
 
     /// Reads a packet with this body, as a client would have sent it.
@@ -681,7 +822,10 @@ mod tests {
             body.write_i32(1234);
             body.write_string("").unwrap();
         });
-        assert_eq!(request, Some(Request::LogIn("a ticket".to_owned())));
+        assert_eq!(
+            request,
+            Some(Request::LogIn("a ticket".to_owned(), String::new()))
+        );
     }
 
     #[test]
@@ -881,7 +1025,7 @@ mod tests {
                 }
             })
         };
-        let placed = |at| Some(Request::PlacePet(PetId::new(5), at));
+        let placed = |at| Some(Request::Pet(PetRequest::Place(PetId::new(5), at)));
         assert_eq!(place(2, 3), placed(Some(Position::new(2, 3))));
         assert_eq!(place(0, 3), placed(Some(Position::new(0, 3))));
         assert_eq!(place(0, 0), placed(None));

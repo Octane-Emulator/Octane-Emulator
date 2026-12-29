@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-use super::manifest::{self, Json};
+use super::manifest;
 use super::{LONGEST_NAME, is_classname, trim};
 use crate::chat::shorten;
+use crate::json::Json;
 
 /// What files with sounds end with.
 const ENDINGS: [&str; 4] = ["mp3", "ogg", "wav", "m4a"];
@@ -155,7 +156,7 @@ impl Listed {
         let all = |part| {
             let texts = entries
                 .iter()
-                .map(|entry| entry.text(part))
+                .map(|entry| manifest::text(entry, part))
                 .filter_map(Result::transpose);
             texts
                 .map(|text| Ok(text?.to_lowercase()))
@@ -173,10 +174,9 @@ impl Listed {
     fn name_of(&self, file: &str) -> Result<Option<String>, SyncError> {
         let file = file.to_lowercase();
         for entry in &self.entries {
-            let is_it = entry
-                .text("file")?
-                .is_some_and(|its| its.to_lowercase() == file);
-            if let Some(name) = entry.text("classname")?.filter(|_| is_it) {
+            let is_it =
+                manifest::text(entry, "file")?.is_some_and(|its| its.to_lowercase() == file);
+            if let Some(name) = manifest::text(entry, "classname")?.filter(|_| is_it) {
                 let name = trim(&name).to_lowercase();
                 return Ok(is_classname(&name).then_some(name));
             }
@@ -261,7 +261,7 @@ fn category_in(manifest: &Json, wanted: &str) -> Result<String, SyncError> {
         return Ok(trim(wanted).to_owned());
     }
     for category in manifest.list("categories") {
-        if let Some(id) = category.text("id")? {
+        if let Some(id) = manifest::text(category, "id")? {
             return Ok(id);
         }
     }

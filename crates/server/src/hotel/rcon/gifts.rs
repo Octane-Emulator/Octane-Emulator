@@ -6,6 +6,7 @@ use polaris_game::Command;
 use polaris_game::room::profile::Introduction;
 
 use super::super::entrance::key;
+use super::super::finery::dressed;
 use super::super::ledger::MOVABLES;
 use super::super::wheel::known;
 use super::super::{Hotel, Moment};
@@ -13,8 +14,14 @@ use super::{ORIGIN, is_somebody};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Due, Step};
 use crate::clothing::packet::redeemed;
-use crate::club::{Bill, Club, Joined, Joining};
+use crate::club::{Bill, Club, Joined, Joining, Membership};
+use crate::earnings::Category;
+use crate::finery::packet;
+use crate::finery::records::Adornment;
+use crate::finery::rules::{Refusal, from_shop};
+use crate::habbicon;
 use crate::housekeeping::records::{RankChange, RankTerm};
+use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::rcon::gift::{Gift, Named};
 use crate::rcon::{Outcome, Reply, Waiting};
@@ -75,6 +82,30 @@ fn missing(achievement: &Achievement, progress: i32, level: i32) -> Result<i32, 
     }
 }
 
+/// Has somebody be in a club for longer, or not if that cannot be. Says how they stand now, and whether they are new.
+pub(in crate::hotel) fn join(
+    store: &dyn Store,
+    joining: &Joining,
+    counted: Option<&Achievement>,
+) -> Result<Option<(Membership, bool)>, StoreError> {
+    let user = joining.user;
+    store.settle_in(user)?;
+    let Joined::Done {
+        membership, is_new, ..
+    } = store.join_club(joining)?
+    else {
+        return Ok(None);
+    };
+    if let Some(achievement) = counted.filter(|_| is_new) {
+        let months = membership.gifts(joining.now);
+        let months = i32::try_from(months).unwrap_or(i32::MAX);
+        let (progress, _) = store.counted_for(user, achievement)?;
+        let step = Step::By(months.saturating_sub(progress));
+        store.put_by(user, achievement, step)?;
+    }
+    Ok(Some((membership, is_new)))
+}
+
 impl Hotel {
     pub(super) fn give_for(&mut self, by: Waiting, user: i32, gift: Gift, now: Moment) {
         match gift {
@@ -107,7 +138,10 @@ impl Hotel {
             Gift::Level { achievement, level } => {
                 self.bring_to_level(by, user, &achievement, level);
             }
+            Gift::Habbicon(icon) => self.give_habbicon(by, user, icon),
             Gift::Clothing(cloth) => self.hang_clothing(by, user, cloth),
+            Gift::Prefix(offer) => self.send_prefix(by, user, offer),
+            Gift::NickIcon(icon) => self.send_nick_icon(by, user, icon),
             Gift::Club {
                 club,
                 is_less: false,
@@ -148,6 +182,27 @@ impl Hotel {
                 let is_here = is_here || hotel.here(user).is_some();
                 then(hotel, done, now);
                 Reply::done_to(is_here)
+            },
+        );
+    }
+
+    fn give_habbicon(&self, by: Waiting, user: i32, icon: i32) {
+        let parcel = Parcel::new(by, user, "failed to give habbicon");
+        self.hand_from_site(
+            parcel,
+            move |store| {
+                Ok(store.give_icon(user, icon)?.map_err(|refusal| {
+                    Reply::refused(if refusal == habbicon::Refusal::Already {
+                        "habbicon already owned"
+                    } else {
+                        "habbicon not found"
+                    })
+                }))
+            },
+            move |hotel, change, _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.publish_icons(id, change);
+                }
             },
         );
     }
@@ -218,14 +273,15 @@ impl Hotel {
         let Some(guest) = self.guest_called(user) else {
             return;
         };
-        guest.account.achievement_score = score;
+        let before = std::mem::replace(&mut guest.account.achievement_score, score);
         let packet = achievement_score(&guest.account);
         self.tell(id, packet);
+        self.tell_of_step(user, Category::Achievements, (before, score));
         let news = Introduction {
             achievement_score: Some(score),
             ..Introduction::default()
         };
-        self.act(id, |visit| Command::Introduce(visit, news));
+        self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
     }
 
     fn send_along_track(
@@ -407,7 +463,7 @@ impl Hotel {
                     term: Some(RankTerm {
                         until,
                         then,
-                        why: ORIGIN,
+                        why: ORIGIN.to_owned(),
                     }),
                     badges,
                     at,
@@ -506,6 +562,62 @@ impl Hotel {
         );
     }
 
+    fn send_prefix(&self, by: Waiting, user: i32, offer: i32) {
+        self.hand_from_site(
+            Parcel::new(by, user, "failed to give prefix"),
+            move |store| {
+                let (finery, offers) = dressed(store, user)?;
+                let mut prefix = match from_shop(offer, (&finery, &offers), None) {
+                    Ok((prefix, _)) => prefix,
+                    Err(why) => {
+                        return Ok(Err(Reply::refused(match why {
+                            Refusal::Theirs => "prefix already owned",
+                            Refusal::Unavailable => "prefix not available",
+                            Refusal::Said(_) => "prefix limit reached",
+                        })));
+                    }
+                };
+                let made = store.buy_finery(user, &Adornment::Prefix(prefix.clone()), &[])?;
+                prefix.id = made.map_or(0, |(id, _)| id);
+                Ok(Ok((prefix, store.finery(user)?.prefixes)))
+            },
+            move |hotel, (prefix, all), _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.tell(id, packet::received(&prefix));
+                    hotel.tell(id, packet::prefixes(&all));
+                }
+            },
+        );
+    }
+
+    fn send_nick_icon(&self, by: Waiting, user: i32, icon: String) {
+        self.hand_from_site(
+            Parcel::new(by, user, "failed to give nick icon"),
+            move |store| {
+                let finery = store.finery(user)?;
+                let refusal = match store.icon_for_sale(&icon)? {
+                    None => Some("unknown nick icon"),
+                    Some(false) => Some("nick icon is disabled"),
+                    Some(true) => {
+                        let mut icons = finery.icons.iter();
+                        let is_theirs = icons.any(|own| own.key.to_lowercase() == icon);
+                        is_theirs.then_some("nick icon already owned")
+                    }
+                };
+                if let Some(why) = refusal {
+                    return Ok(Err(Reply::refused(why)));
+                }
+                store.buy_finery(user, &Adornment::Icon(icon), &[])?;
+                Ok(Ok(dressed(store, user)?))
+            },
+            move |hotel, (finery, offers), _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.tell(id, packet::everything(&finery, &offers));
+                }
+            },
+        );
+    }
+
     fn hang_clothing(&self, by: Waiting, user: i32, cloth: i32) {
         let is_here = self.here(user).is_some();
         let failure = Reply::new(Outcome::Failed, "failed to grant clothing");
@@ -536,7 +648,41 @@ impl Hotel {
 
     fn lengthen_club(&self, by: Waiting, user: i32, (club, seconds): (Club, i32), now: Moment) {
         let most = self.house.rcon.most.club;
-        let is_here = self.here(user).is_some();
+        let (joining, counted) = self.joining_for(user, (club, seconds), now);
+        let failed = || Reply::new(Outcome::Failed, "failed to add subscription");
+        self.ask_for_site(
+            by,
+            (MOVABLES, failed()),
+            move |store| {
+                let Some(whom) = store.subject(user)? else {
+                    return Ok(Err(Reply::new(Outcome::NoUser, "User not found")));
+                };
+                if !(1..=most).contains(&seconds) {
+                    let why = format!("duration must be between 1 and {most} seconds");
+                    return Ok(Err(Reply::refused(why)));
+                }
+                Ok(join(store, &joining, counted.as_deref())?
+                    .map(|(membership, is_new)| (whom.name, membership, is_new))
+                    .ok_or_else(failed))
+            },
+            move |hotel, (name, membership, is_new), now| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.let_in(id, &joining, (membership, is_new), now);
+                }
+                let club = club.name();
+                let told = format!("Successfully added {seconds} seconds to {club} on {name}");
+                Reply::new(Outcome::Done, told)
+            },
+        );
+    }
+
+    /// All there is to somebody getting time in a club for nothing, and what they achieve by it if they are away.
+    pub(in crate::hotel) fn joining_for(
+        &self,
+        user: i32,
+        (club, seconds): (Club, i32),
+        now: Moment,
+    ) -> (Joining, Option<Arc<Achievement>>) {
         let joining = Joining {
             user,
             payer: user,
@@ -550,49 +696,39 @@ impl Hotel {
             },
             is_spared: (true, true),
             limits: Some(self.limits_in_club(true)),
+            allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),
         };
         // Whoever is here has it counted as any other member has.
+        let is_counted = self.here(user).is_none() && club == Club::Habbo;
         let counted = self.achievements.named(&self.house.club_achievement);
-        let counted = counted.filter(|_| !is_here && club == Club::Habbo).cloned();
-        let failed = || Reply::new(Outcome::Failed, "failed to add subscription");
-        self.ask_for_site(
-            by,
-            (MOVABLES, failed()),
-            move |store| {
-                let Some(whom) = store.subject(user)? else {
-                    return Ok(Err(Reply::new(Outcome::NoUser, "User not found")));
-                };
-                if !(1..=most).contains(&seconds) {
-                    let why = format!("duration must be between 1 and {most} seconds");
-                    return Ok(Err(Reply::refused(why)));
-                }
-                store.settle_in(user)?;
-                let Joined::Done {
-                    membership, is_new, ..
-                } = store.join_club(&joining)?
-                else {
-                    return Ok(Err(failed()));
-                };
-                if let Some(achievement) = counted.filter(|_| is_new) {
-                    let months = membership.gifts(joining.now);
-                    let months = i32::try_from(months).unwrap_or(i32::MAX);
-                    let (progress, _) = store.counted_for(user, &achievement)?;
-                    let step = Step::By(months.saturating_sub(progress));
-                    store.put_by(user, &achievement, step)?;
-                }
-                Ok(Ok((whom.name, membership, is_new)))
-            },
-            move |hotel, (name, membership, is_new), now| {
-                if let Some(id) = hotel.here(user).filter(|_| club == Club::Habbo) {
-                    hotel.let_in(id, &joining, (membership, is_new), now);
-                }
-                let club = club.name();
-                let told = format!("Successfully added {seconds} seconds to {club} on {name}");
-                Reply::new(Outcome::Done, told)
-            },
-        );
+        (joining, counted.filter(|_| is_counted).cloned())
+    }
+
+    /// Somebody has less time in a club than they had.
+    pub(in crate::hotel) fn has_less_of_club(
+        &mut self,
+        user: i32,
+        club: Club,
+        membership: Membership,
+        now: Moment,
+    ) {
+        let Some(id) = self.here(user) else {
+            return;
+        };
+        if club == Club::Builders {
+            // They hear of it when it is next looked who is out of the club.
+            if let Some(guest) = self.guest_mut(id) {
+                guest.account.builders = membership;
+            }
+            return;
+        }
+        if let Some(guest) = self.guest_mut(id) {
+            guest.account.club = membership;
+        }
+        self.hand_keys(id, now);
+        self.tell_changed(id, now);
     }
 
     fn shorten_club_for(&self, by: Waiting, user: i32, (club, seconds): (Club, i32), now: Moment) {
@@ -623,13 +759,7 @@ impl Hotel {
                 })
             },
             move |hotel, (name, membership), now| {
-                if let Some(id) = hotel.here(user).filter(|_| club == Club::Habbo) {
-                    if let Some(guest) = hotel.guest_mut(id) {
-                        guest.account.club = membership;
-                    }
-                    hotel.hand_keys(id, now);
-                    hotel.tell_changed(id, now);
-                }
+                hotel.has_less_of_club(user, club, membership, now);
                 let club = club.name();
                 let told = if is_all {
                     format!("Successfully removed {club} sub from {name}")

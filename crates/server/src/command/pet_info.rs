@@ -1,7 +1,7 @@
 use polaris_game::room::pet::Condition;
 use polaris_protocol::{Packet, WriteError};
 
-use super::packet;
+use super::packet::Window;
 use crate::knowledge::Texts;
 
 /// The words somebody is told in how a pet is.
@@ -24,12 +24,13 @@ pub struct PetInfo {
     can_walk: String,
     yes: String,
     no: String,
+    window: Window,
 }
 
 impl PetInfo {
     /// The words of a hotel.
     #[must_use]
-    pub fn new(texts: &Texts) -> Self {
+    pub fn new(texts: &Texts, window: Window) -> Self {
         Self {
             title: texts.say("commands.generic.cmd_pet_info.title", "<b>Pet Info</b>"),
             id: texts.say("generic.pet.id", "ID"),
@@ -48,6 +49,7 @@ impl PetInfo {
             can_walk: texts.say("generic.can.walk", "Can walk"),
             yes: texts.say("generic.yes", "Yes"),
             no: texts.say("generic.no", "No"),
+            window,
         }
     }
 
@@ -96,6 +98,6 @@ impl PetInfo {
                 &self.no
             },
         );
-        packet::alert(&(head + &stats))
+        self.window.show(&(head + &stats))
     }
 }

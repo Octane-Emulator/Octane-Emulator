@@ -11,7 +11,7 @@ use polaris_server::house::Settings;
 use polaris_server::rcon::bounty::BountyRecords as _;
 use polaris_server::rcon::order::{Respects, Update};
 use polaris_server::rcon::records::RconRecords as _;
-use polaris_server::{Doors, House, run};
+use polaris_server::{Doors, House, Window, run};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -40,6 +40,13 @@ impl Open {
     async fn new(hotel: &Fixture, settings: HashMap<String, String>) -> Self {
         let mut settings = settings;
         settings.insert("hotel.rooms.auto.idle".to_owned(), "0".to_owned());
+        // Nobody has their day's worth of respects again, as it is with nothing but these orders.
+        settings.insert("hotel.refill.daily".to_owned(), i32::MAX.to_string());
+        hotel.run(
+            "INSERT INTO emulator_settings (`key`, `value`) \
+             VALUES ('hotel.refill.daily.last', UNIX_TIMESTAMP()) \
+             ON DUPLICATE KEY UPDATE `value` = VALUES(`value`);",
+        );
         let house = House::new(&Settings::new(settings));
         let web = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let rcon = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -47,6 +54,7 @@ impl Open {
         let doors = Doors {
             web,
             rcon: Some(rcon),
+            window: Window::default(),
         };
         let store = Arc::new(hotel.another_store());
         let (shutdown, asked) = oneshot::channel();
@@ -54,7 +62,7 @@ impl Open {
             let closing = async {
                 drop(asked.await);
             };
-            run(doors, house, store, closing).await.unwrap();
+            Box::pin(run(doors, house, store, closing)).await.unwrap();
         });
         Self {
             address,
@@ -125,6 +133,28 @@ async fn compare(hotel: &Fixture, looks: &[String], expected: &BTreeMap<usize, S
     }
 }
 
+/// An answer without what differs from one time to the next: passwords, moments and how long the hotel is open.
+fn plain(answer: &str) -> String {
+    let mut answer = answer.to_owned();
+    for (name, sign) in [
+        ("password\\\":\\\"", "P"),
+        ("countdown_ends_at\\\":", "T"),
+        ("created_at\\\":", "T"),
+        ("server_uptime_seconds\\\":", "U"),
+    ] {
+        let parts = answer.split(name).map(str::to_owned);
+        let mut parts: Vec<String> = parts.collect();
+        for part in parts.iter_mut().skip(1) {
+            let rest = part.trim_start_matches(|sign: char| sign.is_ascii_alphanumeric());
+            if sign != "T" || !part.starts_with('0') {
+                *part = format!("{sign}{rest}");
+            }
+        }
+        answer = parts.join(name);
+    }
+    answer
+}
+
 /// What the emulator was asked and answered.
 fn golden(variable: &str, name: &str) -> String {
     let path = std::env::var(variable)
@@ -176,7 +206,7 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
                 } else {
                     text(answer)
                 };
-                let told = open.as_ref().unwrap().ask(&request).await;
+                let told = plain(&open.as_ref().unwrap().ask(&request).await);
                 assert_eq!(told, answer, "to {request}");
                 last = request;
                 count += 1;
@@ -191,7 +221,6 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon.txt, which its owner uploads"]
 async fn a_website_is_answered_as_the_emulator_answers_it() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_GOLDEN", "rcon.txt");
@@ -201,7 +230,6 @@ async fn a_website_is_answered_as_the_emulator_answers_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_gifts.txt, which its owner uploads"]
 async fn a_website_gives_people_what_the_emulator_gives_them() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_GIFTS_GOLDEN", "rcon_gifts.txt");
@@ -220,7 +248,6 @@ async fn a_website_gives_people_what_the_emulator_gives_them() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_things.txt, which its owner uploads"]
 async fn a_website_gives_people_things_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_THINGS_GOLDEN", "rcon_things.txt");
@@ -240,12 +267,27 @@ async fn a_website_gives_people_things_as_the_emulator_does() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_homes.txt, which its owner uploads"]
 async fn a_website_gives_people_rooms_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_HOMES_GOLDEN", "rcon_homes.txt");
     let count = play(&hotel, &golden).await;
     assert!(count > 400, "{count}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = golden("POLARIS_RCON_DESK_GOLDEN", "rcon_desk.txt");
+    let count = play(&hotel, &golden).await;
+    assert!(count > 1500, "{count}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_website_has_events_in_rooms_as_with_the_emulator() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = golden("POLARIS_RCON_EVENTS_GOLDEN", "rcon_events.txt");
+    let count = play(&hotel, &golden).await;
+    assert!(count > 650, "{count}");
 }
 
 #[test]

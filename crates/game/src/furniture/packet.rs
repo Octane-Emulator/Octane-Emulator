@@ -15,7 +15,7 @@ use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature, Shown};
 use super::note;
 use super::placing::Refusal;
-use crate::floor::{Tile, height};
+use crate::floor::{Tells, Tile, height};
 use crate::room::has_many;
 
 const STACK_HEIGHTS: Header = Header::new(558);
@@ -36,6 +36,7 @@ const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
 const RELINKED: Header = Header::new(10303);
 const NOTE: Header = Header::new(2202);
 const LIGHTS: Header = Header::new(2710);
+const TO_BE_LOST: Header = Header::new(3488);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
 
@@ -164,7 +165,7 @@ pub fn box_removed(item: &FloorItem) -> Result<Packet, WriteError> {
 
 fn floor_item_gone(item: &FloorItem, to: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(FLOOR_ITEM_REMOVED, 24);
-    packet.write_string(&item.item.id.to_string())?;
+    packet.write_string(&item.item.id.shown().to_string())?;
     // Whether it ran out, as something rented does.
     packet.write_bool(false);
     packet.write_i32(to);
@@ -179,17 +180,8 @@ fn floor_item_gone(item: &FloorItem, to: i32) -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when there are more of them than a packet holds.
-pub fn floor_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
-    items_removed(FLOOR_ITEMS_REMOVED, items, NOBODY)
-}
-
-/// These were only doubles, and wired has taken them away.
-///
-/// # Errors
-///
-/// [`WriteError`] when there are more of them than a packet holds.
-pub fn doubles_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
-    items_removed(FLOOR_ITEMS_REMOVED, items, WIRED)
+pub fn floor_items_removed(items: &[ItemId], by: i32) -> Result<Packet, WriteError> {
+    items_removed(FLOOR_ITEMS_REMOVED, items, by)
 }
 
 /// These are gone from the walls, all at once.
@@ -197,21 +189,21 @@ pub fn doubles_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when there are more of them than a packet holds.
-pub fn wall_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
-    items_removed(WALL_ITEMS_REMOVED, items, NOBODY)
+pub fn wall_items_removed(items: &[ItemId], by: i32) -> Result<Packet, WriteError> {
+    items_removed(WALL_ITEMS_REMOVED, items, by)
 }
 
-/// Whom clients are told that several things were taken by: nobody in particular, for they have all gone back to
-/// their owner, or wired.
-const NOBODY: i32 = 0;
-const WIRED: i32 = -1;
+/// Whom clients are told that several things were taken by when wired has done it. It is zero when they have all gone
+/// back to their owner.
+pub const WIRED: i32 = -1;
 
 fn items_removed(header: Header, items: &[ItemId], by: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(header, items.len() * 4 + 9);
     packet.write_i32(length(items.len()));
     for item in items {
-        packet.write_i32(item.get());
+        packet.write_i32(item.shown());
     }
+    // Who took them. It is nobody in particular when they have all gone back to their owner.
     packet.write_i32(by);
     // Whether it was done through the list of furniture nobody can see.
     packet.write_bool(false);
@@ -249,7 +241,7 @@ pub fn wall_item_changed(item: &WallItem) -> Result<Packet, WriteError> {
 /// [`WriteError`] when that is too long to send.
 pub fn note(item: &Item) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(NOTE, 128);
-    packet.write_string(&item.id.to_string())?;
+    packet.write_string(&item.id.shown().to_string())?;
     packet.write_string(&item.state)?;
     Packet::seal(packet)
 }
@@ -261,9 +253,23 @@ pub fn note(item: &Item) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of a few bytes.
 pub fn wall_item_removed(item: &WallItem) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(WALL_ITEM_REMOVED, 20);
-    packet.write_string(&item.item.id.to_string())?;
+    packet.write_string(&item.item.id.shown().to_string())?;
     packet.write_i32(item.item.owner.id);
     packet.write_bool(false);
+    Packet::seal(packet)
+}
+
+/// Whether somebody means it, before they pick up what remembers something. Their client asks them.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn values_would_be_lost(id: ItemId, is_on_wall: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(TO_BE_LOST, 84);
+    packet.write_bool_as_i32(is_on_wall);
+    packet.write_i32(id.shown());
+    packet.write_string("wiredfurni.variables.pickup.title")?;
+    packet.write_string("wiredfurni.variables.pickup.body")?;
     Packet::seal(packet)
 }
 
@@ -275,7 +281,7 @@ pub fn wall_item_removed(item: &WallItem) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn item_state(id: ItemId, state: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_STATE, 8);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_i32(state.parse().unwrap_or(0));
     Packet::seal(packet)
 }
@@ -287,7 +293,7 @@ pub fn item_state(id: ItemId, state: &str) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn item_state_number(id: ItemId, state: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_STATE_NUMBER, 8);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_i32(state);
     Packet::seal(packet)
 }
@@ -321,7 +327,7 @@ pub fn lights(lights: &Lights, dimmer: Option<&Item>) -> Result<Packet, WriteErr
     }
     let shining = dimmer.and_then(|dimmer| Light::read(&dimmer.state));
     packet.write_bool(shining.is_some_and(|light| light.is_on));
-    packet.write_i32(dimmer.map_or(0, |dimmer| dimmer.id.get()));
+    packet.write_i32(dimmer.map_or(0, |dimmer| dimmer.id.shown()));
     // Only the hotel's own client reads on from here.
     packet.write_i32(length(told.len()));
     for light in told {
@@ -339,7 +345,7 @@ pub fn item_states(items: &[&FloorItem]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_STATES, 4 + items.len() * 12);
     packet.write_i32(length(items.len()));
     for item in items {
-        packet.write_i32(item.item.id.get());
+        packet.write_i32(item.item.id.shown());
         state(&mut packet, &item.item)?;
     }
     Packet::seal(packet)
@@ -352,7 +358,7 @@ pub fn item_states(items: &[&FloorItem]) -> Result<Packet, WriteError> {
 /// [`WriteError`] when the state is too long to send.
 pub fn item_data(item: &Item) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_DATA, 32);
-    packet.write_string(&item.id.to_string())?;
+    packet.write_string(&item.id.shown().to_string())?;
     state(&mut packet, item)?;
     Packet::seal(packet)
 }
@@ -362,7 +368,7 @@ pub fn item_data(item: &Item) -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// None that can happen: the packets are of a few hundred bytes at most.
-pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
+pub fn stack_heights(tiles: &[Tile], tells: Tells) -> Result<Vec<Packet>, WriteError> {
     tiles
         .chunks(SQUARES_IN_A_PACKET)
         .map(|tiles| {
@@ -371,7 +377,7 @@ pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
             for tile in tiles {
                 packet.write_u8(byte(tile.position().x));
                 packet.write_u8(byte(tile.position().y));
-                packet.write_i16(tile.height_code());
+                packet.write_i16(tells.of(*tile));
             }
             Packet::seal(packet)
         })
@@ -415,7 +421,7 @@ pub fn recoloured(items: &[ItemId], colour: [u8; 3]) -> Result<Packet, WriteErro
     packet.write_i32(1);
     packet.write_i32(length(items.len()));
     for item in items {
-        packet.write_i32(item.get());
+        packet.write_i32(item.shown());
     }
     for part in colour {
         packet.write_i16(part.into());
@@ -431,7 +437,7 @@ fn floor_item(
     let item = &floor.item;
     let definition = &item.definition;
 
-    packet.write_i32(item.id.get());
+    packet.write_i32(item.id.shown());
     packet.write_i32(definition.sprite);
     packet.write_i32(i32::from(floor.position.x));
     packet.write_i32(i32::from(floor.position.y));
@@ -461,7 +467,7 @@ fn floor_item(
 
 fn wall_item(packet: &mut PacketWriter, wall: &WallItem) -> Result<(), WriteError> {
     let item = &wall.item;
-    packet.write_string(&item.id.to_string())?;
+    packet.write_string(&item.id.shown().to_string())?;
     packet.write_i32(item.definition.sprite);
     packet.write_string(wall.place.as_str())?;
     packet.write_string(if item.definition.kind.nature == Nature::Note {
@@ -485,7 +491,7 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
     packet.write_i32(i32::from(definition.allows_walking));
     packet.write_i32(i32::from(definition.width));
     packet.write_i32(i32::from(definition.length));
-    packet.write_i32(item.leads_to.map_or(0, ItemId::get));
+    packet.write_i32(item.leads_to.map_or(0, ItemId::shown));
 }
 
 /// The state of a piece as the client draws it, and its number in a limited edition.

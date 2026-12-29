@@ -93,6 +93,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 drawing: Drawing::default(),
             }),
             owner: owner(),
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,
@@ -1066,4 +1067,20 @@ fn a_word_puts_the_dimmer_out() {
         matches!(&entered[..], [Entry::Changed(record)] if record.state == out),
         "{entered:?}"
     );
+}
+
+#[test]
+fn hidden_boxes_go_out_of_sight_and_come_back() {
+    let floor = vec![
+        piece(LAMP, "default", 1, FURNITURE, 0.0),
+        piece(9, "wf_trg_says_something", 1, STACK, 0.0),
+    ];
+    let settings = Settings::default();
+    let (mut room, _) = numbered(1, settings, Arrangement::new(floor, [], false));
+    let (_, ear) = enter(&mut room, OWNER);
+    ear.take();
+    room.apply(Command::HideWired(true));
+    assert_eq!(ear.take(), ["picked up 9"], "the lamp stays");
+    room.apply(Command::HideWired(false));
+    assert_eq!(ear.take(), ["things on the floor"]);
 }

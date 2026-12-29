@@ -7,13 +7,13 @@
 //! What is answered is for whoever runs the hotel to say, through [`Answers`]. What is here is how a
 //! request is read, how many are answered at a time, and which pages may read an answer.
 
+use crate::wire::Wire;
 use std::fmt;
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
@@ -34,39 +34,70 @@ pub struct WebRequest {
     pub method: String,
     /// What it asks for, without what follows a `?`.
     pub path: String,
+    /// All it asks for, as it was sent.
+    pub target: String,
     /// What follows a `?`, or nothing.
     pub query: String,
     /// Whoever asks, as far as a proxy can be believed.
     pub address: IpAddr,
+    /// Whoever is at the other end of the connection, which may be a proxy.
+    pub peer: IpAddr,
+    /// Whether the connection has TLS.
+    pub has_tls: bool,
     /// What was sent along.
     pub body: Vec<u8>,
     headers: HeaderMap,
 }
 
 impl WebRequest {
-    /// A request for something, with nothing sent along and no headers. What follows a `?` is told apart from the path.
+    /// Whether there is such a header, whatever it says.
     #[must_use]
-    pub fn new(method: &str, target: &str, address: IpAddr) -> Self {
-        let target = target.split('#').next().unwrap_or_default();
-        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    pub fn has_header(&self, name: &str) -> bool {
+        self.headers.contains_key(name)
+    }
+
+    /// A request without headers.
+    #[must_use]
+    pub fn new(method: &str, target: &str, address: IpAddr, body: Vec<u8>) -> Self {
+        let asked = target.split('#').next().unwrap_or_default();
+        let (path, query) = asked.split_once('?').unwrap_or((asked, ""));
         Self {
             method: method.to_owned(),
             path: path.to_owned(),
             query: query.to_owned(),
+            target: target.to_owned(),
             address,
-            body: Vec::new(),
+            peer: address,
+            has_tls: false,
+            body,
             headers: HeaderMap::new(),
         }
     }
 
-    /// The same with a header, if there can be any such one.
+    /// The same with another header, if this can be one.
     #[must_use]
     pub fn with_header(mut self, name: &str, value: &str) -> Self {
         let name = HeaderName::from_bytes(name.as_bytes());
         if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
-            self.headers.append(name, value);
+            self.headers.insert(name, value);
         }
         self
+    }
+
+    /// The same with something else sent along.
+    #[must_use]
+    pub fn with_body(&self, body: Vec<u8>) -> Self {
+        Self {
+            method: self.method.clone(),
+            path: self.path.clone(),
+            query: self.query.clone(),
+            target: self.target.clone(),
+            address: self.address,
+            peer: self.peer,
+            has_tls: self.has_tls,
+            body,
+            headers: self.headers.clone(),
+        }
     }
 
     /// What a header says, or nothing when it is not there or is no text.
@@ -198,9 +229,8 @@ impl Head {
 
     pub(crate) fn into_request(self, address: IpAddr, body: Vec<u8>) -> WebRequest {
         WebRequest {
-            body,
             headers: self.headers,
-            ..WebRequest::new(&self.method, &self.target, address)
+            ..WebRequest::new(&self.method, &self.target, address, body)
         }
     }
 }
@@ -208,12 +238,12 @@ impl Head {
 /// A connection that is still asking, with what has come in and is not used.
 #[derive(Debug)]
 pub(crate) struct Line {
-    pub(crate) stream: TcpStream,
+    pub(crate) stream: Wire,
     pub(crate) unused: Vec<u8>,
 }
 
 impl Line {
-    pub(crate) const fn new(stream: TcpStream) -> Self {
+    pub(crate) const fn new(stream: Wire) -> Self {
         Self {
             stream,
             unused: Vec::new(),
@@ -245,6 +275,7 @@ impl Line {
         {
             let go_on = b"HTTP/1.1 100 Continue\r\n\r\n";
             self.stream.write_all(go_on).await.ok()?;
+            self.stream.flush().await.ok()?;
         }
         while self.unused.len() < length {
             self.read().await?;
@@ -260,7 +291,8 @@ impl Line {
 
     /// Writes an answer, for the pages that may read it.
     pub(crate) async fn reply(&mut self, reply: &WebReply, manner: &Manner) -> Option<()> {
-        self.stream.write_all(&manner.write(reply)).await.ok()
+        self.stream.write_all(&manner.write(reply)).await.ok()?;
+        self.stream.flush().await.ok()
     }
 }
 
@@ -326,11 +358,17 @@ impl Manner {
             out.extend_from_slice(self.shown(reply));
             return out;
         }
-        if let Some(page) = &self.page {
+        // What anybody may read says so itself.
+        let is_open = |(name, _): &(&str, String)| *name == "Access-Control-Allow-Origin";
+        let page = self.page.as_ref();
+        if let Some(page) = page.filter(|_| !reply.headers.iter().any(is_open)) {
             header("Access-Control-Allow-Origin", page.as_bytes());
             header("Access-Control-Allow-Credentials", b"true");
         }
-        header("Access-Control-Allow-Methods", b"GET, HEAD, POST, OPTIONS");
+        header(
+            "Access-Control-Allow-Methods",
+            b"GET, HEAD, POST, PUT, DELETE, OPTIONS",
+        );
         let asked = self.asked.as_ref().map_or(USUAL, HeaderValue::as_bytes);
         header("Access-Control-Allow-Headers", asked);
         header(

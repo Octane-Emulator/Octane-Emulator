@@ -43,6 +43,7 @@ fn item(kind: &str, id: ItemId, owner: i32, state: &str) -> Item {
             id: owner,
             name: format!("user {owner}").into(),
         },
+        borrower: None,
         state: state.to_owned(),
         limited: None,
         rented_for: -1,

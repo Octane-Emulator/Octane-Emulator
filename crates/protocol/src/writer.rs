@@ -141,9 +141,19 @@ impl PacketWriter {
     /// [`WriteError::FrameTooLong`] when the packet exceeds [`frame::MAX_FRAME_LENGTH`], which a
     /// peer would have to refuse. Reaching it means a packet was built wrongly, not that a client
     /// misbehaved.
-    pub fn finish(mut self) -> Result<Vec<u8>, WriteError> {
+    pub fn finish(self) -> Result<Vec<u8>, WriteError> {
+        self.finish_within(frame::MAX_FRAME_LENGTH)
+    }
+
+    /// The same for a packet that may be as long as `most` bytes, prefix included. What a client sends is held
+    /// to the ceiling; what a browser is told is not.
+    ///
+    /// # Errors
+    ///
+    /// [`WriteError::FrameTooLong`] when it is longer.
+    pub fn finish_within(mut self, most: usize) -> Result<Vec<u8>, WriteError> {
         let total = self.buffer.len();
-        if total > frame::MAX_FRAME_LENGTH {
+        if total > most {
             return Err(WriteError::FrameTooLong { bytes: total });
         }
         let announced = u32::try_from(total - LENGTH_PREFIX)

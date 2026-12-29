@@ -148,7 +148,7 @@ fn a_rank_is_kept_with_what_it_was_before() {
         term: Some(RankTerm {
             until: NOW + 60,
             then: 1,
-            why: "housekeeping",
+            why: "housekeeping".to_owned(),
         }),
         badges: Some(("ACH_A".to_owned(), "ADM".to_owned())),
         at: NOW,
@@ -242,8 +242,8 @@ INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, du
     store.add_note(1, (3, "Bo"), "Watch", NOW).unwrap();
     let note = hotel.ask("SELECT MAX(id) FROM housekeeping_user_notes");
     let note = note.parse().unwrap();
-    assert!(!store.drop_note(note, 1, 2).unwrap());
-    assert!(store.drop_note(note, 1, 3).unwrap());
+    assert!(!store.drop_note(note, 1, Some(2)).unwrap());
+    assert!(store.drop_note(note, 1, Some(3)).unwrap());
 }
 
 #[test]
@@ -260,6 +260,15 @@ fn words_settings_and_deeds_are_kept() {
     );
     assert!(store.drop_word("polaris-rude").unwrap());
     assert!(!store.drop_word("polaris-rude").unwrap());
+    store.coin_word("polaris-rude", "nice", true).unwrap();
+    assert!(store.coin_word("polaris-rude", "kind", false).is_err());
+    assert_eq!(
+        hotel.ask(
+            "SELECT CONCAT(replacement, prefix_only) FROM wordfilter WHERE `key` = 'polaris-rude'"
+        ),
+        "nice1"
+    );
+    assert!(store.drop_word("polaris-rude").unwrap());
     for value in ["1", "0"] {
         let settings = [("housekeeping.lockdown", value.to_owned())];
         store.keep_settings(&settings).unwrap();

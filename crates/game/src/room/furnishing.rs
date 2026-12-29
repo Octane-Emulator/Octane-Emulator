@@ -1,11 +1,12 @@
 //! Putting furniture in a room, moving it about, using it and taking it out again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use polaris_protocol::{Packet, WriteError};
 use tracing::error;
 
+use super::adorning::Objection;
 use super::command::{Placement, Purpose};
 use super::curios::LOADED;
 use super::goal::Goal;
@@ -13,7 +14,7 @@ use super::intent::Act;
 use super::ledger::Entry;
 use super::letting::VACANT;
 use super::neighbours::{DRY, floats};
-use super::pet::is_filled;
+use super::pet::{PetEntry, is_filled};
 use super::promising::renewed;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
@@ -24,8 +25,8 @@ use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, FloorItem, Football, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem,
-    WallPlace, packet,
+    Conduct, Definition, FloorItem, Football, Item, ItemId, Nature, Owner, Shown, Stage,
+    Teleporter, Totem, WallItem, WallPlace, packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -55,11 +56,27 @@ pub(super) fn put_down(item: &Item, rotation: Direction) -> Direction {
     facings.map_or(rotation, |facings| facings.placed(rotation))
 }
 
+/// As what somebody takes something out of a room.
+enum Taker {
+    /// It is theirs.
+    Owner,
+    /// It becomes theirs.
+    NewOwner(Owner),
+    /// It is somebody else's, and goes back to them.
+    Other,
+}
+
 impl<C: Client> Room<C> {
     /// Puts something new in the room, or gives it back.
     pub(super) fn place(&mut self, visit: VisitId, item: &Item, at: Placement) {
         let placed = match (self.visitor(visit), at) {
             (None, _) => Err(None),
+            (Some(_), Placement::Floor(position, _))
+                if self.ground.layout.tile(position).is_none() =>
+            {
+                self.object(visit, Objection::NoSuchSquare(item.id, position));
+                Err(None)
+            }
             (Some(_), Placement::Floor(position, rotation)) => self
                 .place_on_floor(visit, item, position, rotation)
                 .map_err(Some),
@@ -74,7 +91,14 @@ impl<C: Client> Room<C> {
                 self.refuse(visit, why);
             }
         } else {
-            self.strive(visit, Goal::PlaceFurniture);
+            self.strive(
+                visit,
+                if item.id.is_on_loan() {
+                    Goal::PlaceBuildersFurniture
+                } else {
+                    Goal::PlaceFurniture
+                },
+            );
         }
     }
 
@@ -86,7 +110,8 @@ impl<C: Client> Room<C> {
         rotation: Direction,
     ) -> Result<(), Refusal> {
         let placed = self.put_by_hand(visit, item, position, rotation)?;
-        if is_box(&placed.item) || placed.item.chest.is_some() {
+        let has_settings = is_box(&placed.item) || placed.item.chest.is_some();
+        if has_settings && !placed.item.id.is_on_loan() {
             self.offer_box(visit, placed.item.id);
         }
         self.count_furniture(&placed.item);
@@ -289,39 +314,85 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// The same as [`pick_up`](Self::pick_up), but if it is a box that remembers what is in it for good, their client
+    /// first asks whether they want to lose that.
+    pub(super) fn try_pick_up(&mut self, visit: VisitId, id: ItemId) {
+        let keeps_values = self.wired.keeps_values(id);
+        if keeps_values && !id.is_passing() && self.taker(visit, id).is_some() {
+            let is_on_wall = self.ground.arrangement.wall_item(id).is_some();
+            self.tell_one(visit, packet::values_would_be_lost(id, is_on_wall));
+            return;
+        }
+        self.pick_up(visit, id);
+    }
+
     /// Takes something out of the room, for its owner.
     ///
-    /// People take what is their own, wherever it is. The owner of the room may take out what is
-    /// anybody's.
+    /// People take what is their own, wherever it is. Whoever has a say over others may take out what is theirs too,
+    /// but only the owner of the room what is the owner's. To whom every room is, it becomes theirs.
     pub(super) fn pick_up(&mut self, visit: VisitId, id: ItemId) {
-        let arrangement = &self.ground.arrangement;
-        let owner = arrangement
-            .floor_item(id)
-            .map(|item| item.item.owner.id)
-            .or_else(|| arrangement.wall_item(id).map(|item| item.item.owner.id));
-        let may_take = self.visitor(visit).is_some_and(|visitor| {
-            visitor.rights == Rights::Owner || Some(visitor.profile.id) == owner
-        });
-        let item = arrangement.wall_item(id);
-        let is_note = item.is_some_and(|i| i.item.definition.kind.nature == Nature::Note);
-        if id.is_double() {
+        if id.is_passing() {
             if self.may_dissolve(visit, id) && !self.is_going(id) {
                 self.do_away_with(id);
             }
             return;
         }
-        if !may_take || is_note || self.is_going(id) {
+        let Some(taker) = self.taker(visit, id) else {
             return;
-        }
-
+        };
         let is_withered = self.is_withered(id);
+        if let Taker::NewOwner(owner) = &taker {
+            self.ground.arrangement.hand_over(id, owner);
+        }
         if let Some(item) = self.take_out(id) {
-            self.ledger.enter(if is_withered {
-                Entry::Discarded(id)
+            // What is on loan goes back to nobody.
+            self.ledger.enter(if is_withered || item.id.is_on_loan() {
+                Entry::Discarded(item.id)
+            } else if matches!(taker, Taker::NewOwner(_)) {
+                Entry::Cleared(vec![item])
             } else {
                 Entry::PickedUp(visit, Box::new(item))
             });
         }
+    }
+
+    /// Takes several things out as [`pick_up`](Self::pick_up) does. A box that remembers what is in it for good
+    /// stays, as nobody can be asked first whether that is to be lost.
+    pub(super) fn pick_up_many(&mut self, visit: VisitId, items: &[ItemId]) {
+        for &id in items {
+            if !self.wired.keeps_values(id) {
+                self.pick_up(visit, id);
+            }
+        }
+    }
+
+    /// As what somebody would take something out of the room, if they may.
+    fn taker(&self, visit: VisitId, id: ItemId) -> Option<Taker> {
+        let visitor = self.visitor(visit)?;
+        let arrangement = &self.ground.arrangement;
+        let item = arrangement.item(id)?;
+        let is_note =
+            arrangement.wall_item(id).is_some() && item.definition.kind.nature == Nature::Note;
+        if is_note || self.is_going(id) {
+            return None;
+        }
+        let user = visitor.profile.id;
+        if item.owner.id == user {
+            return Some(Taker::Owner);
+        }
+        let has_a_say = visitor.keys.has_rights
+            || !matches!(visitor.rights, Rights::None | Rights::GroupMember);
+        if !has_a_say {
+            return None;
+        }
+        if visitor.keys.owns_any_room {
+            return Some(Taker::NewOwner(Owner {
+                id: user,
+                name: visitor.profile.name.as_str().into(),
+            }));
+        }
+        let landlord = self.settings.owner.id;
+        (user == landlord || item.owner.id != landlord).then_some(Taker::Other)
     }
 
     /// Takes out what somebody gives up, if it is theirs and will do.
@@ -400,13 +471,19 @@ impl<C: Client> Room<C> {
         self.settle_people(&squares);
     }
 
-    /// Clears the room of everything, if it is theirs, and otherwise of what is.
+    /// Clears the room of everything but what is on loan, if it is theirs, and otherwise of what is.
     pub(super) fn pick_all(&mut self, visit: VisitId) {
         let Some(visitor) = self.visitor(visit) else {
             return;
         };
         let (user, is_theirs) = (visitor.profile.id, visitor.rights == Rights::Owner);
-        self.clear(|item| is_theirs || item.owner.id == user);
+        self.clear(0, |item| {
+            if is_theirs {
+                !item.id.is_on_loan()
+            } else {
+                item.owner.id == user
+            }
+        });
     }
 
     /// Clears the room of what belongs to others, if they may.
@@ -415,23 +492,23 @@ impl<C: Client> Room<C> {
             && visitor.rights >= Rights::GroupAdmin
         {
             let user = visitor.profile.id;
-            self.clear(|item| item.owner.id != user);
+            self.clear(0, |item| item.owner.id != user);
         }
     }
 
     /// Clears the room, whoever owns what is in it.
     pub(super) fn return_all(&mut self) {
-        self.clear(|_| true);
+        self.clear(0, |_| true);
     }
 
     /// Clears the room of what belongs to somebody.
     pub(super) fn return_to(&mut self, user: i32) {
-        self.clear(|item| item.owner.id == user);
+        self.clear(0, |item| item.owner.id == user);
     }
 
     /// Takes everything out that `whether` is true of, but for the notes on the walls and gifts that burst. It goes back
-    /// to its owners, one after the other.
-    pub(super) fn clear(&mut self, whether: impl Fn(&Item) -> bool) {
+    /// to its owners, one after the other. The clients are told that it is this user who took it, or with 0 nobody.
+    pub(super) fn clear(&mut self, picker: i32, whether: impl Fn(&Item) -> bool) {
         let arrangement = &self.ground.arrangement;
         let floor = arrangement.floor_items().map(|item| &item.item);
         let walls = arrangement.wall_items().map(|item| &item.item);
@@ -446,16 +523,12 @@ impl<C: Client> Room<C> {
             }
         }
 
-        self.take_lots(leaving.into_values(), packet::floor_items_removed);
+        self.take_lots(leaving.into_values(), picker);
     }
 
-    /// Takes furniture out in lots, for everybody to see `news` of each lot on the floor. Each belongs to one owner,
-    /// and goes back to them.
-    pub(super) fn take_lots(
-        &mut self,
-        lots: impl IntoIterator<Item = Vec<ItemId>>,
-        news: fn(&[ItemId]) -> Result<Packet, WriteError>,
-    ) {
+    /// Takes furniture out in lots. Each belongs to one owner, and goes back to them. The clients are told that it is
+    /// `picker` who took it, or with 0 nobody.
+    pub(super) fn take_lots(&mut self, lots: impl IntoIterator<Item = Vec<ItemId>>, picker: i32) {
         let (mut squares, mut missed) = (Vec::new(), Vec::new());
         for items in lots {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
@@ -479,23 +552,29 @@ impl<C: Client> Room<C> {
                     missed.push(item.clone());
                     put_at_rest(&mut item.item);
                     from_floor.push(id);
-                    if is_withered {
+                    if is_withered || id.is_on_loan() {
                         self.ledger.enter(Entry::Discarded(id));
                     } else {
                         taken.push(item.item);
                     }
                 } else if let Some(item) = self.ground.arrangement.unhang(id) {
                     from_walls.push(id);
-                    taken.push(item.item);
+                    if id.is_on_loan() {
+                        self.ledger.enter(Entry::Discarded(id));
+                    } else {
+                        taken.push(item.item);
+                    }
                 }
             }
             if !from_floor.is_empty() {
-                self.tell(news(&from_floor));
+                self.tell(packet::floor_items_removed(&from_floor, picker));
             }
             if !from_walls.is_empty() {
-                self.tell(packet::wall_items_removed(&from_walls));
+                self.tell(packet::wall_items_removed(&from_walls, picker));
             }
-            self.ledger.enter(Entry::Cleared(taken));
+            if !taken.is_empty() {
+                self.ledger.enter(Entry::Cleared(taken));
+            }
         }
 
         squares.sort_unstable();
@@ -556,6 +635,10 @@ impl<C: Client> Room<C> {
             return;
         }
         let used = self.ground.arrangement.floor_item(id);
+        if used.is_some_and(|used| used.item.definition.kind.nature == Nature::Seed) {
+            self.ledger.enter(Entry::Pet(PetEntry::Planted(visit, id)));
+            return;
+        }
         if used.is_some_and(|used| is_box(&used.item)) {
             self.touch_box(visit, id);
             return;
@@ -935,8 +1018,23 @@ impl<C: Client> Room<C> {
     pub(super) fn tell_heights(&mut self, squares: &[Position]) {
         self.unsettle();
         let tiles = self.ground.settle_tiles(squares);
-        match packet::stack_heights(&tiles) {
+        match packet::stack_heights(&tiles, self.settings.tells) {
             Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),
+            Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
+        }
+    }
+
+    /// Some furniture is not what it was.
+    pub(super) fn redefine(&mut self, changed: &HashMap<i32, Arc<Definition>>) {
+        let before: Vec<Position> = self.ground.arrangement.covered().collect();
+        if self.ground.arrangement.redefine(changed) {
+            self.unsettle();
+            let covered = self.ground.arrangement.covered();
+            let squares: Vec<Position> = before.into_iter().chain(covered).collect();
+            self.ground.settle_tiles(&squares);
+        }
+        match room_packet::height_map(&self.ground.layout, self.settings.tells) {
+            Ok(packet) => self.broadcast(&packet),
             Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
         }
     }

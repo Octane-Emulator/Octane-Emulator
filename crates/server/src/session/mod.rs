@@ -3,47 +3,71 @@
 pub mod packet;
 
 mod activity;
-mod badges;
-mod broadcast;
+mod arcade;
+mod calendar;
 mod camera;
 mod chest;
+mod cinema;
 mod club;
 mod collectibles;
+mod composer;
+mod contest;
 mod crafting;
 mod door;
+mod drawing;
+mod earnings;
 mod effects;
 mod estate;
+mod events;
+mod finery;
 mod forums;
 mod friends;
+mod front;
 mod furniture;
 mod gestures;
+mod guide;
 mod guilds;
+mod habbicon;
 mod horses;
 mod housekeeping;
+mod insignia;
 mod invitations;
 mod latency;
+mod lending;
 mod letters;
 mod link;
+mod looks;
 mod market;
+mod mention;
 mod moderation;
 mod money;
 mod music;
+mod naming;
 mod navigator;
+mod newcomer;
+mod pets;
 mod polls;
+mod profile;
 mod promises;
 mod quests;
+mod raid;
 mod recycler;
+mod refit;
 mod regime;
 mod request;
 mod screens;
 mod shop;
 mod soundboard;
+mod studio;
+mod sundry;
 mod talents;
 mod tracks;
 mod trade;
+mod translation;
 mod wheel;
 mod wired;
 mod wired_tools;
+mod words;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -52,52 +76,76 @@ use std::time::Instant;
 
 use polaris_game::room::pet::Words;
 use polaris_game::{Bot, Item, ItemId, Pet, Pinned, Pocket, Rights, Understanding, VisitId};
-use polaris_net::Outbound;
+use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
-pub use badges::BadgeRequest;
-pub use broadcast::VideoRequest;
+pub use arcade::ArcadeRequest;
+pub use calendar::CalendarRequest;
 pub use camera::CameraRequest;
 pub use chest::ChestRequest;
+pub use cinema::CinemaRequest;
 pub use club::ClubRequest;
 pub use collectibles::CollectibleRequest;
+pub use composer::ComposerRequest;
 pub use crafting::CraftRequest;
 pub use door::DoorRequest;
+pub use drawing::DrawingRequest;
+pub use earnings::EarningsRequest;
 pub use effects::EffectRequest;
 pub use estate::EstateRequest;
+pub use events::EventRequest;
+pub use finery::FineryRequest;
 pub use forums::ForumRequest;
 pub use friends::FriendRequest;
+pub use front::{FrontRequest, NewScene};
 pub use furniture::FurnitureRequest;
 pub(crate) use furniture::is_figure;
 pub use gestures::GestureRequest;
+pub use guide::GuideRequest;
 pub use guilds::GuildRequest;
+pub use habbicon::HabbiconRequest;
 pub use horses::HorseRequest;
-pub use housekeeping::{HousekeepingRequest, RoomWish};
+pub use housekeeping::{HousekeepingRequest, RoomWish, Tags};
+pub use insignia::InsigniaRequest;
 pub use invitations::InvitationRequest;
 pub use latency::Latency;
+pub use lending::{LendingRequest, LoanWish};
 pub use letters::LetterRequest;
+pub use looks::LooksRequest;
 pub use market::MarketRequest;
+pub use mention::MentionRequest;
 pub use moderation::{About, Call, ModerationRequest, Order, Pick, Term};
 pub use money::MoneyRequest;
 pub use music::MusicRequest;
+pub use naming::NamingRequest;
 pub use navigator::NavigatorRequest;
+pub use newcomer::NewcomerRequest;
+pub use pets::PetRequest;
 pub use polls::PollRequest;
+pub use profile::{Preference, ProfileRequest};
 pub use quests::QuestRequest;
+pub use raid::RaidRequest;
 pub use recycler::RecyclerRequest;
+pub use refit::RefitRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
-pub use request::{ENTRY_BURST, PONG, Request};
+pub use request::{ENTRY_BURST, FIRST_FLOOR, LOAD_ROOM, PONG, ROOM_FLOOR, Request, Window};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use soundboard::SoundRequest;
+pub use studio::StudioRequest;
+pub use sundry::SundryRequest;
 pub use talents::TalentRequest;
 pub use tracks::TrackRequest;
 pub use trade::TradeRequest;
+pub use translation::TranslationRequest;
 pub use wheel::WheelRequest;
-pub use wired::{BuildOrder, Donation, WiredRequest};
+pub use wired::{BuildOrder, WiredRequest};
+pub use words::WordRequest;
 
 use crate::account::Account;
+use crate::achievement::Worn;
 use crate::badge::{Badge, is_same};
 use crate::camera::Album;
 use crate::chat::Pace;
@@ -124,6 +172,8 @@ pub(crate) struct Session {
     pub(crate) stage: Stage,
     /// The ticket it came with, until a web page has asked whose it was.
     pub(crate) ticket: Option<Ticket>,
+    /// The connection it is on, by whichever it is known.
+    pub(crate) line: ConnectionId,
     /// How long it takes to answer, once it has.
     pub(crate) latency: Option<Latency>,
     /// When it may ask again what it may not ask right away.
@@ -139,6 +189,8 @@ pub(crate) enum Stage {
     Greeting,
     /// Its ticket is being looked at.
     Checking,
+    /// It watches the livecam, and is nobody.
+    Watching,
     /// Somebody is in.
     In(Box<Guest>),
     /// It is over, and only has to close.
@@ -150,6 +202,8 @@ pub(crate) enum Stage {
 pub(crate) struct Guest {
     /// Who.
     pub(crate) account: Account,
+    /// The ticket they came with.
+    pub(crate) ticket: Option<Ticket>,
     /// Where.
     pub(crate) place: Place,
     /// The furniture they have that is in no room.
@@ -168,6 +222,8 @@ pub(crate) struct Guest {
     pub(crate) understands: Understanding,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
+    /// When they last drew a floor plan for a room, in seconds since 1970.
+    pub(crate) drew_at: Option<i64>,
     /// How much they have been saying.
     pub(crate) pace: Pace,
     /// The effects they have, and the one of those that they wear from room to room.
@@ -176,6 +232,8 @@ pub(crate) struct Guest {
     pub(crate) effect: i32,
     /// Whether they walk fast, wherever they may.
     pub(crate) walks_fast: bool,
+    /// What comes of it when they use furniture.
+    pub(crate) touch: Touch,
     /// The room whose bell they have rung, or for a place in which they wait.
     pub(crate) waits_at: Option<i32>,
     /// Where they are asked to come.
@@ -191,6 +249,8 @@ pub(crate) struct Guest {
     /// What they looked like before they put on the clothes of a team, or a box dressed them, for as long as they
     /// wear that.
     pub(crate) own_figure: Option<String>,
+    /// The name they have been told they can have.
+    pub(crate) wanted_name: Option<String>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
     /// When they last began a trade, or else came in.
@@ -211,6 +271,8 @@ pub(crate) struct Guest {
     pub(crate) came_at: i64,
     /// The rooms they have been in since.
     pub(crate) been_in: HashSet<i32>,
+    /// Whether they were new to the room they are going to, or are in.
+    pub(crate) is_first_visit: bool,
 }
 
 impl Guest {
@@ -220,6 +282,7 @@ impl Guest {
             closet: Closet::default(),
             album: Album::default(),
             account,
+            ticket: None,
             place: Place::Front,
             furniture: Inventory::default(),
             stall: Stall::default(),
@@ -229,9 +292,11 @@ impl Guest {
             words: Words::default(),
             understands: Understanding::default(),
             last_asked: None,
+            drew_at: None,
             pace: Pace::default(),
             effect: 0,
             walks_fast: false,
+            touch: Touch::Uses,
             waits_at: None,
             invitation: None,
             bound_for: None,
@@ -245,9 +310,11 @@ impl Guest {
             bought_at: 0,
             gave_at: 0,
             is_buying: false,
+            wanted_name: None,
             club_told_at: 0,
             came_at: 0,
             been_in: HashSet::new(),
+            is_first_visit: false,
         }
     }
 
@@ -313,12 +380,13 @@ impl Guest {
         self.account.badges.len() < had
     }
 
-    /// The badges they wear, by where they do.
-    pub(crate) fn worn_badges(&self) -> Vec<Badge> {
-        let worn = self.account.badges.iter().filter(|badge| badge.slot > 0);
-        let mut worn: Vec<Badge> = worn.cloned().collect();
-        worn.sort_by_key(|badge| badge.slot);
-        worn
+    /// They wear these of their badges from now on, and no others.
+    pub(crate) fn wear_badges(&mut self, worn: &[Worn]) {
+        for badge in &mut self.account.badges {
+            let at = worn.iter().find(|worn| worn.code == badge.code);
+            badge.slot = at.map_or(0, |worn| worn.slot);
+        }
+        self.pin_badges();
     }
 
     /// Where in a room they are, if they are in one.
@@ -412,6 +480,16 @@ pub(crate) struct Bound {
     pub(crate) passes_locks: bool,
 }
 
+/// What comes of it when somebody uses furniture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Touch {
+    /// It is used.
+    #[default]
+    Uses,
+    /// They read all about it, and it stays as it is.
+    Reads,
+}
+
 /// Somebody's stay in a room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Stay {
@@ -427,16 +505,28 @@ pub(crate) struct Stay {
     pub(crate) may_like: bool,
     /// How strictly the room stops a flood of chat.
     pub(crate) protection: i32,
+    /// What has been done to them by typing it.
+    pub(crate) spell: Spell,
+}
+
+/// What has been done to somebody in a room by typing it, for as long as they stay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Spell {
     /// Whether somebody has had them stay where they are.
     pub(crate) is_frozen: bool,
     /// Whether they leap to where they click.
     pub(crate) leaps: bool,
+    /// Whether nobody sees them.
+    pub(crate) is_unseen: bool,
+    /// Who goes, dances and waves when they want to do so themselves.
+    pub(crate) leads: Option<VisitId>,
 }
 
 impl Session {
     pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
             ticket: None,
+            line: outbound.id(),
             visitor,
             is_counted: true,
             release: String::new(),

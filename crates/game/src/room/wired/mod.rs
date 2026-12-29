@@ -174,7 +174,7 @@ use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::contract::Wares;
 use crate::furniture::wired::{Action, Bounty, FormLimits, Freeze, Setup, Wardrobe};
-use crate::furniture::{Articles, FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
+use crate::furniture::{Articles, FloorItem, Footing, Hues, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -214,6 +214,8 @@ pub struct WiredRules {
     pub wares: Arc<Wares>,
     /// The same, for boxes that have more of it made.
     pub articles: Articles,
+    /// The colours of furniture of which each is a piece of its own.
+    pub hues: Hues,
     /// Whether whoever comes in does not see the boxes, and none of them lights up.
     pub hides_boxes: bool,
     /// The achievements wired may get people further with, if an extra of the room names them as well.
@@ -244,6 +246,7 @@ impl Default for WiredRules {
             own_chests_only: false,
             wares: Arc::default(),
             articles: Articles::default(),
+            hues: Hues::default(),
             hides_boxes: false,
             achievements: Arc::default(),
             syllabus: Arc::default(),
@@ -836,6 +839,14 @@ impl Wired {
         }
     }
 
+    /// These are about to leave the room, and what of them are boxes. They were never picked for each other, so that need
+    /// not be looked at for every two of them.
+    pub(super) fn forget_all(&mut self, ids: &[ItemId]) {
+        for id in ids {
+            self.boxes.remove(id);
+        }
+    }
+
     /// Starts the clocks of the room again.
     fn reset_timers(&mut self) {
         let start = self.clock.reset();
@@ -1252,6 +1263,13 @@ impl<C: Client> Room<C> {
             }
         }
         for (who, from, to) in places {
+            if let Who::Visitor(visit) = who
+                && to != from
+                && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            {
+                let [_, last] = visitor.trail;
+                visitor.trail = [last, Some(from)];
+            }
             let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
             if to == from {
                 if let Some(gate) = turned_away {
@@ -1312,11 +1330,15 @@ impl<C: Client> Room<C> {
                 && item
                     .and_then(|item| self.teleporter_of(item))
                     .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
+            let is_unheard = |item| {
+                let item = self.ground.arrangement.item(item);
+                item.is_some_and(|item| !item.definition.kind.noticed.begins)
+            };
             // Nor of what leaves them alone, and never of getting out of a trap.
             let is_silent = is_silent
                 || item.is_some_and(|item| match cause {
                     Cause::WalkedOff => self.is_trap(item),
-                    _ => self.is_harmless(who, item),
+                    _ => is_unheard(item) || self.is_harmless(who, item),
                 });
             if let Some(item) = item.filter(|_| !is_silent) {
                 self.happen(Event::new(cause, Some(who)).with(item));

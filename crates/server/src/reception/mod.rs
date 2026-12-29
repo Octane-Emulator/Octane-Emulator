@@ -19,6 +19,7 @@ pub mod care;
 mod change;
 pub mod cookie;
 mod form;
+pub mod guard;
 mod joining;
 pub mod limiter;
 mod lobby;
@@ -28,7 +29,8 @@ mod programs;
 pub mod records;
 mod reset;
 pub mod robot;
-mod table;
+pub mod signet;
+pub(crate) mod table;
 pub mod token;
 
 use std::fmt;
@@ -39,10 +41,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use polaris_game::WebCall;
 use polaris_net::{Answers, Origins, WebReply, WebRequest};
 use polaris_session::Ticket;
-use serde::Serialize;
 
+use crate::command::Statistics;
+use crate::gauges::Figures;
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
+use crate::pages::{reply, wrong};
+use crate::profile::Chooser;
+use crate::purse::{Booked, Booking};
 use crate::room::RoomRecord;
 use crate::store::{Store, StoreError};
 use crate::wired::api::{self, Api};
@@ -66,12 +72,24 @@ const PATIENCE: Duration = Duration::from_secs(5);
 pub enum Enquiry {
     /// Whether it is closed for maintenance, and what goes with that.
     Maintenance(SyncSender<Maintenance>),
+    /// How the hotel is doing.
+    HowItIs(SyncSender<Statistics>),
     /// Whether somebody is in.
     IsIn(i32, SyncSender<bool>),
     /// Who came in with this ticket and is still in. It is told once.
     CameWith(Ticket, SyncSender<Option<i32>>),
     /// Somebody has logged out, and is to be shown out if they are in.
     LoggedOut(i32),
+    /// Whether somebody is in, and if they are, whether they may spend anything.
+    MaySpend(i32, SyncSender<Option<bool>>),
+    /// Who somebody is, as far as it matters for what they may pick for their profile, if they are in.
+    Chooses(i32, SyncSender<Option<Chooser>>),
+    /// Whether somebody may see how the hotel is doing, and if they may, whether they find anybody.
+    Watches(i32, SyncSender<Option<bool>>),
+    /// How it is doing.
+    Figures(SyncSender<Box<Figures>>),
+    /// Somebody has other badges, and may have paid for that.
+    Decorated(i32, Option<Box<(Booking, Booked)>>),
     /// Somebody has another name, and has to come in again with it.
     Renamed(i32, String),
     /// A program wants something of a room that is open. If it is not, the call is dropped.
@@ -104,11 +122,11 @@ pub struct Reception {
     /// The pages a link may go to.
     origins: Origins,
     postman: Postman,
-    limiter: Limiter,
+    limiter: Arc<Limiter>,
     /// What tokens are signed with that let a page come back.
     remembers: Seal,
     /// What tokens are signed with that let it ask for things.
-    admits: Seal,
+    admits: Arc<Seal>,
     known: Known,
     queues: Queues,
     paper: Paper,
@@ -125,12 +143,6 @@ impl fmt::Debug for Reception {
     }
 }
 
-/// A page is told what is wrong.
-#[derive(Serialize)]
-struct Wrong<'a> {
-    error: &'a str,
-}
-
 impl Reception {
     /// Opens one for the hotel that takes in these messages.
     #[must_use]
@@ -143,9 +155,12 @@ impl Reception {
         Self {
             postman: Postman::new(care.mail.clone()),
             origins,
-            limiter: Limiter::new(care.limits),
+            limiter: Arc::new(Limiter::new(care.limits)),
             remembers: Seal::new("login.remember.jwt.secret", care.remember_secret.clone()),
-            admits: Seal::new("login.access.jwt.secret", care.access_secret.clone()),
+            admits: Arc::new(Seal::new(
+                "login.access.jwt.secret",
+                care.access_secret.clone(),
+            )),
             known: Known::new(care.known),
             queues: Queues::default(),
             paper: Paper::default(),
@@ -169,6 +184,7 @@ impl Reception {
             | "/api/maintenance"
             | "/api/public-settings"
             | "/api/auth/room-templates"
+            | "/api/auth/server-key"
             | "/api/auth/news" => {
                 if matches!(request.method.as_str(), "GET" | "HEAD") {
                     self.show(request)
@@ -196,10 +212,6 @@ impl Reception {
                     Ok(wrong(405, "Use POST."))
                 }
             }
-            "/api/auth/server-key" => {
-                tracing::warn!(path = request.path, "a page asks what is not here yet");
-                Ok(wrong(501, "The hotel cannot do this yet."))
-            }
             _ => Ok(wrong(404, "Not found.")),
         }
     }
@@ -211,6 +223,7 @@ impl Reception {
             "/api/public-settings" => Ok(self.show_settings()),
             "/api/auth/room-templates" => self.show_templates(),
             "/api/auth/news" => self.show_news(request),
+            "/api/auth/server-key" => Ok(self.show_key()),
             _ => Ok(lobby::health()),
         }
     }
@@ -307,25 +320,13 @@ struct Page<'a> {
     at: i64,
 }
 
-fn reply(status: u16, what: &impl Serialize) -> WebReply {
-    WebReply {
-        status,
-        headers: vec![("Content-Type", "application/json; charset=utf-8".to_owned())],
-        body: serde_json::to_vec(what).unwrap_or_default(),
-    }
-}
-
-fn wrong(status: u16, error: &str) -> WebReply {
-    reply(status, &Wrong { error })
-}
-
 /// A page has to wait.
 fn wrong_for(seconds: u64, of_what: &str) -> WebReply {
     let error = format!("Too many {of_what}. Try again in {seconds}s.");
     wrong(429, &error)
 }
 
-fn unix_now() -> i64 {
+pub(crate) fn unix_now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| {
         i64::try_from(since.as_secs()).unwrap_or(i64::MAX)

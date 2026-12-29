@@ -9,13 +9,15 @@
 //! What sets one bot apart from another is its [`Trade`]. A barkeeper hears when somebody near it
 //! asks for something it [serves](Serving), and brings it to them. A doorman tells the owner of the
 //! room who has called while they were away, once they say they want to know; the room does not know
-//! itself, and asks the hotel with [`BotEntry::OwnerIsHere`].
+//! itself, and asks the hotel with [`BotEntry::OwnerIsHere`]. Frank serves like a barkeeper, and has
+//! [manners](Manners) besides.
 //!
 //! # Who may do what
 //!
 //! Whoever runs the room puts bots down, and teaches them. A bot that is moved needs somebody with
 //! rights, and one that is taken out the owner of the room; people may always move and take their own.
 
+mod escort;
 mod keeping;
 mod resident;
 mod service;
@@ -23,6 +25,7 @@ mod speech;
 
 use std::fmt;
 
+pub use escort::Manners;
 pub use speech::Phrases;
 pub(super) use speech::Utterance;
 
@@ -50,6 +53,15 @@ impl BotId {
     pub const fn get(self) -> i32 {
         self.0
     }
+
+    /// Whether it is only there to see how much a room can carry. Nothing in the database has its number.
+    #[must_use]
+    pub const fn is_passing(self) -> bool {
+        self.0 >= Self::FIRST_PASSING
+    }
+
+    /// The first of the numbers of those.
+    const FIRST_PASSING: i32 = i32::MAX - 10_000_000;
 
     /// The number the clients know it by once it is in a room: people and bots share one row of
     /// numbers there, and a bot's are below zero.
@@ -104,6 +116,8 @@ pub enum Trade {
     Barkeeper,
     /// Tells the owner of the room who has called.
     Doorman,
+    /// Brings people what they ask for, answers them and shows them out: Frank.
+    Escort,
 }
 
 /// What a bot says of its own accord.
@@ -157,7 +171,10 @@ impl BotRules {
     pub(super) fn follow(&mut self, rule: BotRule) {
         match rule {
             BotRule::MayWalk(may_walk) => self.may_walk = may_walk,
-            BotRule::Serve(menu) => self.serving.menu = menu,
+            BotRule::Serve(menu, manners) => {
+                self.serving.menu = menu;
+                self.serving.manners = manners;
+            }
         }
     }
 }
@@ -182,6 +199,8 @@ pub struct Serving {
     /// What people may ask for, and what they are given: the first of these words in what somebody
     /// says decides.
     pub menu: std::sync::Arc<[Serve]>,
+    /// What Frank says besides.
+    pub manners: std::sync::Arc<Manners>,
     /// How far off a barkeeper still hears somebody ask.
     pub hears: i32,
     /// How far off it may hand something over without having got there: when there is no way, or it is
@@ -195,6 +214,7 @@ impl Default for Serving {
     fn default() -> Self {
         Self {
             menu: std::sync::Arc::default(),
+            manners: std::sync::Arc::default(),
             hears: 5,
             hands_over: 8,
             reaches: 3,

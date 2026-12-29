@@ -26,6 +26,8 @@ pub enum End {
     Reward,
     /// To have the emeralds it stands for.
     Emeralds,
+    /// To have a monster plant grow from it. Whether no limit on pets stands in their way.
+    Plant(bool),
 }
 
 /// What somebody calls the pet that is in a box.
@@ -68,6 +70,10 @@ impl<C: Client> Room<C> {
             self.open_parcel(visit, id, naming);
             return;
         }
+        if let End::Plant(without_limit) = end {
+            self.plant_seed(visit, id, without_limit);
+            return;
+        }
         if matches!(end, End::Reward | End::Emeralds) {
             self.cash_in(visit, id, end);
             return;
@@ -84,7 +90,7 @@ impl<C: Client> Room<C> {
                 .enter(Entry::Objected(visit, Objection::MayNotRedeem));
             return;
         }
-        if item.rented_for >= 0 && end != End::Prize || self.is_going(id) {
+        if item.is_borrowed() && end != End::Prize || self.is_going(id) {
             return;
         }
         self.ledger
@@ -100,7 +106,7 @@ impl<C: Client> Room<C> {
         let item = self.ground.arrangement.item(id);
         // What is only rented is nobody's to give up.
         let is_theirs = item.is_some_and(|item| item.owner.id == user);
-        let is_owned = item.filter(|item| item.rented_for < 0);
+        let is_owned = item.filter(|item| !item.is_borrowed());
         let fault = match (&end, item) {
             (End::Emeralds, None) => return,
             (End::Emeralds, Some(_)) => {
@@ -133,13 +139,33 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Somebody plants a seed of theirs, which is theirs for good.
+    fn plant_seed(&mut self, visit: VisitId, id: ItemId, without_limit: bool) {
+        let user = self.visitor(visit).map(|visitor| visitor.profile.id);
+        let item = self.ground.arrangement.item(id).filter(|item| {
+            Some(item.owner.id) == user
+                && !item.is_borrowed()
+                && item.definition.kind.nature == Nature::Seed
+        });
+        let Some(item) = item.cloned() else {
+            return;
+        };
+        if self.companions.len() >= self.settings.pets.limit && !without_limit {
+            self.tell_one(visit, pet_packet::refused(PetRefusal::TooMany));
+        } else if !self.is_going(id) {
+            let end = End::Plant(without_limit);
+            self.ledger.enter(Entry::UsedUp(visit, end, Box::new(item)));
+            self.spending.push(id);
+        }
+    }
+
     /// Somebody opens a box of theirs with a pet in it, which is called this from now on.
     fn open_parcel(&mut self, visit: VisitId, id: ItemId, naming: &Naming) {
         let Some((user, rights)) = self.visitor(visit).map(|v| (v.profile.id, v.rights)) else {
             return;
         };
         let item = self.ground.arrangement.item(id);
-        let is_theirs = |item: &&Item| item.owner.id == user && item.rented_for < 0;
+        let is_theirs = |item: &&Item| item.owner.id == user && !item.is_borrowed();
         let Some(item) = item.filter(is_theirs).cloned() else {
             self.tell_one(visit, pet_packet::parcel_named(id, Ok(()), ""));
             return;
@@ -203,7 +229,7 @@ impl<C: Client> Room<C> {
         if let Some(nest) = nest {
             self.lay_out(nest, &was);
         }
-        self.bring_out(pet, was.position, was.z);
+        self.bring_out(pet, (was.position, was.z, Direction::North));
     }
 
     /// Puts what a pet lies in where its box was, or gives it to whoever's it is if it does not fit.

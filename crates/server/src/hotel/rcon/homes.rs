@@ -148,7 +148,7 @@ impl Hotel {
                     return Ok(Ok(Err((count, most))));
                 }
                 let made = store.copy_room(room, user, &whom.name)?;
-                Ok(made.map(Ok).ok_or_else(Reply::no_room))
+                Ok(made.map(|made| Ok(made.room)).ok_or_else(Reply::no_room))
             },
             move |hotel, made, _| {
                 let id = hotel.here(user);

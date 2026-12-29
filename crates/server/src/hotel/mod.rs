@@ -10,84 +10,116 @@
 
 mod achievements;
 mod adorning;
+mod arcade;
 mod badges;
 mod belongings;
 mod blueprints;
 mod bots;
-mod broadcasts;
 mod bundles;
 mod buying;
+mod calendar;
 mod camera;
 mod chat;
 mod chests;
+mod cinema;
 mod clothing;
 mod club;
 mod collectibles;
 mod command;
 mod commons;
+mod composer;
+mod contest;
 mod contracts;
 mod cracking;
 mod crafting;
 mod creator;
 mod deals;
 mod dictation;
-mod donating;
+mod discarding;
 mod door;
+mod drawing;
+mod earnings;
 mod effects;
 mod enrolling;
 mod entrance;
 mod estate;
+mod events;
+mod finery;
 mod forums;
 mod friends;
+mod front;
 mod furniture;
 mod gestures;
 mod gifts;
+mod goals;
+mod guide;
 mod guilds;
+mod habbicons;
+mod habits;
 mod handouts;
 mod horses;
 mod housekeeping;
+mod insignia;
 mod invitations;
 mod ledger;
+mod lending;
 mod letters;
 mod letting;
 mod links;
+mod livecam;
+mod looks;
 mod market;
 mod member;
+mod mentions;
 mod moderation;
 mod money;
 mod music;
 mod mystery;
+mod naming;
 mod navigator;
+mod newcomers;
 mod notes;
+mod nursery;
 mod papers;
 mod parcels;
+mod permissions;
 mod pets;
 mod polls;
 mod prizes;
+mod profile;
 mod progress;
 mod promises;
 mod provisions;
 mod quests;
+mod raid;
 mod rcon;
 mod reception;
 mod recycler;
+mod refit;
 mod regime;
 mod renting;
+mod returning;
 mod rooms;
 mod sanctions;
 mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod stress;
+mod studio;
+mod sundry;
 mod talents;
 mod tasks;
 mod teleporters;
 mod tickets;
 mod tracks;
 mod trade;
+mod translation;
+mod treasure;
 mod voucher;
 mod wheel;
 mod wired;
+mod words;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -98,7 +130,7 @@ use commons::Commons;
 pub use links::LinkAsker;
 use links::Switchboard;
 use polaris_game::furniture::wired::Neighbour;
-use polaris_game::room::bot::Serve;
+use polaris_game::room::bot::{Manners, Serve};
 use polaris_game::{
     Census, Command, Departure, Disc, Entry, Face, ItemId, Loan, Needs, Playlists, Room, Stock,
     VisitId,
@@ -110,7 +142,6 @@ use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
 use crate::achievement::Achievements;
-use crate::badge::Tally;
 use crate::bot::Visitor as Caller;
 use crate::camera::Takes;
 use crate::camera::darkroom::Darkroom;
@@ -123,11 +154,14 @@ use crate::date::zone;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::drawing::Studio;
 use crate::furniture::{Catalogue, StoredItem};
+use crate::gauges::Waits;
 use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
+use crate::guild::painter::Painter;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::link::{Granted, Networks};
+use crate::looks::figures::Figures;
 use crate::market::Shelf;
 use crate::moderation::Handbook;
 use crate::music::Songs;
@@ -144,14 +178,15 @@ use crate::room::estate::Founding;
 use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
-use crate::session::{Guest, Latency, Request, Session, packet};
-use crate::shop::Shop;
+use crate::session::{Guest, Latency, Request, Session, Window, packet};
+use crate::shop::{Assortment, Shop};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::talent::Talents;
 use crate::task::Tasks;
 use crate::track::Tracks;
 use crate::trade::Trade;
+use crate::translation::Translator;
 use crate::voucher::Tries;
 use crate::wheel::Wheel;
 pub use belongings::Belongings;
@@ -634,6 +669,10 @@ pub struct Hotel {
     counts_time_at: Instant,
     /// When it is next looked who is out of the club.
     clubs_at: Option<Instant>,
+    /// When the next event in a room is over.
+    events_at: Option<Instant>,
+    /// When it is next looked whether everybody has their day's worth of respects again. `None` while it is asked.
+    day_ends_at: Option<Instant>,
     /// Whether the database is busy with the club's payday.
     is_payday: bool,
     /// Whether its rooms have stopped for good.
@@ -655,8 +694,11 @@ pub struct Hotel {
     ranks: Ranks,
     /// What barkeepers have.
     menu: Arc<[Serve]>,
+    manners: Arc<Manners>,
     /// The animals there are.
     fauna: Fauna,
+    /// The guides and guardians on duty.
+    duty: guide::Duty,
     /// The songs that may be on a disc.
     songs: Arc<Songs>,
     /// The playlists for screens, as far as they are known.
@@ -667,8 +709,11 @@ pub struct Hotel {
     census: Arc<Census>,
     desk: Desk,
     studio: Studio,
+    /// What clients know of furniture.
+    archive: refit::Archive,
     /// Where photos are made.
     darkroom: Darkroom,
+    painter: Painter,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
     limits: ConnectionLimits,
@@ -677,6 +722,23 @@ pub struct Hotel {
     connections: HashMap<i32, ConnectionId>,
     /// The same by their names, in small letters.
     names: HashMap<String, ConnectionId>,
+    /// When people have last named somebody.
+    callers: mentions::Callers,
+    /// What people see who are in no room.
+    lobby: front::Lobby,
+    /// What is hidden in the rooms.
+    treasure: crate::treasure::Map,
+    /// Who may come back.
+    returning: returning::Returning,
+    /// The livecam, and who watches it.
+    livecam: livecam::Livecam,
+    sundry: sundry::Sundry,
+    /// The rooms that programs have had filled.
+    stress: stress::StressRuns,
+    ceremonies: habits::Ceremonies,
+    raids: raid::Raids,
+    /// Who has lines of chat translated.
+    translator: Translator,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
@@ -694,6 +756,10 @@ pub struct Hotel {
     guild_parts: Parts,
     /// The clothing that is sold as furniture.
     clothing: Clothing,
+    /// How everybody stands by the badges they have.
+    decorated: insignia::Decorated,
+    /// Which parts of figures are free, and which are for the club.
+    figures: Arc<Figures>,
     /// What can be made out of furniture.
     workshop: Workshop,
     /// What there is to win from the recycler.
@@ -713,8 +779,6 @@ pub struct Hotel {
     tries: PasswordTries,
     searches: Searches,
     brought_along: BroughtAlong,
-    /// How many people have each badge.
-    badge_tally: Tally,
     /// What boxes are giving people.
     handouts: Handouts,
     /// What they have got people further with.
@@ -735,8 +799,12 @@ pub struct Hotel {
     rents_at: Instant,
     /// When the next effect of somebody is over.
     effects_at: Option<Instant>,
+    /// When something is to be done about what people may do whatever their rank says.
+    owning: permissions::Owning,
     /// Everybody who trades.
     trades: Vec<Trade>,
+    /// How long packets have waited since somebody last asked.
+    waits: Waits,
     /// Everybody who puts something in a chest.
     counters: Vec<Counter>,
     /// Those who stopped dealing for something else that is to come, and until when their clients wait for it.
@@ -751,33 +819,38 @@ pub struct Hotel {
     closes_at: Option<Instant>,
 }
 
+/// The navigator with the rooms the staff have picked where the settings want them.
+fn with_picks(directory: Directory, house: &House) -> Arc<Directory> {
+    Arc::new(directory.with_picks_under(house.navigator.staff_picks))
+}
+
 impl Hotel {
     /// Opens a hotel that knows this much and takes in what is sent to `inbox`.
     ///
     /// # Errors
     ///
     /// [`OpenError`] when its threads cannot be started.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what a hotel consists of"
+    )]
     pub fn open(
         house: House,
         knowledge: Knowledge,
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> Result<Self, OpenError> {
-        let shop = Shop::new(knowledge.assortment, &knowledge.catalogue, &house.shop);
-        tracing::info!(
-            pages = shop.pages(),
-            offers = shop.len(),
-            "the shop is open"
-        );
-        let picks = house.navigator.staff_picks;
-        let directory = knowledge.directory.with_picks_under(picks);
         let mut hotel = Self {
-            shop,
+            shop: open_shop(knowledge.assortment, &knowledge.catalogue, &house),
             deal: house.shop.deal,
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
+            decorated: insignia::Decorated::default(),
+            figures: Figures::open(&house.looks),
+            archive: refit::Archive::open(knowledge.gamedata, &house, &inbox)?,
             studio: Studio::open(house.drawings.clone())?,
+            painter: Painter::open(&house.camera.painter, &knowledge.guild_parts)?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             watch: Watch::new(Handbook::new(knowledge.manual), knowledge.tickets),
@@ -786,8 +859,9 @@ impl Hotel {
             texts: knowledge.texts,
             ranks: knowledge.ranks,
             menu: knowledge.menu,
+            manners: knowledge.manners,
             fauna: knowledge.fauna,
-            directory: Arc::new(directory),
+            directory: with_picks(knowledge.directory, &house),
             census: Arc::default(),
             talents: Talents::new(
                 &knowledge.talents,
@@ -811,6 +885,7 @@ impl Hotel {
                     .with_zone(zone(&house.timezone)),
             ),
             songs: Arc::new(knowledge.songs),
+            duty: guide::Duty::new(crate::guide::Guides::new(house.guides), Moment::now()),
             playlists: Arc::default(),
             clothing: knowledge.clothing,
             achievements: knowledge.achievements,
@@ -820,17 +895,28 @@ impl Hotel {
             counts_time_at: achievements::next_count(Instant::now()),
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
+            waits: Waits::default(),
             counters: Vec::new(),
             replaced: Vec::new(),
             settling: Vec::new(),
             last_batch: 0,
             paydays: paydays(&house.money.payouts, Instant::now()),
             office: Office::new(&house, Instant::now()),
+            translator: Translator::new(house.translation.clone()),
             house,
             inbox,
             sessions: HashMap::new(),
             connections: HashMap::new(),
             names: HashMap::new(),
+            callers: mentions::Callers::default(),
+            sundry: sundry::Sundry::default(),
+            stress: stress::StressRuns::default(),
+            ceremonies: habits::Ceremonies::default(),
+            raids: raid::Raids::default(),
+            lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
+            treasure: knowledge.hunts.into(),
+            returning: returning::Returning::default(),
+            livecam: livecam::Livecam::default(),
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: rooms::Openings::default(),
@@ -842,7 +928,6 @@ impl Hotel {
             tries: PasswordTries::default(),
             searches: Searches::new(),
             brought_along: BroughtAlong::new(),
-            badge_tally: Tally::default(),
             handouts: Handouts::default(),
             turns: VecDeque::new(),
             switchboard: Switchboard::default(),
@@ -852,10 +937,13 @@ impl Hotel {
             opened_at: Instant::now(),
             cleans_at: after(BETWEEN_CLEANINGS),
             effects_at: None,
+            owning: permissions::Owning::new(Instant::now()),
             rents_at: after(renting::BETWEEN_LOOKS),
             closes_at: None,
             raffles: HashMap::new(),
             clubs_at: None,
+            events_at: None,
+            day_ends_at: Some(Instant::now()),
             is_payday: false,
             is_over: false,
             codes_tried: HashMap::new(),
@@ -868,6 +956,8 @@ impl Hotel {
     /// the rooms stop, and the clients are left to try again.
     pub fn run(mut self, messages: &Receiver<Message>) {
         self.read_playlists();
+        self.fill_in_badges();
+        self.mix_colours();
         loop {
             match self.next(messages) {
                 Next::Message(message) => self.handle(message, Moment::now()),
@@ -877,19 +967,28 @@ impl Hotel {
                     self.clean_up(Moment::now());
                     self.collect_rents(Moment::now());
                     self.end_effects(Moment::now());
+                    self.tend_permissions(Moment::now());
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
+                    self.close_events(Moment::now());
+                    self.begin_day(Moment::now());
                     self.answer_calls(Moment::now());
+                    self.tend_guides(Moment::now());
+                    self.tend_front(Moment::now());
                     self.keep_time(Moment::now());
                     self.close_counters(Moment::now());
                     self.end_waiting_for_deals(Moment::now());
                     self.count_time(Moment::now());
+                    self.tend_returning(Moment::now());
+                    self.hold_ceremonies(Moment::now());
+                    self.tend_livecam(Moment::now());
                 }
                 Next::Close => break,
             }
         }
 
+        self.honour_tokens(Moment::now());
         let ids: Vec<ConnectionId> = self.connections.values().copied().collect();
         for id in ids {
             self.check_out(id, Moment::now());
@@ -954,9 +1053,17 @@ impl Hotel {
             .chain(self.openings.wakes_at())
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
+            .chain([self.lobby.wakes_at()])
+            .chain(self.returning.wakes_at())
+            .chain(self.ceremonies.wakes_at())
             .chain(self.effects_at)
+            .chain(self.owning.wakes_at())
             .chain(self.clubs_at)
+            .chain(self.livecam.wakes_at())
+            .chain(self.events_at)
+            .chain(self.day_ends_at)
             .chain(self.office.wakes_at(Moment::now()))
+            .chain(self.duty.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
             .chain(self.counters.iter().filter_map(|counter| counter.lapses_at))
@@ -1090,19 +1197,29 @@ impl Hotel {
                 source,
                 outbound,
             } => self.opened(id, source, outbound),
-            ConnectionEvent::Packet { id, header, body } => self.packet(id, header, &body, now),
+            ConnectionEvent::Packet {
+                id,
+                header,
+                body,
+                at,
+            } => {
+                self.waits.note(at.elapsed());
+                if let Some(id) = self.returning.known_as(id)
+                    && !self.has_viewer_ask(id, header, &body, now)
+                {
+                    self.packet(id, header, &body, now);
+                }
+            }
             ConnectionEvent::Latency { id, round_trip } => {
-                if let Some(session) = self.sessions.get_mut(&id) {
+                let known_as = self.returning.known_as(id);
+                if let Some(session) = known_as.and_then(|id| self.sessions.get_mut(&id)) {
                     session.latency = Some(Latency::after(session.latency, round_trip));
                 }
             }
             ConnectionEvent::Closed { id, reason } => {
                 tracing::debug!(connection = id.get(), ?reason, "closed");
-                self.check_out(id, now);
-                if let Some(session) = self.sessions.remove(&id)
-                    && session.is_counted
-                {
-                    self.limits.close(session.visitor);
+                if let Some(id) = self.returning.was_known_as(id) {
+                    self.line_dropped(id, true, now);
                 }
             }
         }
@@ -1157,10 +1274,6 @@ impl Hotel {
         may_ask.then(|| understand(id, header, body)).flatten()
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "it is a list of what can be asked, with a line for each"
-    )]
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
         let Some(request) = self.asked(id, header, body, now) else {
             return;
@@ -1170,7 +1283,7 @@ impl Hotel {
             Request::Echo(number) => self.tell(id, packet::echo(number)),
             Request::Disconnect => self.say_goodbye(id, now),
             Request::Machine(machine) => self.machine(id, machine, now),
-            Request::LogIn(ticket) => self.log_in(id, &ticket, now),
+            Request::LogIn(ticket, token) => self.log_in(id, (&ticket, &token), now),
             Request::WhoAmI => self.introduce(id),
             Request::RoomData { room, entering } => self.describe_room(id, room, entering, now),
             Request::LoadRoom { room, password } => self.load_room(id, room, password, now),
@@ -1185,17 +1298,17 @@ impl Hotel {
             Request::MoveOnWall(item, Some(to)) => {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
-            Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
-            Request::Use(item, at) => self.act(id, |visit| Command::UseAt(visit, item, at)),
+            Request::PickUp(item, is_meant) => self.pick_up(id, item, is_meant),
+            Request::PickUpMany(items) => self.act(id, |visit| Command::PickUpMany(visit, items)),
+            Request::Use(item, at) => self.touch(id, item, at),
             Request::Achievements => self.list_achievements(id),
             Request::Did(names) => self.has_seen(id, &names),
             Request::Music(request) => self.with_music(id, request),
             Request::Effect(request) => self.with_effect(id, request, now),
-            Request::Gesture(request) => self.with_gesture(id, request),
             Request::Horse(horse, request) => self.with_horse(id, horse, request),
             Request::Screen(screen, request) => self.with_screen(id, screen, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),
-            Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
+            Request::Click(item) => self.click_furniture(id, item),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             // Nowhere there is.
             Request::Walk(None)
@@ -1213,22 +1326,7 @@ impl Hotel {
                 self.act(id, |visit| Command::AskBot(visit, bot, skill));
             }
             Request::TeachBot(bot, skill, text) => self.teach_bot(id, bot, skill, &text),
-            Request::Pets => self.list_pets(id, now),
-            Request::PlacePet(pet, at) => self.place_pet(id, pet, at),
-            Request::MovePet(pet, to, facing) => {
-                self.act(id, |visit| Command::MovePet(visit, pet, to, facing));
-            }
-            Request::PickUpPet(pet) => self.pick_up_pet(id, pet),
-            Request::ScratchPet(pet) => self.scratch_pet(id, pet, now),
-            Request::GivePet(pet) => self.act(id, |visit| Command::GivePet(visit, pet)),
-            Request::InspectPet(pet) => {
-                self.act(id, |visit| Command::InspectPet(visit, pet, now.seconds()));
-            }
-            Request::AskPet(pet) => self.act(id, |visit| Command::AskPet(visit, pet)),
-            Request::NameTricks(words) => self.name_tricks(id, words),
-            Request::RenamePet(pet, name) => self.rename_pet(id, pet, &name),
-            Request::LetPetGo(pet) => self.let_pet_go(id, pet),
-            Request::FindPets => self.find_pets(id),
+            Request::Pet(request) => self.with_pets(id, request, now),
             Request::Say(said) => self.say(id, said, now),
             Request::Type(is_typing) => self.act(id, |visit| Command::Type(visit, is_typing)),
             Request::IgnoredUsers => self.list_ignored(id),
@@ -1244,10 +1342,23 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Looks(request) => self.change_looks(id, request, now),
+            Request::Naming(request) => self.name_anew(id, request, now),
+            Request::Habbicon(request) => self.use_habbicons(id, request, now),
+            Request::Mention(request) => self.look_up_mentions(id, request, now),
+            Request::Front(request) => self.attend_front(id, request, now),
+            Request::Window(request) => self.attend_window(id, request, now),
+            Request::Newcomer(request) => self.help_newcomer(id, request, now),
+            Request::Profile(request) => self.look_at(id, request),
+            Request::Finery(request) => self.dress_name(id, request),
+            Request::Insignia(request) => self.see_to_insignia(id, request),
+            Request::Drawing(request) => self.draw(id, request, now),
+            Request::Words(request) => self.filter_words(id, request, now),
+            Request::Gesture(request) => self.gesture(id, request, now),
+            Request::Event(request) => self.see_to_events(id, request, now),
             Request::Wheel(request) => self.use_wheel(id, request, now),
             Request::Poll(request) => self.use_polls(id, request),
             Request::Sound(request) => self.use_soundboard(id, request, now),
-            Request::Video(request) => self.use_video(id, request),
             Request::Market(request) => self.use_market(id, request, now),
             Request::Camera(request) => self.use_camera(id, request, now),
             Request::Track(request) => self.see_to_tracks(id, request, now),
@@ -1263,10 +1374,37 @@ impl Hotel {
             Request::Shop(request) => self.serve_shop(id, request, now),
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
-            Request::Badges(request) => self.see_to_badges(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }
+
+    fn attend_window(&mut self, id: ConnectionId, asked: Window, now: Moment) {
+        match asked {
+            Window::Calendar(request) => self.attend_calendar(id, request, now),
+            Window::Earnings(request) => self.attend_earnings(id, request, now),
+            Window::Cinema(request) => self.attend_cinema(id, &request),
+            Window::Translation(request) => self.attend_translation(id, request),
+            Window::Arcade(request) => self.attend_arcade(id, request),
+            Window::Composer(request) => self.attend_composer(id, request, now),
+            Window::Guide(request) => self.attend_guide(id, request, now),
+            Window::Contest(question) => self.attend_contest(id, question, now),
+            Window::Raid(request) => self.attend_raid(id, &request, now),
+            Window::Lending(request) => self.attend_lending(id, request, now),
+            Window::Studio(request) => self.attend_studio(id, *request),
+            Window::Refit(request) => self.attend_refit(id, request, now),
+            Window::Sundry(request) => self.attend_sundry(id, request, now),
+        }
+    }
+}
+
+fn open_shop(assortment: Assortment, catalogue: &Catalogue, house: &House) -> Shop {
+    let shop = Shop::new(assortment, catalogue, &house.shop);
+    tracing::info!(
+        pages = shop.pages(),
+        offers = shop.len(),
+        "the shop is open"
+    );
+    shop
 }
 
 /// What a client asks for, if it is anything the hotel knows.

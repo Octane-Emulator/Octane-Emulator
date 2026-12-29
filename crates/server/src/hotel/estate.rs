@@ -61,6 +61,7 @@ impl Hotel {
             }
             EstateRequest::Set(form) => self.look_up(id, form.room, Lookup::Set(form), now),
             EstateRequest::SetHome(room) => self.set_home(id, room),
+            EstateRequest::Pick(room) => self.pick_room(id, room, now),
             EstateRequest::ToggleFavourite(room) => {
                 self.look_up(id, room, Lookup::Favourite, now);
             }
@@ -283,7 +284,7 @@ impl Hotel {
             self.bot_entered(room, BotEntry::MovedOut(Box::new(bot)));
         }
         for pet in cleared.belongings.pets {
-            self.pet_entered(room, PetEntry::MovedOut(Box::new(pet)));
+            self.pet_entered(room, PetEntry::MovedOut(Box::new(pet)), now);
         }
 
         if let Some((guild, withdrawn)) = cleared.guild {

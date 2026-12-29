@@ -9,8 +9,9 @@ use std::io::ErrorKind;
 use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
+use std::time::Duration;
 
-use polaris_persistence::{DatabaseConfig, PoolSizes};
+use polaris_persistence::{DatabaseConfig, Isolation, PoolSizes, Slowness, Tls};
 
 /// What the settings that are only for reaching the database begin with.
 const DATABASE: &str = "db.";
@@ -125,8 +126,17 @@ impl Config {
                 .get(name)
                 .map_or(Ok(default), |value| number(name, value))
         };
+        let millis = |name, default: u64| {
+            let value = self.0.get(name);
+            value.map_or(Ok(default), |value| number(name, value))
+        };
+        let host = text("POLARIS_DB_HOST", "db.hostname", &otherwise.host);
+        let mode = text("POLARIS_DB_SSL_MODE", "db.ssl.mode", "auto");
+        let params = text("POLARIS_DB_PARAMS", "db.params", "");
         Ok(DatabaseConfig {
-            host: text("POLARIS_DB_HOST", "db.hostname", &otherwise.host),
+            tls: tls(&mode, &host, &params),
+            trusts: param(&params, &["sslrootcert", "serversslcert"]).map(PathBuf::from),
+            host,
             port,
             user: text("POLARIS_DB_USER", "db.username", "polaris"),
             password: text("POLARIS_DB_PASSWORD", "db.password", ""),
@@ -135,6 +145,16 @@ impl Config {
                 idle: size("db.pool.minsize", otherwise.pool.idle)?,
                 maximum: size("db.pool.maxsize", otherwise.pool.maximum)?,
             },
+            waits: Duration::from_millis(millis("db.pool.connection_timeout_ms", 10_000)?),
+            isolation: isolation(&text(
+                "POLARIS_DB_ISOLATION",
+                "db.pool.transaction_isolation",
+                "READ_COMMITTED",
+            )),
+            slowness: is_on(self.0.get("db.slow_query.enabled")).then_some(Slowness {
+                from: Duration::from_millis(millis("db.slow_query.threshold_ms", 250)?.max(1)),
+                longest: size("db.slow_query.max_sql_length", 1024)?.clamp(128, 8192),
+            }),
             ..otherwise
         })
     }
@@ -160,6 +180,74 @@ impl Config {
             None => (name, self.0.get(name).cloned()),
         }
     }
+}
+
+/// Whether something is on that is so unless the file says otherwise.
+fn is_on(value: Option<&String>) -> bool {
+    value.is_none_or(|value| !matches!(value.trim().to_lowercase().as_str(), "0" | "false"))
+}
+
+/// What transactions see of each other, by the name it has in Java or in the database.
+fn isolation(name: &str) -> Isolation {
+    let name = name.trim().to_uppercase().replace(' ', "_");
+    match name.strip_prefix("TRANSACTION_").unwrap_or(&name) {
+        "" | "DEFAULT" => Isolation::Usual,
+        "READ_UNCOMMITTED" => Isolation::Uncommitted,
+        "REPEATABLE_READ" => Isolation::Repeatable,
+        "SERIALIZABLE" => Isolation::Serializable,
+        "READ_COMMITTED" => Isolation::Committed,
+        unknown => {
+            tracing::warn!(unknown, "no such db.pool.transaction_isolation");
+            Isolation::Committed
+        }
+    }
+}
+
+/// Whether the connection is encrypted. What the driver of Java is told in `params` goes first; nobody else is on a
+/// connection that does not leave the machine.
+fn tls(mode: &str, host: &str, params: &str) -> Tls {
+    let known = |mode: &str| match mode.trim().to_lowercase().as_str() {
+        "disable" => Some(Tls::Off),
+        "trust" => Some(Tls::Trust),
+        "verify-ca" => Some(Tls::KnownIssuer),
+        "verify-full" => Some(Tls::KnownHost),
+        _ => None,
+    };
+    if let Some(mode) = param(params, &["sslmode"]) {
+        // It takes the names of another driver as well, and whatever it does not know for no.
+        return match mode.trim().to_lowercase().replace('_', "-").as_str() {
+            "required" | "require" => Tls::Trust,
+            "verify-identity" | "true" | "1" => Tls::KnownHost,
+            mode => known(mode).unwrap_or(Tls::Off),
+        };
+    }
+    if let Some(is_on) = param(params, &["usessl"]) {
+        let is_on = is_on.eq_ignore_ascii_case("true") || is_on == "1";
+        return if is_on { Tls::KnownHost } else { Tls::Off };
+    }
+    known(mode).unwrap_or_else(|| {
+        if is_this_machine(host) {
+            Tls::Off
+        } else {
+            Tls::KnownHost
+        }
+    })
+}
+
+fn is_this_machine(host: &str) -> bool {
+    let host = host.trim().to_lowercase();
+    let names = ["", "localhost", "::1", "[::1]", "0:0:0:0:0:0:0:1"];
+    names.contains(&host.as_str()) || host.starts_with("127.")
+}
+
+/// What `?a=b&c=d` says about the first of these it has.
+fn param<'a>(params: &'a str, names: &[&str]) -> Option<&'a str> {
+    params
+        .trim_start_matches('?')
+        .split('&')
+        .filter_map(|param| param.split_once('='))
+        .find(|(name, _)| names.contains(&name.trim().to_lowercase().as_str()))
+        .map(|(_, value)| value)
 }
 
 fn number<T: std::str::FromStr>(name: &str, value: &str) -> Result<T, ConfigError> {
@@ -211,8 +299,9 @@ mod tests {
     use std::collections::{BTreeSet, HashMap};
     use std::path::Path;
 
-    use super::{Config, ConfigError};
+    use super::{Config, ConfigError, tls};
     use crate::{House, Settings};
+    use polaris_persistence::Tls;
 
     const EXAMPLE: &str = include_str!("../../../example/config.ini");
 
@@ -275,6 +364,38 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_is_encrypted_as_soon_as_it_leaves_the_machine() {
+        for (mode, host, params, right) in [
+            ("auto", "127.0.0.1", "", Tls::Off),
+            ("auto", "LocalHost", "", Tls::Off),
+            ("auto", "db.example.org", "", Tls::KnownHost),
+            ("whatever", "10.0.0.1", "", Tls::KnownHost),
+            (" Disable ", "10.0.0.1", "", Tls::Off),
+            ("trust", "127.0.0.1", "", Tls::Trust),
+            ("verify-ca", "10.0.0.1", "", Tls::KnownIssuer),
+            (
+                "disable",
+                "10.0.0.1",
+                "?a=b&sslMode=verify-full",
+                Tls::KnownHost,
+            ),
+            ("verify-full", "10.0.0.1", "?useSSL=false", Tls::Off),
+            (
+                "disable",
+                "10.0.0.1",
+                "?sslMode=VERIFY_CA",
+                Tls::KnownIssuer,
+            ),
+        ] {
+            assert_eq!(tls(mode, host, params), right, "{mode} {host} {params}");
+        }
+        let file = "db.hostname=there\ndb.params=?serverSslCert=/a/b.pem&x=y";
+        let database = Config::parse(file).database(|_| None).unwrap();
+        assert_eq!(database.tls, Tls::KnownHost);
+        assert_eq!(database.trusts.as_deref(), Some(Path::new("/a/b.pem")));
+    }
+
+    #[test]
     fn a_port_that_is_none_is_said_to_be() {
         let error = Config::parse("db.port=many")
             .database(|_| None)
@@ -320,7 +441,10 @@ mod tests {
             assert_eq!(database.password, "change-me");
             let settings = Settings::new(config.settings(HashMap::new()));
             assert_eq!(settings.bind(), Settings::default().bind());
-            let house = format!("{:#?}", House::new(&settings));
+            let mut house = House::new(&settings);
+            // A client is told no address unless one is set, whatever the camera makes of that.
+            house.customs.photos.clear();
+            let house = format!("{house:#?}");
             assert_eq!(house, format!("{:#?}", House::default()));
         }
     }
@@ -333,7 +457,33 @@ mod tests {
             include_str!("rcon/care.rs"),
             include_str!("reception/care.rs"),
             include_str!("reception/mail.rs"),
+            include_str!("reception/signet.rs"),
+            include_str!("website/mod.rs"),
+            include_str!("whisper/mod.rs"),
+            include_str!("whisper/files.rs"),
+            include_str!("respect/mod.rs"),
+            include_str!("room/drawing.rs"),
+            include_str!("looks/mod.rs"),
+            include_str!("naming/mod.rs"),
+            include_str!("newcomer/mod.rs"),
+            include_str!("mention/mod.rs"),
+            include_str!("front/mod.rs"),
+            include_str!("calendar/mod.rs"),
+            include_str!("livecam/mod.rs"),
+            include_str!("sundry/mod.rs"),
+            include_str!("composer/mod.rs"),
+            include_str!("guide/mod.rs"),
+            include_str!("raid/mod.rs"),
+            include_str!("translation/mod.rs"),
+            include_str!("earnings/mod.rs"),
+            include_str!("goal/mod.rs"),
+            include_str!("gamedata/mod.rs"),
+            include_str!("profile/mod.rs"),
+            include_str!("likeness/mod.rs"),
+            include_str!("returning/mod.rs"),
+            include_str!("habits.rs"),
             include_str!("wired/api/settings.rs"),
+            include_str!("stress/mod.rs"),
         ];
         let source: String = sources
             .iter()
@@ -352,7 +502,9 @@ mod tests {
             "ceiling(settings,",
             "cycles(",
             "list(",
+            "permissions(",
             "settings.read(",
+            "most(",
         ];
         let known: BTreeSet<&str> = asks
             .iter()

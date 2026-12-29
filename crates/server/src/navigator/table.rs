@@ -16,6 +16,8 @@ type Conn = Prepared<PooledConn>;
 
 /// For how long a visit to a room is remembered here: three days.
 const VISITS_KEPT: i64 = 259_200;
+/// The searches everybody has to begin with.
+const FIRST: [&str; 3] = ["official-root", "my", "favorites"];
 
 /// The rooms, with the group each belongs to and what is on in it. The one value is the time.
 const LISTINGS: &str = "SELECT r.id, r.name, r.description, r.owner_id, r.owner_name, r.state, \
@@ -99,6 +101,19 @@ pub(crate) fn shelf(
             .with(") hand ON hand.id = r.id", []),
         Shelf::Crowded => rooms.with("WHERE r.id IN", []).with_list(&crowded()),
         Shelf::These(these) => rooms.with("WHERE r.id IN", []).with_list(these),
+        Shelf::OfPeople(who) => rooms.with("WHERE r.owner_id IN", []).with_list(who),
+        Shelf::NewestOf(owner) => rooms.with(
+            "WHERE r.owner_name = ? ORDER BY r.id DESC LIMIT 25",
+            [owner.into()],
+        ),
+        Shelf::Newest { text, of_groups } => rooms.with(
+            "WHERE r.name LIKE ? AND (NOT ? OR r.guild_id <> 0) ORDER BY r.id DESC LIMIT 25",
+            [anywhere(text).into(), (*of_groups).into()],
+        ),
+        Shelf::Called(name) => rooms.with(
+            "WHERE r.name = ? AND r.state <> 'invisible' ORDER BY r.id LIMIT 1",
+            [name.into()],
+        ),
         Shelf::Public => rooms.with("WHERE r.is_public = '1'", []),
         Shelf::WithEvents => rooms.with("WHERE p.room_id IS NOT NULL", []),
         Shelf::Own => rooms.with("WHERE r.owner_id = ?", [user()]),
@@ -114,14 +129,15 @@ pub(crate) fn shelf(
             )
             .with(HAS_RIGHTS, [user(), user()])
             .with(")", []),
-        Shelf::Visited => rooms.with(
+        Shelf::Visited(most) => rooms.with(
             "JOIN (SELECT room_id, MAX(timestamp) AS last_came FROM room_enter_log \
                  WHERE user_id = ? AND timestamp >= ? GROUP BY room_id) v ON v.room_id = r.id \
-             WHERE r.owner_id <> ? ORDER BY v.last_came DESC, r.id LIMIT 10",
+             WHERE r.owner_id <> ? ORDER BY v.last_came DESC, r.id LIMIT ?",
             [
                 user(),
                 seeker.now.saturating_sub(VISITS_KEPT).into(),
                 user(),
+                most.into(),
             ],
         ),
         // Which are the busiest is not known here, so all of them are read and most left out.
@@ -417,7 +433,12 @@ pub(crate) fn personal(conn: &mut Conn, user: i32) -> Result<Personal, StoreErro
         "SELECT id, search_code, filter FROM users_saved_searches WHERE user_id = ? ORDER BY id",
         (user,),
     )?;
+    let has_first: Option<Option<bool>> = conn.exec_first(
+        "SELECT has_gotten_default_saved_searches FROM users_settings WHERE user_id = ? LIMIT 1",
+        (user,),
+    )?;
     Ok(Personal {
+        lacks_first: has_first.is_some_and(|has| has != Some(true)),
         window,
         blocks: blocks
             .into_iter()
@@ -509,6 +530,22 @@ pub(crate) fn keep_search(
             column: "id",
             problem: "a search has no number".to_owned(),
         })
+}
+
+/// Gives somebody the searches everybody has to begin with, and writes down that they have had them.
+pub(crate) fn give_first_searches(conn: &mut Conn, user: i32) -> Result<Vec<Saved>, StoreError> {
+    conn.exec_drop(
+        "UPDATE users_settings SET has_gotten_default_saved_searches = 1 WHERE user_id = ?",
+        (user,),
+    )?;
+    let given = FIRST.iter().map(|&view| {
+        Ok(Saved {
+            id: keep_search(conn, user, view, "")?,
+            view: view.to_owned(),
+            text: String::new(),
+        })
+    });
+    given.collect()
 }
 
 /// Forgets a search of somebody's.

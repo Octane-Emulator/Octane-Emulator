@@ -53,7 +53,7 @@ pub enum Settled<'a> {
 /// Never.
 pub fn opened(chest: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(OPENED, 4);
-    packet.write_i32(chest.get());
+    packet.write_i32(chest.shown());
     Packet::seal(packet)
 }
 
@@ -76,7 +76,7 @@ pub fn objection(name: &str) -> Result<Packet, WriteError> {
 /// Never.
 pub fn coins(chest: &Chest, is_news: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(COINS, 9);
-    packet.write_i32(chest.id.get());
+    packet.write_i32(chest.id.shown());
     packet.write_i32(chest.inside().coins);
     packet.write_bool(is_news);
     Packet::seal(packet)
@@ -96,7 +96,7 @@ pub fn furniture(chest: &Chest) -> Result<Vec<Packet>, WriteError> {
     let count = length(chunks.len());
     let packets = (0..).zip(chunks).map(|(number, chunk)| {
         let mut packet = PacketWriter::new(FURNITURE);
-        packet.write_i32(chest.id.get());
+        packet.write_i32(chest.id.shown());
         packet.write_i32(count);
         packet.write_i32(number);
         write_all(&mut packet, chunk)?;
@@ -112,7 +112,7 @@ pub fn furniture(chest: &Chest) -> Result<Vec<Packet>, WriteError> {
 /// [`WriteError`] when a state is too long to send.
 pub fn moved(chest: ItemId, out: &[i32], into: &[Stowed]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(MOVED);
-    packet.write_i32(chest.get());
+    packet.write_i32(chest.shown());
     packet.write_i32(length(out.len()));
     for &id in out {
         packet.write_i32(id);
@@ -196,7 +196,7 @@ pub fn write_dealt(packet: &mut PacketWriter, stowed: &Stowed) -> Result<(), Wri
 pub fn history(chest: &Chest) -> Result<Packet, WriteError> {
     let inside = chest.inside();
     let mut packet = PacketWriter::new(HISTORY);
-    packet.write_i32(chest.id.get());
+    packet.write_i32(chest.id.shown());
     packet.write_i32(length(inside.history.len()));
     for entry in &inside.history {
         packet.write_string(if entry.amount < 0 {
@@ -219,7 +219,7 @@ pub fn history(chest: &Chest) -> Result<Packet, WriteError> {
 /// Never.
 pub fn arranged(chest: ItemId, is_about_alerts: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ARRANGED, 5);
-    packet.write_i32(chest.get());
+    packet.write_i32(chest.shown());
     packet.write_bool(is_about_alerts);
     Packet::seal(packet)
 }
@@ -231,7 +231,7 @@ pub fn arranged(chest: ItemId, is_about_alerts: bool) -> Result<Packet, WriteErr
 /// Never.
 pub fn upgraded(chest: ItemId, outcome: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(UPGRADED, 8);
-    packet.write_i32(chest.get());
+    packet.write_i32(chest.shown());
     packet.write_i32(outcome);
     Packet::seal(packet)
 }

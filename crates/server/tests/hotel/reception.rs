@@ -21,14 +21,17 @@ const REGISTER: &str = "/api/auth/register";
 const EXCHANGE: &str = "/api/auth/sso-token";
 const RENEW: &str = "/api/auth/token/renew";
 
+/// These settings.
+pub(crate) fn settings(all: &[(&str, &str)]) -> Settings {
+    let settings = all.iter();
+    let settings = settings.map(|&(name, value)| (name.to_owned(), value.to_owned()));
+    Settings::new(settings.collect::<HashMap<_, _>>())
+}
+
 /// How a hotel is with these settings.
-pub(crate) fn house_with(settings: &[(&str, &str)]) -> House {
-    let settings = settings
-        .iter()
-        .map(|&(name, value)| (name.to_owned(), value.to_owned()));
-    let settings = Settings::new(settings.collect::<HashMap<_, _>>());
+pub(crate) fn house_with(all: &[(&str, &str)]) -> House {
     House {
-        reception: ReceptionCare::new(&settings),
+        reception: ReceptionCare::new(&settings(all)),
         ..World::house()
     }
 }
@@ -97,7 +100,25 @@ async fn a_page_that_asks_the_wrong_way_is_told_the_right_one() {
         (wrong.status, text(&wrong.body, "error")),
         (413, "Payload too large.")
     );
-    assert_eq!(world.look_at("/api/auth/server-key").await.status, 501);
+}
+
+#[tokio::test]
+async fn a_page_is_told_what_the_hotel_signs_with_and_always_the_same() {
+    let world = hotel().await;
+    let first = world.look_at("/api/auth/server-key").await;
+    assert_eq!(first.status, 200);
+    assert_eq!(text(&first.body, "algorithm"), "ECDSA-P256-SHA256");
+    let key = text(&first.body, "publicKey");
+    assert!(key.starts_with("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"));
+    let again = world.look_at("/api/auth/server-key").await;
+    assert_eq!(text(&again.body, "publicKey"), key);
+    assert_eq!(
+        world
+            .web("POST", "/api/auth/server-key", "", "")
+            .await
+            .status,
+        405
+    );
 }
 
 #[tokio::test]

@@ -1,9 +1,10 @@
 //! Furniture that boxes make and take, videos, hidden boxes and what a room is advertised with.
 
 use polaris_game::ItemId;
-use polaris_game::furniture::wired::Advert;
+use polaris_server::cinema::records::CinemaRecords;
+use polaris_server::event::RoomEvent;
+use polaris_server::event::records::EventRecords;
 use polaris_server::furniture::StoredItem;
-use polaris_server::room::Promotion;
 use polaris_server::store::Store as _;
 
 use super::NOW;
@@ -144,10 +145,10 @@ fn a_room_has_videos_and_hides_its_boxes() {
         (room.shows_videos, room.hides_wired)
     };
     assert_eq!(is(), (false, false));
-    store.allow_videos(900, true).unwrap();
+    store.open_cinema(900, true).unwrap();
     assert_eq!(is(), (true, false));
     store.hide_wired(900, true).unwrap();
-    store.allow_videos(900, false).unwrap();
+    store.open_cinema(900, false).unwrap();
     assert_eq!(is(), (false, true));
     store.hide_wired(900, false).unwrap();
     assert_eq!(is(), (false, false));
@@ -157,28 +158,24 @@ fn a_room_has_videos_and_hides_its_boxes() {
 fn a_room_is_advertised_until_that_is_over() {
     let Some(hotel) = hotel() else { return };
     let store = &hotel.store;
-    let advert = |title: &str| Advert {
+    let shown = |now| store.room(900, 1, now).unwrap().unwrap().0.event;
+    let event = |title: &str, since| RoomEvent {
         title: title.to_owned(),
         text: format!("about {title}"),
+        since,
+        until: since + 7200,
         category: 4,
     };
-    let shown = |now| store.room(900, 1, now).unwrap().unwrap().0.promotion;
-    let promotion = |title: &str, since| {
-        Some(Promotion {
-            title: title.to_owned(),
-            text: format!("about {title}"),
-            since,
-            until: since + 7200,
-            category: 4,
-        })
-    };
     assert_eq!(shown(NOW), None);
-    let advertise = |title, now| store.advertise(900, &advert(title), now).unwrap();
-    assert_eq!(advertise("one", NOW), NOW + 7200);
-    assert_eq!(shown(NOW), promotion("one", NOW));
-    assert_eq!(advertise("two", NOW + 7199), NOW + 7200);
-    assert_eq!(shown(NOW), promotion("one", NOW));
+    let one = event("one", NOW);
+    store.advertise(900, &one).unwrap();
+    assert_eq!(shown(NOW + 7199), Some(one));
     let later = NOW + 7200;
-    assert_eq!(advertise("three", later), later + 7200);
-    assert_eq!(shown(later), promotion("three", later));
+    // It is still written down, and the hotel sees that it is over.
+    assert!(shown(later).is_some_and(|event| !event.is_on(later)));
+    let two = event("two", later);
+    store.advertise(900, &two).unwrap();
+    assert_eq!(shown(later), Some(two));
+    let is_marked = "SELECT CONCAT(promoted) FROM rooms WHERE id = 900";
+    assert_eq!(hotel.ask(is_marked), "1");
 }

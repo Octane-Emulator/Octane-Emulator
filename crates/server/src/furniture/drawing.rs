@@ -19,6 +19,8 @@ use polaris_game::{Definition, Direction};
 use polaris_photo::bundle::{BundleError, description};
 use serde_json::Value;
 
+use crate::gamedata::Usual;
+
 /// The endings the files have. The first that is there is read.
 const ENDINGS: [&str; 2] = ["nitro", "hab"];
 
@@ -35,13 +37,17 @@ pub struct Drawings {
     pub folder: Option<PathBuf>,
     /// The longest one that is read, in bytes.
     pub longest: u64,
+    /// Which way each piece usually faces.
+    pub usual: Usual,
 }
 
 impl Drawings {
     /// Notes with a piece which ways it is drawn facing. That is done once for each.
     pub fn study(&self, definition: &Definition) {
         if is_unknown(definition) {
-            let facings = Facings::new(self.look_up(&definition.name), None);
+            let usual = self.usual.of(&definition.name);
+            let usual = usual.map(Direction::from_rotation);
+            let facings = Facings::new(self.look_up(&definition.name), usual);
             definition.drawing.learn(facings);
         }
     }

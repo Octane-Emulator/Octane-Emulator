@@ -1,5 +1,7 @@
 //! What the database is asked about chests.
 
+use polaris_game::ItemId;
+
 use super::ledger::{Details, Line, Overview, Query};
 use super::{Emptied, Emptying, Enlarging, Filling, Notice, Page, Settlement};
 use crate::purse::Verdict;
@@ -50,6 +52,18 @@ pub trait ChestRecords {
     ///
     /// [`StoreError`] when the database does not take it.
     fn enlarge_chest(&self, enlarging: &Enlarging) -> Result<Verdict, StoreError>;
+
+    /// Gives back what is in these, which this user has used up. Says who has what now. What is no chest,
+    /// or has nothing in it, does not matter.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn release_chests(
+        &self,
+        user: i32,
+        chests: &[ItemId],
+    ) -> Result<Vec<(i32, Emptied)>, StoreError>;
 
     /// Gives back what is in chests that are gone, to whoever had them last.
     ///

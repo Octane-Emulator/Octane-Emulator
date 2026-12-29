@@ -15,7 +15,7 @@ use tokio::time::{sleep, timeout};
 
 use super::care::{Pace, plain};
 use super::frame::{Framer, Progress};
-use super::{Order, RconCare, Reply, Waiting};
+use super::{Order, RconCare, Reply, Waiting, as_text};
 use crate::hotel::Message;
 
 /// How long a website may take to say what it wants, and the hotel to do it.
@@ -29,7 +29,7 @@ const BREATHER: Duration = Duration::from_millis(100);
 
 /// How often one address has asked something.
 #[derive(Debug, Clone, Copy)]
-struct Turns {
+pub(crate) struct Turns {
     since: Instant,
     /// Which stretch of time since then it is.
     stretch: u32,
@@ -38,8 +38,17 @@ struct Turns {
 }
 
 impl Turns {
+    /// They have asked nothing so far.
+    pub(crate) fn new(pace: &Pace, since: Instant) -> Self {
+        Self {
+            since,
+            stretch: 0,
+            left: pace.most.into(),
+        }
+    }
+
     /// Takes one, and says how long to wait for it. `None` when that would be too long.
-    fn take(&mut self, pace: &Pace, now: Instant) -> Option<Duration> {
+    pub(crate) fn take(&mut self, pace: &Pace, now: Instant) -> Option<Duration> {
         let passed = now.saturating_duration_since(self.since).as_nanos();
         let every = pace.every.as_nanos().max(1);
         let stretch = u32::try_from(passed.checked_div(every)?).unwrap_or(u32::MAX);
@@ -124,19 +133,6 @@ async fn receive(stream: &mut TcpStream, longest: usize) -> Received {
     }
 }
 
-/// What a value is as a text, as the emulator would have it.
-fn as_text(value: &Value) -> Option<String> {
-    match value {
-        Value::String(text) => Some(text.clone()),
-        Value::Number(_) | Value::Bool(_) => Some(value.to_string()),
-        Value::Array(values) => match values.as_slice() {
-            [value] => as_text(value),
-            _ => None,
-        },
-        Value::Null | Value::Object(_) => None,
-    }
-}
-
 /// Whether two texts are the same, which takes as long whichever they are.
 fn is_same(one: &str, other: &str) -> bool {
     let (one, other) = (Sha256::digest(one), Sha256::digest(other));
@@ -199,7 +195,7 @@ impl Desk {
             return Reply::refused("command disabled");
         }
         let reply = match Order::read(&key, data, &self.care) {
-            Ok(order) => self.pass_on(order).await,
+            Ok(order) => pass_on(&self.hotel, order).await,
             Err(reply) => reply,
         };
         // Not what came with it: that may be nobody's business.
@@ -214,11 +210,7 @@ impl Desk {
         let now = Instant::now();
         let wait = {
             let mut turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
-            let turns = turns.entry(from).or_insert(Turns {
-                since: now,
-                stretch: 0,
-                left: pace.most.into(),
-            });
+            let turns = turns.entry(from).or_insert_with(|| Turns::new(pace, now));
             turns.take(pace, now)
         };
         match wait {
@@ -230,18 +222,18 @@ impl Desk {
             None => false,
         }
     }
+}
 
-    /// Has the hotel do something, and waits for what comes of it.
-    async fn pass_on(&self, order: Order) -> Reply {
-        let (answer, answered) = oneshot::channel();
-        let order = Message::Ordered(Box::new(order), Waiting(answer));
-        if self.hotel.send(order).is_err() {
-            return Reply::failed();
-        }
-        match timeout(PATIENCE, answered).await {
-            Ok(Ok(reply)) => reply,
-            _ => Reply::failed(),
-        }
+/// Has the hotel do something, and waits for what comes of it.
+pub(crate) async fn pass_on(hotel: &Sender<Message>, order: Order) -> Reply {
+    let (answer, answered) = oneshot::channel();
+    let order = Message::Ordered(Box::new(order), Waiting(answer));
+    if hotel.send(order).is_err() {
+        return Reply::failed();
+    }
+    match timeout(PATIENCE, answered).await {
+        Ok(Ok(reply)) => reply,
+        _ => Reply::failed(),
     }
 }
 

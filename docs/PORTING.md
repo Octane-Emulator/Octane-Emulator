@@ -7,78 +7,78 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**504 of 719** headers a client may send are read.
+**719 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 54 | 55 | RoomPickupChooser |
+| rooms/items | 55 | 55 |  |
 | wired | 49 | 49 |  |
-| users | 13 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 26 more |
+| users | 45 | 45 |  |
 | housekeeping | 34 | 34 |  |
-| guilds | 32 | 33 | GetUserGuildBadgesMessage |
+| guilds | 33 | 33 |  |
 | modtool | 33 | 33 |  |
-| catalog | 25 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer |
-| navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
-| rooms/users | 25 | 26 | RoomUserGiveRespect |
-| friends | 24 | 25 | RequestFriends |
-| rooms | 22 | 25 | RequestRoomWordFilter, RoomStaffPick, RoomWordFilterModify |
+| catalog | 29 | 29 |  |
+| navigator | 29 | 29 |  |
+| rooms/users | 26 | 26 |  |
+| friends | 25 | 25 |  |
+| rooms | 25 | 25 |  |
 | collectibles | 23 | 23 |  |
-| rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
+| rooms/pets | 21 | 21 |  |
 | catalog/marketplace | 17 | 17 |  |
-| catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
-| hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
+| catalog/catalogadmin | 16 | 16 |  |
+| hotelview | 14 | 14 |  |
 | quests | 14 | 14 |  |
 | guilds/forums | 12 | 12 |  |
-| guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
-| inventory | 6 | 10 | RequestInventoryBadgeDelete, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |
-| furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
+| guides | 11 | 11 |  |
+| inventory | 10 | 10 |  |
+| furnieditor | 9 | 9 |  |
 | trading | 9 | 9 |  |
-| gamecenter | 0 | 8 | GameCenter, GameCenterCheckDirectoryStatus, GameCenterJoinGame, GameCenterLeaveGame, GameCenterLoadGame, GameCenterRequestAccountStatus and 2 more |
-| habbicons | 0 | 8 | HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest and 2 more |
-| rooms/competition | 0 | 8 | CompetitionRoomsSearch, ForwardToACompetitionRoom, ForwardToASubmittableRoom, ForwardToRandomCompetitionRoom, GetIsUserPartOfCompetition, RoomCompetitionInit and 2 more |
-| catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
-| communitygoals | 0 | 7 | CommunityGoalVote, GetCommunityGoalEarnedPrizes, GetCommunityGoalHallOfFame, HotelViewConcurrentUsersButton, HotelViewRequestCommunityGoal, HotelViewRequestConcurrentUsers and 1 more |
-| handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
+| gamecenter | 8 | 8 |  |
+| habbicons | 8 | 8 |  |
+| rooms/competition | 8 | 8 |  |
+| catalog/catalogadmin/studio | 7 | 7 |  |
+| communitygoals | 7 | 7 |  |
+| handshake | 7 | 7 |  |
 | quests/admin | 7 | 7 |  |
-| rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
+| rooms/bots | 7 | 7 |  |
 | soundboard | 7 | 7 |  |
 | camera | 6 | 6 |  |
-| inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
+| inventory/prefixes | 6 | 6 |  |
 | crafting | 5 | 5 |  |
 | rooms/items/jukebox | 5 | 5 |  |
 | wheel | 5 | 5 |  |
 | catalog/recycler | 4 | 4 |  |
 | helper | 4 | 4 |  |
-| mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
-| rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
-| traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
+| mentions | 4 | 4 |  |
+| rooms/promotions | 4 | 4 |  |
+| traxeditor | 4 | 4 |  |
 | wiredofficial | 4 | 4 |  |
 | wiredui | 4 | 4 |  |
-| earnings | 0 | 3 | ClaimAllEarningsRewards, ClaimEarningsReward, RequestEarningsCenter |
-| floorplaneditor | 0 | 3 | FloorPlanEditorRequestBlockedTiles, FloorPlanEditorRequestDoorSettings, FloorPlanEditorSave |
-| guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
-| inventory/nickicons | 0 | 3 | PurchaseNickIcon, RequestUserNickIcons, SetActiveNickIcon |
-| inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
+| earnings | 3 | 3 |  |
+| floorplaneditor | 3 | 3 |  |
+| guardians | 3 | 3 |  |
+| inventory/nickicons | 3 | 3 |  |
+| inventory/pets | 3 | 3 |  |
 | polls | 3 | 3 |  |
 | rooms/items/rentable | 3 | 3 |  |
 | rooms/items/rentablespace | 3 | 3 |  |
 | rooms/items/youtube | 3 | 3 |  |
 | rooms/youtube | 3 | 3 |  |
-| unknown | 2 | 3 | UnknownEvent1 |
-| ambassadors | 0 | 2 | AmbassadorAlertCommand, AmbassadorVisitCommand |
-| catalog/specialitems | 0 | 2 | ClaimFreeProduct, RequestHasClaimedProduct |
-| discord | 0 | 2 | GetDiscordPreferences, UpdateDiscordPreferences |
-| events/calendar | 0 | 2 | AdventCalendarForceOpen, AdventCalendarOpenDay |
-| hotelway | 0 | 2 | GetQuizQuestions, PostQuizAnswers |
-| inventory/furni | 0 | 2 | GetFurniRooms, PickUpFurniFromRoom |
-| rooms/raidprotection | 0 | 2 | GetRaidProtectionSettings, SaveRaidProtectionSettings |
-| translation | 0 | 2 | TranslationLanguagesRequest, TranslationTextRequest |
-| users/namechange | 0 | 2 | BuyNameChange, GetNameChangeOffer |
+| unknown | 3 | 3 |  |
+| ambassadors | 2 | 2 |  |
+| catalog/specialitems | 2 | 2 |  |
+| discord | 2 | 2 |  |
+| events/calendar | 2 | 2 |  |
+| hotelway | 2 | 2 |  |
+| inventory/furni | 2 | 2 |  |
+| rooms/raidprotection | 2 | 2 |  |
+| translation | 2 | 2 |  |
+| users/namechange | 2 | 2 |  |
 | achievements | 1 | 1 |  |
-| hotlooks | 0 | 1 | GetHotLooks |
-| notifications | 0 | 1 | ActivateNotifications |
-| plugins | 0 | 1 | PluginChannelAction |
-| rarevalues | 0 | 1 | RequestRareValues |
+| hotlooks | 1 | 1 |  |
+| notifications | 1 | 1 |  |
+| plugins | 1 | 1 |  |
+| rarevalues | 1 | 1 |  |
 | rooms/items/lovelock | 1 | 1 |  |
 | selfdonation | 1 | 1 |  |
-| users/firstlogin | 0 | 1 | FirstLoginSetupChoose |
+| users/firstlogin | 1 | 1 |  |

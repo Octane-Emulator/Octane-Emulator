@@ -1,7 +1,9 @@
 //! One copy of a piece of furniture, on its own and with a place in a room.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use super::chest::Chest;
@@ -34,10 +36,18 @@ const WITHOUT_USE_BUTTON: [&str; 13] = [
 ];
 
 /// The number of one copy of a piece of furniture. No two copies in a hotel have the same.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ItemId(i32);
+///
+/// What is on loan from the builders' club goes by another number with the clients, which tell by that alone that it is.
+/// Two of these are the same copy when the hotel's own numbers are, whatever a client calls it.
+#[derive(Clone, Copy)]
+pub struct ItemId {
+    id: i32,
+    shown: i32,
+}
 
 impl ItemId {
+    /// The first of the numbers that clients know what is on loan by. All after it are for that too.
+    pub const FIRST_ON_LOAN: i32 = 2_147_418_112;
     /// The first of the numbers of what is only a double of something else. The client knows by them that it is one,
     /// and nothing in the database has any of them.
     pub const FIRST_DOUBLE: i32 = 2_147_401_728;
@@ -48,25 +58,101 @@ impl ItemId {
     /// with the same number.
     #[must_use]
     pub const fn is_double(self) -> bool {
-        self.0 >= Self::FIRST_DOUBLE && self.0 <= Self::LAST_DOUBLE
+        self.id >= Self::FIRST_DOUBLE && self.id <= Self::LAST_DOUBLE
     }
 
-    /// The copy with this number.
+    /// The first and the last of the numbers of what a room is only filled with to see how much it can carry.
+    const FOR_LOAD: (i32, i32) = (i32::MAX - 21_000_000, i32::MAX - 1_000_000);
+
+    /// The so manieth of what a room is filled with to see how much it can carry. They count down.
+    pub(crate) const fn for_load(place: i32) -> Self {
+        let (first, last) = Self::FOR_LOAD;
+        let id = last.saturating_sub(place);
+        Self::new(if id < first { first } else { id })
+    }
+
+    /// Whether it is only there for as long as the room is open: a double, or what a room is filled with to see how much
+    /// it can carry. Nothing in the database has its number.
+    #[must_use]
+    pub const fn is_passing(self) -> bool {
+        let (first, last) = Self::FOR_LOAD;
+        self.is_double() || self.id >= first && self.id <= last
+    }
+
+    /// The copy with this number, which clients call the same.
     #[must_use]
     pub const fn new(id: i32) -> Self {
-        Self(id)
+        Self { id, shown: id }
     }
 
-    /// The number.
+    /// The copy with this number, which is on loan. In its room it is the so manieth that is. After so many as there are
+    /// numbers for, it is the first again.
+    #[must_use]
+    pub const fn on_loan(id: i32, place: u16) -> Self {
+        // There are as many as a `u16` counts.
+        let shown = Self::FIRST_ON_LOAN.saturating_add(place as i32);
+        Self { id, shown }
+    }
+
+    /// The number the hotel has for it.
     #[must_use]
     pub const fn get(self) -> i32 {
-        self.0
+        self.id
+    }
+
+    /// The number the clients have for it.
+    #[must_use]
+    pub const fn shown(self) -> i32 {
+        self.shown
+    }
+
+    /// Whether it is on loan from the builders' club.
+    #[must_use]
+    pub const fn is_on_loan(self) -> bool {
+        self.shown != self.id
+    }
+}
+
+impl fmt::Debug for ItemId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut tuple = f.debug_tuple("ItemId");
+        tuple.field(&self.id);
+        if self.is_on_loan() {
+            tuple.field(&self.shown);
+        }
+        tuple.finish()
+    }
+}
+
+impl PartialEq for ItemId {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for ItemId {}
+
+impl Hash for ItemId {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+    }
+}
+
+impl PartialOrd for ItemId {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ItemId {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.id.cmp(&other.id)
     }
 }
 
 impl fmt::Display for ItemId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.id.fmt(f)
     }
 }
 
@@ -113,6 +199,8 @@ pub struct Item {
     pub definition: Arc<Definition>,
     /// Whose it is.
     pub owner: Owner,
+    /// Who has it on loan from the builders' club, if it is. It is the club's own then.
+    pub borrower: Option<i32>,
     /// Its state, in whatever form its kind keeps it. For most it is the number of a look.
     pub state: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -152,6 +240,20 @@ pub struct Growth {
 }
 
 impl Item {
+    /// What it is a copy of has changed. It goes on behaving as it did, until it is read again.
+    pub fn redefine(&mut self, to: &Arc<Definition>) {
+        let was = &self.definition;
+        self.definition = if to.kind == was.kind && to.mount == was.mount {
+            Arc::clone(to)
+        } else {
+            Arc::new(Definition {
+                kind: was.kind,
+                mount: was.mount,
+                ..(**to).clone()
+            })
+        };
+    }
+
     /// A copy with nothing out of the ordinary about it.
     #[must_use]
     pub const fn plain(
@@ -164,6 +266,7 @@ impl Item {
             id,
             definition,
             owner,
+            borrower: None,
             state,
             limited: None,
             rented_for: -1,
@@ -200,13 +303,25 @@ impl Item {
         }
     }
 
+    /// Whose it is as it is written down, which for what is on loan is whoever has it.
+    #[must_use]
+    pub fn kept_by(&self) -> i32 {
+        self.borrower.unwrap_or(self.owner.id)
+    }
+
+    /// Whether whoever has it only has it for a while: they rent it, or have it on loan. It is not theirs to use up.
+    #[must_use]
+    pub const fn is_borrowed(&self) -> bool {
+        self.rented_for >= 0 || self.id.is_on_loan()
+    }
+
     /// The number a client knows it by that has it in an inventory. What has just come out of a gift
     /// has its own negated.
     #[must_use]
     pub const fn shown_id(&self) -> i32 {
         match self.stage {
-            Stage::Unwrapped => self.id.get().wrapping_neg(),
-            Stage::Untouched | Stage::Bursting | Stage::Open | Stage::Busy => self.id.get(),
+            Stage::Unwrapped => self.id.shown().wrapping_neg(),
+            Stage::Untouched | Stage::Bursting | Stage::Open | Stage::Busy => self.id.shown(),
         }
     }
 
@@ -442,7 +557,7 @@ impl From<&FloorItem> for Record {
     fn from(floor: &FloorItem) -> Self {
         Self {
             id: floor.item.id,
-            owner: floor.item.owner.id,
+            owner: floor.item.kept_by(),
             spot: Spot::Floor {
                 position: floor.position,
                 rotation: floor.rotation,
@@ -458,7 +573,7 @@ impl From<&WallItem> for Record {
     fn from(wall: &WallItem) -> Self {
         Self {
             id: wall.item.id,
-            owner: wall.item.owner.id,
+            owner: wall.item.kept_by(),
             spot: Spot::Wall(wall.place.clone()),
             state: wall.item.saved_state().into_owned(),
             allows_underpass: wall.item.allows_underpass,

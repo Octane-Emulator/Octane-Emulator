@@ -30,6 +30,7 @@ mod dimmer;
 mod facing;
 mod furnished;
 mod gift;
+mod hues;
 mod item;
 mod kind;
 mod parcel;
@@ -46,6 +47,8 @@ pub use dimmer::{Light, Lights};
 pub use facing::{Drawing, Facings};
 pub use furnished::FurnishedFloor;
 pub use gift::Gift;
+pub use hues::Hues;
+pub(crate) use hues::distance;
 pub use item::{
     FloorItem, Growth, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace,
 };

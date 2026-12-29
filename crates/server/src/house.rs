@@ -16,14 +16,15 @@ use polaris_game::furniture::wired::{
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    AlertLooks, BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, LookLimits,
-    MonitorRules, MusicRules, PlantRules, mystery_colour,
+    AlertLooks, BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, LookLimits,
+    MonitorRules, MusicRules, PlantRules, Tells, mystery_colour,
 };
-use polaris_net::{Origins, Proxies};
+use polaris_net::{Origins, Proxies, RateLimitConfig};
 use polaris_photo::{Limits as SceneLimits, Places};
 use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
+use crate::calendar::CalendarCare;
 use crate::camera::darkroom::DarkroomCare;
 use crate::camera::fetch::FetchCare;
 use crate::camera::{CameraCare, Mode};
@@ -32,25 +33,48 @@ use crate::chest::ChestCare;
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::collectible::CollectorCare;
+use crate::composer::ComposerCare;
 use crate::date::DateFormat;
+use crate::earnings::EarningsCare;
+use crate::event::EventCare;
 use crate::friend::FriendCare;
+use crate::front::FrontCare;
 use crate::furniture::drawing::Drawings;
+use crate::gamedata::{GamedataCare, Usual};
+use crate::guide::GuideCare;
 use crate::guild::GuildCare;
+use crate::guild::painter::PainterCare;
+use crate::habits::Habits;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
+use crate::likeness::AlbumCare;
+use crate::livecam::LivecamCare;
+use crate::looks::LooksCare;
 use crate::market::{CollectibleCare, MarketCare};
+use crate::mention::MentionCare;
 use crate::moderation::WatchCare;
+use crate::naming::NamingCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
+use crate::newcomer::NewcomerCare;
 use crate::pet::PetCare;
+use crate::profile::ProfileCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
+use crate::raid::RaidCare;
 use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
+use crate::respect::RespectCare;
+use crate::returning::ReturnCare;
+use crate::room::RoomRecord;
+use crate::room::drawing::Bounds;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
 use crate::soundboard::{FolderCare, LONGEST_PAUSE};
+use crate::sundry::SundryCare;
 use crate::trade::TradeCare;
+use crate::translation::TranslationCare;
 use crate::video::YouTube;
+use crate::website::WebsiteCare;
 use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
 use crate::wired::progress::Policy;
@@ -92,7 +116,7 @@ impl Settings {
     }
 
     /// The settings that begin with this, each with the name that comes after it.
-    fn named<'a>(&'a self, start: &'a str) -> impl Iterator<Item = (String, &'a str)> {
+    pub(crate) fn named<'a>(&'a self, start: &'a str) -> impl Iterator<Item = (String, &'a str)> {
         let names = self.0.keys();
         names.filter_map(move |setting| {
             let name = setting.strip_prefix(start)?;
@@ -171,6 +195,8 @@ pub struct House {
     pub proxies: Proxies,
     /// How much one visitor may ask of it.
     pub limits: Limits,
+    /// How much a client may ask for in a second.
+    pub pace: RateLimitConfig,
     /// Whether it is closed for maintenance when it opens, and what goes with that.
     pub maintenance: Maintenance,
     /// Whether nobody but those of the highest rank may use the staff's own window.
@@ -181,6 +207,10 @@ pub struct House {
     pub lights_in_any_colour: bool,
     /// What may be written on notes.
     pub notes: NoteCare,
+    /// Whether those who look after the hotel can send packets of their own making to themselves.
+    pub is_debugging: bool,
+    /// Whether a crowd that does not exist can be brought into a room.
+    pub brings_crowds: bool,
     /// Whether tickets stay good after they have been used.
     pub keeps_tickets: bool,
     /// The room somebody without one of their own starts in, or 0.
@@ -195,8 +225,42 @@ pub struct House {
     pub has_talents: bool,
     /// Whether trading has to be earned.
     pub trading_is_earned: bool,
-    /// How many respects a day somebody may give.
-    pub daily_respects: i32,
+    /// What is settled about respect.
+    pub respect: RespectCare,
+    /// How large the floor plans are that people draw.
+    pub drawing: Bounds,
+    /// What is settled about what people look like.
+    pub looks: LooksCare,
+    /// Which parts the window about somebody has.
+    pub profiles: ProfileCare,
+    /// The pictures people put on theirs.
+    pub album: AlbumCare,
+    /// What another name costs.
+    pub naming: NamingCare,
+    /// What is settled about people who are new.
+    pub newcomers: NewcomerCare,
+    /// What is settled about naming people in what is said.
+    pub mentions: MentionCare,
+    /// What people see who are in no room, and what everybody works for.
+    pub front: Box<FrontCare>,
+    /// The window in which people collect what they have earned.
+    pub earnings: Arc<EarningsCare>,
+    /// How lines of chat are translated.
+    pub translation: TranslationCare,
+    /// How rooms look out for raids.
+    pub raids: RaidCare,
+    /// What is settled about people making songs.
+    pub composer: ComposerCare,
+    /// What is settled about guardians.
+    pub guides: GuideCare,
+    /// Small things that have little to do with each other.
+    pub sundry: SundryCare,
+    /// The calendar with doors.
+    pub calendar: CalendarCare,
+    /// The livecam.
+    pub livecam: LivecamCare,
+    /// What clients are told of how things are here when they come in.
+    pub customs: Customs,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
@@ -243,12 +307,24 @@ pub struct House {
     pub slowest_rollers: i32,
     /// What may be put up behind rooms.
     pub adverts: AdvertCare,
-    /// How much furniture staff may give themselves at once to try something, if they may at all.
-    pub donations: Option<u16>,
     /// From how far under the floor to how far above it people may pick a height to build at.
     pub building: (i32, i32),
     /// Where its drawings are.
     pub drawings: Drawings,
+    /// How it deals with what clients know of furniture.
+    pub gamedata: GamedataCare,
+    /// Whether people can look for treasure.
+    pub hides_treasure: bool,
+    /// How it deals with people whose line drops.
+    pub returning: ReturnCare,
+    /// Small choices about how it treats people.
+    pub habits: Habits,
+    /// Whether people fall asleep and are sent out in rooms whose owner has not chosen that.
+    pub minds_idlers: bool,
+    /// Whether people leave public rooms by the door.
+    pub opens_public_doors: bool,
+    /// What clients are told of how high things stand.
+    pub tells: Tells,
     /// Where the hotel is, for the time of day.
     pub timezone: String,
     /// How long people may do nothing in a room.
@@ -292,6 +368,8 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How events in rooms are gone about.
+    pub events: EventCare,
     /// How the wheel of fortune is run.
     pub wheel: WheelCare,
     /// How the recycler is run.
@@ -312,29 +390,65 @@ pub struct House {
     pub reception: ReceptionCare,
     /// What the hotel's own website may have done.
     pub rcon: Box<RconCare>,
+    /// The same over HTTP.
+    pub website: WebsiteCare,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
+}
+
+/// What clients are told of how things are here when they come in, beside the words of [`MentionCare`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Customs {
+    /// Where photos are found.
+    pub photos: String,
+    /// How long a line may be.
+    pub line: i32,
+    /// How long a motto.
+    pub motto: i32,
+    /// How long the name of a bot.
+    pub bot: i32,
+    /// And that of a pet.
+    pub pet: i32,
+}
+
+impl Customs {
+    fn read(settings: &Settings) -> Self {
+        Self {
+            photos: settings.text("camera.url", ""),
+            line: settings.number("hotel.chat.max.length", 100),
+            motto: settings.number("motto.max_length", 38),
+            bot: settings.number("hotel.bot.max.namelength", 15),
+            pet: settings.number("hotel.pets.name.length.max", 15),
+        }
+    }
+}
+
+fn estate(settings: &Settings) -> EstateCare {
+    EstateCare {
+        rooms: settings.number("hotel.users.max.rooms", 50),
+        rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
+        favourites: settings.number("hotel.rooms.max.favorite", 30),
+    }
 }
 
 impl House {
     /// The rules these settings make.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what is set, with a line for each"
+    )]
     pub fn new(settings: &Settings) -> Self {
-        let (proxies, unread) = Proxies::parse(
-            &settings.text("ws.ip.header", ""),
-            &settings.text("ws.ip.header.trusted", ""),
-        );
-        if !unread.is_empty() {
-            tracing::warn!(entries = ?unread, "ws.ip.header.trusted holds what is no address");
-        }
-
         Self {
             releases: settings.text("client.release.allowed", release::DEFAULT_ALLOWED),
             origins: Origins::parse(&settings.text("ws.whitelist", "localhost")),
-            proxies,
+            proxies: proxies(settings),
             limits: limits(settings),
+            pace: pace(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
+            is_debugging: settings.flag("debug.mode", false),
+            brings_crowds: settings.flag("debug_load", false),
             keeps_tickets: settings.flag("debug_sso", false),
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),
@@ -343,6 +457,7 @@ impl House {
             has_talents: settings.flag("hotel.talenttrack.enabled", false),
             trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
+            events: events(settings),
             wheel: wheel(settings),
             recycler: recycler(settings),
             sounds: sounds(settings),
@@ -352,8 +467,32 @@ impl House {
             payday: payday(settings),
             reception: ReceptionCare::new(settings),
             rcon: Box::new(RconCare::new(settings)),
+            website: WebsiteCare::new(settings),
             trading: trading(settings),
-            daily_respects: settings.number("hotel.daily.respect", 0),
+            respect: RespectCare::read(settings),
+            drawing: Bounds::read(settings),
+            looks: LooksCare::read(settings),
+            profiles: ProfileCare::read(settings),
+            album: AlbumCare::read(settings),
+            naming: NamingCare::read(settings),
+            newcomers: NewcomerCare::read(settings),
+            mentions: MentionCare::read(settings),
+            front: Box::new(FrontCare::read(settings)),
+            earnings: Arc::new(EarningsCare::read(settings)),
+            raids: RaidCare::read(settings),
+            composer: ComposerCare::read(settings),
+            guides: GuideCare::read(settings),
+            translation: TranslationCare::read(settings),
+            sundry: SundryCare::read(settings),
+            calendar: CalendarCare::read(settings),
+            livecam: LivecamCare::read(settings),
+            hides_treasure: settings.flag("hotel.treasurehunt.enabled", true),
+            returning: ReturnCare::new(settings),
+            habits: Habits::read(settings),
+            minds_idlers: settings.flag("hotel.rooms.auto.idle", true),
+            opens_public_doors: settings.flag("hotel.room.public.doortile.kick", false),
+            tells: tells(settings),
+            customs: Customs::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),
@@ -372,11 +511,7 @@ impl House {
             club_achievement: settings.text("subscriptions.hc.achievement", "VipHC"),
             turns_freely: turns_freely(settings),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
-            adverts: AdvertCare {
-                hosts: settings.text("room.background.allowed_hosts", ""),
-                keeps_https: settings.flag("camera.use.https", false),
-            },
-            donations: donations(settings),
+            adverts: adverts(settings),
             building: building(settings),
             timezone: settings.text("hotel.timezone", "UTC"),
             idling: idling(settings),
@@ -398,20 +533,11 @@ impl House {
             wired: Box::new(wired_care(settings)),
             chests: chest_care(settings),
             drawings: drawings(settings),
+            gamedata: GamedataCare::read(settings),
             navigator: navigator_care(settings),
             money: money_care(settings),
-            reserved_tags: settings
-                .text("hotel.room.tags.staff", "")
-                .split(';')
-                .map(trim)
-                .filter(|tag| !tag.is_empty())
-                .map(str::to_owned)
-                .collect(),
-            estate: EstateCare {
-                rooms: settings.number("hotel.users.max.rooms", 50),
-                rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
-                favourites: settings.number("hotel.rooms.max.favorite", 30),
-            },
+            reserved_tags: reserved_tags(settings),
+            estate: estate(settings),
             friends: friends(settings),
             tracks_grace: tracks_grace(settings),
             camera: camera(settings),
@@ -504,10 +630,22 @@ fn camera(settings: &Settings) -> CameraCare {
         ),
         entries: settings.number("camera.competition.daily.limit", 3).max(1),
         darkroom: darkroom(settings),
+        painter: painter(settings),
     }
 }
 
 /// How the hotel makes photos itself. Nothing of it is taken further than is good for the hotel.
+fn painter(settings: &Settings) -> PainterCare {
+    let usual = PainterCare::default();
+    PainterCare {
+        is_on: settings.flag("imager.internal.enabled", false),
+        parts: settings.text("imager.location.badgeparts", ""),
+        folder: settings.text("imager.location.output.badges", ""),
+        queue: settings.number("imager.badges.queue.size", usual.queue),
+        fills_in: settings.flag("imager.badges.backfill", usual.fills_in),
+    }
+}
+
 fn darkroom(settings: &Settings) -> DarkroomCare {
     const MEGABYTE: u64 = 1 << 20;
     let milliseconds = Duration::from_millis;
@@ -624,6 +762,16 @@ fn friends(settings: &Settings) -> FriendCare {
     }
 }
 
+fn pace(settings: &Settings) -> RateLimitConfig {
+    let usual = RateLimitConfig::default();
+    RateLimitConfig {
+        global: settings.number("packet.global.rate.limit", usual.global),
+        disconnect_after: settings
+            .number("packet.rate.limit.disconnect_after", usual.disconnect_after),
+        ..usual
+    }
+}
+
 fn limits(settings: &Settings) -> Limits {
     let seconds = |name, default| Duration::from_secs(settings.number(name, default));
     Limits {
@@ -631,6 +779,35 @@ fn limits(settings: &Settings) -> Limits {
         max_failures: settings.number("login.sso.max_failures", 10),
         failure_window: seconds("login.sso.failure_window_sec", 300),
         block: seconds("login.sso.block_sec", 600),
+    }
+}
+
+impl House {
+    /// How long people may do nothing in a room, or `None` for as long as they like.
+    pub(crate) fn idling_in(&self, room: &RoomRecord) -> Option<IdleRules> {
+        let choice = room.idling.choice();
+        let is_minded = self.minds_idlers || choice != IdleChoice::default();
+        is_minded.then(|| self.idling.with_choice(choice))
+    }
+
+    /// Whether people leave a room who step onto the square in front of its door.
+    pub(crate) const fn lets_out_by_door(&self, room: &RoomRecord) -> bool {
+        room.leaves_by_door && (!room.is_public || self.opens_public_doors)
+    }
+}
+
+fn tells(settings: &Settings) -> Tells {
+    if settings.flag("custom.stacking.enabled", false) {
+        Tells::Floor
+    } else {
+        Tells::Stacks
+    }
+}
+
+fn adverts(settings: &Settings) -> AdvertCare {
+    AdvertCare {
+        hosts: settings.text("room.background.allowed_hosts", ""),
+        keeps_https: settings.flag("camera.use.https", false),
     }
 }
 
@@ -670,6 +847,14 @@ fn sounds(settings: &Settings) -> FolderCare {
         pause: settings
             .number("soundboard.sync.cooldown.seconds", 0)
             .clamp(0, LONGEST_PAUSE),
+    }
+}
+
+fn events(settings: &Settings) -> EventCare {
+    let tells = settings.flag("hotel.friendbar.activity.enabled", true);
+    EventCare {
+        badge: settings.text("room.promotion.badge", "RADZZ"),
+        tells_friends: tells && settings.flag("hotel.friendbar.activity.room_events", true),
     }
 }
 
@@ -808,6 +993,7 @@ fn etiquette(settings: &Settings) -> Etiquette {
         sees_through: settings.flag("hotel.wordfilter.normalise", false),
         mute_for_reported: settings.number("hotel.wordfilter.automute", 0),
         mask: settings.text("hotel.wordfilter.replacement", "bobba"),
+        mutes_unseen: settings.flag("invisible.prevent.chat", false),
         whispers_pass_silence: settings.flag("room.chat.mutearea.allow_whisper", false),
         rank_format: settings.text(
             "room.chat.prefix.format",
@@ -880,6 +1066,13 @@ fn pet_care(settings: &Settings) -> PetCare {
             happiness: settings.number("pet.command.min_happiness", otherwise.happiness),
             obeys: settings.number("pet.command.base_obey_chance", otherwise.obeys),
         },
+        retirement: settings
+            .flag("pets.retirement.enabled", false)
+            .then(|| settings.number("pets.retirement.credits", 0).max(0)),
+        seeds: [
+            settings.number("monsterplant.seed.item_id", 0),
+            settings.number("monsterplant.seed_rare.item_id", 0),
+        ],
     }
 }
 
@@ -990,15 +1183,6 @@ fn advert_limits(settings: &Settings, otherwise: AdvertLimits) -> AdvertLimits {
     }
 }
 
-/// How much furniture staff may give themselves at once, if the hotel lets them.
-fn donations(settings: &Settings) -> Option<u16> {
-    /// The most it is good for, whatever is set: all of it is one packet and one transaction.
-    const MOST: i32 = 10_000;
-    let most = settings.number("hotel.selfdonation.max.amount", 500);
-    let is_allowed = settings.flag("hotel.selfdonation.enabled", false);
-    is_allowed.then(|| u16::try_from(most.clamp(1, MOST)).unwrap_or(1))
-}
-
 /// How much wired may do in a room, and from when on that is too much. What is below nothing is nothing.
 fn monitor_rules(settings: &Settings) -> MonitorRules {
     let least = |number: i32| u32::try_from(number).unwrap_or_default();
@@ -1088,6 +1272,17 @@ fn link_rules(settings: &Settings) -> LinkRules {
     }
 }
 
+fn proxies(settings: &Settings) -> Proxies {
+    let (proxies, unread) = Proxies::parse(
+        &settings.text("ws.ip.header", ""),
+        &settings.text("ws.ip.header.trusted", ""),
+    );
+    if !unread.is_empty() {
+        tracing::warn!(entries = ?unread, "ws.ip.header.trusted holds what is no address");
+    }
+    proxies
+}
+
 fn drawings(settings: &Settings) -> Drawings {
     const BYTES_IN_A_MEGABYTE: u64 = 1 << 20;
     let drawings = settings.text("furni.directions.assets_dir", "");
@@ -1100,6 +1295,7 @@ fn drawings(settings: &Settings) -> Drawings {
             .filter(|_| settings.flag("furni.directions.enabled", true))
             .map(|folder| PathBuf::from(folder.trim())),
         longest: longest.clamp(1, 1024) * BYTES_IN_A_MEGABYTE,
+        usual: Usual::default(),
     }
 }
 
@@ -1237,6 +1433,13 @@ fn payday(settings: &Settings) -> Payday {
     }
 }
 
+/// The tags of rooms that only staff can use.
+fn reserved_tags(settings: &Settings) -> Vec<String> {
+    let tags = settings.text("hotel.room.tags.staff", "");
+    let tags = tags.split(';').map(trim).filter(|tag| !tag.is_empty());
+    tags.map(str::to_owned).collect()
+}
+
 /// Whether trading has to be earned, which it can only be where people become something.
 fn trading_is_earned(settings: &Settings) -> bool {
     settings.flag("hotel.talenttrack.enabled", false)
@@ -1313,6 +1516,7 @@ fn shop(settings: &Settings) -> ShopCare {
                     settings.number("hotel.purchase.ltd.limit.daily.item", 0),
                 )
             }),
+        unlocks_clothing: settings.flag("hotel.catalog.clothing.unlock_on_purchase", false),
         draws_after: settings
             .flag("hotel.catalog.ltd.raffle.enabled", false)
             .then(|| {
@@ -1504,5 +1708,38 @@ mod tests {
         assert_eq!(limits("99999", "99999"), (2_048, 16_384, 50));
         assert_eq!(limits("-1", "0"), (1, 1, 50));
         assert_eq!(limits("many", ""), (2_048, 4_096, 50));
+    }
+
+    #[test]
+    fn a_hotel_says_how_much_may_be_asked_in_a_second() {
+        let pace = house(&[
+            ("packet.global.rate.limit", "80"),
+            ("packet.rate.limit.disconnect_after", "0"),
+        ])
+        .pace;
+        assert_eq!(
+            (pace.global, pace.disconnect_after, pace.per_kind),
+            (80, 0, 10)
+        );
+    }
+
+    #[test]
+    fn some_rooms_have_no_clock_and_no_way_out() {
+        let mut house = House::default();
+        let mut room = crate::sample::room(1);
+        room.leaves_by_door = true;
+        assert_eq!(house.idling_in(&room), Some(house.idling));
+        house.minds_idlers = false;
+        assert_eq!(house.idling_in(&room), None);
+        room.idling.sleeps = true;
+        room.idling.sleeps_after = 60;
+        let rules = house.idling_in(&room);
+        assert_eq!(rules.map(|rules| rules.sleep_after), Some(120));
+
+        assert!(house.lets_out_by_door(&room));
+        room.is_public = true;
+        assert!(!house.lets_out_by_door(&room));
+        house.opens_public_doors = true;
+        assert!(house.lets_out_by_door(&room));
     }
 }

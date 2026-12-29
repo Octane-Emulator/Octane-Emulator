@@ -16,21 +16,20 @@
 //! Whoever runs the room puts their pets down there, and others do where the room allows it. Theirs go
 //! home with them. Somebody with rights moves any pet about and takes it out; it then goes back to its
 //! owner.
-//!
-//! # What waits
-//!
-//! Horses can be done up and ridden. There is no breeding, and there are no
-//! monster plants.
 
 pub mod packet;
 
 mod attire;
+mod breeding;
 mod companion;
 mod fixture;
 mod footballing;
+mod gardening;
 mod keeping;
 mod living;
+mod monster;
 mod obeying;
+mod odds;
 mod performing;
 mod riding;
 mod species;
@@ -41,14 +40,21 @@ use std::fmt;
 use std::sync::Arc;
 
 pub use attire::{Attire, Grooming};
-pub use species::{Moods, Species, Uses};
+pub use breeding::{NestOrder, Wish};
+pub use gardening::{Courting, Gardening, Seeds};
+pub use monster::{BODIES, GROWN, GROWS_FOR, HUES, LIVES_FOR, MonsterPlant};
+pub use odds::chances;
+pub use species::{Moods, Species, Uses, Young};
 pub use speech::Vocal;
 pub use trick::{Teaching, Trick, Words};
 
+pub(super) use breeding::Couple;
 pub(super) use companion::Companion;
 pub(super) use fixture::is_filled;
+pub(super) use gardening::Courtship;
 
 use super::clock::seconds;
+use super::rights::Licence;
 use super::visitor::VisitId;
 use crate::floor::{Direction, Position};
 use crate::furniture::{ItemId, Owner};
@@ -197,6 +203,8 @@ pub enum Looks {
     Horse(Horse),
     /// Somebody small with clothes on, which the client reads as one text.
     Gnome(String),
+    /// A plant, which its looks give its name.
+    Plant(MonsterPlant),
 }
 
 /// How a horse is done up.
@@ -340,6 +348,48 @@ pub enum PetEntry {
     WornOut(VisitId, ItemId),
     /// This user gets the saddle back that it had on, by its number in the catalogue.
     SaddleOff(i32, i32),
+    /// Somebody wants to plant a seed of theirs that is in the room.
+    Planted(VisitId, ItemId),
+    /// Somebody has made compost of it. It is in the room no longer.
+    Composted(VisitId, Box<Lodging>),
+    /// Two have bred, and those who had one are to have a seed.
+    Sown(Box<[Option<Seedling>; 2]>),
+    /// Two have a young one coming, out of a nest that is gone then. The room waits to hear of it.
+    Bred(Box<Litter>),
+}
+
+/// A seed that somebody is to have of a plant of theirs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seedling {
+    /// Whose it is.
+    pub owner: Owner,
+    /// How rare the plant is, which goes with the seed.
+    pub rarity: i32,
+    /// Whether it is a seed of the rare kind.
+    pub is_rare: bool,
+}
+
+/// A young one that is to come out of a nest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Litter {
+    /// Who has named it, and is to have it.
+    pub visit: VisitId,
+    /// Which user that is.
+    pub user: i32,
+    /// The nest.
+    pub nest: ItemId,
+    /// What that is called in the catalogue.
+    pub kind: String,
+    /// What it is to be called.
+    pub name: String,
+    /// What kind of animal it is, by its number.
+    pub species: i32,
+    /// Its breed.
+    pub breed: i32,
+    /// How rare that is, from nought for the rarest.
+    pub rarity: i32,
+    /// What they may do that others may not.
+    pub licence: Licence,
 }
 
 /// How a pet comes across to whoever asks after it.

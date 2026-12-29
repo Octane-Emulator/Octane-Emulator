@@ -10,6 +10,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment, buying, enrolling, invitations};
+use crate::friend::Whom;
 use crate::guild::affairs::{
     self, Change, Changed, Declined, Deleted, Joined, LetIn, Look, Page, Ranked, Removed, Setback,
 };
@@ -17,6 +18,7 @@ use crate::guild::badge::{PartKind, code, pieces};
 use crate::guild::forum::affairs::Told;
 use crate::guild::invitation::Withdrawn;
 use crate::guild::packet::{self, Refusal, View};
+use crate::guild::records::GuildRecords;
 use crate::guild::{
     Actor, Candidate, Charter, Flaw, Founded, Guild, Leaf, Tie, is_a_description, is_a_name,
 };
@@ -160,6 +162,7 @@ impl Hotel {
             GuildRequest::ShowNoMore(guild) => {
                 if self.is_in_guild(id, guild) {
                     self.show_no_guild(user, true);
+                    self.show_portrait(id, Whom::User(user));
                 }
             }
             GuildRequest::Furniture { item, guild } => self.look_at_guild_of(id, item, guild),
@@ -415,13 +418,33 @@ impl Hotel {
             News::Removed(removed) => self.guild_left(id, &removed, now),
             News::Unblocked(guild) => self.tell(id, packet::list_changed(guild)),
             News::Ranked(ranked) => self.guild_ranked(id, &ranked, now),
-            News::Shown(guild) => self.show_guild(id, guild.shown()),
+            News::Shown(guild) => {
+                self.show_guild(id, guild.shown());
+                if let Some(user) = self.guest(id).map(|guest| guest.account.id) {
+                    self.show_portrait(id, Whom::User(user));
+                }
+            }
             News::Deleted(deleted) => self.guild_deleted(deleted, now),
             News::BeforeRemoval(user, count) => self.tell(id, packet::to_remove(user, count)),
             News::Furniture(item, guild, is_in) => {
                 self.tell(id, packet::furniture(item, &guild, is_in));
             }
         }
+    }
+
+    /// Has the badges of groups drawn that have no picture yet, if the hotel does that.
+    pub(super) fn fill_in_badges(&self) {
+        if !self.painter.fills_in() {
+            return;
+        }
+        self.ask_then(
+            GUILDS,
+            GuildRecords::guild_badges,
+            |hotel, badges, _| match badges {
+                Ok(badges) => hotel.painter.fill_in(badges),
+                Err(error) => tracing::error!(%error, "nobody knows which badges to draw"),
+            },
+        );
     }
 
     fn show_members(&self, id: ConnectionId, page: &Page) {
@@ -497,6 +520,7 @@ impl Hotel {
             self.dismiss(room, &dismissed, now);
         }
 
+        self.painter.draw(&guild.badge);
         self.tell(id, notice::done());
         self.tell(id, packet::founded(&guild));
         if self.whereabouts(id).is_some_and(|(there, _)| there == room) {
@@ -533,6 +557,7 @@ impl Hotel {
         let guild = &changed.guild;
         if matches!(changed.what, Change::Badge(..)) {
             self.guild_changes.insert((guild.id, false), now.instant);
+            self.painter.draw(&guild.badge);
         }
         if changed.switched_forum {
             self.guild_changes.insert((guild.id, true), now.instant);
@@ -628,7 +653,7 @@ impl Hotel {
             return;
         };
         if let Some(stay) = guest.stay() {
-            let keys = guest.account.keys(now.seconds());
+            let keys = guest.account.keys(stay.standing.has_rights, now.seconds());
             let groups = guest.account.guilds.clone();
             self.tell_room(stay.room, Command::HandKeys(stay.visit, keys, groups));
         }

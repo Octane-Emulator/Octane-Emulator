@@ -75,7 +75,7 @@ fn bots_are_found_where_they_are() {
     assert_eq!(names, ["Pip", "Frank"]);
     assert_eq!(
         [theirs[0].trade, theirs[1].trade],
-        [Trade::Doorman, Trade::None]
+        [Trade::Doorman, Trade::Escort]
     );
     assert_eq!(theirs[0].bubble, 31, "there is one for those without");
     assert_eq!(theirs[0].patter.lines, [""; 0]);
@@ -202,4 +202,54 @@ fn a_bot_to_test_with_is_one() {
     bot.owner.name = "Séb".into();
     hotel.store.put_bot_away(&bot).unwrap();
     assert_eq!(hotel.store.bots_of(7).unwrap()[0], bot);
+}
+
+#[test]
+fn frank_says_what_the_emulator_has_him_say() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = std::env::var("POLARIS_FRANK_GOLDEN").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/frank.txt").to_owned()
+    });
+    let golden = std::fs::read_to_string(golden).unwrap();
+    let quoted = |text: &serde_json::Value| {
+        let text = text.as_str().unwrap();
+        format!("'{}'", text.replace('\\', "\\\\").replace('\'', "''"))
+    };
+    let mut heard = 0;
+    for line in golden.lines() {
+        let line: serde_json::Value = serde_json::from_str(line).unwrap();
+        hotel.run("DELETE FROM bot_chat_responses;\n");
+        for row in line["rows"].as_array().unwrap() {
+            let row: Vec<String> = row.as_array().unwrap().iter().map(quoted).collect();
+            hotel.run(&format!(
+                "INSERT INTO bot_chat_responses (bot_type, `keys`, responses) VALUES ({});\n",
+                row.join(", ")
+            ));
+        }
+        let manners = polaris_server::bot::manners(&hotel.store.answers().unwrap());
+        assert_eq!(
+            serde_json::json!(manners.door_lines),
+            line["door"],
+            "{line}"
+        );
+        assert_eq!(line["busy"], manners.excuse, "{line}");
+        assert_eq!(line["replies"], manners.replies.len(), "{line}");
+        for said in line["said"].as_array().unwrap() {
+            let text = said["text"].as_str().unwrap().to_lowercase();
+            assert_eq!(
+                said["door"],
+                manners.hears_a_farewell(&text),
+                "{said} {line}"
+            );
+            let mut replies: Vec<String> = manners
+                .replies_to(&text)
+                .map(|lines| lines.join("|"))
+                .collect();
+            replies.sort();
+            replies.dedup();
+            assert_eq!(serde_json::json!(replies), said["replies"], "{said} {line}");
+            heard += 1;
+        }
+    }
+    assert_eq!(heard, 60 * 25);
 }

@@ -4,7 +4,6 @@
 use std::time::{Duration, Instant};
 
 use polaris_game::furniture::Mount;
-use polaris_game::furniture::wired::Advert;
 use polaris_game::{
     Bequest, Command, Dispatch, Entrance, Exit, Item, ItemId, OtherRoom, Provision, Stock, VisitId,
     WiredCommand,
@@ -48,10 +47,10 @@ impl Hotel {
     pub(super) fn provide(&mut self, room: i32, provision: Provision, now: Moment) {
         match provision {
             Provision::Make(stock) => self.have_made(room, stock),
-            Provision::Return(item) => self.come_back(room, *item),
+            Provision::Return(item) => self.bring_back(room, *item),
             Provision::Endow(bequest) => self.endow_all(&bequest),
             Provision::Broadcast(video) => self.show_video(room, video.as_deref()),
-            Provision::Advertise(advert) => self.advertise(room, advert, now),
+            Provision::Advertise(advert) => self.advertise(room, &advert, now),
             Provision::SendOff(dispatch) => self.dispatch(room, dispatch, now),
         }
     }
@@ -103,7 +102,7 @@ impl Hotel {
     }
 
     /// A piece of furniture is out of a room, and back with its owner as if they had taken it.
-    fn come_back(&mut self, room: i32, item: Item) {
+    fn bring_back(&mut self, room: i32, item: Item) {
         let article = item.definition.id;
         self.links_taken([&item]);
         self.back_with_owner(item, true);
@@ -163,6 +162,11 @@ impl Hotel {
             self.tell(id, item_removed(item.shown_id()));
         }
         self.tell(id, out_of_date());
+        self.take_from(user, taken);
+    }
+
+    /// Has the database take these from somebody, who has given them up. They have what was in chests among them.
+    pub(super) fn take_from(&self, user: i32, taken: Vec<Item>) {
         let items: Vec<ItemId> = taken.iter().map(|item| item.id).collect();
         self.ask_then(
             MOVABLES,
@@ -199,30 +203,6 @@ impl Hotel {
             }
         }
         self.tell(id, out_of_date());
-    }
-
-    /// Advertises a room, unless it is already. The database is only asked if that is not known.
-    fn advertise(&mut self, room: i32, advert: Advert, now: Moment) {
-        let now = now.seconds();
-        if let Some(open) = self.open.get_mut(&room) {
-            if open.advertised_until.is_none_or(|until| until > now) {
-                return;
-            }
-            open.advertised_until = None;
-        }
-        self.ask_then(
-            MOVABLES,
-            move |store| store.advertise(room, &advert, now),
-            move |hotel, until, _| {
-                let until = until.unwrap_or_else(|error| {
-                    tracing::error!(room, %error, "it is not advertised");
-                    0
-                });
-                if let Some(open) = hotel.open.get_mut(&room) {
-                    open.advertised_until = Some(until);
-                }
-            },
-        );
     }
 
     /// Finds out where people are to go.

@@ -10,8 +10,8 @@ use crate::furniture::ItemId;
 use crate::furniture::chest::{Chest, Keeps, Refusal, Stowed, refused, shown};
 use crate::furniture::wired::contract::Outcome;
 use crate::furniture::wired::{
-    Extra, FurniSource, Held, Holder, Models, Operand, Payment, Payout, Picks, Setup, Stocktaking,
-    Stored,
+    Earnings, Extra, FurniSource, Held, Holder, Models, Operand, Payment, Payout, Picks, Setup,
+    Stocktaking, Stored,
 };
 use crate::room::chests::{ChestGift, ChestShare, Reason};
 use crate::room::ledger::Entry;
@@ -188,6 +188,10 @@ impl<C: Client> Room<C> {
                 is_shown: payout.is_shown,
                 about: format!("{id}, {much}"),
                 why: Reason::Box(id),
+                earned_by: match payout.what {
+                    Payment::Coins(earnings) => earnings,
+                    Payment::Furniture(_) => Earnings::default(),
+                },
                 times: 1,
                 by: Some(who),
                 is_quiet: scene.event.is_of_a_deal(),

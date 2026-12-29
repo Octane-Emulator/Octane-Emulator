@@ -7,7 +7,6 @@ use super::{Access, Masks};
 
 const ERROR: Header = Header::new(289);
 const NOTICE: Header = Header::new(1992);
-const DONATED: Header = Header::new(2920);
 const RULES: Header = Header::new(5102);
 const CODE: Header = Header::new(10_096);
 const REPORT: Header = Header::new(10_097);
@@ -109,31 +108,5 @@ pub fn code(status: Status, boxes: usize, code: &str) -> Result<Packet, WriteErr
 pub fn report(report: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(REPORT, 2 + report.len());
     packet.write_string(report)?;
-    Packet::seal(packet)
-}
-
-/// What has come of it that somebody wanted furniture for nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Donated {
-    /// They have it.
-    Done,
-    /// They may not.
-    NotAllowed,
-    /// They may, but not that, or not so much.
-    Failed,
-}
-
-/// The same for their client.
-///
-/// # Errors
-///
-/// Never.
-pub fn donated(what: Donated) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::with_capacity(DONATED, 4);
-    packet.write_i32(match what {
-        Donated::Done => 0,
-        Donated::NotAllowed => 1,
-        Donated::Failed => 2,
-    });
     Packet::seal(packet)
 }

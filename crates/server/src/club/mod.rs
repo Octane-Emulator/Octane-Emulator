@@ -4,6 +4,7 @@ pub mod packet;
 pub mod payday;
 pub(crate) mod table;
 
+use crate::lending::Allotment;
 use crate::purse::{Booked, Currency};
 
 pub(crate) const A_DAY: i64 = 86_400;
@@ -280,7 +281,11 @@ impl Plan {
     pub fn times(&self, amount: i32) -> Option<Bill> {
         let times = |one: i32| one.checked_mul(amount).filter(|all| *all >= 0);
         let days = times(self.days)?;
-        let seconds = i64::from(days).saturating_mul(A_DAY);
+        // What builders get more of has a number of pieces for its days.
+        let seconds = match self.sort {
+            Sort::MoreFurniture => 0,
+            _ => i64::from(days).saturating_mul(A_DAY),
+        };
         Some(Bill {
             days,
             seconds: i32::try_from(seconds).ok()?,
@@ -418,6 +423,8 @@ pub struct Joining {
     /// What they may have if they were not in the club until now. `None` when they are not in the
     /// hotel: then nothing is written down of it.
     pub limits: Option<Limits>,
+    /// How much more they may have on loan from now on, if it is the builders' club.
+    pub allotment: Allotment,
     /// Since when it counts what they spend, for the next payday, if they were not.
     pub counts_from: i64,
     /// When, in seconds since 1970.

@@ -4,6 +4,7 @@
 //! meantime is not at work any more.
 
 use super::Room;
+use super::adorning::Objection;
 use super::clock::{Countdown, seconds};
 use super::curios::LOADED;
 use super::goal::Goal;
@@ -38,6 +39,11 @@ const VENDS_FOR: u32 = cycles(1500);
 const SERVES_FOR: u32 = cycles(500);
 /// How long an effect from a machine lasts.
 const GLOWS_FOR: u32 = seconds(31);
+
+/// Whoever wears this and sits on the floor has the colour behind the room run through all there are.
+const ENCHANTED: i32 = 1337;
+/// How many colours follow the first.
+const COLOURS: u16 = 1000;
 
 /// So many thousandths of a second in cycles: as many as begin in them.
 pub(super) const fn cycles(thousandths: u32) -> u32 {
@@ -92,6 +98,8 @@ enum Task {
     ShutGate,
     /// It gives something to somebody, if they are still on it.
     Offer(Who),
+    /// It takes the next colour, and so many others after it.
+    Colour(u8, u16),
 }
 
 impl<C: Client> Room<C> {
@@ -132,6 +140,30 @@ impl<C: Client> Room<C> {
         self.close_passage(id);
         if self.teleporter_of(id).is_some() {
             self.ground.arrangement.set_stage(id, Stage::Untouched);
+        }
+    }
+
+    /// Whether somebody is to have more of the colour behind the room than others.
+    pub(super) fn is_enchanted(&self, visit: VisitId) -> bool {
+        self.visitor(visit).is_some_and(|visitor| {
+            visitor.unit.rests_by_choice() && visitor.bearing.effect() == ENCHANTED
+        })
+    }
+
+    /// The colour behind the room begins to change, and goes on for some eight minutes.
+    pub(super) fn run_through_colours(&mut self, id: ItemId) {
+        self.take_colour(id, 0, COLOURS);
+    }
+
+    fn take_colour(&mut self, id: ItemId, hue: u8, left: u16) {
+        let arrangement = &mut self.ground.arrangement;
+        arrangement.set_state(id, format!("1:{hue}:126:126"));
+        self.show_anew(id);
+        if let Some(item) = self.ground.arrangement.item(id).cloned() {
+            self.heed(&item);
+        }
+        if let Some(left) = left.checked_sub(1) {
+            self.plan(id, Task::Colour(hue.wrapping_add(1), left), cycles(500));
         }
     }
 
@@ -228,6 +260,14 @@ impl<C: Client> Room<C> {
             self.ground.arrangement.set_state(id, RESTING.to_owned());
             self.save(id);
             self.show_anew(id);
+            return;
+        }
+        let arrangement = &self.ground.arrangement;
+        if let Some(item) = arrangement.item(id).filter(|_| !arrangement.stops_dice())
+            && item.definition.kind.conduct != Conduct::Roll
+        {
+            let name = item.definition.name.as_str().into();
+            self.object(visit, Objection::IsNoDice(id, name));
         }
     }
 
@@ -422,6 +462,7 @@ impl<C: Client> Room<C> {
                     self.show_state(id);
                 }
                 Task::GoOut => self.show_lit(id, "0"),
+                Task::Colour(hue, left) => self.take_colour(id, hue, left),
                 Task::FallSilent => self.show_talking(id, false),
                 Task::Reload => {
                     self.ground.arrangement.set_state(id, LOADED.to_owned());

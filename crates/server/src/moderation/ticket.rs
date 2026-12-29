@@ -41,10 +41,14 @@ impl Kind {
     pub const NORMAL: Self = Self(1);
     /// The hotel itself has noticed something.
     pub const AUTOMATIC: Self = Self(3);
+    /// About a guide, or by one.
+    pub const GUIDES: Self = Self(5);
     /// About what somebody writes to a friend.
     pub const LETTERS: Self = Self(6);
     /// About a room.
     pub const ROOM: Self = Self(7);
+    /// Guardians could not decide.
+    pub const GUARDIANS: Self = Self(9);
     /// About what is written in a forum.
     pub const FORUM: Self = Self(11);
     /// About a photo.

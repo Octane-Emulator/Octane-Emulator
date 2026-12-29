@@ -5,9 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use polaris_game::furniture::highscore::{Mark, Marking};
-use polaris_game::furniture::wired::{
-    Advert, BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys,
-};
+use polaris_game::furniture::wired::{BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys};
 use polaris_game::furniture::{Crest, Gift, Lights, Nature, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
@@ -16,16 +14,19 @@ use polaris_game::{
     Bot, BotId, Direction, Face, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
     Results, TableEntry, VariableEntry,
 };
+use polaris_persistence::PoolUse;
+use polaris_server::House;
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::achievement::{Achievement, Advance, Due, Step};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::camera::{Exposure, Purchase};
 use polaris_server::chat::{Bubble, Entry, Word};
-use polaris_server::chest::Emptied;
+use polaris_server::chest::records::ChestRecords as _;
+use polaris_server::chest::{Emptied, Emptying, Part as ChestPart, Payment as ChestPayment};
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
-use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
+use polaris_server::club::{Choice, Club, Joined, Joining, Limits, Membership};
 use polaris_server::collectible::{
     Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
 };
@@ -53,7 +54,7 @@ use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::music::{Pause, Song};
 use polaris_server::navigator::{
-    Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
+    Directory, Event, ListedGroup, Listing, Saved, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
 use polaris_server::poll::{Earned, Finish, Poll, Polls, Reply, StoredQuestion};
@@ -64,7 +65,7 @@ use polaris_server::quest::{self, Completion, Pursuit, Quest};
 use polaris_server::recycler::{Exchange, Exchanged, Opened, Prize};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
-use polaris_server::room::{Access, Promotion, RoomRecord, Standing, Surface};
+use polaris_server::room::{Access, RoomRecord, Standing, Surface};
 use polaris_server::sample;
 use polaris_server::shop::{
     Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
@@ -98,6 +99,8 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// The settings, once they are read again.
+    pub(crate) rules: House,
     /// What there is to achieve, and who has.
     pub(crate) promises: Promises,
     pub(crate) quests: KeptQuests,
@@ -116,6 +119,11 @@ pub(crate) struct Tables {
     pub(crate) sales: Vec<Sale>,
     /// What comes of the next. Nothing is sold without it.
     pub(crate) sold: Option<Sold>,
+    /// The events that somebody has bought or been given, and the rooms whose event is noted to be over.
+    pub(crate) hosted: Vec<polaris_server::event::Hosting>,
+    pub(crate) events_over: Vec<i32>,
+    /// When everybody last had their day's worth of respects again. `None` leaves it as it is.
+    pub(crate) refilled: Option<i64>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
     pub(crate) bans: HashMap<i32, Ban>,
@@ -145,6 +153,7 @@ pub(crate) struct Tables {
     pub(crate) species: Vec<Species>,
     /// What barkeepers have.
     pub(crate) serves: Vec<Serve>,
+    pub(crate) answers: Vec<(String, String)>,
     /// Who has been where.
     pub(crate) visits: Vec<Visit>,
     /// What the hotel says.
@@ -186,8 +195,14 @@ pub(crate) struct Tables {
     pub(crate) effects_over: Vec<(i32, i32)>,
     /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
     pub(crate) mysteries: Vec<(String, i32, i32)>,
+    /// The sessions of guides that are over.
+    pub(crate) guided: Vec<polaris_server::guide::Past>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
+    /// The competition between rooms.
+    pub(crate) contest: crate::contest_memory::Contests,
+    /// Whose the songs are that people have made.
+    pub(crate) own_songs: Vec<(i32, i32)>,
     /// How far each plant is.
     pub(crate) plants: HashMap<ItemId, Plant>,
     /// The playlists for screens.
@@ -266,8 +281,56 @@ pub(crate) struct Tables {
     pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
-    /// Where the badges are worn that are, by their numbers, which count the ones above from 1.
+    /// What people have come to look like, at 0, and the looks they keep, by who and where.
+    pub(crate) looks: BTreeMap<(i32, i32), polaris_server::looks::Look>,
+    /// Where they wear those, by the numbers they have.
     pub(crate) pinned: HashMap<i32, i32>,
+    /// What people have for beside their names.
+    pub(crate) finery: HashMap<i32, polaris_server::finery::Finery>,
+    /// What there is of that.
+    pub(crate) finery_offers: polaris_server::finery::Offers,
+    /// What there is of people who are new.
+    pub(crate) newcomers: crate::newcomer_memory::Newcomers,
+    /// Who has been named, by whom.
+    pub(crate) mentions: Vec<(i32, polaris_server::mention::Mention)>,
+    pub(crate) lobby: crate::front_memory::Lobby,
+    pub(crate) calendars: crate::calendar_memory::Calendars,
+    /// The rooms the livecam shows.
+    pub(crate) filmed: Vec<i32>,
+    pub(crate) earnings: crate::earnings_memory::Earnings,
+    pub(crate) sundry: crate::sundry_memory::Sundry,
+    pub(crate) wall: crate::likeness_memory::Wall,
+    pub(crate) returning: crate::returning_memory::Returning,
+    pub(crate) treasure: crate::treasure_memory::Chest,
+    /// The badges people have drawn.
+    pub(crate) emblems: Vec<polaris_server::emblem::Emblem>,
+    /// Where those go and what they cost.
+    pub(crate) emblem_terms: Option<polaris_server::emblem::Terms>,
+    /// What the owner has set for the hotel's website.
+    pub(crate) website: HashMap<String, String>,
+    pub(crate) loans: crate::lending_memory::Loans,
+    /// What was done with the files that clients fetch.
+    pub(crate) refits: Vec<polaris_server::refit::Note>,
+    pub(crate) studio: crate::studio_memory::Catalogue,
+    pub(crate) raids: crate::raid_memory::Raids,
+    /// People who are not in the hotel, to be named.
+    pub(crate) absent: Vec<(i32, String)>,
+    /// The habbicons there are, and who has which.
+    pub(crate) habbicons: crate::habbicon_memory::Habbicons,
+    /// What people are called.
+    pub(crate) called: Vec<(i32, String)>,
+    /// When they last took another name.
+    pub(crate) namings: HashMap<i32, i64>,
+    /// What is said of people.
+    pub(crate) portraits: Vec<polaris_server::profile::Portrait>,
+    /// Whether they hide it, and whom they have a feeling for.
+    pub(crate) bonds: HashMap<i32, (bool, Vec<polaris_server::profile::Bond>)>,
+    /// What there is to pick for behind them.
+    pub(crate) gallery: polaris_server::profile::Gallery,
+    /// What they have picked.
+    pub(crate) settings: HashMap<i32, polaris_server::profile::Setting>,
+    /// How they have come to like their client.
+    pub(crate) tastes: HashMap<i32, polaris_server::account::Preferences>,
     /// Who has won what out of boxes: the box, who, which prize, and when.
     pub(crate) won: Vec<(i32, i32, Claim)>,
     /// What became of chests.
@@ -334,6 +397,10 @@ pub(crate) struct Tables {
     pub(crate) said: Vec<Line>,
     /// The permissions there are, as housekeeping reads them.
     pub(crate) permissions: Vec<Permission>,
+    /// What people may do whatever their rank says.
+    pub(crate) own_permissions: Vec<(i32, polaris_server::permission::Own)>,
+    /// What was done to that, the oldest first.
+    pub(crate) permission_deeds: Vec<polaris_server::permission::Deed>,
     /// Who has a rank for a while, until when, and which they have after that.
     pub(crate) temporary_ranks: BTreeMap<i32, (i64, i32)>,
     /// What else moderators had written down.
@@ -439,6 +506,10 @@ impl Tables {
                 let badge = self.badge(order.user, code);
                 receipt.badges.push(badge);
             }
+            Good::Habbicon { id, is_sold } => {
+                let change = self.give_habbicon(order.user, *id, *is_sold);
+                receipt.icons = change.ok().map(Box::new);
+            }
             Good::Effect(effect) => receipt.effects.push(*effect),
             Good::Bot { name, .. } => {
                 let bot = Bot {
@@ -543,7 +614,7 @@ impl Tables {
                 let is_shown = room.access != Access::Invisible || self.has_rights(room, seeker);
                 self.favourites.contains(&(user, room.id)) && is_shown
             }
-            Shelf::Visited => {
+            Shelf::Visited(_) => {
                 let mut visits = self.visits.iter();
                 room.owner_id != user && visits.any(|v| (v.room, v.user) == (room.id, user))
             }
@@ -564,6 +635,14 @@ impl Tables {
             }
             Shelf::BestLiked => true,
             Shelf::These(rooms) => rooms.contains(&room.id),
+            Shelf::OfPeople(people) => people.contains(&room.owner_id),
+            Shelf::NewestOf(owner) => room.owner_name == *owner,
+            Shelf::Newest { text, of_groups } => {
+                !of_groups && room.name.to_lowercase().contains(&text.to_lowercase())
+            }
+            Shelf::Called(name) => {
+                room.access != Access::Invisible && room.name.eq_ignore_ascii_case(name)
+            }
             Shelf::Found {
                 search,
                 with_hidden,
@@ -621,12 +700,26 @@ impl Memory {
 }
 
 impl Store for Memory {
+    fn connections(&self) -> PoolUse {
+        PoolUse {
+            active: 1,
+            open: 10,
+            waiting: 0,
+            maximum: 50,
+        }
+    }
+
+    fn rules(&self) -> Result<Box<House>, StoreError> {
+        Ok(Box::new(self.tables()?.rules.clone()))
+    }
+
     fn redeem(&self, ticket: &Ticket, caller: &Caller, _now: i64) -> Result<Login, StoreError> {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        tables.returning.spent.insert(account.id, account.clone());
         account.badges = crate::handout_memory::badges(&tables, account.id);
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
@@ -1025,6 +1118,11 @@ impl Store for Memory {
             {
                 return Ok(Outcome::Refused(Refusal::HasBadge));
             }
+            if let Good::Habbicon { id, is_sold } = good
+                && tables.album_of(order.user).gift(*id, *is_sold).is_err()
+            {
+                return Ok(Outcome::Refused(Refusal::Impossible));
+            }
         }
         let (credits, points) = order.charge();
         let part = |currency, amount| {
@@ -1046,6 +1144,14 @@ impl Store for Memory {
             .collect();
         for good in &order.goods {
             tables.hand_over(order, good, &mut receipt);
+        }
+        for &(article, cloth) in &order.unlocks {
+            let mut bought = receipt.furniture.iter();
+            let place = bought.position(|item| item.article == article).unwrap();
+            let item = receipt.furniture.remove(place);
+            tables.furniture.remove(&item.id);
+            tables.redeemed.push((order.user, cloth));
+            receipt.unlocked.push(cloth);
         }
         tables.orders.push(order.clone());
         let bought = tables.bought.entry(order.user).or_default();
@@ -1069,9 +1175,15 @@ impl Store for Memory {
         let Verdict::Done(lines) = tables.book_money(&bookings) else {
             return Ok(Joined::TooPoor);
         };
-        let membership = tables.memberships.entry(joining.user).or_default();
+        let membership = if joining.club == Club::Builders {
+            let (membership, allotment) = tables.loans.builders.entry(joining.user).or_default();
+            *allotment = allotment.and(joining.allotment);
+            membership
+        } else {
+            tables.memberships.entry(joining.user).or_default()
+        };
         let is_new = !membership.runs(joining.now);
-        if is_new {
+        if is_new && bill.seconds > 0 {
             (membership.since, membership.until) = (joining.now, joining.now);
             membership.is_open = true;
         }
@@ -1834,37 +1946,6 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn allow_videos(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
-        let mut tables = self.tables()?;
-        tables.rooms.get_mut(&room).unwrap().shows_videos = are_allowed;
-        Ok(())
-    }
-
-    fn hide_wired(&self, room: i32, is_hidden: bool) -> Result<(), StoreError> {
-        let mut tables = self.tables()?;
-        tables.rooms.get_mut(&room).unwrap().hides_wired = is_hidden;
-        Ok(())
-    }
-
-    fn advertise(&self, room: i32, advert: &Advert, now: i64) -> Result<i64, StoreError> {
-        let mut tables = self.tables()?;
-        tables.book.push(format!("room {room} is advertised"));
-        let promotion = &mut tables.rooms.get_mut(&room).unwrap().promotion;
-        if let Some(running) = promotion
-            && running.until > now
-        {
-            return Ok(running.until);
-        }
-        *promotion = Some(Promotion {
-            title: advert.title.clone(),
-            text: advert.text.clone(),
-            since: now,
-            until: now + 7200,
-            category: advert.category,
-        });
-        Ok(now + 7200)
-    }
-
     fn make_furniture(
         &self,
         user: i32,
@@ -1918,10 +1999,31 @@ impl Store for Memory {
         user: i32,
         items: &[ItemId],
     ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
-        let mut tables = self.tables()?;
-        if tables.takes_nothing {
+        if self.tables()?.takes_nothing {
             return Ok(None);
         }
+        let mut released = Vec::new();
+        for &item in items {
+            let held = self.tables()?.furniture.get(&item.get()).cloned();
+            let Some(chest) = held.and_then(|held| held.chest) else {
+                continue;
+            };
+            let payment = (chest.coins > 0).then(|| {
+                let booking = Booking::grant(user, Currency::CREDITS, chest.coins, "a.chest");
+                ChestPayment::AtOnce(booking)
+            });
+            let emptied = self.empty_chests(&Emptying {
+                user,
+                parts: vec![ChestPart {
+                    chest: item,
+                    items: chest.furniture.iter().map(|piece| piece.id).collect(),
+                    coins: chest.coins,
+                }],
+                payment,
+            })?;
+            released.extend(emptied.map(|emptied| (user, emptied)));
+        }
+        let mut tables = self.tables()?;
         for item in items {
             let held = tables.furniture.get(&item.get());
             if held.is_some_and(|held| held.owner == user && held.place.room == 0) {
@@ -1929,7 +2031,7 @@ impl Store for Memory {
                 tables.forget_link(*item);
             }
         }
-        Ok(Some(Vec::new()))
+        Ok(Some(released))
     }
 
     fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
@@ -2147,6 +2249,15 @@ impl Store for Memory {
             return Err(StoreError::Panicked);
         }
         self.items(|item| item.owner == user && item.place.room == 0)
+    }
+
+    fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let item = tables.furniture.get_mut(&item.get());
+        if let Some(item) = item.filter(|item| item.place.room == room) {
+            item.article = article;
+        }
+        Ok(())
     }
 
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError> {
@@ -2466,6 +2577,14 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables
+            .furniture
+            .retain(|id, item| item.place.room > 0 || !items.contains(&ItemId::new(*id)));
+        Ok(())
+    }
+
     fn fauna(&self) -> Result<Fauna, StoreError> {
         let tables = self.tables()?;
         let fauna: Fauna = tables.species.iter().cloned().collect();
@@ -2474,6 +2593,10 @@ impl Store for Memory {
 
     fn serves(&self) -> Result<Vec<Serve>, StoreError> {
         Ok(self.tables()?.serves.clone())
+    }
+
+    fn answers(&self) -> Result<Vec<(String, String)>, StoreError> {
+        Ok(self.tables()?.answers.clone())
     }
 
     fn texts(&self) -> Result<HashMap<String, String>, StoreError> {
@@ -2778,7 +2901,7 @@ impl Store for Memory {
             id: i32::try_from(tables.letters.len()).unwrap() + 1,
             conversation,
             from: draft.from,
-            kind: 0,
+            kind: draft.kind,
             text: draft.text.clone(),
             extra: draft.extra.clone().unwrap_or_default(),
             at: now,
@@ -2914,6 +3037,12 @@ impl Store for Memory {
 
     fn set_max_users(&self, room: i32, max_users: i32) -> Result<(), StoreError> {
         self.tables()?.rooms.get_mut(&room).unwrap().max_users = max_users;
+        Ok(())
+    }
+
+    fn hide_wired(&self, room: i32, are_hidden: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().hides_wired = are_hidden;
         Ok(())
     }
 
@@ -3157,6 +3286,16 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         tables.book.push(format!("{user} keeps {view} {text}"));
         Ok(i32::try_from(tables.book.len()).unwrap())
+    }
+
+    fn give_first_searches(&self, user: i32) -> Result<Vec<Saved>, StoreError> {
+        let views = ["official-root", "my", "favorites"];
+        let given = views.iter().zip(1..).map(|(view, at)| Saved {
+            id: user * 100 + at,
+            view: (*view).to_owned(),
+            text: String::new(),
+        });
+        Ok(given.collect())
     }
 
     fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {

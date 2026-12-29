@@ -44,6 +44,7 @@ fn hopper(kind: &str, id: ItemId, position: Position, states: i32) -> FloorItem 
                 id: 1,
                 name: "user 1".into(),
             },
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,
@@ -102,7 +103,9 @@ fn in_it(room: &mut Room<Ear>, pages: &Pages) -> (VisitId, Ear) {
     use_it(room, visit);
     pages.take_all();
     cycles(room, &ear, 4);
-    assert!(matches!(pages.take_all()[..], [Entry::Hopped(who, ONE, KIND)] if who == visit));
+    assert!(
+        matches!(pages.take_all()[..], [Entry::Hopped(who, item, KIND)] if who == visit && item == ONE)
+    );
     (visit, ear)
 }
 
@@ -139,7 +142,9 @@ fn a_hopper_takes_people_to_another_in_the_room() {
             "",
         ]
     );
-    assert!(matches!(pages.take_all()[..], [Entry::Hopped(who, ONE, KIND)] if who == visit));
+    assert!(
+        matches!(pages.take_all()[..], [Entry::Hopped(who, item, KIND)] if who == visit && item == ONE)
+    );
     room.apply(Command::Lead(visit, Lead::Here(OTHER)));
     assert_eq!(ear.take(), ["item 11: 2", "heights have changed"]);
     assert_eq!(

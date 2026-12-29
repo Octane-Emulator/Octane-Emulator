@@ -10,7 +10,7 @@ use crate::command::packet::hotel_alert;
 use crate::housekeeping::{
     KEYS, LONGEST_ALERT, Tallies, Target, fits, may_pass_on, normal, on_one_line, packet,
 };
-use crate::knowledge::Subject;
+use crate::knowledge::{Lesson, Subject};
 use crate::store::{Store, StoreError};
 
 /// How much of the log is shown at most.
@@ -47,6 +47,9 @@ fn recipient(whom: &str) -> (&str, &str) {
         None => (whom, ""),
     }
 }
+
+/// What it is called to take somebody's picture.
+const REMOVES_PICTURE: &str = "profile_image.remove";
 
 impl Hotel {
     /// Says something to everybody, to somebody, in a room or to the staff.
@@ -105,20 +108,28 @@ impl Hotel {
             WATCH,
             move |store| store.tallies(at),
             move |hotel, tallies, now| {
-                let tallies = tallies.unwrap_or_else(|error| {
-                    tracing::error!(%error, "the hotel could not be counted");
-                    Tallies::default()
-                });
-                let count = |number: usize| i32::try_from(number).unwrap_or(i32::MAX);
-                let here = (
-                    count(hotel.connections.len()),
-                    count(hotel.crowds().count()),
-                );
-                let open_for = now.instant.saturating_duration_since(hotel.opened_at);
-                let open_for = i32::try_from(open_for.as_secs()).unwrap_or(i32::MAX);
+                let (here, tallies, open_for) = hotel.figures(tallies, now);
                 hotel.tell(id, packet::overview(here, &tallies, open_for));
             },
         );
+    }
+
+    /// How many people and rooms with people in them there are, what the database has counted, and for how many
+    /// seconds the hotel has been open.
+    pub(super) fn figures(
+        &self,
+        tallies: Result<Tallies, StoreError>,
+        now: Moment,
+    ) -> ((i32, i32), Tallies, i32) {
+        let tallies = tallies.unwrap_or_else(|error| {
+            tracing::error!(%error, "the hotel could not be counted");
+            Tallies::default()
+        });
+        let count = |number: usize| i32::try_from(number).unwrap_or(i32::MAX);
+        let here = (count(self.connections.len()), count(self.crowds().count()));
+        let open_for = now.instant.saturating_duration_since(self.opened_at);
+        let open_for = i32::try_from(open_for.as_secs()).unwrap_or(i32::MAX);
+        (here, tallies, open_for)
     }
 
     pub(super) fn show_log(&self, id: ConnectionId, most: i32) {
@@ -140,24 +151,22 @@ impl Hotel {
     pub(super) fn reload(&mut self, by: Operator, what: &str, now: Moment) {
         let action = format!("hotel.reload.{what}");
         let (permission, subject) = match what {
-            "catalog" => ("cmd_update_catalogue", Some(Subject::Assortment)),
-            "texts" => ("cmd_update_texts", Some(Subject::Texts)),
-            "permissions" => (CHANGES_PERMISSIONS, Some(Subject::Ranks)),
-            "navigator" => ("cmd_update_navigator", Some(Subject::Directory)),
-            "wordfilter" => ("cmd_update_wordfilter", Some(Subject::Words)),
-            // The hotel reads these only when it opens.
-            "items" => ("cmd_update_items", None),
-            "config" => ("cmd_update_config", None),
+            "catalog" => ("cmd_update_catalogue", Subject::Assortment),
+            "texts" => ("cmd_update_texts", Subject::Texts),
+            "permissions" => (CHANGES_PERMISSIONS, Subject::Ranks),
+            "navigator" => ("cmd_update_navigator", Subject::Directory),
+            "wordfilter" => ("cmd_update_wordfilter", Subject::Words),
+            "items" => ("cmd_update_items", Subject::Furniture),
+            "config" => ("cmd_update_config", Subject::Rules),
             _ => return self.refuse_act(&by, &action, "housekeeping.error.reload_unknown"),
         };
         if !self.holds(&by, permission) {
             return self.refuse_act(&by, &action, NOT_ALLOWED);
         }
-        let Some(subject) = subject else {
-            return self.refuse_act(&by, &action, "housekeeping.error.reload_failed");
-        };
         let act = Act::new(Target::Hotel(0), format!("target={what}"));
-        if subject == Subject::Assortment && !self.may_restock(by.id, now) {
+        if subject == Subject::Assortment
+            && by.window().is_some_and(|id| !self.may_restock(id, now))
+        {
             return self.finish_act(&by, &action, &act, now);
         }
         self.ask_then(
@@ -165,7 +174,7 @@ impl Hotel {
             move |store| subject.learn(store),
             move |hotel, lesson, now| {
                 let is_learnt = lesson.is_ok();
-                hotel.learnt(by.id, subject, lesson, now);
+                hotel.heed(&by, subject, lesson, now);
                 if is_learnt {
                     hotel.finish_act(&by, &action, &act, now);
                 } else {
@@ -173,6 +182,23 @@ impl Hotel {
                 }
             },
         );
+    }
+
+    /// Goes by something that has been read again. Whoever is at the window hears of it.
+    fn heed(
+        &mut self,
+        by: &Operator,
+        subject: Subject,
+        lesson: Result<Lesson, StoreError>,
+        now: Moment,
+    ) {
+        match (by.window(), lesson) {
+            (Some(id), lesson) => self.learnt(id, subject, lesson, now),
+            (None, Ok(lesson)) => {
+                self.go_by(lesson, now);
+            }
+            (None, Err(error)) => tracing::error!(?subject, %error, "it could not be read again"),
+        }
     }
 
     /// Lifts a ban, by its number.
@@ -195,6 +221,36 @@ impl Hotel {
                 Ok(store.revoke_ban(ban, at)?.then_some(user).ok_or(NONE))
             },
             move |_, _, user, _| Act::new(Target::User(user), format!("ban={ban}")).numbered(ban),
+        );
+    }
+
+    /// Takes a picture that somebody has put on their profile, and perhaps has them put up no more.
+    pub(super) fn take_picture_down(&self, by: Operator, picture: i32, bars: bool) {
+        if picture <= 0 {
+            return self.refuse_act(&by, REMOVES_PICTURE, INVALID);
+        }
+        let (guard, album) = (self.guard(&by), self.house.album.clone());
+        let operator = by.user;
+        self.have_done(
+            Task::new(by, REMOVES_PICTURE, WATCH),
+            move |store| {
+                let Some(likeness) = store.likeness(picture)? else {
+                    return Ok(Err(INVALID));
+                };
+                if !guard.may_target(store, likeness.user)? {
+                    return Ok(Err(TOO_HIGH));
+                }
+                album.remove(store, &likeness, operator)?;
+                if bars {
+                    store.bar_likeness(likeness.user, true)?;
+                }
+                Ok(Ok(likeness.user))
+            },
+            move |_, _, user, _| {
+                let bars = if bars { " block=1" } else { "" };
+                let detail = format!("picture={picture}{bars}");
+                Act::new(Target::User(user), detail).numbered(picture)
+            },
         );
     }
 
@@ -240,7 +296,7 @@ impl Hotel {
                 Ok(Ok(Subject::Words.learn(store)))
             },
             move |hotel, by, lesson, now| {
-                hotel.learnt(by.id, Subject::Words, lesson, now);
+                hotel.heed(by, Subject::Words, lesson, now);
                 Act::new(Target::Hotel(0), detail)
             },
         );
@@ -260,8 +316,9 @@ impl Hotel {
         if name.is_empty() || self.ranks.find(rank).is_none() {
             return self.refuse_act(&by, ACTION, INVALID);
         }
-        let own = self
-            .guest(by.id)
+        let own = by
+            .window()
+            .and_then(|id| self.guest(id))
             .and_then(|guest| guest.account.rank.permissions.get(&name).copied())
             .unwrap_or(Grant::Denied);
         let passes_on = guard.is_highest() || may_pass_on(own, value);
@@ -293,7 +350,7 @@ impl Hotel {
                 Ok(Ok(Subject::Ranks.learn(store)))
             },
             move |hotel, by, lesson, now| {
-                hotel.learnt(by.id, Subject::Ranks, lesson, now);
+                hotel.heed(by, Subject::Ranks, lesson, now);
                 Act::new(Target::Hotel(rank), detail)
             },
         );

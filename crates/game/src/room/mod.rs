@@ -50,19 +50,24 @@ mod dimming;
 mod doubles;
 mod feat;
 mod fence;
+pub mod filming;
 mod furnishing;
 mod games;
 mod gate;
+mod gesture;
 mod gestures;
 mod gift;
 mod goal;
 mod ground;
 mod group;
+mod guise;
 mod handing;
 mod intent;
 mod journey;
 mod ledger;
+mod lending;
 mod letting;
+mod load;
 mod music;
 mod mystery;
 mod neighbours;
@@ -73,6 +78,7 @@ mod plants;
 mod pocket;
 mod promising;
 mod quizzing;
+mod redrawing;
 mod renting;
 mod restoring;
 mod revision;
@@ -98,7 +104,7 @@ use std::time::Duration;
 
 use jiff::tz::TimeZone;
 use polaris_protocol::{Packet, WriteError};
-use polaris_runtime::{Next, RoomId, Tick};
+use polaris_runtime::{Load, Next, RoomId, Tick};
 use tracing::error;
 
 pub use adorning::{Adorning, Objection};
@@ -117,14 +123,20 @@ pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
 pub use feat::{Feat, FeatRules, Step};
+pub use filming::{Filming, Lens};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
-pub use gestures::Gesture;
+pub use gesture::{Gesture, Stage};
 pub use goal::Goal;
 pub use group::Keys;
+pub use guise::{Findings, Shape};
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
-pub use ledger::{Encounter, Entry, Ledger};
+pub use ledger::{Encounter, Entry, Ledger, Outfit};
 pub use letting::{Lease, Space};
+pub use load::{
+    Figures as LoadFigures, Fitting, LoadCommand, Phase as LoadPhase, Piece as LoadPiece, Scenario,
+    Stress, Tally as LoadTally,
+};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Away, Force, Order, Shove};
@@ -133,6 +145,7 @@ pub use plants::{Plant, PlantRules};
 pub use pocket::{Coming, Ongoing, Pinned, Pocket};
 pub use profile::Profile;
 pub use promising::PromiseWish;
+pub use redrawing::{Hindrance, Redrawing, squares_taken};
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
@@ -155,7 +168,7 @@ pub use wired::{
     WiredCommand, WiredPass, WiredRules,
 };
 
-use crate::floor::{Direction, Layout, Position};
+use crate::floor::{Direction, Layout, Position, Tells};
 use crate::furniture::placing::Limits;
 use crate::furniture::wired::Action;
 use crate::furniture::{
@@ -172,7 +185,7 @@ use ground::Ground;
 use idle::Idleness;
 use intent::Act;
 use ledger::Register;
-use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
+use pet::{Companion, Courtship, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
 use wired::{Cause, Event, Ration, Taps, View, Wired};
 
@@ -209,6 +222,8 @@ pub struct Settings {
     pub rollers: RollerRules,
     /// How many seconds a pyramid stays as it is at most.
     pub pyramids_wait: usize,
+    /// What clients are told of how high things stand.
+    pub tells: Tells,
     /// What is settled about furniture that people step onto.
     pub gear: Arc<Gear>,
     /// What is settled about jukeboxes.
@@ -221,6 +236,8 @@ pub struct Settings {
     pub freeze: FreezeRules,
     /// Whether people keep on what the gate of a team has nothing in place of.
     pub kits_keep_clothes: bool,
+    /// What somebody only wears once the hotel has looked at it.
+    pub fitted: Fitted,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -235,6 +252,16 @@ pub struct Settings {
     pub zone: TimeZone,
     /// What chance starts from in this room. Two rooms with the same have their bots and pets do the same.
     pub seed: u64,
+}
+
+/// Which clothes that a room has for people it does not put on them by itself. The hotel does, once it has seen what
+/// of them is for whoever wants them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fitted {
+    /// Those of mannequins.
+    pub mannequins: bool,
+    /// Those of teams.
+    pub kits: bool,
 }
 
 impl Default for Settings {
@@ -255,12 +282,14 @@ impl Default for Settings {
             furniture: Limits::default(),
             rollers: RollerRules::default(),
             pyramids_wait: 18,
+            tells: Tells::default(),
             gear: Arc::default(),
             music: MusicRules::default(),
             plants: PlantRules::default(),
             banzai: BanzaiRules::default(),
             freeze: FreezeRules::default(),
             kits_keep_clothes: false,
+            fitted: Fitted::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -283,6 +312,8 @@ pub struct Room<C> {
     residents: Vec<Resident>,
     /// The pets, in the order they came in.
     companions: Vec<Companion>,
+    /// Whose plants somebody wants to breed theirs with.
+    courtships: Vec<Courtship>,
     wired: Wired,
     /// The gifts that somebody is opening.
     gifts: Vec<gift::Opening>,
@@ -334,6 +365,11 @@ pub struct Room<C> {
     /// cannot take somebody new for somebody who has left.
     next_unit: i32,
     empty_cycles: u32,
+    /// Whether it is filmed, and who watches.
+    film: filming::Film,
+    /// What it is filled with to see how much it can carry.
+    load: load::Run,
+    crowd: load::Crowd,
     ledger: Box<dyn Ledger>,
     chance: Chance,
     /// Who looks into which chests.
@@ -382,6 +418,7 @@ impl<C: Client> Room<C> {
             visitors: Vec::new(),
             residents: Vec::new(),
             companions: Vec::new(),
+            courtships: Vec::new(),
             wired,
             gifts: Vec::new(),
             cracked: Vec::new(),
@@ -410,6 +447,9 @@ impl<C: Client> Room<C> {
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
+            film: filming::Film::default(),
+            load: load::Run::default(),
+            crowd: load::Crowd::default(),
         };
         room.settle_water();
         room.find_chests();
@@ -431,6 +471,7 @@ impl<C: Client> Room<C> {
             .with_status(Status::FlatControl, arrival.rights.level().to_string());
         unit.set_pace(arrival.pace);
         let mut visitor = Visitor {
+            trail: [None, None],
             visit: arrival.visit,
             profile: arrival.profile,
             rights: arrival.rights,
@@ -465,6 +506,7 @@ impl<C: Client> Room<C> {
             silenced_until: arrival.silenced_until,
             cycles_to_go: None,
             is_leaving: false,
+            guise: guise::Guise::default(),
         };
 
         // Put together before they are in: were they in a room that cannot describe them, nobody who
@@ -560,7 +602,7 @@ impl<C: Client> Room<C> {
     fn describe_to_newcomer(&mut self, welcome: &[Packet]) {
         let layout = &self.ground.layout;
         let mut packets = vec![
-            packet::height_map(layout),
+            packet::height_map(layout, self.settings.tells),
             packet::floor_model(layout, self.settings.wall_height),
         ];
         if !self.residents.is_empty() {
@@ -573,9 +615,13 @@ impl<C: Client> Room<C> {
                 self.companions.iter().map(|c| (&c.pet, &c.unit)),
             ));
         }
-        packets.push(packet::users(
-            self.visitors.iter().map(|v| (&v.profile, &v.unit, v.by)),
-        ));
+        let seen: Vec<_> = self
+            .visitors
+            .iter()
+            .filter(|visitor| !visitor.guise.is_unseen)
+            .map(|v| (&v.profile, &v.unit, v.by))
+            .collect();
+        packets.push(packet::users(seen));
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
@@ -585,7 +631,11 @@ impl<C: Client> Room<C> {
             .companions
             .iter_mut()
             .map(|companion| &mut companion.unit);
-        let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
+        let people = self
+            .visitors
+            .iter_mut()
+            .filter(|visitor| !visitor.guise.is_unseen)
+            .map(|visitor| &mut visitor.unit);
         let units = bots.chain(pets).chain(people);
         let records: Vec<StatusRecord> = units.filter_map(|unit| unit.report(now)).collect();
         packets.push(packet::user_status(&records));
@@ -601,6 +651,7 @@ impl<C: Client> Room<C> {
                 .bearing
                 .describe(unit)
                 .chain(is_asleep.then(|| packet::user_idle(unit, true)))
+                .chain(visitor.show_shape())
         }));
 
         let Some(newcomer) = self.visitors.last() else {
@@ -622,10 +673,9 @@ impl<C: Client> Room<C> {
             newcomer.client.send(&walls);
         }
         let hides_wired = self.settings.wired.hides_boxes || arrangement.rules(Rule::HiddenWired);
-        let floor = arrangement.floor_items().filter(|item| {
-            let nature = item.item.definition.kind.nature;
-            !hides_wired || !matches!(nature, Nature::Wired(_) | Nature::Chest(_))
-        });
+        let floor = arrangement
+            .floor_items()
+            .filter(|item| !hides_wired || !guise::is_wired(item));
         let floor: Vec<&FloorItem> = floor.collect();
         let floor = self.sound(furniture_packet::floor_items(floor.into_iter()));
         for packet in floor.into_iter().flatten() {
@@ -661,6 +711,7 @@ impl<C: Client> Room<C> {
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
+        let visit = self.led_by(visit);
         let may_walk = self.visitor(visit).is_some_and(|v| v.view.may_walk());
         if self.is_frozen(visit) || !may_walk {
             return;
@@ -702,6 +753,7 @@ impl<C: Client> Room<C> {
     }
 
     fn look(&mut self, visit: VisitId, at: Position) {
+        let visit = self.led_by(visit);
         let now = self.wired.now();
         if self.ground.layout.holds(at)
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
@@ -726,8 +778,6 @@ impl<C: Client> Room<C> {
 
         for visitor in &mut self.visitors {
             let unit = visitor.unit.id();
-            let sign = visitor.lower_sign(self.wired.now());
-            news.extend(sign.map(|record| packet::user_status(&[record])));
             if let Some(rules) = self.settings.idling
                 && visitor
                     .idleness
@@ -751,6 +801,8 @@ impl<C: Client> Room<C> {
                 news.extend(leap.map(|leap| packet::leapt(unit, None, leap.from, leap.to)));
             }
 
+            let sign = visitor.unit.show_sign();
+            news.extend(sign.map(|record| packet::user_status(&[record])));
             visitor.hurry(cycles);
             visitor.pass_glance(cycles);
 
@@ -964,6 +1016,7 @@ impl<C: Client> Room<C> {
         for visitor in &self.visitors {
             visitor.client.send(packet);
         }
+        self.show_outside(packet);
     }
 
     /// A packet, if it could be put together. One that could not is a fault of ours, and is
@@ -1006,7 +1059,7 @@ impl<C: Client> Room<C> {
             Command::Hear(visit, ears) => self.hear(visit, *ears),
             Command::Notify(visit, text) => self.notify(visit, text),
             Command::NotifyIn(visit, text, bubble) => self.notify_in(visit, text, bubble),
-            Command::Introduce(visit, news) => self.introduce(visit, news),
+            Command::Introduce(visit, news) => self.introduce(visit, *news),
             Command::Place(visit, item, at) => self.place(visit, &item, at),
             Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
             Command::Build(visit, tool) => self.take_tool(visit, tool),
@@ -1017,6 +1070,8 @@ impl<C: Client> Room<C> {
             Command::Rent(item, seconds) => self.rent(item, seconds),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
+            Command::TryPickUp(visit, item) => self.try_pick_up(visit, item),
+            Command::PickUpMany(visit, items) => self.pick_up_many(visit, &items),
             Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
             Command::Unwrap(visit, item) => self.unwrap_gift(visit, item),
             Command::CountAwake(number) => self.count_awake(number),
@@ -1063,6 +1118,7 @@ impl<C: Client> Room<C> {
             Command::Wired(command) => self.see_to_wired(command),
             Command::Chests(command) => self.see_to_chests(command),
             Command::PickAll(visit) => self.pick_all(visit),
+            Command::ReturnLoans(visit) => self.return_loans(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnAll => self.return_all(),
             Command::ReturnTo(user) => self.return_to(user),
@@ -1077,6 +1133,14 @@ impl<C: Client> Room<C> {
             Command::Gesture(visit, gesture) => self.gesture(visit, gesture),
             Command::ShowTags(visit, unit) => self.show_tags(visit, unit),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
+            Command::Reconnect(visit, client) => self.reconnect(visit, client),
+            Command::Vanish(visit, is_unseen) => self.vanish(visit, is_unseen),
+            Command::Crickey(visit, line) => self.turn_crocodile(visit, &line),
+            Command::TakeShape(visit, shape) => self.take_shape(visit, shape),
+            Command::LeadOn(visit, whom) => self.lead_on(visit, whom),
+            Command::LookInto(visit, item, clicked) => self.examine(visit, item, clicked),
+            Command::Seek(visit, item) => self.seek_treasure(visit, item),
+            Command::HideWired(are_hidden) => self.hide_wired(are_hidden),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
             Command::SetRollerSpeed(speed) => self.settings.rollers.speed = speed,
@@ -1092,17 +1156,31 @@ impl<C: Client> Room<C> {
             Command::PlacePet(visit, pet, at, licence) => self.place_pet(visit, *pet, at, licence),
             Command::MovePet(visit, pet, to, facing) => self.move_pet(visit, pet, to, facing),
             Command::TakePet(visit, pet, licence) => self.take_pet(visit, pet, licence),
-            Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
+            Command::ScratchPet(visit, pet, may) => self.go_scratch(visit, pet, may),
             Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
+            Command::Redraw(visit, redrawing) => self.redraw(visit, redrawing),
+            Command::ShowSquaresTaken(visit) => self.show_squares_taken(visit),
+            Command::BanWords(words) => self.settings.chat.banned_words = words,
             Command::PutAway(visit) => self.put_away(visit),
+            Command::WantToRespect(visit, user) => self.want_to_respect(visit, user),
+            Command::Respected(visit, user, received) => self.respected(visit, user, received),
             Command::HandTo(visit, user) => self.go_to_give(visit, user),
             Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
             Command::AskPet(visit, pet) => self.show_tricks(visit, pet),
-            Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, name),
+            Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, &name),
             Command::Groom(visit, horse, grooming) => self.groom(visit, horse, grooming),
+            Command::Garden(visit, plant, what) => self.garden(visit, plant, what),
+            Command::Court(visit, plants, wish, seeds) => self.court(visit, plants, wish, seeds),
+            Command::Nest(visit, nest, order) => self.order_nest(visit, nest, order),
+            Command::Sprout(seed, plant) => self.sprout(seed, plant.map(|plant| *plant)),
+            Command::Born(litter, young) => self.have_young(&litter, young.map(|young| *young)),
+            Command::LeaveCompost(compost) => self.put_out(&compost),
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
+            Command::Redefine(changed) => self.redefine(&changed),
+            Command::Film(what) => self.be_filmed(what),
+            Command::Load(command) => self.load_up(command),
             Command::CloseUp => self.empty_cycles = EMPTY_CYCLES,
         }
     }
@@ -1123,8 +1201,21 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.due_in_cycle()
     }
 
-    fn apply(&mut self, command: Self::Command) {
+    fn load(&self) -> Load {
+        let things = &self.ground.arrangement;
+        let (width, length) = (self.ground.layout.width(), self.ground.layout.length());
+        Load {
+            items: things
+                .floor_items()
+                .len()
+                .saturating_add(things.wall_items().len()),
+            squares: usize::from(width).saturating_mul(usize::from(length)),
+        }
+    }
+
+    fn apply(&mut self, mut command: Self::Command) {
         self.wired.interrupt();
+        self.know_loans(&mut command);
         self.begin_wired();
         if let Some(command) = self.hold_back(command) {
             self.obey(command);
@@ -1133,6 +1224,16 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
     }
 
     fn tick(&mut self, tick: Tick) -> Next {
+        let clock = self.load.clock();
+        let next = self.run_cycle(tick);
+        load::stop_clock(clock);
+        next
+    }
+}
+
+impl<C: Client> Room<C> {
+    /// Everything the room does in a cycle.
+    fn run_cycle(&mut self, tick: Tick) -> Next {
         // Dropped cycles took no steps, but the time they stood for went by.
         let cycles = tick.skipped.saturating_add(1);
 
@@ -1159,6 +1260,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.turn_boards_over();
         self.run_screens();
         self.tend_plants();
+        self.run_courtships(cycles);
+        self.run_nests(cycles);
         self.run_rollers(cycles);
         self.run_journeys(cycles);
         self.run_fences(cycles);
@@ -1182,7 +1285,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.declare();
         self.tell_environment();
 
-        if !self.visitors.is_empty() {
+        if !self.visitors.is_empty() || self.film.is_on() || self.load.is_on() {
             return Next::Run;
         }
         self.empty_cycles = self.empty_cycles.saturating_add(cycles);

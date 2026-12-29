@@ -51,6 +51,7 @@ fn order(way: Way, goods: Vec<Good>) -> Order {
         daily: None,
         rented_until: None,
         bubble: 0,
+        unlocks: Vec::new(),
         now: 1000,
     }
 }
@@ -109,6 +110,7 @@ fn furniture_is_made_and_paid_for() {
     let states: Vec<&str> = receipt.furniture.iter().map(|i| i.state.as_str()).collect();
     assert_eq!(states, ["red", "blue", "door", "door", "mocked", "shown"]);
     assert_eq!(receipt.furniture[0].owner_name, "one");
+    assert_eq!(receipt.is_mocked_for.as_deref(), Some("HASNOT"));
     let paid: Vec<i32> = receipt.paid.iter().map(|(.., line)| line.after).collect();
     assert_eq!(paid, [70, 6]);
     assert_eq!(
@@ -555,4 +557,23 @@ fn furniture_of_a_group_shows_it_and_may_open_its_forum() {
     let crests = theirs.iter().filter_map(|item| item.crest.as_deref());
     let without: Vec<_> = crests.filter(|crest| crest.look.is_none()).collect();
     assert_eq!(without.len(), 2);
+}
+
+#[test]
+fn clothing_goes_into_a_wardrobe_once() {
+    let Some(hotel) = hotel() else { return };
+    let mut wanted = order(Way::Furniture, vec![furniture("a"), furniture("b")]);
+    wanted.unlocks = vec![(1, 7)];
+    let receipt = done(buy(&hotel, &wanted));
+    assert_eq!(
+        (receipt.furniture.len(), &receipt.unlocked[..]),
+        (1, &[7][..])
+    );
+    let has = "SELECT GROUP_CONCAT(user_id, ':', clothing_id) FROM users_clothing";
+    assert_eq!(hotel.ask(has), "1:7");
+    let left = "SELECT GROUP_CONCAT(extra_data) FROM items WHERE user_id = 1";
+    assert_eq!(hotel.ask(left), "b");
+    let receipt = done(buy(&hotel, &wanted));
+    assert_eq!((receipt.furniture.len(), receipt.unlocked), (2, vec![]));
+    assert_eq!(hotel.ask(has), "1:7");
 }

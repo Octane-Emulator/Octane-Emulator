@@ -9,10 +9,12 @@
 pub mod packet;
 
 mod browse;
+pub mod older;
 mod personal;
 mod search;
 pub(crate) mod table;
 
+pub(crate) use browse::busiest;
 use browse::top;
 pub use browse::{Block, Browser, MOST_FOUND, More, Results, Shelf, browse};
 pub(crate) use personal::cut;
@@ -205,6 +207,16 @@ impl Directory {
             );
         }
         self
+    }
+
+    /// Lists a room under one of the hotel's headings, or no longer.
+    pub(crate) fn pick(&mut self, heading: i32, room: i32, is_picked: bool) {
+        if let Some(heading) = self.publics.iter_mut().find(|public| public.id == heading) {
+            heading.rooms.retain(|&other| other != room);
+            if is_picked {
+                heading.rooms.push(room);
+            }
+        }
     }
 
     /// The categories somebody of this rank sees, in the order the client has them.

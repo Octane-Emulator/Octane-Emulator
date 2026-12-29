@@ -11,6 +11,8 @@
 //! - [`ChatRecord`] is what stays with an account: whom they ignore, and until when they are muted.
 
 pub mod packet;
+pub mod records;
+pub mod words;
 
 mod bubble;
 mod editor;
@@ -53,6 +55,8 @@ pub struct Etiquette {
     pub mute_for_reported: i32,
     /// What is read in the place of a word somebody does not want to see.
     pub mask: String,
+    /// Whether those who are out of sight may say nothing.
+    pub mutes_unseen: bool,
     /// Whether people may whisper where furniture has nobody heard.
     pub whispers_pass_silence: bool,
     /// How a rank is written before a name, with `%prefix%` and `%color%` in it.

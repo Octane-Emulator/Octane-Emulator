@@ -14,6 +14,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A test that fails now and then has a cause.** So far it was one of these:
   - It looked into the store before a clerk had written the thing down. Use `world.keeps(…)`, which waits.
   - It waited for packets in another order than they come in. `client.until(header)` drops all that came before.
+  - It went into a room with `go_to` and then waited for something that comes of going in. `go_to` reads until the furniture is there and passes
+    over what comes before. Ask for the room by hand then.
   - It asked for the same thing over and over until the answer was right. What comes more than eleven times in two seconds is
     dropped, and on a slow machine it came to that. Wait `BETWEEN_QUESTIONS` in between.
   - It asked for something out of the inventory before that was loaded. Ask with 3150 and wait for 994 first.
@@ -118,6 +120,13 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   function that only seems to read, see what it writes.
 - **What a new thing begins as is decided in one place.** In the emulator every new copy of a piece goes through `ItemManager.insertItem`, which also gives a piece that comes in colours its first one. Reading only what calls it does not show that.
 - **The same thing done another way finds what the first test did not ask.** Rooms from the shop had been copied for months when a website was to give them too. The new recording looked at what the bots in them say, and each line has an end behind it.
+- **`tables.scores[&1]` in a test that waits panics when it looks too early**, and takes the whole table with it. Use `get(&1).copied()` in `keeps` for what is not there from the start.
+- **What the hotel tells somebody and what their room tells them race.** A command that whispers goes by way of the room, and a packet of the
+  hotel goes straight. A test that waits for one and then the other passes alone and fails on a busy machine. Read until both have come.
+- **A setter may do more than set.** `Room.setHideWired` also takes every box away for whoever is in the room. Follow what a command calls to its end,
+  also when it is named after a field.
+- **A test that something is refused needs its twin that is allowed.** Every loan was refused in a test because its offer was on no page, so the four that
+  ought to be refused passed as well. Do the allowed one last, with the same setting.
 - **What the recorder left behind can be read back.** Rooms of an older recording had the same numbers in the test database, and the emulator loads somebody's
   rooms when they log in. It walked by the settings of those. Give each recording numbers of its own.
 - **Record the same room twice, and with several seeds.** The first eighty rooms with games agreed, and the next eighty showed three more differences. Go on until a
@@ -140,6 +149,15 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **What is done for one box can be done for three hundred at once.** Every box that was set had all variables of the room worked out anew, each with everything on its square, which
   nobody notices by hand. With a code for a whole room it held up the room and its neighbours for over a second. Look up what is asked for, and count what is looked at in a test instead of
   measuring how long it takes.
+- **Two people can port the same thing under two names.** Two branches both had videos, events, badges, gestures and giving oneself furniture, and git
+  merged most of it without a conflict. After a merge look for a header number that is read twice, a table that is written from two places and a packet that is made twice,
+  keep one of each, and have the other's callers go through it.
+- **A merge that compiles can still have a query twice in itself.** A join and a table had been added by both sides at different places, so git kept both. Only the database tests
+  showed it. Run them over both structures, and replay every recording, before a merge is pushed.
+- **Two questions to the database under two keys are answered in either order.** What a client has to hear one after the other is asked for in one piece of work. Running one part of the
+  tests of the hotel four times at once showed it in half of the runs, where the whole of it had passed three times.
+- **When the emulator moves on, a recording may be what is wrong.** What a mannequin puts on somebody no longer agreed, because the emulator had changed it. Read its changes first, and record again
+  from the newer version instead of changing the Rust back.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 
@@ -164,3 +182,47 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   that are asked from the source (`javac -sourcepath … -Xprefer:source`), into a folder of their own.
 - **Say what was compared.** "Read from the Java and tested" is less than "compared with the emulator's own classes", and
   neither is "tried in a client". Write down which it is.
+- **After a packet for whoever comes into a room, run all of `--test hotel`.** What is told at the door is compared packet by packet in tests of
+  other subjects, which a run of the new tests alone does not show.
+- **A recorder has to fail when it does not compile.** `javac … | grep … || true` hid an error, and the class of the last time answered on. Look at
+  `${PIPESTATUS[0]}`.
+- **Random requests in long rows find what chosen ones do not.** The shop was changed some thousand times in both, and compared after every one: what was told,
+  what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
+- **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
+  stand in another order. Name columns, also in a test.
+- **Tests that wait for a recording are run by nobody.** Three of them had been failing for days: one recording was older than the emulator, one test compared with a sign Java trims away, and one hotel
+  gave everybody their respects of the day. After a pull of the emulator, and before a hand-over, play all of them again with `--ignored`.
+- **Compiled classes of the emulator can be older than its source.** Have the compiler prefer the source (`-Xprefer:source`) when something is recorded.
+- **`gif` takes some small laced pictures for cut off that are whole.** `frame_points` in `crates/photo/src/decode.rs` reads one in one go and puts the rows in order itself.
+- **Run a new recording with several seeds before trusting it.** That fault, and one in Java's own reader, only showed in some.
+- **Java draws a picture larger by adding up steps that are a little too short**, so that where a point is right between two it is the first of them. Asking Java for a handful of sizes and printing
+  where it differs said so within a minute.
+- **`ring` uses a secret key for an agreement once.** For a key that lasts, as that of the hotel for encrypted requests, there is `p256`.
+- **What the emulator makes of a secret can be made here too**, even with Java's own random numbers: they always go on the same way from the same beginning. It is worth it, or a hotel that moves
+  over has another key than before.
+- **Look at which port a handshake belongs to before porting it.** The key exchange with RSA and RC4 encrypts the bytes of the socket itself, so it can only ever have worked on the emulator's
+  second port, for clients that are no web page. In front of a WebSocket it would have garbled the WebSocket as well.
+- **With TLS a write is not sent until it is flushed.** `write_all` alone did for a bare socket.
+- **A test that needs a certificate can write one.** Forty lines with what is there already, against twenty packages or a private key in the repository.
+- **A test that leaves out who owns the room proves the wrong thing.** Who may pick up what was only ever checked in a room without an owner, and a rule that was too narrow went unseen. The replay
+  against the emulator caught it as soon as the rule was right and the room was not.
+- **Count what is missing by name, not by subject.** A list of headers under "chests" had one in it that has nothing to do with chests.
+- **When a time is taken matters when it is held against another.** Whether a piece was added here is known by when it was written down against when the file was
+  put aside. The first was taken before the work and the second within it, and now and then a second had gone by in between. It showed as a test that failed one time in ten.
+- **A default is not the same in both structures.** What a recorder leaves out of an `INSERT` is something else in the old one. Name every column whose default differs.
+- **Compare the settings of both, not only the requests.** Every request was read, and coming back after a dropped line was still missing, with the treasure hunt and the welcome message: none has a request of its own. A list of the settings
+  the emulator reads against those in `example/config.ini` showed them.
+- **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
+  linked in one order is gone through in another. Look at which map is read, not at which one is filled.
+- **"There is no such thing" has to be looked up as well.** These documents said that the emulator has no livecam. It has a whole one, that is only switched off; the list of its settings showed it. The same list showed a second table of settings,
+  `wired_emulator_settings`, that nobody had read.
+- **A class that nobody calls is not to be ported.** Some of the emulator's settings are read by code that has been replaced. See who uses it before writing any.
+- **A test has to wait for what a clerk writes down or looks up**, by asking for the very line it is after: `wait_for`, not the first line there is. A client that has just logged in has no belongings yet either. Two tests failed one time in ten for
+  that, and only when the machine was busy; `stress.sh`-like runs of one test, many at once, show it within a minute.
+- **How a connection is set up is part of the port as well.** The emulator's pool sets what a transaction sees of others, and says why: newer versions of MariaDB refuse a locking read otherwise. None of its queries shows that. It would have come
+  up here as an error now and then, in a full hotel, on one kind of server. The settings of the pool showed it.
+- **A test that throws away "all there is so far" has to know that it is there already.** Entering a room is answered twice, by the room and a moment later by the hotel. On a busy machine the second part came among the next things a test
+  listened for. `settle_in` waits for the last of it; `go_to` with `so_far` after it does not.
+- **"Not here yet" grows old.** Of a dozen such lines some had been done long ago, and others were small gaps that nobody had come back for. Go through them when a subject they wait for is finished.
+- **A piece on loan has two numbers, and an `ItemId` may hold only one of them.** What a box has picked is the hotel's number alone, so whether something is on loan is asked of the item that is found, not of the
+  number it was found by. Packets write `shown()`, and whatever a client names goes through `know_items`.

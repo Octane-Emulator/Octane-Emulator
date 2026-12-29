@@ -1,13 +1,13 @@
 //! Everybody's pets, and what the hotel knows of animals.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, TxOpts, params};
 use polaris_game::floor::{Direction, Position};
 use polaris_game::furniture::Owner;
 use polaris_game::room::pet::{
-    Horse, Lodging, Looks, Moods, Needs, Species, Teaching, Uses, Vocal,
+    Horse, Lodging, Looks, MonsterPlant, Moods, Needs, Species, Teaching, Uses, Vocal, Young,
 };
 use polaris_game::walking::Status;
 use polaris_game::{Pet, PetId};
@@ -22,10 +22,13 @@ use crate::store::{Columns, StoreError};
 type Conn = Prepared<PooledConn>;
 
 const HORSE: i32 = 15;
-/// Plants that grow in place of learning, which this hotel leaves alone.
-const MONSTER_PLANT: i32 = 16;
+/// Plants, which grow in place of learning.
+pub(super) const MONSTER_PLANT: i32 = 16;
 const GNOME: i32 = 26;
 const LEPRECHAUN: i32 = 27;
+
+/// The young of an animal that has none.
+const NO_YOUNG: i32 = -1;
 
 /// The room of a pet that is in none.
 const NO_ROOM: i32 = 0;
@@ -50,10 +53,7 @@ pub(crate) fn in_room(
     room: i32,
     fauna: &Fauna,
 ) -> Result<Vec<Lodging>, StoreError> {
-    let rows: Vec<Row> = conn.exec(
-        format!("{PETS} WHERE p.room_id = ? AND p.type <> ? ORDER BY p.id"),
-        (room, MONSTER_PLANT),
-    )?;
+    let rows: Vec<Row> = conn.exec(format!("{PETS} WHERE p.room_id = ? ORDER BY p.id"), (room,))?;
     rows.into_iter()
         .map(|row| lodging(&mut Columns(row), fauna))
         .collect()
@@ -62,8 +62,8 @@ pub(crate) fn in_room(
 /// The pets somebody has that are in no room.
 pub(crate) fn of_user(conn: &mut Conn, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError> {
     let rows: Vec<Row> = conn.exec(
-        format!("{PETS} WHERE p.user_id = ? AND p.room_id = 0 AND p.type <> ? ORDER BY p.id"),
-        (user, MONSTER_PLANT),
+        format!("{PETS} WHERE p.user_id = ? AND p.room_id = 0 ORDER BY p.id"),
+        (user,),
     )?;
     rows.into_iter()
         .map(|row| Ok(lodging(&mut Columns(row), fauna)?.pet))
@@ -173,6 +173,12 @@ pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), S
     if let Looks::Horse(horse) = &pet.looks {
         put_horse(conn, pet, horse)?;
     }
+    // A plant goes by its looks, and its name may be longer than there is room for.
+    let mut name = pet.name.as_str();
+    if let Looks::Plant(plant) = &pet.looks {
+        put_plant(conn, pet.id, plant, pet.born)?;
+        name = "";
+    }
     Ok(conn.exec_drop(
         "UPDATE users_pets SET room_id = :room, name = :name, experience = :experience, \
              happiness = :happiness, energy = :energy, hunger = :hunger, thirst = :thirst, \
@@ -181,7 +187,7 @@ pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), S
         params! {
             "id" => pet.id.get(),
             "room" => room,
-            "name" => &pet.name,
+            "name" => name,
             "experience" => pet.experience,
             "happiness" => pet.needs.happiness,
             "energy" => pet.needs.energy,
@@ -192,6 +198,42 @@ pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), S
             "y" => lodging.position.y,
             "z" => lodging.height,
             "facing" => lodging.facing.rotation(),
+        },
+    )?)
+}
+
+/// Writes down how a plant looks and is, and when it was planted.
+pub(super) fn put_plant<C: Queryable>(
+    conn: &mut Prepared<C>,
+    pet: PetId,
+    plant: &MonsterPlant,
+    born: i64,
+) -> Result<(), StoreError> {
+    let flag = |is_so: bool| if is_so { "1" } else { "0" };
+    let ([nose, nose_hue], [eyes, eyes_hue], [mouth, mouth_hue]) =
+        (plant.nose, plant.eyes, plant.mouth);
+    Ok(conn.exec_drop(
+        "UPDATE users_pets SET mp_type = :body, mp_color = :hue, mp_nose = :nose, \
+             mp_nose_color = :nose_hue, mp_eyes = :eyes, mp_eyes_color = :eyes_hue, \
+             mp_mouth = :mouth, mp_mouth_color = :mouth_hue, mp_death_timestamp = :dies_at, \
+             mp_breedable = :may_breed, mp_allow_breed = :is_public, mp_is_dead = :has_died, \
+             created = :born \
+         WHERE id = :id",
+        params! {
+            "body" => plant.body,
+            "hue" => plant.hue,
+            nose,
+            nose_hue,
+            eyes,
+            eyes_hue,
+            mouth,
+            mouth_hue,
+            "dies_at" => plant.dies_at,
+            "may_breed" => flag(plant.may_breed),
+            "is_public" => flag(plant.is_public),
+            "has_died" => plant.has_died,
+            born,
+            "id" => pet.get(),
         },
     )?)
 }
@@ -233,7 +275,9 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
          ORDER BY pet_type",
         (),
     )?;
+    let mut families = families(conn)?;
     for (number, happy, sad, any, swims) in rows {
+        let (name, young) = families.remove(&number).unwrap_or_default();
         let moods = Moods {
             happy: statuses(&happy),
             sad: statuses(&sad),
@@ -245,6 +289,8 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
                 number,
                 moods,
                 swims: swims.as_deref() == Some("1"),
+                name,
+                young,
                 ..Species::default()
             },
         );
@@ -254,6 +300,28 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
     read_uses(conn, &mut species)?;
     let fauna: Fauna = species.into_values().collect();
     Ok(fauna.with_breeds(breeds(conn)?))
+}
+
+/// What every animal is called, and what two of them can have, if anything.
+fn families(conn: &mut Conn) -> Result<HashMap<i32, (String, Option<Young>)>, StoreError> {
+    let mut breeds: HashMap<i32, Vec<(i32, i32)>> = HashMap::new();
+    let rows: Vec<(i32, i32, i32)> = conn.exec(
+        "SELECT pet_type, rarity_level, breed FROM pet_breeding_races ORDER BY rarity_level, breed",
+        (),
+    )?;
+    for (species, rarity, breed) in rows {
+        breeds.entry(species).or_default().push((rarity, breed));
+    }
+    let rows: Vec<(i32, String, i32)> = conn.exec(
+        "SELECT pet_type, pet_name, offspring_type FROM pet_actions",
+        (),
+    )?;
+    let families = rows.into_iter().map(|(number, name, species)| {
+        let breeds = breeds.get(&species).cloned().unwrap_or_default();
+        let young = (species != NO_YOUNG).then_some(Young { species, breeds });
+        (number, (name, young))
+    });
+    Ok(families.collect())
 }
 
 /// Every breed that is sold, in order.
@@ -369,10 +437,15 @@ fn lodging(row: &mut Columns, fauna: &Fauna) -> Result<Lodging, StoreError> {
     let (x, y): (i32, i32) = (row.get("x")?, row.get("y")?);
     let position = u16::try_from(x).ok().zip(u16::try_from(y).ok());
     let species = row.get("type")?;
+    let looks = looks(row, species)?;
+    let name = match &looks {
+        Looks::Plant(plant) => plant.name(),
+        _ => row.get("name")?,
+    };
     Ok(Lodging {
         pet: Pet {
             id: PetId::new(row.get("id")?),
-            name: row.get("name")?,
+            name,
             owner: Owner {
                 id: row.get("user_id")?,
                 name: row.get::<String>("owner_name")?.into(),
@@ -380,7 +453,7 @@ fn lodging(row: &mut Columns, fauna: &Fauna) -> Result<Lodging, StoreError> {
             species: fauna.species(species),
             breed: row.get("race")?,
             colour: row.get("color")?,
-            looks: looks(row, species)?,
+            looks,
             needs: Needs {
                 happiness: row.get("happiness")?,
                 energy: row.get("energy")?,
@@ -413,6 +486,18 @@ fn looks(row: &mut Columns, species: i32) -> Result<Looks, StoreError> {
             })
         }
         GNOME | LEPRECHAUN => Looks::Gnome(row.get("gnome_data")?),
+        MONSTER_PLANT => Looks::Plant(MonsterPlant {
+            body: row.get("mp_type")?,
+            hue: row.get("mp_color")?,
+            nose: [row.get("mp_nose")?, row.get("mp_nose_color")?],
+            eyes: [row.get("mp_eyes")?, row.get("mp_eyes_color")?],
+            mouth: [row.get("mp_mouth")?, row.get("mp_mouth_color")?],
+            dies_at: row.get("mp_death_timestamp")?,
+            may_breed: row.flag("mp_breedable")?,
+            is_public: row.flag("mp_allow_breed")?,
+            has_died: row.get::<i32>("mp_is_dead")? == 1,
+            stage: 0,
+        }),
         _ => Looks::Plain,
     })
 }

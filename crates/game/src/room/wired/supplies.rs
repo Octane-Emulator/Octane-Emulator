@@ -272,7 +272,7 @@ impl<C: Client> Room<C> {
         let mut doubles = self.furniture_for(picks, scene);
         doubles.retain(|id| id.is_double());
         if !doubles.is_empty() {
-            self.take_lots([doubles], packet::doubles_removed);
+            self.take_lots([doubles], packet::WIRED);
         }
     }
 

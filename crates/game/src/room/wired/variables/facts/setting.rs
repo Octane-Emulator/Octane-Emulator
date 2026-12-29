@@ -6,10 +6,9 @@ use crate::floor::{Direction, Position};
 use crate::furniture::wired::{Holder, Moments, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
-use crate::room::colouring::colour_of;
 use crate::room::ledger::Entry;
 use crate::room::rights::Rights;
-use crate::room::visitor::Client;
+use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::{Cause, Event, Who};
 use crate::room::wired::moves::{Manner, Move, is_as_high};
 use crate::room::wired::variables::Keeper;
@@ -21,6 +20,12 @@ use crate::walking::Unit;
 pub(in crate::room::wired) const HAND: &str = "@handitem_id";
 /// The effect a box has them wear.
 pub(super) const WIRED_EFFECT: &str = "@wired_effect";
+/// The habbicon they hold up.
+pub(super) const HABBICON: &str = "@habbicon";
+/// The highest number a habbicon can have.
+const LAST_HABBICON: i32 = 1_000_000;
+/// How many pulses the clients show one for: six seconds.
+const HABBICON_LASTS: u64 = 120;
 /// Whether they have rights in the room.
 const RIGHTS: &str = "@has_rights";
 /// The column and the row somebody or something is in.
@@ -225,6 +230,32 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Somebody holds up a habbicon of their own, and triggers that wait for that have their turn.
+    pub(in crate::room) fn hold_up_habbicon(&mut self, visit: VisitId, icon: i32) {
+        let who = Who::Visitor(visit);
+        let before = self.fact_of_somebody(who, HABBICON);
+        if self.set_habbicon(who, icon) {
+            self.tell_of_fact(Some(who), None, HABBICON, before, Some(icon));
+        }
+    }
+
+    /// Has somebody hold up a habbicon, whether they have it or not, or no longer. Pets cannot.
+    fn set_habbicon(&mut self, who: Who, icon: i32) -> bool {
+        let Some(unit) = self.unit_of(who).map(Unit::id) else {
+            return false;
+        };
+        if icon > LAST_HABBICON || matches!(who, Who::Pet(_)) {
+            return false;
+        }
+        let until = self.wired.now() + HABBICON_LASTS;
+        let bearing = self.bearing_of_mut(who);
+        let Some(packet) = bearing.map(|b| b.show_habbicon(unit, icon.max(0), until)) else {
+            return false;
+        };
+        self.tell(packet);
+        true
+    }
+
     /// Changes something about somebody, and says whether it could.
     fn set_somebody_fact(&mut self, who: Who, name: &str, number: i32, manner: &Manner) -> bool {
         let Some(unit) = self.unit_of(who) else {
@@ -265,6 +296,7 @@ impl<C: Client> Room<C> {
                 true
             }
             WIRED_EFFECT => self.set_outfit(who, number),
+            HABBICON => self.set_habbicon(who, number),
             // Whoever rides wears what the saddle has them wear, and nothing else.
             "@effect_id" if self.has_another_saddle(who, number) => true,
             "@effect_id" | HAND if number >= 0 => {
@@ -296,7 +328,8 @@ impl<C: Client> Room<C> {
         if name == "@opacity" {
             return self.set_opacity(id, number);
         }
-        let colour = self.ground.arrangement.item(id).and_then(colour_of);
+        let colour = self.ground.arrangement.item(id);
+        let colour = colour.and_then(|item| self.colour_of(item));
         if let Some(colour) = colour.and_then(|before| colour_with(before, name, number)) {
             return self.paint(id, colour);
         }

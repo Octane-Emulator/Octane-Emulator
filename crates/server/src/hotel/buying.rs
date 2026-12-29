@@ -18,7 +18,7 @@ use super::{Hotel, Message, Moment};
 use crate::account::Account;
 use crate::badge;
 use crate::bot::packet as bot_packet;
-use crate::command::packet::{alert, closing};
+use crate::command::packet::closing;
 use crate::date::DateFormat;
 use crate::furniture::packet::{BADGE, BOT, FURNITURE, PET, out_of_date, things_are_new};
 use crate::furniture::{Article, Make, Sort};
@@ -27,7 +27,7 @@ use crate::purse::Currency;
 use crate::session::Wish;
 use crate::shop::notice::{self, Draw, Setback};
 use crate::shop::{
-    Buyer, Offer, Order, Outcome, Page, PetWish, Receipt, Refusal, Wing, has_recent, pack,
+    Buyer, Good, Offer, Order, Outcome, Page, PetWish, Receipt, Refusal, Wing, has_recent, pack,
 };
 use crate::store::StoreError;
 
@@ -226,7 +226,7 @@ impl Hotel {
 
     /// Tells somebody why they do not get it, and has their client stop waiting.
     pub(super) fn refuse_with(&self, id: ConnectionId, text: &str) {
-        self.tell(id, alert(text));
+        self.put_before(id, text);
         self.tell(id, notice::setback(Setback::Told));
     }
 
@@ -242,7 +242,7 @@ impl Hotel {
     }
 
     /// A page, if what is on it is for somebody.
-    fn may_shop_on(&self, id: ConnectionId, page: i32, now: Moment) -> Option<&Page> {
+    pub(super) fn may_shop_on(&self, id: ConnectionId, page: i32, now: Moment) -> Option<&Page> {
         let shopper = self.shopper(id, now)?;
         self.shop
             .page(Wing::Normal, page)
@@ -448,6 +448,28 @@ impl Hotel {
         order.edition.is_some()
     }
 
+    /// Somebody has bought a habbicon, and hears what they have left even if it cost nothing.
+    fn hand_over_icon(
+        &mut self,
+        id: ConnectionId,
+        offer: i32,
+        (change, receipt): (crate::habbicon::Change, Receipt),
+        now: Moment,
+    ) {
+        if let Some(guest) = self.guest_mut(id) {
+            for (currency, _, line) in &receipt.paid {
+                guest.account.purse.settle(*currency, line);
+            }
+        }
+        self.publish_icons(id, change);
+        self.tell_all_money(id, true, true);
+        let offer = self.shop.offer(Wing::Normal, offer);
+        let bought = offer.map_or_else(notice::done, |offer| {
+            notice::bought(self.counter(now), offer)
+        });
+        self.tell(id, bought);
+    }
+
     /// What somebody is about to buy, or to get for nothing. `None` when they cannot, and have been
     /// told.
     pub(super) fn made_out(
@@ -475,7 +497,11 @@ impl Hotel {
         if record.is_for_the_club && !is_in_club {
             return refuse(Setback::ForTheClub);
         }
-        let bubble = self.editor.bubbles.sold_as(record.id);
+        let bubble = if record.icon > 0 {
+            0
+        } else {
+            self.editor.bubbles.sold_as(record.id)
+        };
         if self.shop.is_sold_out(offer) {
             self.tell(id, notice::sold_out());
             return None;
@@ -501,7 +527,9 @@ impl Hotel {
             self.tell(id, notice::too_poor(lacks.0, lacks.1, record.currency));
             return None;
         }
-        // Icons of somebody's own are not here yet.
+        if record.icon > 0 && (amount != 1 || offer.is_limited()) {
+            return refuse(Setback::Forbidden);
+        }
         let engraved =
             |text: &str| self.engraving(&account.name, &self.censored(text, account), now);
         let buyer = Buyer {
@@ -517,10 +545,11 @@ impl Hotel {
             songs: &self.songs,
         };
         let packed = pack(offer, amount, (&self.catalogue, &self.fauna), &buyer);
-        let Some((way, goods)) = packed.filter(|_| record.icon <= 0) else {
+        let Some((way, goods)) = packed else {
             tracing::info!(offer = record.id, "not sold: what is in it cannot be made");
             return refuse(Setback::Failure);
         };
+        let unlocks = self.unlocks_for(account, &goods);
         let rented_for = i64::from(record.rented_for).saturating_mul(A_DAY);
         Some(Order {
             user: account.id,
@@ -539,8 +568,28 @@ impl Hotel {
             daily: self.house.shop.daily.filter(|_| offer.is_limited()),
             rented_until: (rented_for > 0).then(|| now.seconds().saturating_add(rented_for)),
             bubble,
+            unlocks,
             now: now.seconds(),
         })
+    }
+
+    /// What of this is clothing that somebody does not have, if the hotel puts that into wardrobes as it is bought.
+    fn unlocks_for(&self, account: &Account, goods: &[Good]) -> Vec<(i32, i32)> {
+        let mut unlocks: Vec<(i32, i32)> = Vec::new();
+        for good in goods.iter().filter(|_| self.house.shop.unlocks_clothing) {
+            let Good::Furniture { article, .. } = good else {
+                continue;
+            };
+            let sold = self.catalogue.article(*article);
+            let cloth = sold.and_then(|sold| self.clothing.in_furniture(&sold.definition.name));
+            if let Some(cloth) = cloth
+                && !account.clothing.contains(&cloth.id)
+                && !unlocks.iter().any(|&(_, known)| known == cloth.id)
+            {
+                unlocks.push((*article, cloth.id));
+            }
+        }
+        unlocks
     }
 
     /// How many times an offer is bought by somebody who wants this many. `None` when that cannot be,
@@ -580,7 +629,7 @@ impl Hotel {
     }
 
     /// What is written on a disc of whoever has it made, and when.
-    fn signature(&self, name: &str, now: Moment) -> String {
+    pub(super) fn signature(&self, name: &str, now: Moment) -> String {
         let date = DateFormat::new("d\nM\nyyyy").write(now.seconds(), &self.house.timezone);
         format!("{name}\n{date}")
     }
@@ -598,6 +647,7 @@ impl Hotel {
         }
         let refusal = match outcome {
             Ok(Outcome::Done(receipt)) => {
+                self.report_mockery(order.user, &receipt, now);
                 self.hand_over(order, *receipt, now);
                 let sold = self.shop.offer(Wing::Normal, order.offer);
                 let has_furniture = sold.is_some_and(|sold| {
@@ -624,13 +674,22 @@ impl Hotel {
         false
     }
 
+    /// Somebody wanted to show a badge that they do not have, which their client knows.
+    pub(super) fn report_mockery(&self, user: i32, receipt: &Receipt, now: Moment) {
+        let id = self.connections.get(&user);
+        if let Some((&id, badge)) = id.zip(receipt.is_mocked_for.as_ref()) {
+            let about = [("%badge%", badge.as_str())];
+            self.report_forgery(id, "scripter.warning.catalog.badge_display", &about, now);
+        }
+    }
+
     pub(super) fn tell_refused(&self, id: ConnectionId, order: &Order, refusal: Refusal) {
         let limit = |key: &str, usual: &str, limit: i32| {
             let sold = self.shop.offer(Wing::Normal, order.offer);
             let what = sold.and_then(|offer| self.articles_of(offer).next());
-            let what = what.map_or("", |article| article.title.as_str());
+            let what = what.map(|article| self.called(article)).unwrap_or_default();
             let text = self.texts.say(key, usual);
-            let text = text.replace("%itemname%", what);
+            let text = text.replace("%itemname%", &what);
             self.refuse_with(id, &text.replace("%limit%", &limit.to_string()));
         };
         match refusal {
@@ -670,10 +729,13 @@ impl Hotel {
     }
 
     /// Gives somebody what they have bought, and tells them.
-    pub(super) fn hand_over(&mut self, order: &Order, receipt: Receipt, now: Moment) {
+    pub(super) fn hand_over(&mut self, order: &Order, mut receipt: Receipt, now: Moment) {
         let Some(&id) = self.connections.get(&order.user) else {
             return;
         };
+        if let Some(change) = receipt.icons.take() {
+            return self.hand_over_icon(id, order.offer, (*change, receipt), now);
+        }
         let new = [
             (
                 FURNITURE,
@@ -689,6 +751,7 @@ impl Hotel {
             .filter(|(_, ids): &(i32, Vec<i32>)| !ids.is_empty())
             .collect();
         let mut packets = Vec::new();
+        packets.extend(self.unlock_clothing(id, std::mem::take(&mut receipt.unlocked)));
         packets.extend(receipt.bots.iter().map(bot_packet::added));
         for pet in &receipt.pets {
             packets.push(pet_packet::added(pet));

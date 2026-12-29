@@ -23,7 +23,7 @@ pub(super) fn playlists(
     shown: Option<&Playlist>,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(PLAYLISTS);
-    packet.write_i32(screen.get());
+    packet.write_i32(screen.shown());
     packet.write_i32(i32::try_from(playlists.len()).unwrap_or(i32::MAX));
     for playlist in playlists {
         packet.write_string(&playlist.id)?;
@@ -42,7 +42,7 @@ pub(super) fn video(
     runs: bool,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(VIDEO, 32);
-    packet.write_i32(screen.get());
+    packet.write_i32(screen.shown());
     packet.write_string(video.map_or("", |video| &video.id))?;
     packet.write_i32(at);
     packet.write_i32(video.map_or(0, |video| video.lasts));
@@ -53,7 +53,7 @@ pub(super) fn video(
 /// Whether the video on a screen runs.
 pub(super) fn runs(screen: ItemId, runs: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(RUNS, 8);
-    packet.write_i32(screen.get());
+    packet.write_i32(screen.shown());
     packet.write_i32(running(runs));
     Packet::seal(packet)
 }

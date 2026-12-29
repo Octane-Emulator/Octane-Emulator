@@ -220,6 +220,7 @@ fn piece(id: &str, definition: Arc<Definition>, place: [&str; 3], state: String)
     let [x, y, z] = place;
     FloorItem {
         item: Item {
+            borrower: None,
             id: ItemId::new(id.parse().unwrap()),
             definition,
             owner: Owner {

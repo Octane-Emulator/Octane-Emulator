@@ -23,18 +23,18 @@ const FORWARD: u16 = 160;
 const IN_LINE: u16 = 2208;
 
 /// How somebody sets a room, as far as it differs from one test to the next.
-struct Wish {
-    room: i32,
-    name: &'static str,
-    access: i32,
-    password: &'static str,
-    max_users: i32,
-    category: i32,
-    tags: &'static [&'static str],
-    allows_pets: bool,
+pub(crate) struct Wish {
+    pub(crate) room: i32,
+    pub(crate) name: &'static str,
+    pub(crate) access: i32,
+    pub(crate) password: &'static str,
+    pub(crate) max_users: i32,
+    pub(crate) category: i32,
+    pub(crate) tags: &'static [&'static str],
+    pub(crate) allows_pets: bool,
 }
 
-const WISH: Wish = Wish {
+pub(crate) const WISH: Wish = Wish {
     room: 1,
     name: "A better place",
     access: 0,
@@ -45,7 +45,7 @@ const WISH: Wish = Wish {
     allows_pets: true,
 };
 
-async fn set(client: &mut Client, wish: Wish) {
+pub(crate) async fn set(client: &mut Client, wish: Wish) {
     client
         .say(1969, |body| {
             body.write_i32(wish.room);
@@ -166,14 +166,12 @@ async fn only_an_owner_sets_a_room_and_whoever_has_rights_sees_how() {
     let mut admin = world.log_in(8).await;
     ask(&mut admin, 3129, 1).await;
     assert_eq!(admin.so_far().await, [0; 0]);
-    admin.go_to(1).await;
-    admin.so_far().await;
+    admin.settle_in(1).await;
     ask(&mut admin, 3129, 1).await;
     assert_eq!(shown(&mut admin).await.0, 1);
 
     let mut stranger = world.log_in(9).await;
-    stranger.go_to(1).await;
-    stranger.so_far().await;
+    stranger.settle_in(1).await;
     ask(&mut stranger, 3129, 1).await;
     ask(&mut stranger, 3129, 99).await;
     assert_eq!(stranger.so_far().await, [0; 0]);
@@ -235,8 +233,7 @@ async fn a_room_stays_under_its_category_until_there_is_a_better_one() {
 async fn the_door_goes_by_what_was_set_last() {
     let world = World::with(some_rooms).await;
     let mut owner = world.log_in(1).await;
-    owner.go_to(1).await;
-    owner.so_far().await;
+    owner.settle_in(1).await;
     let small = Wish {
         max_users: 1,
         ..WISH
@@ -285,8 +282,7 @@ async fn pets_go_back_to_their_owners_from_a_room_that_no_longer_welcomes_them()
     }
     let world = World::with(with_pets).await;
     let mut owner = world.log_in(1).await;
-    owner.go_to(1).await;
-    owner.so_far().await;
+    owner.settle_in(1).await;
     let unwelcoming = Wish {
         allows_pets: false,
         ..WISH

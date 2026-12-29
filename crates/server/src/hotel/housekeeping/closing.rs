@@ -22,7 +22,7 @@ const CLOSES: &str = "cmd_maintenance";
 #[derive(Debug)]
 pub(in crate::hotel) struct Countdown {
     /// When it closes, in seconds since 1970.
-    ends_at: i64,
+    pub(super) ends_at: i64,
     /// What is said of it from then on.
     message: Option<String>,
     /// When it is next looked how much longer it is.
@@ -60,10 +60,11 @@ impl Hotel {
                 Err(why) => self.refuse_act(by, &what, why),
             }
         }
+        let Some(id) = by.window() else { return };
         let countdown = self.office.countdown.as_ref();
         let closes_at = countdown.map_or(0, |countdown| countdown.ends_at);
         let status = packet::maintenance(&self.office.maintenance, closes_at);
-        self.tell(by.id, status);
+        self.tell(id, status);
     }
 
     fn close_or_open(

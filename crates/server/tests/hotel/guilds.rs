@@ -6,13 +6,16 @@ use polaris_protocol::PacketReader;
 use polaris_server::House;
 use polaris_server::club::Membership;
 use polaris_server::guild::badge::{Part, PartKind};
+use polaris_server::guild::painter::PainterCare;
 use polaris_server::guild::{Guild, GuildCare, Openness, Tie};
+use polaris_server::profile::Portrait;
 use polaris_server::purse::{Currency, Purse};
 
 use crate::memory::Tables;
 use crate::people::{grant, now, rooms, with};
 use crate::world::{Client, World, number};
 
+const MAY_PROTECT: u16 = 2671;
 const CHANGED: u16 = 265;
 const LISTED: u16 = 420;
 const NOT_JOINED: u16 = 762;
@@ -32,6 +35,7 @@ const LIST_CHANGED: u16 = 2445;
 const FOUNDED: u16 = 2808;
 const GONE: u16 = 3129;
 const SHOWN: u16 = 3403;
+const PORTRAIT: u16 = 3898;
 const CREDITS: u16 = 3475;
 const MANAGED: u16 = 3965;
 const REFUSED: u16 = 3988;
@@ -135,7 +139,7 @@ pub(crate) async fn enter<const COUNT: usize>(
     }
     for client in &mut clients {
         // The last of all that comes with being in a room.
-        client.until(9405).await;
+        client.until(MAY_PROTECT).await;
         client.so_far().await;
     }
     clients.try_into().ok().unwrap()
@@ -387,7 +391,14 @@ async fn a_group_is_changed_by_its_owner_and_everybody_hears() {
 
 #[tokio::test]
 async fn somebody_shows_a_group_with_their_name() {
-    let world = World::open(house(), with_guild).await;
+    let world = World::open(house(), |tables| {
+        with_guild(tables);
+        tables.portraits.push(Portrait {
+            id: 7,
+            ..Portrait::default()
+        });
+    })
+    .await;
     let [mut member, mut other] = enter(&world, [7, 1]).await;
     ask(&mut member, 3549, &[3]).await;
     assert_eq!(number(&other.until(BADGES).await), 1);
@@ -399,11 +410,14 @@ async fn somebody_shows_a_group_with_their_name() {
     guest.go_to(1).await;
     assert_eq!(number(&guest.until(BADGES).await), 1);
 
+    // They see themselves with it at once.
+    assert_eq!(number(&member.until(PORTRAIT).await), 7);
     ask(&mut member, 367, &[]).await;
     assert_eq!(number(&member.until(LISTED).await), 1);
     ask(&mut member, 1820, &[3]).await;
     let shown = other.until(SHOWN).await;
     assert_eq!(shown.get(4..12), Some([0, 0, 0, 0, 0, 0, 0, 3].as_slice()));
+    assert_eq!(number(&member.until(PORTRAIT).await), 7);
     world.keeps(|tables| tables.worn[&7], 0).await;
 }
 
@@ -470,4 +484,58 @@ async fn those_in_a_group_are_listed_and_counted() {
     assert_eq!(list(&mut guest, 2).await, (2, 0));
     ask(&mut owner, 3593, &[3, 7]).await;
     assert_eq!(owner.until(TO_REMOVE).await, [0, 0, 0, 7, 0, 0, 0, 0]);
+}
+
+#[tokio::test]
+async fn badges_are_drawn_for_websites() {
+    let place = std::env::temp_dir().join(format!("polaris-painter-{}", std::process::id()));
+    let (parts, folder) = (place.join("parts"), place.join("badges"));
+    std::fs::create_dir_all(&parts).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in ["part_1", "part_2"] {
+        let file = std::fs::File::create(parts.join(format!("badgepart_{name}.png"))).unwrap();
+        let mut picture = png::Encoder::new(file, 2, 1);
+        picture.set_color(png::ColorType::Rgba);
+        let mut picture = picture.write_header().unwrap();
+        picture.write_image_data(&[255; 8]).unwrap();
+    }
+    let mut house = house();
+    house.camera.painter = PainterCare {
+        is_on: true,
+        parts: parts.to_str().unwrap().to_owned(),
+        folder: folder.to_str().unwrap().to_owned(),
+        ..PainterCare::default()
+    };
+    // Another badge that some group has cannot be drawn.
+    let world = World::open(house, |tables| {
+        with_guild(tables);
+        let other = Guild {
+            id: 9,
+            badge: "../../x".to_owned(),
+            ..tables.guilds[&3].clone()
+        };
+        tables.guilds.insert(9, other);
+    })
+    .await;
+    let drawn = |name: &str| folder.join(format!("{name}.png"));
+    let appears = async |name: &str| {
+        for _ in 0..500 {
+            if drawn(name).is_file() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("{name} is not drawn");
+    };
+    appears("b001030").await;
+
+    let [mut one] = enter(&world, [1]).await;
+    ask(&mut one, 1991, &[3, 6, 1, 3, 4, 2, 3, 0]).await;
+    appears("b001034s002030").await;
+    let file = std::io::BufReader::new(std::fs::File::open(drawn("b001034s002030")).unwrap());
+    let picture = png::Decoder::new(file).read_info().unwrap();
+    assert_eq!((picture.info().width, picture.info().height), (39, 39));
+    let files = std::fs::read_dir(&folder).unwrap().count();
+    assert_eq!(files, 2, "nothing else is left there");
+    std::fs::remove_dir_all(&place).unwrap();
 }

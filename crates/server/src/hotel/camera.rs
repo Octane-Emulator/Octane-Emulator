@@ -12,7 +12,6 @@ use crate::camera::picture::{
     MOST_THUMBNAIL, PHOTO, Picture, PictureError, keep_photo, keep_thumbnail,
 };
 use crate::camera::{Exposure, Payload, Photo, Purchase, Purpose};
-use crate::command::packet::alert;
 use crate::purse::{Booked, Booking, Currency};
 use crate::session::CameraRequest;
 use crate::shop::{Receipt, notice};
@@ -150,7 +149,7 @@ impl Hotel {
 
     /// Tells somebody why there is no photo, and their client that none comes.
     fn no_photo(&self, id: ConnectionId, purpose: Purpose, why: &str) {
-        self.tell(id, alert(why));
+        self.put_before(id, why);
         self.tell(
             id,
             match purpose {
@@ -343,7 +342,7 @@ impl Hotel {
             let name = format!("seasonal.name.{}", currency.get());
             self.texts.say(&name, "currency")
         };
-        self.tell(id, alert(&format!("You don't have enough {name}!")));
+        self.put_before(id, &format!("You don't have enough {name}!"));
         self.tell(id, short_of(currency));
     }
 
@@ -364,13 +363,13 @@ impl Hotel {
         self.whereabouts(id)?;
         if !self.is_where_taken(id, &photo) {
             let text = "You can only buy a photo in the room where you took it.";
-            self.tell(id, alert(text));
+            self.put_before(id, text);
             return None;
         }
         let article = self.catalogue.article(care.article);
         if article.is_none_or(|article| article.definition.kind.nature != Nature::Photo) {
             tracing::warn!(article = care.article, "camera.item_id is no photo");
-            self.tell(id, alert(&self.camera_error()));
+            self.put_before(id, &self.camera_error());
             return None;
         }
         if self.guest(id)?.album.is_buying {
@@ -408,7 +407,7 @@ impl Hotel {
     fn photo_refused(&self, id: ConnectionId) {
         let text = "The purchase was refused. Nothing was charged.";
         let text = self.texts.say("camera.purchase.refused", text);
-        self.tell(id, alert(&text));
+        self.put_before(id, &text);
     }
 
     /// Somebody has their photo, or has not.
@@ -431,7 +430,7 @@ impl Hotel {
             }
             Err(error) => {
                 tracing::error!(user, %error, "nobody has the photo they wanted");
-                self.tell(id, alert(&self.camera_error()));
+                self.put_before(id, &self.camera_error());
                 return self.tell(id, packet::bought(false));
             }
         };

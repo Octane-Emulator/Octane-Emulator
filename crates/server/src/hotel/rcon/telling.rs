@@ -6,6 +6,7 @@ use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
 
 use super::super::{Hotel, Moment};
+use crate::command::Typed;
 use crate::command::packet::{alert, forward, hotel_alert};
 use crate::rcon::order::{Bubble, Whom};
 use crate::rcon::{Order, Outcome, Reply, packet};
@@ -21,12 +22,34 @@ impl Hotel {
         let Some(id) = self.here(user) else {
             return Reply::new(Outcome::NoUser, "");
         };
-        self.tell(id, alert(text));
+        self.put_before(id, text);
         Reply::done()
     }
 
+    /// Has somebody type a command. They have to be in a room, and hear nothing of it if they may not.
+    pub(super) fn type_for_site(&mut self, user: i32, line: &str, now: Moment) -> Reply {
+        let Some(typed) = Typed::read(line) else {
+            return Reply::refused("invalid command");
+        };
+        let instruction = self.vocabulary.meaning(typed.word());
+        let permission = instruction.and_then(|it| it.permission);
+        if !(self.house.rcon.typing).allows(permission.unwrap_or(typed.word())) {
+            return Reply::refused("command not allowed");
+        }
+        let Some(id) = self.here(user) else {
+            return Reply::new(Outcome::NoUser, "");
+        };
+        let is_done = instruction
+            .is_some_and(|instruction| self.carry_out_for_site(id, instruction, &typed, now));
+        if is_done {
+            Reply::done()
+        } else {
+            Reply::refused("command failed")
+        }
+    }
+
     /// Those of these who want to hear what the hotel has to say.
-    fn listeners(&self, people: Vec<ConnectionId>) -> Vec<ConnectionId> {
+    pub(in crate::hotel) fn listeners(&self, people: Vec<ConnectionId>) -> Vec<ConnectionId> {
         let mut people = people;
         people.retain(|&id| {
             self.guest(id)
@@ -35,7 +58,7 @@ impl Hotel {
         people
     }
 
-    fn tell_listeners(&self, packet: &Result<Packet, WriteError>) {
+    pub(in crate::hotel) fn tell_listeners(&self, packet: &Result<Packet, WriteError>) {
         self.tell_each(self.listeners(self.everybody()), packet);
     }
 

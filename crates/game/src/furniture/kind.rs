@@ -264,6 +264,8 @@ pub enum Nature {
     Promise,
     /// Something pets have a use for.
     ForPets(PetFixture),
+    /// A monster plant grows from it.
+    Seed,
     /// A switch that keeps the pets of the room from strolling about while it is on.
     PetStop,
     /// Something that can be put in one of its states by chance.
@@ -607,6 +609,8 @@ pub enum PetFixture {
     Tree,
     /// They jump on it. Its state is whether one does.
     Trampoline,
+    /// Two of a kind have young in it. Its state is whether their owners are asked for a name, or it is on its way.
+    Breeding,
 }
 
 impl PetFixture {
@@ -614,7 +618,10 @@ impl PetFixture {
     /// is closed or it is somewhere else.
     #[must_use]
     pub const fn is_plaything(self) -> bool {
-        matches!(self, Self::Toy | Self::Tree | Self::Trampoline)
+        matches!(
+            self,
+            Self::Toy | Self::Tree | Self::Trampoline | Self::Breeding
+        )
     }
 }
 
@@ -694,6 +701,8 @@ impl Nature {
             "achievement_resolution" => Self::Promise,
             "room_invisible_click_tile" => Self::ClickTile,
             "nest" => Self::ForPets(PetFixture::Nest),
+            "breeding_nest" => Self::ForPets(PetFixture::Breeding),
+            "monsterplant_seed" => Self::Seed,
             "pet_food" => Self::ForPets(PetFixture::Food),
             "pet_drink" => Self::ForPets(PetFixture::Drink),
             "pet_toy" => Self::ForPets(PetFixture::Toy),
@@ -763,6 +772,8 @@ impl Yields {
 /// What wired notices of people who are on furniture, apart from their walking onto it and off it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Noticed {
+    /// Whether anybody ever walks onto it, as far as wired knows.
+    pub begins: bool,
     /// Whether people have walked off it once it is moved from under them.
     pub ends_when_moved: bool,
     /// Whether everybody who takes a step on it, or is moved on it, has walked onto it once more.
@@ -783,6 +794,7 @@ const PLAIN: Kind = Kind {
     extra: 1,
     yields: Yields::ALL,
     noticed: Noticed {
+        begins: true,
         ends_when_moved: true,
         begins_again: false,
     },
@@ -1032,6 +1044,7 @@ impl Kind {
                 to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
             },
             noticed: Noticed {
+                begins: !goes_unnoticed(behaviour),
                 ends_when_moved: SLIPS_AWAY.binary_search(&behaviour).is_err(),
                 begins_again: matches!(
                     behaviour,
@@ -1046,6 +1059,21 @@ impl Kind {
             ..kind
         }
     }
+}
+
+/// Whether furniture with some behaviour never says that somebody has walked onto it.
+fn goes_unnoticed(behaviour: &str) -> bool {
+    const FIELDS: [&str; 6] = [
+        "breeding_nest",
+        "bunnyrun_field",
+        "colorwheel",
+        "icetag_field",
+        "mannequin",
+        "rollerskate_field",
+    ];
+    FIELDS.contains(&behaviour)
+        || behaviour.starts_with("crackable")
+        || behaviour.starts_with("football_counter_")
 }
 
 /// The behaviours of furniture that can be moved from under people without anything noticing that they are off

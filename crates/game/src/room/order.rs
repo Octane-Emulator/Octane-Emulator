@@ -7,6 +7,7 @@
 use polaris_protocol::{Packet, WriteError};
 
 use super::chat::Line;
+use super::curios::cycles_of;
 use super::ground::Ground;
 use super::profile::NameStyle;
 use super::visitor::{Client, Departure, VisitId, Visitor};
@@ -36,6 +37,8 @@ pub enum Order {
     SitDown,
     /// Get up. On a chair or a bed they are down again at once.
     Stand,
+    /// Stop where they are, and get up there.
+    GetUp,
     /// Lie down on the floor, if there is room in front of them.
     LieDown,
     /// Dance.
@@ -44,6 +47,16 @@ pub enum Order {
     Act(i32),
     /// Wear an effect.
     Wear(i32),
+    /// Wear an effect for so many seconds.
+    WearFor(i32, i32),
+    /// Wear the effect of somebody whose line has dropped, for so many seconds. The one they had is remembered.
+    LoseLine(i32, i32),
+    /// Wear what they had before that again, unless they have come to wear something else than this since.
+    FindLine(i32),
+    /// Wear what pirates wear. What they had on is remembered.
+    Sing,
+    /// Wear that again.
+    StopSinging,
     /// Wear an effect, or take it off if it is the one they wear.
     PutOnOrOff(i32),
     /// Hold something in their hand, for a while.
@@ -115,6 +128,13 @@ impl<C> Visitor<C> {
                 self.unit.get_up();
                 Vec::new()
             }
+            Order::GetUp => {
+                if self.unit.is_walking() {
+                    self.unit.stop();
+                }
+                self.unit.get_up();
+                Vec::new()
+            }
             Order::LieDown => {
                 self.lie_down(ground);
                 Vec::new()
@@ -127,6 +147,17 @@ impl<C> Visitor<C> {
                 .chain([packet::action(unit, action)])
                 .collect(),
             Order::Wear(effect) => vec![self.bearing.wear(unit, effect)],
+            Order::WearFor(effect, seconds) => {
+                let lasts = cycles_of(seconds);
+                vec![self.bearing.wear_for(unit, effect, lasts)]
+            }
+            Order::LoseLine(effect, seconds) => {
+                let lasts = cycles_of(seconds);
+                vec![self.bearing.lose_line(unit, effect, lasts)]
+            }
+            Order::FindLine(effect) => self.bearing.find_line(unit, effect).into_iter().collect(),
+            Order::Sing => vec![self.bearing.begin_to_sing(unit)],
+            Order::StopSinging => vec![self.bearing.stop_singing(unit)],
             Order::PutOnOrOff(effect) => {
                 let is_worn = self.bearing.effect() == effect;
                 vec![self.bearing.wear(unit, if is_worn { 0 } else { effect })]
@@ -218,8 +249,10 @@ impl<C: Client> Room<C> {
             Order::Sit
                 | Order::SitDown
                 | Order::Stand
+                | Order::GetUp
                 | Order::LieDown
                 | Order::Wear(_)
+                | Order::WearFor(..)
                 | Order::PutOnOrOff(_)
                 | Order::Go(_)
                 | Order::Leap(_)

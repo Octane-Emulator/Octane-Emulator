@@ -137,7 +137,7 @@ fn a_line_is_worded_the_same() {
             assert_eq!(ours.text, line.text(), "{text:?}");
             assert_eq!(ours.emotion.number(), line.read::<i32>(), "{text:?}");
             assert_eq!(ours.bubble, line.read::<i32>(), "{text:?}");
-            assert_eq!(ours.is_reported, is_so(&mut line), "{text:?}");
+            assert_eq!(ours.is_reported.is_some(), is_so(&mut line), "{text:?}");
         }
     }
 }

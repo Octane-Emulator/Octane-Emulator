@@ -2,7 +2,8 @@
 //!
 //! What becomes of it if a pet will is in [`performing`](super::performing).
 
-use super::companion::{Companion, Doing, Scene};
+use super::companion::{Companion, Doing, News, Scene};
+use super::packet::NoNest;
 use super::trick::{Teaching, Trick};
 use super::{PetId, Temper, Vocal};
 use crate::floor::{Direction, Position};
@@ -18,6 +19,8 @@ const PER_LEVEL: i32 = 5;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Speaker {
     pub(super) visit: VisitId,
+    /// Which user that is.
+    pub(super) user: i32,
     pub(super) at: Position,
     pub(super) facing: Direction,
 }
@@ -108,6 +111,13 @@ impl Companion {
         let needs = self.pet.needs;
         if needs.energy < temper.energy || needs.energy < teaching.energy {
             self.say(Vocal::Tired, scene);
+            if Trick::from_number(teaching.number) == Some(Trick::Breed)
+                && self.pet.owner.id == speaker.user
+            {
+                scene
+                    .news
+                    .push(News::NoNest(speaker.visit, NoNest::TooTired));
+            }
             self.memory.note(teaching.number);
             return;
         }
@@ -146,6 +156,7 @@ impl<C: Client> Room<C> {
         };
         let speaker = Speaker {
             visit,
+            user: visitor.profile.id,
             at: visitor.unit.position(),
             facing: visitor.unit.body(),
         };

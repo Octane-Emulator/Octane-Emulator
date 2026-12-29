@@ -118,6 +118,36 @@ impl Parts {
     }
 }
 
+/// Whether a code is that of a badge there can be: one of these bases, with these symbols on it.
+#[must_use]
+pub fn is_badge(code: &str, parts: &Parts) -> bool {
+    let (codes, rest) = code.as_bytes().as_chunks::<7>();
+    if !rest.is_empty() || !(1..=MOST_PARTS).contains(&codes.len()) {
+        return false;
+    }
+    let mut pieces = Vec::with_capacity(codes.len());
+    let mut are_in_place = true;
+    for (at, [letter, digits @ ..]) in codes.iter().enumerate() {
+        let right = if at == 0 { b'b' } else { b's' };
+        are_in_place &= letter.eq_ignore_ascii_case(&right);
+        if !letter.is_ascii_alphabetic() || !digits.iter().all(u8::is_ascii_digit) {
+            return false;
+        }
+        let number = digits.iter().fold(0_i32, |number, digit| {
+            let digit = i32::from(digit.saturating_sub(b'0'));
+            number.saturating_mul(10).saturating_add(digit)
+        });
+        pieces.push(Piece {
+            id: number.div_euclid(1000),
+            colour: number.div_euclid(10).rem_euclid(100),
+            place: number.rem_euclid(10),
+        });
+    }
+    // A hotel that knows no parts cannot say which there are.
+    let knows_any = parts.known.keys().any(|&(kind, _)| kind == PartKind::Base);
+    (are_in_place || !knows_any) && parts.make(&pieces)
+}
+
 /// Whether something is the name of a picture, and leads nowhere else.
 fn is_a_picture(name: &str) -> bool {
     picture_name(name).is_some()
@@ -244,6 +274,39 @@ mod tests {
     fn an_older_badge_is_taken_apart_as_well() {
         let old = taken_apart("b01024s05133t07012");
         assert_eq!(old, [piece(1, 2, 4), piece(5, 13, 3), piece(107, 1, 2)]);
+    }
+
+    #[test]
+    fn a_code_is_a_badge_if_it_is_made_of_what_there_is() {
+        let part = |kind, id| Part {
+            kind,
+            id,
+            first: "a_part.gif".to_owned(),
+            second: String::new(),
+        };
+        let parts: Parts = [
+            part(PartKind::Base, 1),
+            part(PartKind::Symbol, 100),
+            part(PartKind::BaseColour, 2),
+        ]
+        .into_iter()
+        .collect();
+        for code in ["b001020", "B001029s100028", "b001020s000990"] {
+            assert!(is_badge(code, &parts), "{code}");
+        }
+        for code in [
+            "",
+            "b00102",
+            "s100020",
+            "b001020b001020",
+            "b001020s001020",
+            "b001030",
+            "b001020../../x",
+        ] {
+            assert!(!is_badge(code, &parts), "{code}");
+        }
+        assert!(is_badge("x999999", &Parts::default()));
+        assert!(!is_badge("..99999", &Parts::default()));
     }
 
     #[test]

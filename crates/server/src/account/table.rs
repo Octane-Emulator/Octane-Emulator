@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row};
-use polaris_game::room::profile::{Backdrop, Gender, Group, NameStyle, Pose};
+use polaris_game::room::profile::{Gender, Group, NameStyle};
 use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
@@ -16,12 +16,17 @@ use crate::club::{Club, Membership, table as club};
 use crate::collectible::table as collectibles;
 use crate::craft::table as crafts;
 use crate::effect::{Owned, table as effects};
+use crate::finery::order;
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
+use crate::lending::Allotment;
 use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
+use crate::newcomer::Tour;
+use crate::permission::{Own, table as permission};
+use crate::profile::table::setting;
 use crate::purse::{Purse, table as money};
 use crate::quest::{Pursuits, table as quests};
 use crate::room::estate::table as estate;
@@ -117,9 +122,10 @@ pub(crate) fn add_settings(conn: &mut Conn, user: i32) -> Result<(), StoreError>
 }
 
 /// Everything about a user that the hotel needs while they are in it.
-pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreError> {
+pub(crate) fn find(conn: &mut Conn, user: i32, now: i64) -> Result<Option<Account>, StoreError> {
     let mut found = row(conn, user)?;
-    if found.is_none() {
+    let is_new = found.is_none();
+    if is_new {
         // Websites make an account without its settings, and leave it to the hotel to add them.
         add_settings(conn, user)?;
         found = row(conn, user)?;
@@ -128,7 +134,14 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         return Ok(None);
     };
     let mut row = Columns(row);
-    let rank = rank(conn, &mut row)?;
+    // It is no reason to keep somebody out.
+    let own = permission::own(conn, &[user], now)
+        .inspect_err(
+            |error| tracing::error!(user, %error, "what they may do of their own is not read"),
+        )
+        .unwrap_or_default();
+    let own: Vec<Own> = own.into_iter().map(|(_, own)| own).collect();
+    let rank = rank(conn, &mut row)?.with(&own);
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
@@ -148,6 +161,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let known = Known {
         purse,
         rank,
+        own,
         favourites,
         wardrobe,
         badges,
@@ -169,6 +183,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         efforts: tasks::of(conn, user)?,
         journeys: tracks::of(conn, user)?,
         sanctions: moderation::sanctions(conn, user)?,
+        is_new,
     };
     account(&mut row, known).map(Some)
 }
@@ -183,7 +198,7 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
                  u.account_created, u.last_online, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
-             u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
+             u.profile_banner_id, u.profile_accent_id, u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
              s.*, \
              {RANK}, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
@@ -261,16 +276,6 @@ pub(crate) fn ranks(conn: &mut Conn) -> Result<Ranks, StoreError> {
     Ok(Ranks::new(ranks, effects.into_iter().collect()))
 }
 
-/// The tags in a text that has a `;` between each two. Nothing after the last counts, but where there is nothing at all it is
-/// one tag without a name, which is what clients are told.
-fn tags(text: &str) -> Vec<String> {
-    let tags = text.trim_end_matches(';');
-    if tags.is_empty() && !text.is_empty() {
-        return Vec::new();
-    }
-    tags.split(';').map(str::to_owned).collect()
-}
-
 /// Writes down the tags somebody has.
 pub(crate) fn keep_tags(conn: &mut Conn, user: i32, tags: &[String]) -> Result<(), StoreError> {
     Ok(conn.exec_drop(
@@ -342,6 +347,7 @@ struct Wardrobe {
 struct Known {
     purse: Purse,
     rank: Rank,
+    own: Vec<Own>,
     favourites: Vec<i32>,
     /// The clothing they have that is sold, and their effects.
     badges: Vec<Badge>,
@@ -360,6 +366,8 @@ struct Known {
     journeys: Journeys,
     /// What was done to them.
     sanctions: Vec<Sanction>,
+    /// Whether they have not been here before.
+    is_new: bool,
 }
 
 fn account(
@@ -367,6 +375,7 @@ fn account(
     Known {
         purse,
         rank,
+        own,
         favourites,
         badges,
         wardrobe:
@@ -386,13 +395,15 @@ fn account(
         efforts,
         journeys,
         sanctions,
+        is_new,
     }: Known,
 ) -> Result<Account, StoreError> {
+    let setting = setting(row)?;
     Ok(Account {
         id: row.get("id")?,
         name: row.get("username")?,
         motto: row.get("motto")?,
-        tags: tags(&row.get::<String>("tags")?),
+        tags: crate::respect::tags_of(&row.get::<String>("tags")?),
         figure: row.get("look")?,
         gender: if row.get::<String>("gender")? == "F" {
             Gender::Female
@@ -400,6 +411,7 @@ fn account(
             Gender::Male
         },
         rank,
+        own,
         home_room: row.get("home_room")?,
         favourites,
         clothing,
@@ -407,20 +419,18 @@ fn account(
         recipes,
         effects,
         badges,
-        has_seen_the_tour: row.flag("nux")?,
-        backdrop: Backdrop {
-            background: row.get("background_id")?,
-            stand: row.get("background_stand_id")?,
-            overlay: row.get("background_overlay_id")?,
-            card: row.get("background_card_id")?,
-            border: row.get("background_border_id")?,
-        },
-        pose: Pose {
-            direction: row.get("profile_avatar_direction")?,
-            offset_x: row.get("profile_avatar_offset_x")?,
-            offset_y: row.get("profile_avatar_offset_y")?,
-        },
+        icons: None,
+        tour: Tour::left(
+            row.flag("nux")?,
+            row.get_or("nux_step", 1)?,
+            row.get_or("nux_reward", 0)? == 1,
+        ),
+        is_new,
+        backdrop: setting.backdrop,
+        flourish: setting.flourish,
+        pose: setting.pose,
         name_style: name_style(row)?,
+        badge_rank: None,
         favourite_group: group(row)?,
         guilds,
         invitations,
@@ -445,6 +455,10 @@ fn account(
         last_here: row.get("last_online")?,
         club,
         builders,
+        allotment: Allotment {
+            longest: row.get_or("builders_club_furni_limit", 0)?,
+            bonus: row.get_or("builders_club_bonus_furni", 0)?,
+        },
         club_gifts: row.get_or("hc_gifts_claimed", 0)?,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,
@@ -478,7 +492,7 @@ fn group(row: &mut Columns) -> Result<Option<Group>, StoreError> {
 }
 
 fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {
-    let order: String = row.get_or("display_order", String::new())?;
+    let asked: String = row.get_or("display_order", String::new())?;
     Ok(NameStyle {
         icon: row.get_or("icon_key", String::new())?,
         prefix: row.get_or("prefix_text", String::new())?,
@@ -486,16 +500,8 @@ fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {
         prefix_icon: row.get_or("prefix_icon", String::new())?,
         prefix_effect: row.get_or("prefix_effect", String::new())?,
         prefix_font: row.get_or("prefix_font", String::new())?,
-        order: name_order(&order).unwrap_or_else(|| NameStyle::default().order),
+        order: order(&asked),
     })
-}
-
-/// The icon, the prefix and the name, each once, in whichever order.
-fn name_order(order: &str) -> Option<String> {
-    let order = order.trim().to_ascii_lowercase();
-    let mut parts: Vec<&str> = order.split('-').collect();
-    parts.sort_unstable();
-    (parts == ["icon", "name", "prefix"]).then_some(order)
 }
 
 fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
@@ -528,32 +534,12 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         blocks_alerts: row.flag("block_alerts")?,
         ignores_bots: row.flag("ignore_bots")?,
         ignores_pets: row.flag("ignore_pets")?,
+        shuns_mentions: !row.flag("mentions_enabled")?,
+        shuns_crowds: !row.flag("mass_mentions_enabled")?,
     })
 }
 
 /// Writes down what somebody looks like.
 pub(crate) fn dress(conn: &mut Conn, user: i32, figure: &str) -> Result<(), StoreError> {
     Ok(conn.exec_drop("UPDATE users SET look = ? WHERE id = ?", (figure, user))?)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::name_order;
-
-    #[test]
-    fn a_name_is_written_in_an_order_that_has_every_part_once() {
-        assert_eq!(
-            name_order(" Name-ICON-prefix ").as_deref(),
-            Some("name-icon-prefix")
-        );
-        for wrong in [
-            "",
-            "name",
-            "name-name-icon",
-            "name-icon-prefix-name",
-            "a-b-c",
-        ] {
-            assert_eq!(name_order(wrong), None, "{wrong:?}");
-        }
-    }
 }

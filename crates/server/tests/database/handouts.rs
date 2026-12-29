@@ -2,10 +2,10 @@
 
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{Prize, Raffle};
-use polaris_server::badge::Badge;
 use polaris_server::badge::records::BadgeRecords;
 use polaris_server::handout::records::PrizeRecords;
 use polaris_server::handout::{BadLuck, Draw, Drawn, Winnings};
+use polaris_server::insignia::records::InsigniaRecords;
 use polaris_server::pet::Fauna;
 use polaris_server::purse::Currency;
 use polaris_server::rcon::bounty::BountyRecords as _;
@@ -64,19 +64,11 @@ fn badges_are_kept_worn_and_taken() {
         "0"
     );
 
-    let worn: Vec<i32> = store
-        .badges_worn_by(1)
-        .unwrap()
-        .iter()
-        .map(|b| b.id)
-        .collect();
-    assert_eq!(worn, [3, 2]);
-    let badge = |id, slot| Badge {
-        id,
-        code: String::new(),
-        slot,
-    };
-    store.wear_badges(1, &[badge(3, 0), badge(4, 5)]).unwrap();
+    let worn = store.insignia_worn(1).unwrap();
+    let worn: Vec<_> = worn.iter().map(|badge| badge.code.as_str()).collect();
+    assert_eq!(worn, ["VIP", "ACH_1"]);
+    let choice = [(2, "ach_1".to_owned()), (5, "ADM".to_owned())];
+    store.wear_insignia(1, &choice).unwrap();
     assert_eq!(has(1, 1), [of(2, "ACH_1", 2), of(3, "VIP", 0)]);
     assert_eq!(has(2, 6), [of(4, "ADM", 0)], "it is not theirs to wear");
 
@@ -85,9 +77,9 @@ fn badges_are_kept_worn_and_taken() {
     assert_eq!(store.award_badge(2, "vip").unwrap(), None);
     assert_eq!(store.award_badge(2, "").unwrap(), None);
     assert_eq!(store.award_badge(2, &"x".repeat(33)).unwrap(), None);
-    assert_eq!(store.badge_owners().unwrap()["VIP"], 2);
+    assert_eq!(store.insignia_of(1, "VIP").unwrap().1, 2);
     store.take_badge(2, "vip").unwrap();
-    assert_eq!(store.badge_owners().unwrap()["VIP"], 1);
+    assert_eq!(store.insignia_of(1, "VIP").unwrap().1, 1);
 }
 
 fn draw(user: i32, limit: i32, prizes: &[&str]) -> Draw {
@@ -128,6 +120,7 @@ fn free(offer: i32) -> Order {
         currency: Currency::DIAMONDS,
         is_spared: (false, false),
         is_free: true,
+        unlocks: Vec::new(),
         edition: None,
         daily: None,
         rented_until: None,

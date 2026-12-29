@@ -193,11 +193,7 @@ impl Companion {
             Trick::Swing => self.hang(Status::Swing, scene),
             Trick::RingOfFire => self.make_a_ring_of_fire(scene),
             Trick::PlayFootball => self.play_football(speaker.visit, scene),
-            // There is none yet.
-            Trick::Breed => {
-                self.say(Vocal::Disobeying, scene);
-                false
-            }
+            Trick::Breed => self.go_breed(speaker, scene),
             // The others are done by the manner of it.
             _ => false,
         }

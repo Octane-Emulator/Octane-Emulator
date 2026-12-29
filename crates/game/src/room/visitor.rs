@@ -10,6 +10,7 @@ use super::chat::{Ears, Glance, Presence};
 use super::gestures::Doings;
 use super::ground::Ground;
 use super::group::Keys;
+use super::guise::Guise;
 use super::idle::Idleness;
 use super::intent::Intent;
 use super::pet::Words;
@@ -48,6 +49,14 @@ impl VisitId {
 pub trait Client: Send + 'static {
     /// Sends a packet, or queues it. Must not wait: the whole room does, for as long as this takes.
     fn send(&self, packet: &Packet);
+
+    /// The visit goes on with somebody else to tell, whom this one takes the place of.
+    fn give_way(&mut self, to: Self)
+    where
+        Self: Sized,
+    {
+        *self = to;
+    }
 
     /// The visit is over.
     fn left(self, why: Departure);
@@ -144,6 +153,8 @@ pub(super) struct Visitor<C> {
     pub(super) ration: Ration,
     /// How they came in.
     pub(super) by: Entrance,
+    /// The last two squares they walked off, the latest last.
+    pub(super) trail: [Option<Position>; 2],
     /// They are on their way through a teleporter, and walk nowhere.
     pub(super) is_travelling: bool,
     /// What they build with.
@@ -158,6 +169,8 @@ pub(super) struct Visitor<C> {
     pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
     pub(super) is_leaving: bool,
+    /// How they are seen, and whom they lead.
+    pub(super) guise: Guise,
 }
 
 impl<C> Visitor<C> {

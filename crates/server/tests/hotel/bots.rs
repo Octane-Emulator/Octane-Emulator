@@ -616,3 +616,28 @@ async fn bots_nobody_could_look_up_are_looked_up_again() {
     world.change(|tables| tables.refuses_inventories = false);
     assert_eq!(inventory(&mut one).await, [5]);
 }
+
+#[tokio::test]
+async fn frank_answers_with_what_the_hotel_has_written_down() {
+    let world = World::with(|tables| {
+        rooms(tables);
+        let mut bot = sample::bot(6, 1);
+        bot.trade = Trade::Escort;
+        tables.lodge(bot, 1, 1, 1);
+        with(tables, 1, |account| grant(account, "cmd_update_bots"));
+        tables.answers = vec![("movie; film".to_owned(), "Casablanca.\r\n".to_owned())];
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    talk(&mut one, "Which film?").await;
+    assert_eq!(heard(&mut one).await, "Which film?");
+    assert_eq!(heard(&mut one).await, "Casablanca.");
+
+    world.change(|tables| tables.answers[0].1 = "None.".to_owned());
+    talk(&mut one, ":update_bots").await;
+    told(&mut one, "Updated bots!").await;
+    talk(&mut one, "A movie!").await;
+    assert_eq!(heard(&mut one).await, "A movie!");
+    assert_eq!(heard(&mut one).await, "None.");
+}

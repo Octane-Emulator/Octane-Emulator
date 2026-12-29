@@ -5,12 +5,12 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::bot::{Bot, BotId};
+use super::bot::{Bot, BotId, Trade};
 use super::chat::{Line, Voice};
 use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
 use super::visitor::Entrance;
-use crate::floor::{Layout, Position, height};
+use crate::floor::{Layout, Position, Tells, height};
 use crate::furniture::ItemId;
 use crate::walking::{StatusRecord, Unit};
 
@@ -25,10 +25,10 @@ const IGNORING: Header = Header::new(207);
 const BOT_MENU: Header = Header::new(296);
 pub(super) const USERS: Header = Header::new(374);
 const BOT_REFUSED: Header = Header::new(639);
-const SHOUT: Header = Header::new(1036);
+pub(super) const SHOUT: Header = Header::new(1036);
 const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
-const TALK: Header = Header::new(1446);
+pub(super) const TALK: Header = Header::new(1446);
 const IS_PLAYING: Header = Header::new(448);
 const LIVES: Header = Header::new(2324);
 const HAND_ITEM: Header = Header::new(1474);
@@ -43,12 +43,14 @@ const NAMED: Header = Header::new(2182);
 const DANCE: Header = Header::new(2233);
 const GROUP_BADGES: Header = Header::new(2402);
 const USER_REMOVED: Header = Header::new(2661);
-const WHISPER: Header = Header::new(2704);
+pub(super) const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
 const LEVEL: Header = Header::new(2816);
+const HABBICON: Header = Header::new(9410);
 const LOCK_BEGINS: Header = Header::new(3753);
 const LOCK_IS_AGREED: Header = Header::new(382);
 const LOCK_IS_DONE: Header = Header::new(770);
+const RENAMED: Header = Header::new(2182);
 const LOOKS: Header = Header::new(3920);
 const ROOM_MAKER: Header = Header::new(2064);
 const UNSEEN: Header = Header::new(5104);
@@ -65,6 +67,8 @@ const PAD_PRESSED: Header = Header::new(9406);
 const QUIZ: Header = Header::new(2665);
 const VOTE: Header = Header::new(2589);
 const VOTES: Header = Header::new(1066);
+const SQUARES_TAKEN: Header = Header::new(3990);
+const RESPECTED: Header = Header::new(2815);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -78,6 +82,9 @@ const KIND_BOT: i32 = 4;
 /// What a bot can be taught or asked, by the client's numbers, in the order its menu gets them.
 const BOT_SKILLS_OFFERED: [i16; 11] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
 
+/// What can be had of Frank: that he turns.
+const ESCORT_SKILLS: [i16; 1] = [11];
+
 /// Those of them that take something to go with them, which the client makes buttons of. There is
 /// nothing to go with them here, so the buttons would be empty.
 const BOT_SKILLS_WITH_DATA: [i16; 2] = [7, 8];
@@ -89,7 +96,7 @@ const BOT_SKILLS_WITH_DATA: [i16; 2] = [7, 8];
 /// None that can happen: the packet is a few bytes long.
 pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEVEL, 8);
-    packet.write_i32(tile.get());
+    packet.write_i32(tile.shown());
     packet.write_i32(height);
     Packet::seal(packet)
 }
@@ -159,7 +166,7 @@ pub fn hotel_view() -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when the packet comes out too large to send.
-pub fn height_map(layout: &Layout) -> Result<Packet, WriteError> {
+pub fn height_map(layout: &Layout, tells: Tells) -> Result<Packet, WriteError> {
     let width = i32::from(layout.width());
     let squares = width * i32::from(layout.length());
     let bytes = usize::from(layout.width()) * usize::from(layout.length()) * 2;
@@ -168,7 +175,7 @@ pub fn height_map(layout: &Layout) -> Result<Packet, WriteError> {
     packet.write_i32(width);
     packet.write_i32(squares);
     for tile in layout.tiles() {
-        packet.write_i16(tile.height_code());
+        packet.write_i16(tells.of(*tile));
     }
     Packet::seal(packet)
 }
@@ -276,12 +283,25 @@ fn user(
     let (way, teleporter) = match by {
         Entrance::Door => ("door", 0),
         Entrance::Link => ("room_network", 0),
-        Entrance::Teleporter(teleporter) => ("teleport", teleporter.get()),
+        Entrance::Teleporter(teleporter) => ("teleport", teleporter.shown()),
     };
     packet.write_string(way)?;
     packet.write_i32(teleporter);
     packet.write_i32(profile.backdrop.border);
     Ok(())
+}
+
+/// Somebody in the room is called something else from now on.
+///
+/// # Errors
+///
+/// [`WriteError`] when the name is too long to send.
+pub fn renamed(user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(RENAMED);
+    packet.write_i32(user);
+    packet.write_i32(unit);
+    packet.write_string(name)?;
+    Packet::seal(packet)
 }
 
 /// What somebody in the room has come to look like.
@@ -321,7 +341,7 @@ pub fn unseen(room: i32, is_on: bool, items: &[ItemId]) -> Result<Packet, WriteE
     packet.write_bool(is_on);
     packet.write_i32(i32::try_from(items.len()).unwrap_or(i32::MAX));
     for item in items {
-        packet.write_i32(item.get());
+        packet.write_i32(item.shown());
     }
     Packet::seal(packet)
 }
@@ -404,7 +424,7 @@ pub struct HiddenArea {
 /// None that can happen: the packet is a few bytes long.
 pub fn hidden_area(area: &HiddenArea) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(HIDDEN_AREA, 24);
-    packet.write_i32(area.item.get());
+    packet.write_i32(area.item.shown());
     packet.write_bool(area.is_on);
     for number in [area.root.0, area.root.1, area.size.0, area.size.1] {
         packet.write_i32(number);
@@ -422,7 +442,7 @@ pub fn hidden_area(area: &HiddenArea) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is a few bytes long.
 pub fn lock_begins(item: ItemId, is_first: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LOCK_BEGINS, 5);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     packet.write_bool(is_first);
     Packet::seal(packet)
 }
@@ -434,7 +454,7 @@ pub fn lock_begins(item: ItemId, is_first: bool) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is a few bytes long.
 pub fn lock_is_agreed(item: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LOCK_IS_AGREED, 4);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     Packet::seal(packet)
 }
 
@@ -445,7 +465,7 @@ pub fn lock_is_agreed(item: ItemId) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is a few bytes long.
 pub fn lock_is_done(item: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LOCK_IS_DONE, 4);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     Packet::seal(packet)
 }
 
@@ -502,8 +522,13 @@ fn bot_record(packet: &mut PacketWriter, bot: &Bot, unit: &Unit) -> Result<(), W
     })?;
     packet.write_i32(bot.owner.id);
     packet.write_string(&bot.owner.name)?;
-    packet.write_i32(length(BOT_SKILLS_OFFERED.len()));
-    for skill in BOT_SKILLS_OFFERED {
+    let skills: &[i16] = if bot.trade == Trade::Escort {
+        &ESCORT_SKILLS
+    } else {
+        &BOT_SKILLS_OFFERED
+    };
+    packet.write_i32(length(skills.len()));
+    for &skill in skills {
         packet.write_i16(skill);
     }
 
@@ -605,7 +630,7 @@ pub fn hopper_is_for_the_club() -> Result<Packet, WriteError> {
 /// None in practice: the text in it is empty.
 pub fn leave_a_note(note: Option<ItemId>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEAVE_A_NOTE, 8);
-    packet.write_i32(note.map_or(COMMANDS, ItemId::get));
+    packet.write_i32(note.map_or(COMMANDS, ItemId::shown));
     packet.write_string("")?;
     Packet::seal(packet)
 }
@@ -680,6 +705,51 @@ pub fn pad_pressed(pad: &Pad, user: i32, unit: i32, name: &str) -> Result<Packet
     Packet::seal(packet)
 }
 
+/// On which squares there is furniture, for whoever draws a floor plan.
+///
+/// # Errors
+///
+/// None that can happen: there are not that many squares.
+pub fn squares_taken(squares: &[Position]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(SQUARES_TAKEN);
+    packet.write_i32(i32::try_from(squares.len()).unwrap_or(i32::MAX));
+    for square in squares {
+        packet.write_i32(square.x.into());
+        packet.write_i32(square.y.into());
+    }
+    Packet::seal(packet)
+}
+
+/// Somebody is respected, for the so manieth time.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn respected(user: i32, received: i32) -> Result<Packet, WriteError> {
+    numbers(RESPECTED, &[user, received])
+}
+
+/// Why somebody cannot be respected in a room for shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unworthy {
+    /// They are not on the stage.
+    NotOnStage,
+    /// There are too few people to see them.
+    NoAudience,
+}
+
+/// Tells somebody why nobody is respected.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn unworthy(why: Unworthy) -> Result<Packet, WriteError> {
+    notice(match why {
+        Unworthy::NotOnStage => 4,
+        Unworthy::NoAudience => 5,
+    })
+}
+
 /// Something the client has words for, by its number for it.
 fn notice(what: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(NOTICE, 4);
@@ -748,6 +818,15 @@ pub fn user_idle(unit: i32, asleep: bool) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn dance(unit: i32, dance: i32) -> Result<Packet, WriteError> {
     numbers(DANCE, &[unit, dance])
+}
+
+/// A unit holds up a habbicon.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn habbicon(unit: i32, icon: i32) -> Result<Packet, WriteError> {
+    numbers(HABBICON, &[unit, icon])
 }
 
 /// A unit wears an effect, or none if it is zero.
@@ -824,7 +903,7 @@ pub fn leapt(
     }
     // No furniture comes along.
     packet.write_i32(0);
-    packet.write_i32(roller.map_or(0, ItemId::get));
+    packet.write_i32(roller.map_or(0, ItemId::shown));
     packet.write_i32(SLIDES);
     packet.write_i32(unit);
     packet.write_string(&height::text(from_height))?;
@@ -870,10 +949,10 @@ pub fn rolled(
     for number in [from.x, from.y, to.x, to.y, 1] {
         packet.write_i32(number.into());
     }
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     packet.write_string(&height::text(from_height))?;
     packet.write_string(&height::text(to_height))?;
-    packet.write_i32(roller.map_or(-1, ItemId::get));
+    packet.write_i32(roller.map_or(-1, ItemId::shown));
     Packet::seal(packet)
 }
 
@@ -1017,7 +1096,7 @@ pub fn named(user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
 /// Why something could not be done with a bot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BotRefusal {
-    /// Whoever brings it only tries the room out.
+    /// They may not put one here.
     NotWelcome,
     /// There are as many in the room as it holds.
     TooMany,

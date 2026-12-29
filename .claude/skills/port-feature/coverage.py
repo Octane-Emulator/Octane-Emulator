@@ -31,7 +31,7 @@ packages = {
 
 read_here = set()
 for source in (HERE / "crates/server/src/session").glob("*.rs"):
-    read_here |= {int(n) for n in re.findall(r"Header::new\((\d[\d_]*)\)", source.read_text().split("#[cfg(test)]")[0])}
+    read_here |= {int(n) for n in re.findall(r"Header::new\(([\d_]+)\)", source.read_text().split("#[cfg(test)]")[0])}
 
 subjects = defaultdict(dict)
 for constant, handler in registered:

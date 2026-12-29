@@ -397,10 +397,11 @@ impl<C: Client> Room<C> {
 
     /// The number a client knows a piece by where it takes both what stands on the floor and what hangs on a wall.
     fn on_the_wire(&self, id: ItemId) -> i32 {
+        let number = self.ground.arrangement.known(id).shown();
         if self.ground.arrangement.wall_item(id).is_some() {
-            id.get().wrapping_neg()
+            number.wrapping_neg()
         } else {
-            id.get()
+            number
         }
     }
 

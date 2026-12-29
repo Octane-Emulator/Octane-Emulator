@@ -45,6 +45,7 @@ impl Tables {
             daily: None,
             rented_until: None,
             bubble: 0,
+            unlocks: Vec::new(),
             now: 0,
         };
         for good in &present.goods {

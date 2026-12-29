@@ -3,6 +3,8 @@
 use std::fmt::Write;
 
 use polaris_game::room::Licence;
+use std::sync::Arc;
+
 use polaris_game::room::bot::{Account, BotEntry, BotRules, Briefing, Lesson, Phrases};
 use polaris_game::room::packet::{BotRefusal, bot_refused};
 use polaris_game::{BotId, Command, Position, Rights, VisitId};
@@ -12,7 +14,6 @@ use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::bot::{Visitor, packet, read_patter};
 use crate::chat::settle;
-use crate::command::packet::alert;
 use crate::store::StoreError;
 
 /// Whoever holds this may put bots down and pick them up in rooms of others.
@@ -163,7 +164,7 @@ impl Hotel {
     /// Tells somebody that they have as many bots as they may keep.
     fn tell_of_limit(&self, visit: VisitId) {
         if let Some(visit) = self.visits.get(&visit) {
-            self.tell(visit.id, alert(&self.bot_limit()));
+            self.put_before(visit.id, &self.bot_limit());
         }
     }
 
@@ -250,6 +251,7 @@ impl Hotel {
         let care = &self.house.bots;
         let mut serving = care.serving.clone();
         serving.menu = self.menu.clone();
+        serving.manners = Arc::clone(&self.manners);
         let otherwise = Phrases::default();
         BotRules {
             limit: care.per_room,

@@ -60,6 +60,10 @@ impl Ledger for Books {
 
 impl Hotel {
     /// A room has written something down.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what a room can enter, with a line or two for each"
+    )]
     pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
         // Everything in a room that is deleted is about to go back to its owners, or has done so.
         if self.deleted.contains(&room) && !self.is_open(room) {
@@ -68,13 +72,16 @@ impl Hotel {
         write_down(&self.desk, &mut self.commons.written, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
-            Entry::Pet(entry) => self.pet_entered(room, entry),
+            Entry::Pet(entry) => self.pet_entered(room, entry, now),
             Entry::Met(by, other) => self.met(by, other, now),
             Entry::Awake(number, users) => self.are_awake(number, &users),
             Entry::Boarded(visit, item) => self.boarded(visit, item, now),
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
-            Entry::Dressed(visit, figure) => self.dressed(visit, figure),
+            Entry::Called(visit, text, beasts) => {
+                self.name_people(room, visit, &text, &beasts, now);
+            }
+            Entry::Dressed(visit, outfit) => self.dressed(visit, outfit, now),
             Entry::Tagged(user, tags) => self.tagged(user, tags),
             Entry::Muted(visit, until) => self.muted_by_box(room, visit, until),
             Entry::Commanded { who, by, line } => self.carry_out_for_box(&who, by, &line, now),
@@ -84,12 +91,12 @@ impl Hotel {
                 self.promise_asked(room, (visit, item, name), wish, now);
             }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
-            Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
+            Entry::Kitted(visit, outfit) => self.kitted(visit, outfit, now),
             Entry::CameraOff(_) | Entry::Toned(_) | Entry::RollerSpeed(_) => {
                 self.runs_otherwise(room, &entry);
             }
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
-            Entry::Objected(visit, why) => self.objected(visit, why, now),
+            Entry::Objected(visit, why) => self.objected(visit, &why, now),
             Entry::RanOut(item, owner) => self.ran_out(item, owner, now),
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
@@ -103,7 +110,13 @@ impl Hotel {
             Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
             Entry::Broken(broken) => self.broken(room, broken),
             Entry::UsedUp(_, End::Reward, item) => self.open_reward_box(room, &item),
+            Entry::UsedUp(_, End::Plant(_), item) => self.plant(room, &item, now),
             Entry::UsedUp(_, End::Emeralds, item) => self.redeem_emeralds(room, &item),
+            Entry::Respects(by, whom) => self.respects(room, by, whom, now),
+            Entry::Redrawn(visit, drawn) => self.redrawn(room, visit, drawn),
+            Entry::Hindered(visit, why) => self.hindered(visit, why),
+            Entry::Sought(visit, item) => self.find_treasure(visit, item, now),
+            Entry::LookedInto(findings) => self.describe_furniture(&findings),
             Entry::Identified(visit, unit, user, look) => self.tell_worn(visit, unit, user, look),
             Entry::UsedUp(_, End::Prize, item) => self.open_box(room, &item, now),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
@@ -121,6 +134,11 @@ impl Hotel {
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
             Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
+            Entry::Placed(_, record) if record.id.is_on_loan() => {
+                self.loan_placed(room, record.owner, now);
+            }
+            Entry::Refused(_, item) if item.is_on_loan() => self.forget_loan(item.get()),
+            Entry::Discarded(item) if item.is_on_loan() => self.loan_over(room, item, now),
             Entry::Placed(visit, record) => {
                 let held = self.guest_called(record.owner);
                 let held = held.and_then(|guest| guest.furniture.get(record.id));
@@ -194,6 +212,11 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
             put_away(desk, vec![Item::clone(item)]);
         }
         Entry::Cleared(items) => put_away(desk, items.clone()),
+        &Entry::Exchanged(item, article) => {
+            desk.note(MOVABLES, "what furniture is", move |store| {
+                store.change_colour(room, item, article)
+            });
+        }
         &Entry::Discarded(item) => {
             desk.note(MOVABLES, "what is torn off a wall", move |store| {
                 store.discard(item)
@@ -325,10 +348,16 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::UsedUp(..)
         | Entry::Awake(..)
         | Entry::Identified(..)
+        | Entry::LookedInto(_)
+        | Entry::Sought(..)
+        | Entry::Respects(..)
+        | Entry::Redrawn(..)
+        | Entry::Hindered(..)
         // It is answered once it is written down.
         | Entry::Boarded(..)
         | Entry::Hopped(..)
         | Entry::TouchedPole(_)
+        | Entry::Called(..)
         | Entry::Departed(_)
         | Entry::Plays(..)
         | Entry::WiredStopped(_)
@@ -382,7 +411,11 @@ fn write_down_pet(desk: &Desk, room: i32, entry: &PetEntry) {
         | PetEntry::Kept(_)
         | PetEntry::Reached(..)
         | PetEntry::WornOut(..)
-        | PetEntry::SaddleOff(..) => {}
+        | PetEntry::SaddleOff(..)
+        | PetEntry::Planted(..)
+        | PetEntry::Composted(..)
+        | PetEntry::Sown(_)
+        | PetEntry::Bred(_) => {}
     }
 }
 

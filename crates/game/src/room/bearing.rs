@@ -17,8 +17,26 @@ pub(super) struct Bearing {
     by_box: Option<(i32, u8)>,
     /// For how many more cycles they wear the effect, or `None` for as long as they get no other.
     worn_for: Option<u32>,
+    /// What they wore when their line dropped.
+    before: Option<Before>,
+    /// What they wore when they began to sing.
+    sang_in: i32,
+    /// The habbicon they hold up, and the pulse of wired from which it is gone again.
+    habbicon: Option<(i32, u64)>,
 }
 
+/// What somebody wore before the effect of those whose line has dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Before {
+    effect: i32,
+    /// For how many more cycles.
+    lasts: Option<u32>,
+    /// How many have gone by since.
+    since: u32,
+}
+
+/// The effect of a pirate.
+const PIRATE: i32 = 161;
 /// The effects of somebody swimming: the two ways to swim, and the ring.
 const SWIMMING: [i32; 3] = [29, 30, 185];
 
@@ -53,6 +71,24 @@ impl Bearing {
 
     pub(super) const fn is_holding(self) -> bool {
         self.item != 0
+    }
+
+    /// The habbicon they hold up at this pulse of wired. Zero is none.
+    pub(super) fn habbicon(self, now: u64) -> i32 {
+        self.habbicon
+            .filter(|&(_, until)| now < until)
+            .map_or(0, |(icon, _)| icon)
+    }
+
+    /// Has them hold one up until then, or none if it is zero, and gives back what the room is told.
+    pub(super) fn show_habbicon(
+        &mut self,
+        unit: i32,
+        icon: i32,
+        until: u64,
+    ) -> Result<Packet, WriteError> {
+        self.habbicon = (icon > 0).then_some((icon, until));
+        packet::habbicon(unit, icon)
     }
 
     pub(super) fn is_swimming(self) -> bool {
@@ -117,12 +153,52 @@ impl Bearing {
         packet::effect(unit, effect)
     }
 
+    /// Puts on the effect of somebody whose line has dropped, and remembers what they had on.
+    pub(super) fn lose_line(
+        &mut self,
+        unit: i32,
+        effect: i32,
+        lasts: Option<u32>,
+    ) -> Result<Packet, WriteError> {
+        self.before = Some(Before {
+            effect: self.effect,
+            lasts: self.worn_for,
+            since: 0,
+        });
+        self.wear_for(unit, effect, lasts)
+    }
+
+    /// Puts on again what they had on before that, if they still wear this.
+    pub(super) fn find_line(
+        &mut self,
+        unit: i32,
+        effect: i32,
+    ) -> Option<Result<Packet, WriteError>> {
+        let before = self.before.take()?;
+        let lasts = before.lasts.map(|lasts| lasts.saturating_sub(before.since));
+        (self.effect == effect).then(|| self.wear_for(unit, before.effect, lasts))
+    }
+
+    /// Puts on what pirates wear, and remembers what they had on.
+    pub(super) fn begin_to_sing(&mut self, unit: i32) -> Result<Packet, WriteError> {
+        self.sang_in = self.effect;
+        self.wear(unit, PIRATE)
+    }
+
+    /// Puts on again what they had on before they sang, whatever they have come to wear since.
+    pub(super) fn stop_singing(&mut self, unit: i32) -> Result<Packet, WriteError> {
+        self.wear(unit, self.sang_in)
+    }
+
     /// Lets some cycles go by. An effect that is to be over is.
     pub(super) fn pass_effect(
         &mut self,
         unit: i32,
         cycles: u32,
     ) -> Option<Result<Packet, WriteError>> {
+        if let Some(before) = &mut self.before {
+            before.since = before.since.saturating_add(cycles);
+        }
         let left = self.worn_for?.saturating_sub(cycles);
         self.worn_for = Some(left);
         (left == 0).then(|| self.wear(unit, 0))
@@ -154,6 +230,11 @@ impl Bearing {
         }
         self.held_for = self.held_for.saturating_add(cycles);
         (self.held_for > hold_for?).then(|| self.hold(unit, 0))
+    }
+
+    /// How it dances, if it does.
+    pub(super) fn dances(self, unit: i32) -> Option<Result<Packet, WriteError>> {
+        (self.dance > 0).then(|| packet::dance(unit, self.dance))
     }
 
     /// What somebody who comes in later has to be told.

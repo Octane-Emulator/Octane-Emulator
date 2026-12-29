@@ -36,14 +36,11 @@ pub struct Songs(Vec<Song>);
 impl FromIterator<Song> for Songs {
     /// Where two go by the same code, the last counts.
     fn from_iter<I: IntoIterator<Item = Song>>(songs: I) -> Self {
-        let mut all: Vec<Song> = Vec::new();
+        let mut all = Self::default();
         for song in songs {
-            match all.iter_mut().find(|other| other.code == song.code) {
-                Some(other) => *other = song,
-                None => all.push(song),
-            }
+            all.put(song);
         }
-        Self(all)
+        all
     }
 }
 
@@ -52,6 +49,19 @@ impl Songs {
     #[must_use]
     pub fn of_code(&self, code: &str) -> Option<&Song> {
         self.0.iter().find(|song| song.code == code)
+    }
+
+    /// Puts a song with the others, or in the place of the one with its code.
+    pub fn put(&mut self, song: Song) {
+        match self.0.iter_mut().find(|other| other.code == song.code) {
+            Some(other) => *other = song,
+            None => self.0.push(song),
+        }
+    }
+
+    /// Does away with the song of this number.
+    pub fn remove(&mut self, id: i32) {
+        self.0.retain(|song| song.id != id);
     }
 
     /// The song of this number.

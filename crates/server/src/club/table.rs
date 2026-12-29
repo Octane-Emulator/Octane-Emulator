@@ -7,6 +7,7 @@ use polaris_persistence::Prepared;
 use super::payday::{Payday, Payment};
 use super::{Choice, Club, Joined, Joining, Limits, Membership, Plan, Sort, Spell};
 use crate::furniture::{StoredItem, table as furniture};
+use crate::lending::table as lending;
 use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::shop::till::{Price, id_of, take};
@@ -112,6 +113,12 @@ pub(crate) fn join_within(
     let Some(paid) = take(work, payer, price, &name, true)? else {
         return Ok(None);
     };
+    if club == Club::Builders {
+        lending::allow(work, user, joining.allotment)?;
+    }
+    if bill.seconds == 0 {
+        return Ok(Some((false, paid)));
+    }
     let current: Option<(u64, i64, i64)> = work.exec_first(
         "SELECT id, timestamp_start, duration FROM users_subscriptions \
          WHERE user_id = ? AND subscription_type = ? AND active = 1 \

@@ -99,7 +99,7 @@ pub(super) fn repeats_words() -> Result<Packet, WriteError> {
 /// Never, in practice: it is one number.
 pub(super) fn open_link(link: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(OPEN_LINK, 4);
-    packet.write_i32(link.get());
+    packet.write_i32(link.shown());
     Packet::seal(packet)
 }
 
@@ -124,7 +124,7 @@ fn write_labels(packet: &mut PacketWriter, labels: &[(ItemId, &Label)]) -> Resul
     packet.write_i32(i32::try_from(labels.len()).unwrap_or(i32::MAX));
     for (id, label) in labels {
         packet.write_i32(LABEL);
-        packet.write_i32(id.get());
+        packet.write_i32(id.shown());
         packet.write_string(&label.text)?;
         packet.write_i32(label.colour);
         packet.write_i32(label.readers());
@@ -157,7 +157,7 @@ pub(super) fn labels_changed(
     write_labels(&mut packet, changed)?;
     packet.write_i32(i32::try_from(gone.len()).unwrap_or(i32::MAX));
     for id in gone {
-        packet.write_i32(id.get());
+        packet.write_i32(id.shown());
     }
     Packet::seal(packet)
 }
@@ -240,7 +240,7 @@ pub(super) fn furniture_menu(number: i32, rows: &[Row]) -> Result<Packet, WriteE
 fn write_rows(packet: &mut PacketWriter, rows: &[Row]) -> Result<(), WriteError> {
     packet.write_i32(i32::try_from(rows.len()).unwrap_or(i32::MAX));
     for row in rows {
-        packet.write_i32(row.id.get());
+        packet.write_i32(row.id.shown());
         packet.write_string(&row.text)?;
         packet.write_bool(row.works);
     }
@@ -260,7 +260,7 @@ pub(super) fn motions(motions: &[Motion]) -> Result<Packet, WriteError> {
             Motion::Slides(slide) => {
                 packet.write_i32(FURNITURE);
                 write_way(&mut packet, slide.from, slide.to)?;
-                packet.write_i32(slide.id.get());
+                packet.write_i32(slide.id.shown());
                 packet.write_i32(slide.rotation.rotation().into());
                 packet.write_i32(slide.pace.into());
                 packet.write_i32(slide.elapsed.into());
@@ -354,7 +354,7 @@ pub(super) fn slid(slide: &Slide) -> Result<Packet, WriteError> {
         packet.write_i32(coordinate.into());
     }
     packet.write_i32(1);
-    packet.write_i32(slide.id.get());
+    packet.write_i32(slide.id.shown());
     packet.write_string(&height::text(from_z))?;
     packet.write_string(&height::text(to_z))?;
     packet.write_i32(-1);

@@ -57,6 +57,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             id: 2,
             name: "o".into(),
         },
+        borrower: None,
         state: kind.begins_in(state.to_owned()),
         limited: None,
         rented_for: -1,

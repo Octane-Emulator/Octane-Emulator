@@ -13,6 +13,8 @@ pub const MOST_FOUND: usize = 100;
 /// How long the name of a tab may be, and how much of what is typed is looked at.
 const VIEW_LENGTH: usize = 128;
 const TEXT_LENGTH: usize = 64;
+/// How many of the rooms somebody has been to are listed.
+const VISITS: usize = 10;
 
 /// Some rooms, to be fetched from wherever they are. In what order they come does not matter, except for
 /// [`Shelf::Found`].
@@ -31,8 +33,8 @@ pub enum Shelf {
     Own,
     /// Those they like best. Not those that are hidden from them.
     Favourites,
-    /// Those of others that they have been to of late.
-    Visited,
+    /// Those of others that they have been to of late, up to so many.
+    Visited(usize),
     /// Those of the groups they are in.
     OfGroups,
     /// Those they have rights in.
@@ -43,6 +45,19 @@ pub enum Shelf {
     BestLiked,
     /// These.
     These(Vec<i32>),
+    /// Those of these people.
+    OfPeople(Vec<i32>),
+    /// The newest of whoever is called this.
+    NewestOf(String),
+    /// The newest that have this anywhere in their names, those of groups or all of them.
+    Newest {
+        /// The part of a name.
+        text: String,
+        /// Whether only those that belong to a group count.
+        of_groups: bool,
+    },
+    /// The first that is called this and is not hidden.
+    Called(String),
     /// What a text finds among all there are, in the order it is to be shown in.
     Found {
         /// The text.
@@ -188,7 +203,7 @@ fn finish(mut drafts: Vec<Draft>) -> Vec<Block> {
         .collect()
 }
 
-const fn busiest(room: &Listing) -> (Reverse<i32>, i32) {
+pub(crate) const fn busiest(room: &Listing) -> (Reverse<i32>, i32) {
     (Reverse(room.people), room.id)
 }
 
@@ -333,7 +348,7 @@ fn own<E>(
     for (order, code, shelf) in [
         (0, "my", Shelf::Own),
         (1, "favorites", Shelf::Favourites),
-        (2, "history_freq", Shelf::Visited),
+        (2, "history_freq", Shelf::Visited(VISITS)),
         (3, "my_groups", Shelf::OfGroups),
         (4, "with_friends", Shelf::WithFriends),
         (5, "with_rights", Shelf::WithRights),
@@ -377,7 +392,7 @@ fn single<E>(
 ) -> Result<Option<Vec<Draft>>, E> {
     let shelf = match view {
         "my" => Shelf::Own,
-        "history_freq" => Shelf::Visited,
+        "history_freq" => Shelf::Visited(VISITS),
         "my_groups" => Shelf::OfGroups,
         "with_rights" => Shelf::WithRights,
         "official-root" => Shelf::Public,

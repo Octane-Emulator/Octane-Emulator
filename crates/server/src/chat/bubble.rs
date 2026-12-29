@@ -10,6 +10,8 @@ use crate::account::Account;
 
 /// The bubble of somebody who has not chosen one, or may not wear the one they have.
 const PLAIN: i32 = 0;
+/// The one the hotel warns people in.
+const WARNS: i32 = 1;
 
 /// The last bubble that is let through without being listed.
 const LAST_UNLISTED: i32 = 1000;
@@ -96,7 +98,7 @@ pub struct Bubble {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Bubbles {
     listed: HashMap<i32, Bubble>,
-    banned: Vec<i32>,
+    pub(super) banned: Vec<i32>,
 }
 
 impl Bubbles {
@@ -178,6 +180,27 @@ impl Bubbles {
         match self.listed.get(&bubble) {
             Some(listed) => listed.gives_way,
             None => !TEAMS.contains(&bubble) && !STAYS.contains(&bubble),
+        }
+    }
+
+    /// The bubble somebody is warned in as if they had said it themselves.
+    #[must_use]
+    pub fn warns_in(&self, account: &Account) -> i32 {
+        let chosen = account.preferences.chat_bubble;
+        let is_open = self.gives_way(WARNS);
+        let bubble = if is_open && chosen != PLAIN {
+            chosen
+        } else {
+            WARNS
+        };
+        let may_have_any = account.rank.holds(ANY_BUBBLE);
+        let is_banned = self.banned.contains(&bubble) && !may_have_any;
+        let listed = self.listed.get(&bubble);
+        let takes = listed.map_or("", |listed| listed.permission.as_str());
+        if is_banned && self.gives_way(bubble) || !takes.is_empty() && !account.rank.holds(takes) {
+            PLAIN
+        } else {
+            bubble
         }
     }
 

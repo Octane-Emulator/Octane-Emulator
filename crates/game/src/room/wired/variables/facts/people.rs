@@ -1,16 +1,17 @@
 //! What there is to know of people, bots and pets.
 
-use super::setting::WIRED_EFFECT;
+use super::setting::{HABBICON, WIRED_EFFECT};
 use super::{packed, rounded};
 use crate::room::Ongoing;
 use crate::room::Room;
 use crate::room::bot::Resident;
-use crate::room::pet::{Companion, Looks, TOP_LEVEL};
+use crate::room::pet::{Companion, LIVES_FOR, Looks, MonsterPlant, TOP_LEVEL};
 use crate::room::profile::{Gender, GroupRole};
 use crate::room::rights::Rights;
 use crate::room::visitor::{Client, Entrance, Visitor};
 use crate::room::wired::event::Who;
 use crate::walking::Status;
+use crate::wall_clock::now;
 
 /// The scores from which people are at the next level, beginning with the first.
 const LEVELS: [i32; 20] = [
@@ -113,7 +114,7 @@ impl<C: Client> Room<C> {
             | "@is_idle"
             | "@transaction.in_trade"
             | "@transaction.can_accept" => number() == Some(1),
-            "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" => {
+            "@effect_id" | "@dance" | "@handitem_id" | HABBICON | "@favourite_group_id" => {
                 number().is_some_and(|number| number > 0)
             }
             "@team_score" => team(self.bearing_of(who).effect()).is_some(),
@@ -175,6 +176,7 @@ impl<C: Client> Room<C> {
             ),
             "@dance" => Some(bearing.dancing()),
             "@handitem_id" => Some(bearing.holding()),
+            HABBICON => (!matches!(who, Who::Pet(_))).then(|| bearing.habbicon(self.wired.now())),
             "@position_x" => Some(unit.position().x.into()),
             "@position_y" => Some(unit.position().y.into()),
             "@position" => Some(packed(unit.position())),
@@ -235,6 +237,10 @@ fn fact_of_pet(companion: &Companion, name: &str) -> Option<i32> {
             _ => {}
         }
     }
+    if let Some(plant) = pet.plant() {
+        let now = now();
+        return fact_of_plant(plant, (now, pet.grows_for(now)), name);
+    }
     if pet.species.number == PLANT {
         return None;
     }
@@ -252,4 +258,77 @@ fn fact_of_pet(companion: &Companion, name: &str) -> Option<i32> {
         "~pet.creation_time" => i32::try_from(pet.born).unwrap_or(i32::MAX),
         _ => return None,
     })
+}
+
+/// The number of something that is only so of monster plants, `now` being the time and `grows_for` how many seconds it is
+/// until this one is grown.
+fn fact_of_plant(plant: &MonsterPlant, (now, grows_for): (i64, i32), name: &str) -> Option<i32> {
+    let is_dead = plant.is_dead(now);
+    Some(match name {
+        "~plant.rarity_level" => plant.rarity(),
+        "~plant.shape" => plant.body.saturating_sub(1).max(0),
+        "~plant.color" => plant.hue,
+        // It says so of one that is not grown or is dead as well, as long as it has its one time left.
+        "~plant.can_breed" => plant.may_breed.into(),
+        "~plant.can_harvest" => (plant.is_grown() && !is_dead).into(),
+        "~plant.can_revive" | "~plant.is_dead" => is_dead.into(),
+        "~plant.is_growing" => (!plant.is_grown()).into(),
+        "~plant.remaining_wellbeing_seconds" => plant.left(now),
+        "~plant.remaining_growing_seconds" => grows_for,
+        "~plant.max_wellbeing_seconds" => i32::try_from(LIVES_FOR).unwrap_or(i32::MAX),
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fact_of_plant;
+    use crate::room::pet::{GROWN, LIVES_FOR, MonsterPlant};
+
+    #[test]
+    fn boxes_know_how_a_plant_is_doing() {
+        let mut plant = MonsterPlant {
+            body: 12,
+            hue: 4,
+            nose: [0; 2],
+            eyes: [0; 2],
+            mouth: [0; 2],
+            dies_at: LIVES_FOR,
+            may_breed: true,
+            is_public: false,
+            has_died: false,
+            stage: 3,
+        };
+        let names = [
+            "rarity_level",
+            "shape",
+            "color",
+            "can_breed",
+            "can_harvest",
+            "can_revive",
+            "is_dead",
+            "is_growing",
+            "remaining_wellbeing_seconds",
+            "remaining_growing_seconds",
+            "max_wellbeing_seconds",
+        ];
+        let all = |plant: &MonsterPlant, now, grows_for| {
+            names.map(|name| fact_of_plant(plant, (now, grows_for), &format!("~plant.{name}")))
+        };
+        let lives = 259_200;
+        assert_eq!(
+            all(&plant, 100, 900),
+            [10, 11, 4, 1, 0, 0, 0, 1, lives - 100, 900, lives].map(Some),
+            "one that grows may still breed"
+        );
+        plant.stage = GROWN;
+        assert_eq!(all(&plant, 100, 0)[4], Some(1));
+        plant.body = 0;
+        assert_eq!(
+            all(&plant, LIVES_FOR, 0),
+            [0, 0, 4, 1, 0, 1, 1, 0, 0, 0, lives].map(Some),
+            "it is dead"
+        );
+        assert_eq!(fact_of_plant(&plant, (0, 0), "~pet.level"), None);
+    }
 }

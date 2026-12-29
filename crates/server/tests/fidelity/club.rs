@@ -231,7 +231,6 @@ fn answer(what: &str) -> String {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn the_club_tells_people_the_same() {
     let golden = golden();
     let mut count = 0;

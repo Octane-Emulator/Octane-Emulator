@@ -71,6 +71,8 @@ pub struct Personal {
     pub blocks: BTreeMap<String, Shown>,
     /// The searches they keep, oldest first.
     pub searches: Vec<Saved>,
+    /// Whether they have never had the ones the hotel gives everybody.
+    pub lacks_first: bool,
 }
 
 impl Personal {

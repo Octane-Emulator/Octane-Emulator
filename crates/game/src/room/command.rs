@@ -1,5 +1,6 @@
 //! What can be asked of a room.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -7,7 +8,7 @@ use polaris_protocol::Packet;
 
 use super::adorning::Adorning;
 use super::altar::Craft;
-use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
+use super::bot::{Bot, BotId, Briefing, Lesson, Manners, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
 use super::chests::ChestCommand;
@@ -15,17 +16,23 @@ use super::chore::Handling;
 use super::colouring::Reach;
 use super::curios::Endowment;
 use super::dimming::Dimming;
-use super::gestures::Gesture;
+use super::filming::Filming;
+use super::gesture::Gesture;
 use super::group::Keys;
+use super::guise::Shape;
 use super::journey::Lead;
 use super::letting::Lease;
+use super::load::LoadCommand;
 use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pads::Pad;
-use super::pet::{Grooming, Pet, PetId, Species, Words};
+use super::pet::{
+    Courting, Gardening, Grooming, Litter, NestOrder, Pet, PetId, Seeds, Species, Words,
+};
 use super::pocket::Pocket;
 use super::profile::{Gender, Group, GroupRole, Introduction, Profile};
+use super::redrawing::Redrawing;
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::screens::ScreenOrder;
@@ -38,7 +45,7 @@ use super::visitor::Entrance;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::{Crest, Engraving, Item, ItemId, WallPlace};
+use crate::furniture::{Crest, Definition, Engraving, FloorItem, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
 /// Somebody about to come in.
@@ -99,8 +106,8 @@ pub struct Arrival<C> {
 pub enum BotRule {
     /// Whether they may walk, and pets do anything.
     MayWalk(bool),
-    /// What barkeepers have.
-    Serve(Arc<[Serve]>),
+    /// What barkeepers have, and what Frank says.
+    Serve(Arc<[Serve]>, Arc<Manners>),
 }
 
 /// Where something new is meant to go in a room.
@@ -164,7 +171,7 @@ pub enum Command<C> {
     /// The same, in a bubble that looks like this.
     NotifyIn(VisitId, String, i32),
     /// This is different about somebody from now on.
-    Introduce(VisitId, Introduction),
+    Introduce(VisitId, Box<Introduction>),
     /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
     /// of it, unless the room is gone before it could be put there.
     Place(VisitId, Box<Item>, Placement),
@@ -187,6 +194,10 @@ pub enum Command<C> {
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.
     PickUp(VisitId, ItemId),
+    /// The same, but they are to be asked first if anything is lost by that.
+    TryPickUp(VisitId, ItemId),
+    /// Somebody picks up several things at once, out of the list of what is in the room.
+    PickUpMany(VisitId, Vec<ItemId>),
     /// Somebody gives up something of theirs for good, if it is what they can give up for this.
     GiveUp(VisitId, ItemId, Purpose),
     /// Somebody opens a gift of theirs. The box may take its time to burst.
@@ -289,6 +300,9 @@ pub enum Command<C> {
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),
+    /// Takes everything out that is on loan from the builders' club, if they are at home here or see to its group. It
+    /// goes back to nobody.
+    ReturnLoans(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
     /// Everything that is in the room goes back to its owners, but for notes on the wall.
@@ -323,6 +337,24 @@ pub enum Command<C> {
     ShowTags(VisitId, i32),
     /// Somebody makes somebody else go somewhere: the first the second.
     Shove(VisitId, VisitId, Box<Shove>),
+    /// Somebody is still there, and is to be told by this client what they were told by another.
+    Reconnect(VisitId, C),
+    /// Nobody sees somebody from now on, or they come in by the door again if this is not so.
+    Vanish(VisitId, bool),
+    /// Is a crocodile to whoever is here, and hears this. Those who come in later see a person.
+    Crickey(VisitId, Box<Line>),
+    /// Somebody looks like an animal from now on.
+    TakeShape(VisitId, Shape),
+    /// Somebody else, or nobody, goes, dances and waves from now on when they want to do so themselves.
+    LeadOn(VisitId, Option<VisitId>),
+    /// Somebody wants to know everything about a piece of furniture, which they have clicked for it to have this state.
+    /// The room answers with [`Entry::LookedInto`](super::Entry::LookedInto).
+    LookInto(VisitId, ItemId, i32),
+    /// Somebody has clicked a piece of furniture that may be hidden from them. If it is on the floor, the room answers
+    /// with [`Entry::Sought`](super::Entry::Sought).
+    Seek(VisitId, ItemId),
+    /// Whether nobody who comes in sees the wired of the room from now on.
+    HideWired(bool),
     /// Somebody wants to know what a square is like.
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.
@@ -356,13 +388,25 @@ pub enum Command<C> {
     /// Somebody takes a pet out of the room.
     TakePet(VisitId, PetId, Licence),
     /// Somebody goes to scratch a pet. The [`Ledger`](super::Ledger) hears when they are there.
-    ScratchPet(VisitId, PetId),
+    ///
+    /// Unless they may, they only do if it is a plant.
+    ScratchPet(VisitId, PetId, bool),
     /// Somebody has scratched a pet, and may.
     PetScratched(PetId, i32),
     /// Somebody goes to give a pet what they hold.
     GivePet(VisitId, PetId),
+    /// Somebody draws a new floor plan for the room. The [`Ledger`](super::Ledger) says whether anything is in the way.
+    Redraw(VisitId, Box<Redrawing>),
+    /// Somebody who draws a floor plan wants to know where there is furniture.
+    ShowSquaresTaken(VisitId),
+    /// Nobody says these words in the room from now on, and people may say all others.
+    BanWords(Vec<String>),
     /// Somebody puts away what they hold.
     PutAway(VisitId),
+    /// Somebody wants to respect this user. The [`Ledger`](super::Ledger) hears of it if they are here and can be.
+    WantToRespect(VisitId, i32),
+    /// Somebody has respected this user, whom people have respected so often now.
+    Respected(VisitId, i32, i32),
     /// Somebody goes up to somebody, to give them what they hold.
     HandTo(VisitId, i32),
     /// Somebody wants to know how a pet is, at some time in seconds since 1970.
@@ -373,10 +417,28 @@ pub enum Command<C> {
     RenamePet(VisitId, PetId, String),
     /// Somebody does something with a horse.
     Groom(VisitId, PetId, Grooming),
+    /// Somebody does something for a plant.
+    Garden(VisitId, PetId, Gardening),
+    /// Somebody wants something with two plants, of which these are the seeds.
+    Court(VisitId, [PetId; 2], Courting, Seeds),
+    /// Somebody wants something with a nest that two pets are in to breed.
+    Nest(VisitId, ItemId, NestOrder),
+    /// What came of planting a seed. `None` is nothing.
+    Sprout(ItemId, Option<Box<Pet>>),
+    /// What came of two pets in a nest. `None` is nothing.
+    Born(Box<Litter>, Option<Box<Pet>>),
+    /// This is what is left of a plant, where it stood.
+    LeaveCompost(Box<FloorItem>),
     /// Somebody has other words for what pets can do from now on.
     NameTricks(VisitId, Words),
     /// The kinds of animals there are, which have changed.
     KnowSpecies(Arc<[Arc<Species>]>),
+    /// The furniture that has changed, by its number in the catalogue. Everybody is told how high everything is now.
+    Redefine(Arc<HashMap<i32, Arc<Definition>>>),
+    /// Something about being filmed.
+    Film(Filming),
+    /// It is filled to see how much it can carry, or emptied of that.
+    Load(LoadCommand),
     /// Nobody is to come in any more. If nobody is there it closes in the next cycle, as it does by itself after a while.
     CloseUp,
 }

@@ -22,6 +22,7 @@ const PERMISSIONS: u16 = 411;
 const FAILED: u16 = 1404;
 const NEW_THINGS: u16 = 2103;
 const CHANGED: u16 = 2275;
+const SAFETY: u16 = 1243;
 const PLANS: u16 = 2405;
 const OUT_OF_DATE: u16 = 3151;
 const TAKEN: u16 = 3336;
@@ -207,7 +208,7 @@ async fn not_everything_on_offer_is_sold() {
     for (page, plan, told) in [
         (2, 99, FAILED),
         (2, 3, FAILED),
-        (3, 3, FAILED),
+        (3, 1, FAILED),
         (2, 2, UNAVAILABLE),
     ] {
         buy(&mut one, page, plan, 1).await;
@@ -249,6 +250,10 @@ async fn whoever_is_out_of_the_club_hears_of_it() {
     .await;
     let mut one = world.log_in(1).await;
     one.until(PERMISSIONS).await;
+    // It is written down while they hear of it.
+    world
+        .wait_for(|tables| !tables.left_the_club.is_empty())
+        .await;
     let left = world.change(|tables| tables.left_the_club.clone());
     let limits = Limits {
         friends: 300,
@@ -439,8 +444,8 @@ async fn people_are_paid_on_payday() {
     })
     .await;
     let mut one = world.let_in(1).await;
-    let heard = [GIFTS_WAIT, LEVELS, TRACK_TEXTS, TRACKS, INVITATIONS];
-    assert_eq!(one.hear(5).await, heard);
+    let heard = [GIFTS_WAIT, LEVELS, SAFETY, TRACK_TEXTS, TRACKS, INVITATIONS];
+    assert_eq!(one.hear(6).await, heard);
     one.say(869, |_| {}).await;
     let centre = one.until(CENTRE).await;
     assert_eq!(

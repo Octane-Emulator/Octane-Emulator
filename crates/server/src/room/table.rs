@@ -1,14 +1,14 @@
 //! Rooms, and what somebody is to one.
 
 use mysql::{PooledConn, TxOpts, params};
-use polaris_game::furniture::wired::Advert;
 use polaris_persistence::Prepared;
 
 use super::{
-    Access, Chat, GroupRank, Idling, Model, Moderation, Papers, Promotion, RoomGroup, RoomRecord,
-    Standing, Surface,
+    Access, Chat, GroupRank, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing,
+    Surface,
 };
 use crate::bot::Visitor;
+use crate::event::RoomEvent;
 use crate::soundboard::Pressers;
 use crate::store::{Columns, StoreError};
 use crate::wired::Masks;
@@ -20,9 +20,6 @@ const NO_PAPER: &str = "0.0";
 
 /// How many visits a doorman remembers.
 const VISITS_TOLD: i32 = 10;
-
-/// How many seconds a room is advertised.
-const ADVERTISED_FOR: i64 = 2 * 60 * 60;
 
 /// A room as it stands. `None` when there is none, or none with a floor plan.
 pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, StoreError> {
@@ -36,16 +33,16 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
              COALESCE(own.heightmap, plan.heightmap) AS heightmap, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
              g.rights AS group_rights, \
-             w.inspect_mask, w.modify_mask, w.timezone AS wired_timezone, \
-             p.title AS promotion_title, p.description AS promotion_text, \
-             p.start_timestamp AS promoted_since, p.end_timestamp AS promoted_until, \
-             p.category AS promotion_category \
+             p.title AS event_title, p.description AS event_text, \
+             p.start_timestamp AS event_since, p.end_timestamp AS event_until, \
+             p.category AS event_category, \
+             w.inspect_mask, w.modify_mask, w.timezone AS wired_timezone \
          FROM rooms r \
          LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
          LEFT JOIN room_models plan ON plan.name = r.model \
          LEFT JOIN guilds g ON g.id = r.guild_id \
-         LEFT JOIN room_wired_settings w ON w.room_id = r.id \
          LEFT JOIN room_promotions p ON p.room_id = r.id \
+         LEFT JOIN room_wired_settings w ON w.room_id = r.id \
          WHERE r.id = ? LIMIT 1",
         (room,),
     )?;
@@ -79,60 +76,12 @@ pub(crate) fn allow_diagonals(
     )?)
 }
 
-/// Writes down whether people watch videos together in a room.
-pub(crate) fn allow_videos(
-    conn: &mut Conn,
-    room: i32,
-    are_allowed: bool,
-) -> Result<(), StoreError> {
-    Ok(conn.exec_drop(
-        "UPDATE rooms SET youtube_enabled = ? WHERE id = ?",
-        (are_allowed, room),
-    )?)
-}
-
-/// Writes down whether whoever comes into a room does not see its wired boxes.
-pub(crate) fn hide_wired(conn: &mut Conn, room: i32, is_hidden: bool) -> Result<(), StoreError> {
+/// Writes down whether nobody who comes in sees the wired of a room.
+pub(crate) fn hide_wired(conn: &mut Conn, room: i32, are_hidden: bool) -> Result<(), StoreError> {
     Ok(conn.exec_drop(
         "UPDATE rooms SET hidewired = ? WHERE id = ?",
-        (if is_hidden { "1" } else { "0" }, room),
+        (if are_hidden { "1" } else { "0" }, room),
     )?)
-}
-
-/// Advertises a room from now on, unless it is already. Says until when it is, by this or by what was there.
-pub(crate) fn advertise(
-    conn: &mut Conn,
-    room: i32,
-    advert: &Advert,
-    now: i64,
-) -> Result<i64, StoreError> {
-    let until = now.saturating_add(ADVERTISED_FOR);
-    // What is there is only written over once it is out of date. The end is looked at by all of them, and so comes
-    // last.
-    conn.exec_drop(
-        "INSERT INTO room_promotions \
-             (room_id, title, description, end_timestamp, start_timestamp, category) \
-         VALUES (:room, :title, :text, :until, :now, :category) \
-         ON DUPLICATE KEY UPDATE \
-             title = IF(end_timestamp > :now, title, VALUES(title)), \
-             description = IF(end_timestamp > :now, description, VALUES(description)), \
-             start_timestamp = IF(end_timestamp > :now, start_timestamp, VALUES(start_timestamp)), \
-             category = IF(end_timestamp > :now, category, VALUES(category)), \
-             end_timestamp = IF(end_timestamp > :now, end_timestamp, VALUES(end_timestamp))",
-        params! {
-            "room" => room,
-            "title" => &advert.title,
-            "text" => &advert.text,
-            "until" => until,
-            "now" => now,
-            "category" => advert.category,
-        },
-    )?;
-    let until: Option<i64> = conn.exec_first(
-        "SELECT end_timestamp FROM room_promotions WHERE room_id = ?",
-        (room,),
-    )?;
-    Ok(until.unwrap_or_default())
 }
 
 /// Writes down how fast rollers go in a room.
@@ -304,6 +253,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         silences_pets: row.flag("mute_all_pets")?,
         trade_mode: row.get("trade_mode")?,
         group: group(row)?,
+        event: event(row)?,
         model,
         papers: Papers {
             wall: row.get_or("paper_wall", NO_PAPER.to_owned())?,
@@ -312,9 +262,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         poll: row.get("poll_id")?,
         soundboard: Pressers::of(row.get_or("soundboard_enabled", 0)?),
-        shows_videos: row.get_or("youtube_enabled", 0)? != 0,
-        hides_wired: row.flag("hidewired")?,
-        promotion: promotion(row)?,
+        shows_videos: row.get_or::<i32>("youtube_enabled", 0)? != 0,
         hides_walls: row.flag("allow_hidewall")?,
         wall_thickness: row.get("thickness_wall")?,
         floor_thickness: row.get("thickness_floor")?,
@@ -333,6 +281,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         allows_walkthrough: row.flag("allow_walkthrough")?,
         allows_diagonals: row.flag("move_diagonally")?,
+        hides_wired: row.flag("hidewired")?,
         roller_speed: row.get("roller_speed")?,
         allows_underpass: row.flag("allow_underpass")?,
         leaves_by_door: row.flag("leave_on_door_tile")?,
@@ -348,16 +297,16 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
     }))
 }
 
-fn promotion(row: &mut Columns) -> Result<Option<Promotion>, StoreError> {
-    let Some(title) = row.get("promotion_title")? else {
+fn event(row: &mut Columns) -> Result<Option<RoomEvent>, StoreError> {
+    let Some(until) = row.get("event_until")? else {
         return Ok(None);
     };
-    Ok(Some(Promotion {
-        title,
-        text: row.get("promotion_text")?,
-        since: row.get("promoted_since")?,
-        until: row.get("promoted_until")?,
-        category: row.get("promotion_category")?,
+    Ok(Some(RoomEvent {
+        title: row.get("event_title")?,
+        text: row.get("event_text")?,
+        since: row.get("event_since")?,
+        until,
+        category: row.get("event_category")?,
     }))
 }
 

@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, Service, Shuffle};
 use polaris_game::{
-    Arrangement, Command, Definition, Direction, Entry, Goal, Handling, Item, ItemId, Position,
-    Rights, Room, Settings, VisitId, WiredPass,
+    Arrangement, Command, Definition, Direction, Entry, Goal, Handling, Item, ItemId, Objection,
+    Position, Rights, Room, Settings, VisitId, WiredPass,
 };
 use polaris_runtime::Room as _;
 
@@ -43,6 +43,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
                 id: 9,
                 name: "user 9".into(),
             },
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,
@@ -141,6 +142,17 @@ fn a_dice_rolls_for_whoever_is_beside_it_and_is_saved_with_what_it_shows() {
 
     room.apply(Command::Handle(visit, THING, Handling::PutBack));
     assert_eq!(saved(&pages), ["0"]);
+}
+
+#[test]
+fn whoever_puts_back_what_is_no_dice_is_found_out() {
+    let (mut room, pages, visit, _) = room_with([thing("vendingmachine", 2, Service::default())]);
+    room.apply(Command::Handle(visit, THING, Handling::PutBack));
+    let entries = pages.take_all();
+    let [Entry::Objected(who, Objection::IsNoDice(item, _))] = entries.as_slice() else {
+        panic!("it is said to the hotel: {entries:?}");
+    };
+    assert_eq!((*who, *item), (visit, THING));
 }
 
 #[test]
@@ -423,4 +435,58 @@ fn a_gate_with_no_way_out_stays_shut() {
     walk_to(&mut room, other, &ear, at(2, 1));
     room.apply(Command::Handle(other, THING, Handling::PassThrough));
     assert_eq!(hear(&mut room, &ear, 4).concat(), "", "the first is there");
+}
+
+/// The figures somebody has had put on by the room, and whether each is theirs to keep.
+fn put_on(pages: &Pages) -> Vec<(String, bool)> {
+    let entries = pages.take_all().into_iter();
+    let figures = entries.filter_map(|entry| match entry {
+        Entry::Kitted(_, outfit) => Some((outfit.figure, outfit.is_own)),
+        _ => None,
+    });
+    figures.collect()
+}
+
+#[test]
+fn whoever_walks_right_up_to_some_furniture_has_clothes_from_it() {
+    let clothes = Service {
+        clothes: "hd-99-1.ca-7-62".to_owned(),
+        ..Service::default()
+    };
+    let mut towel = thing("default", 1, clothes);
+    Arc::make_mut(&mut towel.item.definition).allows_walking = true;
+    let (mut room, pages, visit, ear) = room_with([towel]);
+    walk_to(&mut room, visit, &ear, at(2, 1));
+
+    walk_to(&mut room, visit, &ear, at(4, 1));
+    assert_eq!(put_on(&pages), [], "they only walk over it");
+    walk_to(&mut room, visit, &ear, at(4, 2));
+    walk_to(&mut room, visit, &ear, PLACE);
+    let worn = put_on(&pages);
+    let [(figure, true)] = worn.as_slice() else {
+        panic!("they have it on once: {worn:?}");
+    };
+    assert!(figure.ends_with(".hd-99-1.ca-7-62"), "{figure}");
+    assert_eq!(figure.matches("hd-").count(), 1, "{figure}");
+
+    walk_to(&mut room, visit, &ear, at(2, 1));
+    walk_to(&mut room, visit, &ear, PLACE);
+    assert_eq!(put_on(&pages), [], "they have only stepped back onto it");
+}
+
+#[test]
+fn nothing_comes_of_somebody_who_walks_over_a_toy_for_pets() {
+    for (kind, feels_it) in [("pet_toy", false), ("fireworks", false), ("default", true)] {
+        let mut toy = thing(kind, 1, has_effect(12));
+        Arc::make_mut(&mut toy.item.definition).allows_walking = true;
+        let (mut room, _, visit, ear) = room_with([toy]);
+        room.apply(Command::Walk(visit, PLACE));
+        let heard = (0..6).flat_map(|_| {
+            tick(&mut room);
+            ear.take()
+        });
+        let heard: Vec<String> = heard.collect();
+        let has_effect = heard.iter().any(|line| line.contains("wears"));
+        assert_eq!(has_effect, feels_it, "{kind}: {heard:?}");
+    }
 }

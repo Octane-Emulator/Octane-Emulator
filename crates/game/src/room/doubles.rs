@@ -53,6 +53,7 @@ impl<C: Client> Room<C> {
         let from = self.doubles.from.get(&id).copied();
         self.visitor(visit).is_some_and(|visitor| {
             let user = visitor.profile.id;
+            // What the room is filled with to see how much it can carry is the owner's.
             user == self.settings.owner.id || (user > 0 && from == Some(user))
         })
     }

@@ -11,13 +11,16 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
+use crate::cipher::SigningKey;
 use crate::connection::{ConnectionEvent, ConnectionId};
 use crate::keepalive::KeepaliveConfig;
 use crate::origin::Origins;
 use crate::proxy::Proxies;
 use crate::rate_limit::RateLimitConfig;
 use crate::socket;
+use crate::traffic::Traffic;
 use crate::web::Web;
+use crate::wire::Certificate;
 
 /// The largest WebSocket message the server will accept, from the reference implementation's
 /// `MAX_FRAME_SIZE`.
@@ -44,6 +47,13 @@ pub struct Ping {
     pub config: KeepaliveConfig,
 }
 
+/// Seals what goes over the connections; see [`cipher`](crate::cipher).
+#[derive(Debug, Clone, Default)]
+pub struct Sealing {
+    /// What the hotel signs its half of a key with, if it does.
+    pub signs_with: Option<Arc<SigningKey>>,
+}
+
 /// What the server enforces on every connection.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
@@ -60,6 +70,10 @@ pub struct ServerConfig {
     pub exempt_from_global: Arc<HashSet<Header>>,
     /// How to ping, or `None` to let a quiet connection stay open for ever.
     pub ping: Option<Ping>,
+    /// Who the hotel proves to be over TLS, if it speaks that itself.
+    pub certificate: Option<Certificate>,
+    /// Whether and how what goes over the connections is sealed.
+    pub sealing: Option<Sealing>,
     /// How many packets may be queued for one client before it counts as unable to keep up.
     pub write_queue: usize,
     /// How long to wait for a client to do its part: to finish the handshake, to take in what it is
@@ -69,6 +83,8 @@ pub struct ServerConfig {
     pub web: Option<Web>,
     /// How long a web page may keep a connection for what it asks next.
     pub web_patience: Duration,
+    /// Where it is counted what goes over the connections.
+    pub traffic: Arc<Traffic>,
 }
 
 impl Default for ServerConfig {
@@ -80,10 +96,13 @@ impl Default for ServerConfig {
             rate_limit: RateLimitConfig::default(),
             exempt_from_global: Arc::new(HashSet::new()),
             ping: None,
+            certificate: None,
+            sealing: None,
             write_queue: 256,
             patience: Duration::from_secs(10),
             web: None,
             web_patience: Duration::from_secs(30),
+            traffic: Arc::default(),
         }
     }
 }

@@ -66,7 +66,7 @@ pub(super) fn furniture_seen(
     packet.write_i32(room);
     packet.write_i32(count(seen.len()));
     for piece in seen {
-        packet.write_i32(piece.id.get());
+        packet.write_i32(piece.id.shown());
         packet.write_bool(piece.is_on_wall);
         packet.write_i32(piece.veil.opacity().into());
         packet.write_bool(piece.veil.lets_clicks_through);

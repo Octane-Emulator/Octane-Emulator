@@ -101,6 +101,7 @@ pub struct Unit {
     still_until: Option<u64>,
     bond: Bond,
     is_horse: bool,
+    breeds: bool,
 }
 
 /// While something takes a unit along, the clients are told of that and not of where the unit is, or it
@@ -167,6 +168,7 @@ impl Unit {
             still_until: None,
             bond: Bond::None,
             is_horse: false,
+            breeds: false,
         }
     }
 
@@ -181,6 +183,16 @@ impl Unit {
     pub(crate) const fn of_horse(mut self) -> Self {
         self.is_horse = true;
         self
+    }
+
+    /// Whether it can go into a nest from now on that another is in.
+    pub(crate) const fn let_breed(&mut self, breeds: bool) {
+        self.breeds = breeds;
+    }
+
+    /// Whether it can go into a nest that another is in.
+    pub(crate) const fn breeds(&self) -> bool {
+        self.breeds
     }
 
     /// Says what it has to do with another.
@@ -377,6 +389,21 @@ impl Unit {
         self.announcement_due = true;
     }
 
+    /// Has the unit hold up a sign, which the clients are [shown](Self::show_sign) once.
+    pub(crate) fn hold_up(&mut self, sign: u8) {
+        self.statuses.insert(Status::Sign, sign.to_string());
+    }
+
+    /// What to tell the clients of a unit that holds up a sign. It does not any more, which is no news to them.
+    pub(crate) fn show_sign(&mut self) -> Option<StatusRecord> {
+        self.status(Status::Sign)?;
+        let is_due = self.announcement_due;
+        let record = self.announce();
+        self.announcement_due = is_due;
+        self.statuses.remove(&Status::Sign);
+        Some(record)
+    }
+
     /// Takes a status away, for the clients to hear of at the next cycle.
     pub fn clear_status(&mut self, status: Status) {
         if self.statuses.remove(&status).is_some() {
@@ -563,6 +590,12 @@ impl Unit {
     /// Whether the clients are to hear of it at the next cycle, whatever happens until then.
     pub(crate) const fn is_to_be_told(&self) -> bool {
         self.announcement_due
+    }
+
+    /// Whether the unit has sat or lain down where there is nothing to do that on.
+    pub(crate) fn rests_by_choice(&self) -> bool {
+        self.status(Status::Sit) == Some(SITTING_ON_THE_FLOOR)
+            || self.status(Status::Lay) == Some(LYING_ON_THE_FLOOR)
     }
 
     /// Has the unit sit down on the floor, facing along the room's walls. One that lies on something does both.

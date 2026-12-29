@@ -130,7 +130,7 @@ INSERT INTO room_enter_log (room_id, user_id, timestamp, exit_timestamp)
     assert_eq!(ids(Shelf::Public), [5]);
     assert_eq!(ids(Shelf::WithEvents), [6]);
     assert_eq!(ids(Shelf::Own), [1]);
-    assert_eq!(ids(Shelf::Visited), [4, 2]);
+    assert_eq!(ids(Shelf::Visited(10)), [4, 2]);
     assert_eq!(ids(Shelf::WithRights), [7, 4]);
     assert_eq!(ids(Shelf::BestLiked)[..3], [4, 1, 2]);
     assert_eq!(ids(Shelf::These(Vec::new())), [0; 0]);
@@ -370,7 +370,9 @@ fn a_navigator_is_kept_as_somebody_leaves_it() {
         window: kept,
         blocks,
         searches,
+        lacks_first,
     } = navigator_of(&hotel, "a-ticket");
+    assert!(lacks_first, "nobody has given them any");
     assert_eq!(kept, window);
     let blocks: Vec<_> = blocks.into_iter().collect();
     assert_eq!(
@@ -379,6 +381,14 @@ fn a_navigator_is_kept_as_somebody_leaves_it() {
     );
     let searches: Vec<_> = searches.iter().map(|s| (s.id, s.view.as_str())).collect();
     assert_eq!(searches, [(second, "official_view")]);
+
+    let given = store.give_first_searches(1).unwrap();
+    let views: Vec<_> = given.iter().map(|search| search.view.as_str()).collect();
+    assert_eq!(views, ["official-root", "my", "favorites"]);
+    hotel.run("UPDATE users SET auth_ticket = 'another' WHERE id = 1;");
+    let theirs = navigator_of(&hotel, "another");
+    assert!(!theirs.lacks_first);
+    assert_eq!(theirs.searches[1..], given);
 }
 
 #[test]

@@ -48,6 +48,7 @@ fn teleporter(
                 id: 1,
                 name: "user 1".into(),
             },
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,
@@ -179,7 +180,9 @@ fn the_hotel_is_asked_where_a_booth_leads_and_told_when_they_go() {
     stand(&mut room, visit, &ear, at(2, 1));
     use_it(&mut room, visit, ONE);
     cycles(&mut room, &ear, 4);
-    assert!(matches!(pages.take_all()[..], [Entry::Boarded(who, ONE)] if who == visit));
+    assert!(
+        matches!(pages.take_all()[..], [Entry::Boarded(who, item)] if who == visit && item == ONE)
+    );
     // They wait for as long as it takes, and go nowhere meanwhile.
     room.apply(Command::Walk(visit, at(4, 2)));
     assert_eq!(cycles(&mut room, &ear, 4), [""; 4]);
@@ -281,7 +284,7 @@ fn only_two_of_ones_own_that_nobody_is_in_are_linked() {
     room.apply(Command::Relink(owner, ONE, OTHER));
     assert!(matches!(
         pages.take_all()[..],
-        [Entry::Relinked(_, ONE, OTHER)]
+        [Entry::Relinked(_, one, other)] if (one, other) == (ONE, OTHER)
     ));
     other_ear.take();
     room.apply(Command::Unlink(vec![ONE]));

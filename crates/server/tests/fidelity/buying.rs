@@ -72,7 +72,6 @@ fn answer(what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn whoever_buys_something_is_told_the_same() {
     let golden = golden();
     let lines = golden.lines().filter(|line| !line.starts_with('#'));

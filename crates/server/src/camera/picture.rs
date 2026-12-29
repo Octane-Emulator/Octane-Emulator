@@ -31,7 +31,7 @@ pub enum PictureError {
     Unwritable(#[from] png::EncodingError),
 }
 
-fn write(picture: &Picture, file: &Path) -> Result<(), PictureError> {
+pub(crate) fn write(picture: &Picture, file: &Path) -> Result<(), PictureError> {
     let file = BufWriter::new(File::create(file)?);
     let mut encoder = Encoder::new(file, picture.width, picture.height);
     encoder.set_color(ColorType::Rgba);

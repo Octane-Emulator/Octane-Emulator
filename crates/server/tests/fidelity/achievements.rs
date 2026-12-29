@@ -56,7 +56,6 @@ fn all() -> Achievements {
 }
 
 #[test]
-#[ignore = "achievements.txt is made, and is still to be put into tests/golden by hand"]
 fn what_is_achieved_is_told_as_the_emulator_tells_it() {
     let golden = golden();
     let all = all();

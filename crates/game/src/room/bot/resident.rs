@@ -1,5 +1,6 @@
 //! A bot in a room, and what it does there of its own accord.
 
+use super::escort::Escort;
 use super::service::Errand;
 use super::{Account, Bot, BotId, BotRules, Lodger};
 use crate::floor::Position;
@@ -37,6 +38,8 @@ pub(in crate::room) struct Resident {
     next_line: usize,
     /// What it is bringing to somebody.
     pub(super) errand: Option<Errand>,
+    /// What it does if it shows people out.
+    pub(super) escort: Escort,
     /// Whether wired has it go after somebody, and which time it is that it does.
     pub(in crate::room) follows: Option<u64>,
     /// What it has to tell the owner of the room.
@@ -57,6 +60,7 @@ impl Resident {
             pause: Countdown::of(seconds(bot.patter.every)),
             next_line: 0,
             errand: None,
+            escort: Escort::default(),
             follows: None,
             account: None,
             has_reported: false,
@@ -177,6 +181,7 @@ impl<C: Client> Room<C> {
     /// Has bots serve people and say their lines, once it has been noticed where everybody has stepped. Wired may move
     /// people because of that, who have not walked there.
     pub(in crate::room) fn have_bots_talk(&mut self, cycles: u32, lines: Vec<(BotId, String)>) {
+        self.run_escorts(cycles);
         self.run_errands(cycles);
         for (bot, line) in lines {
             let Some(name) = self.resident(bot).map(|resident| resident.bot.name.clone()) else {

@@ -29,6 +29,7 @@ mod picture;
 mod place;
 mod scene;
 mod seal;
+mod strip;
 mod turn;
 mod wall;
 
@@ -37,6 +38,7 @@ pub use decode::NotAPicture;
 pub use picture::Picture;
 pub use scene::{Limits, NotAScene, Scene};
 pub use seal::{client_clock, is_sealed, seal};
+pub use strip::{NoStrip, Spot, Still, Strip};
 
 pub(crate) use area::Area;
 

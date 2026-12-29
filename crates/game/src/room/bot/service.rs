@@ -85,12 +85,13 @@ impl<C: Client> Room<C> {
                 Trade::None => {}
                 Trade::Barkeeper => self.take_order(bot, visit, &heard),
                 Trade::Doorman => self.report(bot, visit, &heard),
+                Trade::Escort => self.attend(bot, visit, said, &heard),
             }
         }
     }
 
     /// Has a barkeeper see to somebody, if they are near enough and have asked for something it has.
-    fn take_order(&mut self, bot: BotId, visit: VisitId, heard: &str) {
+    pub(super) fn take_order(&mut self, bot: BotId, visit: VisitId, heard: &str) {
         let rules = &self.settings.bots;
         let serving = &rules.serving;
         let Some(guest) = self.visitors.iter().find(|v| v.visit == visit) else {
@@ -271,7 +272,7 @@ impl<C: Client> Room<C> {
     }
 }
 
-fn is_within(from: Position, to: Position, squares: i32) -> bool {
+pub(super) fn is_within(from: Position, to: Position, squares: i32) -> bool {
     from.distance(to) <= f64::from(squares)
 }
 
@@ -279,7 +280,7 @@ fn is_within(from: Position, to: Position, squares: i32) -> bool {
 ///
 /// Letters are letters in any script. The reference implementation knows only those without accents,
 /// and so never finds a word that begins or ends with another.
-fn has_word(text: &str, word: &str) -> bool {
+pub(super) fn has_word(text: &str, word: &str) -> bool {
     let is_letter = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
     let (first, last) = (word.chars().next(), word.chars().next_back());
     first.is_some()

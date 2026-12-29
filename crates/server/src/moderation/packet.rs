@@ -365,7 +365,7 @@ pub fn calls_withdrawn() -> Result<Packet, WriteError> {
     Packet::seal(PacketWriter::with_capacity(CALLS_WITHDRAWN, 0))
 }
 
-/// Whether somebody may report a bully. They always may, while nobody judges those.
+/// Somebody may report a bully. See [`may_not_report`](crate::guide::packet::may_not_report).
 ///
 /// # Errors
 ///

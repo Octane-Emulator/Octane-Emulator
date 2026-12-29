@@ -1,0 +1,479 @@
+# Written by the emulator's own classes -- do not edit by hand. What it is, and the frame in hex or the outcome, with a tab between.
+wardrobe 5 1:7486;2:5969,5851,1201,6709;3:8962,8308;4:8884,1719,1240;	0000007605aa000000000000000000000004000a636c6f7468696e675f310000000100001d3e000a636c6f7468696e675f320000000400001751000016db000004b100001a35000a636c6f7468696e675f33000000020000230200002074000a636c6f7468696e675f3400000003000022b4000006b7000004d8
+wardrobe 9 1:3680,5536,8819,8647;2:5674,4334,8513,4277;	0000004e05aa000000000000000000000002000a636c6f7468696e675f310000000400000e60000015a000002273000021c7000a636c6f7468696e675f32000000040000162a000010ee00002141000010b5
+wardrobe 2 1:3845,5209,8227;2:4897,6273,7821;3:3455;4:5115,7981;5:5177,8788;	000000a205aa00000003000013210000188100001e8d00000001000a636c6f7468696e675f3200000005000a636c6f7468696e675f310000000300000f050000145900002023000a636c6f7468696e675f3200000003000013210000188100001e8d000a636c6f7468696e675f330000000100000d7f000a636c6f7468696e675f3400000002000013fb00001f2d000a636c6f7468696e675f35000000020000143900002254
+wardrobe 4 1:5826,3407,6788;2:4741,746;	0000004205aa000000000000000000000002000a636c6f7468696e675f3100000003000016c200000d4f00001a84000a636c6f7468696e675f320000000200001285000002ea
+wardrobe 9 1:1796,6216,335;2:2858,2979;3:8124;	0000005605aa000000000000000000000003000a636c6f7468696e675f310000000300000704000018480000014f000a636c6f7468696e675f320000000200000b2a00000ba3000a636c6f7468696e675f330000000100001fbc
+wardrobe 10 1:3378,4249,8768;2:6202,7602,5591;3:3182,6193,1436;4:1653;	0000007605aa000000000000000000000004000a636c6f7468696e675f310000000300000d320000109900002240000a636c6f7468696e675f32000000030000183a00001db2000015d7000a636c6f7468696e675f330000000300000c6e000018310000059c000a636c6f7468696e675f340000000100000675
+wardrobe 3 1:8390,1888;2:1885,855,6421;3:4137,3486;4:8660,7882;	0000008605aa000000020000102900000d9e00000001000a636c6f7468696e675f3300000004000a636c6f7468696e675f3100000002000020c600000760000a636c6f7468696e675f32000000030000075d0000035700001915000a636c6f7468696e675f33000000020000102900000d9e000a636c6f7468696e675f3400000002000021d400001eca
+wardrobe 4 1:7496;	0000002205aa000000000000000000000001000a636c6f7468696e675f310000000100001d48
+wardrobe 12 	0000000e05aa000000000000000000000000
+wardrobe 10 1:1683,2385;2:8432,4308;	0000003e05aa000000000000000000000002000a636c6f7468696e675f31000000020000069300000951000a636c6f7468696e675f3200000002000020f0000010d4
+wardrobe 13 1:8431;2:3360,174;3:4978,8684;4:5725;	0000006605aa000000000000000000000004000a636c6f7468696e675f3100000001000020ef000a636c6f7468696e675f320000000200000d20000000ae000a636c6f7468696e675f330000000200001372000021ec000a636c6f7468696e675f34000000010000165d
+wardrobe 1 1:5216,3161,3998;2:5380,1681;3:2380;	0000006e05aa000000030000146000000c5900000f9e00000001000a636c6f7468696e675f3100000003000a636c6f7468696e675f31000000030000146000000c5900000f9e000a636c6f7468696e675f32000000020000150400000691000a636c6f7468696e675f33000000010000094c
+wardrobe 10 1:131,1628,5383;2:7302;3:6611,3450,5650;	0000005a05aa000000000000000000000003000a636c6f7468696e675f3100000003000000830000065c00001507000a636c6f7468696e675f320000000100001c86000a636c6f7468696e675f3300000003000019d300000d7a00001612
+wardrobe 3 1:2586,1401;2:8016,5401,8623;	0000004205aa000000000000000000000002000a636c6f7468696e675f310000000200000a1a00000579000a636c6f7468696e675f320000000300001f5000001519000021af
+wardrobe 3 1:3114,586,836;2:6841,5692;3:4897,652,4821;4:6537;5:5499,5243,8517;6:6547,1115,8705;	000000c205aa00000003000013210000028c000012d500000001000a636c6f7468696e675f3300000006000a636c6f7468696e675f310000000300000c2a0000024a00000344000a636c6f7468696e675f320000000200001ab90000163c000a636c6f7468696e675f3300000003000013210000028c000012d5000a636c6f7468696e675f340000000100001989000a636c6f7468696e675f35000000030000157b0000147b00002145000a636c6f7468696e675f3600000003000019930000045b00002201
+wardrobe 13 1:5810;2:2588;3:3266,2207;	0000004e05aa000000000000000000000003000a636c6f7468696e675f3100000001000016b2000a636c6f7468696e675f320000000100000a1c000a636c6f7468696e675f330000000200000cc20000089f
+wardrobe 3 1:8288,5049;2:5820,8740,8988;	0000004205aa000000000000000000000002000a636c6f7468696e675f310000000200002060000013b9000a636c6f7468696e675f3200000003000016bc000022240000231c
+wardrobe 10 1:8110;	0000002205aa000000000000000000000001000a636c6f7468696e675f310000000100001fae
+wardrobe 8 1:4644,6608;2:5057;3:3336,1787,2327;	0000005605aa000000000000000000000003000a636c6f7468696e675f310000000200001224000019d0000a636c6f7468696e675f3200000001000013c1000a636c6f7468696e675f330000000300000d08000006fb00000917
+wardrobe 1 1:3475;	0000003205aa0000000100000d9300000001000a636c6f7468696e675f3100000001000a636c6f7468696e675f310000000100000d93
+wardrobe 11 1:1581,7666,904;2:2206,2304;3:4298,7629;4:3134,479;5:3784,200,7344,732;	0000009205aa000000000000000000000005000a636c6f7468696e675f31000000030000062d00001df200000388000a636c6f7468696e675f32000000020000089e00000900000a636c6f7468696e675f3300000002000010ca00001dcd000a636c6f7468696e675f340000000200000c3e000001df000a636c6f7468696e675f350000000400000ec8000000c800001cb0000002dc
+wardrobe 7 1:4429,7018;2:3181,6467,4115;3:1794;4:7831,4048,8125;	0000007205aa000000000000000000000004000a636c6f7468696e675f31000000020000114d00001b6a000a636c6f7468696e675f320000000300000c6d0000194300001013000a636c6f7468696e675f330000000100000702000a636c6f7468696e675f340000000300001e9700000fd000001fbd
+wardrobe 5 1:1458;2:5121,1110;3:294,2928,8871,3484;4:5740;	0000006e05aa000000000000000000000004000a636c6f7468696e675f3100000001000005b2000a636c6f7468696e675f32000000020000140100000456000a636c6f7468696e675f33000000040000012600000b70000022a700000d9c000a636c6f7468696e675f34000000010000166c
+wardrobe 1 1:4399,5270,7298;2:4503,2799;3:888,1438;4:8085,3693;	0000008a05aa000000030000112f0000149600001c8200000001000a636c6f7468696e675f3100000004000a636c6f7468696e675f31000000030000112f0000149600001c82000a636c6f7468696e675f32000000020000119700000aef000a636c6f7468696e675f3300000002000003780000059e000a636c6f7468696e675f340000000200001f9500000e6d
+wardrobe 1 1:6398,6010;2:6357,6832;	0000005205aa00000002000018fe0000177a00000001000a636c6f7468696e675f3100000002000a636c6f7468696e675f3100000002000018fe0000177a000a636c6f7468696e675f3200000002000018d500001ab0
+wardrobe 3 1:3644,2072;2:6265,660,8665;3:117,3483,2883;4:5818,6386;5:4090,1036,1547;	000000aa05aa000000030000007500000d9b00000b4300000001000a636c6f7468696e675f3300000005000a636c6f7468696e675f310000000200000e3c00000818000a636c6f7468696e675f32000000030000187900000294000021d9000a636c6f7468696e675f33000000030000007500000d9b00000b43000a636c6f7468696e675f3400000002000016ba000018f2000a636c6f7468696e675f350000000300000ffa0000040c0000060b
+wardrobe 6 1:1475,8267;	0000002605aa000000000000000000000001000a636c6f7468696e675f3100000002000005c30000204b
+wardrobe 6 1:6609,5519,3743;	0000002a05aa000000000000000000000001000a636c6f7468696e675f3100000003000019d10000158f00000e9f
+wardrobe 8 1:5408,5440;2:1373,1081;3:1972,8784;	0000005605aa000000000000000000000003000a636c6f7468696e675f31000000020000152000001540000a636c6f7468696e675f32000000020000055d00000439000a636c6f7468696e675f3300000002000007b400002250
+wardrobe 1 1:3045,5022,3067;2:5545,4009,380;3:8965,345;4:3159,7897;	0000008e05aa0000000300000be50000139e00000bfb00000001000a636c6f7468696e675f3100000004000a636c6f7468696e675f310000000300000be50000139e00000bfb000a636c6f7468696e675f3200000003000015a900000fa90000017c000a636c6f7468696e675f33000000020000230500000159000a636c6f7468696e675f340000000200000c5700001ed9
+wardrobe 0 1:8630,2486,190;2:1594;3:4505,3713;	0000005605aa000000000000000000000003000a636c6f7468696e675f3100000003000021b6000009b6000000be000a636c6f7468696e675f32000000010000063a000a636c6f7468696e675f33000000020000119900000e81
+wardrobe 3 	0000000e05aa000000000000000000000000
+wardrobe 5 1:5079,4563;2:244,3996,5344;3:3223,893,3994;	0000005e05aa000000000000000000000003000a636c6f7468696e675f3100000002000013d7000011d3000a636c6f7468696e675f3200000003000000f400000f9c000014e0000a636c6f7468696e675f330000000300000c970000037d00000f9a
+wardrobe 5 1:3827;2:7352,6287,5432,5540;3:8579,5384;	0000005a05aa000000000000000000000003000a636c6f7468696e675f310000000100000ef3000a636c6f7468696e675f320000000400001cb80000188f00001538000015a4000a636c6f7468696e675f33000000020000218300001508
+wardrobe 12 1:7203,6578,1720;2:5275,2695,3362;3:8849,7159,4829;4:4021,8816;	0000007a05aa000000000000000000000004000a636c6f7468696e675f310000000300001c23000019b2000006b8000a636c6f7468696e675f32000000030000149b00000a8700000d22000a636c6f7468696e675f33000000030000229100001bf7000012dd000a636c6f7468696e675f340000000200000fb500002270
+wardrobe 7 1:2344,3760;2:5977,3374,7016,6802;3:4390,4297,3555;	0000006205aa000000000000000000000003000a636c6f7468696e675f31000000020000092800000eb0000a636c6f7468696e675f32000000040000175900000d2e00001b6800001a92000a636c6f7468696e675f330000000300001126000010c900000de3
+wardrobe 0 1:7736,168,3789;2:6563,4697;3:4275,5866;	0000005a05aa000000000000000000000003000a636c6f7468696e675f310000000300001e38000000a800000ecd000a636c6f7468696e675f3200000002000019a300001259000a636c6f7468696e675f3300000002000010b3000016ea
+wardrobe 0 1:4561,4817,1234;2:3410,2634;3:7176;	0000005605aa000000000000000000000003000a636c6f7468696e675f3100000003000011d1000012d1000004d2000a636c6f7468696e675f320000000200000d5200000a4a000a636c6f7468696e675f330000000100001c08
+wardrobe 1 	0000000e05aa000000000000000000000000
+wardrobe 13 1:2363,2700,3626;2:757,3445,259;3:3663,3606,549;4:4288,3736;5:6292;	0000008e05aa000000000000000000000005000a636c6f7468696e675f31000000030000093b00000a8c00000e2a000a636c6f7468696e675f3200000003000002f500000d7500000103000a636c6f7468696e675f330000000300000e4f00000e1600000225000a636c6f7468696e675f3400000002000010c000000e98000a636c6f7468696e675f350000000100001894
+wardrobe 4 1:6548,2360;2:5600;3:6705,3419,3180;4:4004,5187,6693,3380;	0000009205aa0000000400000fa40000144300001a2500000d3400000001000a636c6f7468696e675f3400000004000a636c6f7468696e675f31000000020000199400000938000a636c6f7468696e675f3200000001000015e0000a636c6f7468696e675f330000000300001a3100000d5b00000c6c000a636c6f7468696e675f340000000400000fa40000144300001a2500000d34
+wardrobe 1 1:5574,6378,3854,2367;2:5103,4617,3776,7114;3:3342;4:8231;5:6818,7589;6:4443,1896;7:3313;	000000d605aa00000004000015c6000018ea00000f0e0000093f00000001000a636c6f7468696e675f3100000007000a636c6f7468696e675f3100000004000015c6000018ea00000f0e0000093f000a636c6f7468696e675f3200000004000013ef0000120900000ec000001bca000a636c6f7468696e675f330000000100000d0e000a636c6f7468696e675f340000000100002027000a636c6f7468696e675f350000000200001aa200001da5000a636c6f7468696e675f36000000020000115b00000768000a636c6f7468696e675f370000000100000cf1
+wardrobe 3 1:5921,8795,4504,8877;	0000002e05aa000000000000000000000001000a636c6f7468696e675f3100000004000017210000225b00001198000022ad
+wardrobe 3 1:4388;2:4280,181;3:8538;	0000005e05aa000000010000215a00000001000a636c6f7468696e675f3300000003000a636c6f7468696e675f310000000100001124000a636c6f7468696e675f3200000002000010b8000000b5000a636c6f7468696e675f33000000010000215a
+wardrobe 6 1:7037,2216;2:1019,8399;	0000003e05aa000000000000000000000002000a636c6f7468696e675f310000000200001b7d000008a8000a636c6f7468696e675f3200000002000003fb000020cf
+wardrobe 6 1:1791;2:2227,231,932;3:8136,1767;4:216,6927,4420;5:651;	0000008605aa000000000000000000000005000a636c6f7468696e675f3100000001000006ff000a636c6f7468696e675f3200000003000008b3000000e7000003a4000a636c6f7468696e675f330000000200001fc8000006e7000a636c6f7468696e675f3400000003000000d800001b0f00001144000a636c6f7468696e675f35000000010000028b
+wardrobe 11 1:7141,2406;	0000002605aa000000000000000000000001000a636c6f7468696e675f310000000200001be500000966
+wardrobe 10 1:3464;2:8525,2273,2327;3:6306,6132;4:8445;	0000006a05aa000000000000000000000004000a636c6f7468696e675f310000000100000d88000a636c6f7468696e675f32000000030000214d000008e100000917000a636c6f7468696e675f3300000002000018a2000017f4000a636c6f7468696e675f3400000001000020fd
+wardrobe 12 1:2039,2468;	0000002605aa000000000000000000000001000a636c6f7468696e675f3100000002000007f7000009a4
+wardrobe 7 1:5878,5337;2:3676,4059;3:1229;	0000005205aa000000000000000000000003000a636c6f7468696e675f3100000002000016f6000014d9000a636c6f7468696e675f320000000200000e5c00000fdb000a636c6f7468696e675f3300000001000004cd
+wardrobe 12 1:3211,8683;	0000002605aa000000000000000000000001000a636c6f7468696e675f310000000200000c8b000021eb
+wardrobe 3 1:5074,6654;2:4816,7325;3:2914,5857;4:5910,7592;5:1457;6:6665;7:8428,4004;	000000c205aa0000000200000b62000016e100000001000a636c6f7468696e675f3300000007000a636c6f7468696e675f3100000002000013d2000019fe000a636c6f7468696e675f3200000002000012d000001c9d000a636c6f7468696e675f330000000200000b62000016e1000a636c6f7468696e675f34000000020000171600001da8000a636c6f7468696e675f3500000001000005b1000a636c6f7468696e675f360000000100001a09000a636c6f7468696e675f3700000002000020ec00000fa4
+wardrobe 12 1:3561,3042,8064,533;2:5079,5348;	0000004605aa000000000000000000000002000a636c6f7468696e675f310000000400000de900000be200001f8000000215000a636c6f7468696e675f3200000002000013d7000014e4
+wardrobe 3 	0000000e05aa000000000000000000000000
+wardrobe 6 1:8939;2:911;	0000003605aa000000000000000000000002000a636c6f7468696e675f3100000001000022eb000a636c6f7468696e675f32000000010000038f
+wardrobe 8 1:1621,6195,8070,1538;2:4784,4821;3:6050;4:2704,2754,8810;5:4029;6:6647;	0000009e05aa000000000000000000000006000a636c6f7468696e675f3100000004000006550000183300001f8600000602000a636c6f7468696e675f3200000002000012b0000012d5000a636c6f7468696e675f3300000001000017a2000a636c6f7468696e675f340000000300000a9000000ac20000226a000a636c6f7468696e675f350000000100000fbd000a636c6f7468696e675f3600000001000019f7
+wardrobe 7 1:7204,6048;2:6563;3:2036,8717;4:1204,669;5:5095;	0000007e05aa000000000000000000000005000a636c6f7468696e675f310000000200001c24000017a0000a636c6f7468696e675f3200000001000019a3000a636c6f7468696e675f3300000002000007f40000220d000a636c6f7468696e675f3400000002000004b40000029d000a636c6f7468696e675f3500000001000013e7
+wardrobe 8 1:4472;2:6786,4007,2004,3758;	0000004205aa000000000000000000000002000a636c6f7468696e675f310000000100001178000a636c6f7468696e675f320000000400001a8200000fa7000007d400000eae
+wardrobe 7 	0000000e05aa000000000000000000000000
+wardrobe 1 1:8907,2883,8836;	0000004205aa00000003000022cb00000b430000228400000001000a636c6f7468696e675f3100000001000a636c6f7468696e675f3100000003000022cb00000b4300002284
+sets 	null
+sets 0	null
+sets 00	null
+sets 0,0	null
+sets 1	1
+sets 1,2	1,2
+sets 1, 2	1,2
+sets  7\t,8 	7,8
+sets 1,	null
+sets ,1	null
+sets a	null
+sets 1;2	null
+sets -1	null
+sets 0,5	0,5
+sets 111111111111111111111111111111111111111111111111111111111111111111111111111	111111111111111111111111111111111111111111111111111111111111111111111111111
+sets 1111111111111111111111111111111111111111111111111111111111111111111111111111	null
+sets 1,,2	null
+sets +1	null
+adds hat|x;/ hat|2,3;|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;SHOE|x; hat|x;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|; hat|0;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/	/
+adds Hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/ hat|x;	/ hat|2,3;
+adds /coat|4;	/
+adds coat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;|4;/ hat|1;	/
+adds SHOE|x;/hat|2,3;	/
+adds |1; hat|1;/ hat|;hat|x;	/ hat|1;hat|1;
+adds coat|2,3;Hat|1;/coat|4;shoe |4;SHOE|x;	Hat|1;/
+adds  hat|4;shoe |2,3;coat|;/SHOE|0;	hat|4;/SHOE|2,3;
+adds /|1;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;coat|4;/shoe |4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	coat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;shoe |2,3;	/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;
+adds /hat|2,3;shoe |0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds  hat|4;SHOE|;/shoe |2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	hat|4;/
+adds coat|4; hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;|1;	coat|4;hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds Hat|;shoe |1; hat|;/Hat|1;	shoe|1;/
+adds shoe |1;|x;/ hat|1;SHOE|2,3;	/
+adds shoe |2,3;/	shoe|2,3;/
+adds coat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|; hat|;	coat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/	/
+adds  hat|1;hat|;SHOE|;/Hat|4;SHOE|x;	/
+adds shoe |2,3;|0; hat|4;/hat|; hat|x;coat|;	shoe|2,3;/hat|4; hat|4;
+adds |;/shoe |0;hat|1;	/
+adds hat|0;SHOE|1;/hat|;	SHOE|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/	/
+adds /hat|x;Hat|0;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;coat|;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;Hat|;shoe |;/SHOE|2,3;	/
+adds |0;shoe |;/hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;	/
+adds / hat|2,3;SHOE|x;	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds coat|4;/|2,3;	coat|4;/
+adds shoe |0; hat|x;coat|4;/hat|0; hat|1;	coat|4;/
+adds SHOE|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;coat|x;	SHOE|2,3;/
+adds hat|0;/ hat|1;hat|0;Hat|0;	/
+adds coat|2,3;SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/hat|; hat|;	coat|2,3;SHOE|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|4;shoe |2,3;/	shoe|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1; hat|1;shoe |1;/coat|x; hat|1;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;shoe|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;coat|2,3;	/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;
+adds  hat|0;/SHOE|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	/
+adds Hat|x;coat|x;/SHOE|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/ hat|1;|4;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3; hat|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;shoe |4;	hat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;
+adds |4;hat|x;/Hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds  hat|2,3;/	hat|2,3;/
+adds coat|;hat|1;/ hat|0;	/ hat|1;
+adds shoe |x; hat|2,3;SHOE|2,3;Hat|1;/SHOE|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	hat|2,3;/
+adds Hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;SHOE|;/shoe |1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;coat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	coat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|4;shoe |2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;hat|4;	shoe|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/SHOE|0;coat|1;	hat|4;/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;coat|2,3;hat|1;	/
+adds coat|2,3;|;/hat|2,3;SHOE|2,3;shoe |x;	coat|2,3;/
+adds Hat|;SHOE|1;/shoe |4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds coat|2,3;|0; hat|2,3;/	coat|2,3;hat|2,3;/
+adds /|4;Hat|1;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/Hat|;	/
+adds |;hat|2,3;SHOE|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;SHOE|x;	hat|2,3;/SHOE|1;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/|2,3;coat|2,3;	/
+adds shoe |0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;shoe |x;	/
+adds  hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;Hat|4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	Hat|4;/
+adds hat|x;/|x;	/
+adds hat|2,3;/shoe |4;|0;	hat|2,3;/
+adds  hat|x;/	/
+adds shoe |x;SHOE|0; hat|2,3;/hat|4;SHOE|;	/
+adds / hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	/
+adds Hat|x;/coat|;	/
+adds |0;shoe |4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|x; hat|2,3;	shoe|4;/
+adds shoe |1;/coat|0;Hat|x;shoe |4;hat|1;	/
+adds shoe |4;/hat|;	shoe|4;/
+adds /shoe |x;	/
+adds shoe |;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|x;|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/hat|4;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;shoe |0;|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0; hat|;SHOE|4;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds shoe |1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;Hat|;	shoe|1;/
+adds shoe |4;/coat|0; hat|x;Hat|4;	shoe|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|4;shoe |0;/SHOE|1;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|4;/
+adds /Hat|4;shoe |4;	/
+adds |2,3;shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/shoe |1;	/
+adds /coat|1;	/
+adds /Hat|4;	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds SHOE|4;coat|1;hat|4;/Hat|0;	SHOE|4;coat|1;/Hat|4;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/shoe |0;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/	/
+adds /|0;shoe |1;	/
+adds |1;/coat|;	/
+adds /	/
+adds / hat|x;coat|x;	/
+adds shoe |1;/	shoe|1;/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;coat|;SHOE|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;SHOE|4;/	SHOE|4;/
+adds hat|2,3;shoe |;Hat|0;/|2,3;SHOE|2,3;	hat|2,3;/
+adds hat|4;/	hat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds shoe |0;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;|4;/	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/
+adds  hat|0;coat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;hat|x;|0;	coat|1;/
+adds Hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/SHOE|4;hat|0;	/hat|2,3;
+adds Hat|2,3;SHOE|1;hat|1;/	Hat|2,3;SHOE|1;/
+adds SHOE|0;shoe |0;/	/
+adds  hat|2,3;hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/coat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	hat|2,3;/
+adds SHOE|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;coat|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	SHOE|4;/
+adds SHOE|4;shoe |0;/Hat|;	SHOE|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;hat|1;/|0;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;hat|1;/
+adds Hat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;hat|0;	/hat|1;
+adds  hat|1;/shoe |0;coat|2,3;	hat|1;/
+adds  hat|4;SHOE|0;/shoe |x;	hat|4;/
+adds SHOE|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;coat|;/SHOE|0;	/
+adds hat|;/Hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x; hat|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;|x;/	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/
+adds |x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;coat|2,3;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;coat|2,3;/	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;coat|2,3;/
+adds shoe |4; hat|4;/	shoe|4;hat|4;/
+adds SHOE|0;|1;/|x;	/|1;
+adds hat|0;SHOE|4;/	SHOE|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds Hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;shoe |2,3;/coat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;shoe |;	/shoe |2,3;
+adds |;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/SHOE|2,3;coat|0;	/
+adds /	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/Hat|2,3;	/
+adds coat|1; hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;Hat|x;/ hat|2,3;	coat|1;/
+adds /coat|4;Hat|;	/
+adds /	/
+adds shoe |;/	/
+adds SHOE|2,3;shoe |1; hat|0;/hat|4;	SHOE|2,3;/
+adds SHOE|1;/|1;	SHOE|1;/
+adds  hat|0;|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;shoe |0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;|;	/|1;
+adds Hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;coat|2,3;/|2,3;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;coat|2,3;/
+adds Hat|0;/SHOE|1;hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;	/
+adds hat|1; hat|1;/|4;SHOE|0;	hat|1;/
+adds |0; hat|0;SHOE|0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds hat|x;Hat|1; hat|x;/|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	Hat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0; hat|x;coat|2,3;/	coat|2,3;/
+adds  hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;|0;/SHOE|x;hat|;	/hat|4;
+adds /shoe |x;	/
+adds Hat|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;coat|2,3;	/
+adds hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4; hat|;	/
+adds  hat|4;Hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/shoe |0;	hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds  hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/Hat|0;|0;	/
+adds Hat|4;/SHOE|1;	Hat|4;/
+adds  hat|;Hat|0;shoe |2,3;/	shoe|2,3;/
+adds Hat|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;Hat|2,3;	/
+adds SHOE|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/shoe |2,3;SHOE|x;	/
+adds hat|;coat|0; hat|2,3;SHOE|2,3;Hat|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;SHOE|;coat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	hat|2,3;/SHOE|2,3;
+adds SHOE|x;/hat|1;	/
+adds shoe |1;Hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/	shoe|1;Hat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;Hat|2,3;/coat|0;	Hat|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/	/
+adds /Hat|;	/
+adds hat|1;/Hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	/Hat|1;
+adds SHOE|x;/	/
+adds |x;hat|4;Hat|1;/	hat|4;/
+adds Hat|1;SHOE|4;|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;shoe |;Hat|;	/shoe |4;Hat|1;
+adds |; hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/	hat|2,3;/
+adds |2,3;Hat|x; hat|4;/Hat|;	/Hat|4;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;coat|x; hat|2,3;/ hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;	/
+adds |x;Hat|x;/Hat|x; hat|4;	/
+adds  hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;SHOE|2,3;/Hat|2,3;	SHOE|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;Hat|;/ hat|1;shoe |4;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/|x;	/
+adds coat|0;hat|0;SHOE|x;/hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	/
+adds hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;shoe |4;/	hat|2,3;shoe|4;/
+adds shoe |2,3;coat|2,3;/ hat|0;hat|;	shoe|2,3;coat|2,3;/
+adds  hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;|0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;shoe |;	hat|4;/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds coat|0; hat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x; hat|0;	/ hat|1;
+adds Hat|;/	/
+adds |4;SHOE|;/Hat|x;	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds /coat|0;	/
+adds |;coat|0;/hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;|0;	/
+adds hat|x;|;shoe |4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/SHOE|x;	/SHOE|4;
+adds hat|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;hat|1;shoe |4;	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;coat|0;	/
+adds Hat|0;/ hat|4;	/
+adds Hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/hat|1;	/
+adds coat|x;hat|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds SHOE|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;|4;	/
+adds /coat|0;	/
+adds Hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/	Hat|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|; hat|0;/	/
+adds  hat|4;shoe |4;/	hat|4;shoe|4;/
+adds / hat|x;coat|x;	/
+adds coat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/|1;hat|1;Hat|x;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/
+adds /coat|x;	/
+adds coat|4;/	coat|4;/
+adds |x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;	/
+adds coat|0;/SHOE|0;coat|1;	/
+adds SHOE|2,3; hat|4;/	SHOE|2,3;hat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;Hat|4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|; hat|0;	/ hat|4;
+adds |4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds coat|1;/shoe |;coat|;	/coat|1;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/ hat|4;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds  hat|;|;Hat|4;/ hat|2,3;	/
+adds |1;/	/
+adds Hat|2,3;/|x;	Hat|2,3;/
+adds SHOE|1;shoe |2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/	SHOE|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds SHOE|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/Hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	SHOE|4;/
+adds hat|2,3;coat|2,3;|0;/hat|;	coat|2,3;/hat|2,3;
+adds shoe |x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;Hat|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;|4;	/
+adds coat|1;/ hat|2,3;SHOE|;	coat|1;/
+adds |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/Hat|4;	/
+adds coat|x;hat|x;/	/
+adds  hat|;coat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/	coat|4;/
+adds hat|1;coat|;Hat|x;/shoe |x;	hat|1;/
+adds Hat|2,3;shoe |1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	Hat|2,3;shoe|1;/
+adds /coat|;Hat|0;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;|2,3;SHOE|;/SHOE|0;	/
+adds shoe |x;hat|;/coat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds  hat|1;shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/coat|2,3;|4;	hat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3; hat|;hat|4;Hat|1;/|0;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;hat|4;/
+adds /	/
+adds /coat|4;	/
+adds Hat|4;shoe |4;/|2,3;Hat|;	shoe|4;/Hat|4;
+adds hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|; hat|0;/hat|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/	/
+adds /|1;hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds /coat|;Hat|1; hat|x;	/
+adds SHOE|1; hat|;/shoe |4;	/
+adds Hat|x;SHOE|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	SHOE|2,3;/
+adds Hat|;|4;/shoe |;	/
+adds SHOE|x;/	/
+adds coat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/SHOE|1;	/
+adds coat|1;SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/SHOE|1;	coat|1;/
+adds  hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|4; hat|2,3;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;hat|2,3;/|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;hat|2,3;/
+adds SHOE|;Hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;SHOE|x;	Hat|1;/
+adds /	/
+adds /	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;hat|0;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/
+adds |4;Hat|4;shoe |2,3;/hat|4;	shoe|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/|2,3;shoe |0;	/
+adds shoe |x;SHOE|1;/ hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;hat|;	SHOE|1;/
+adds hat|0;shoe |1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/	shoe|1;/
+adds SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/ hat|4;hat|x;	SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds |x;coat|;/SHOE|4;Hat|x;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds SHOE|; hat|2,3;shoe |4;/	hat|2,3;shoe|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;Hat|;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/SHOE|4;Hat|2,3;	/
+adds  hat|;coat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;coat|1;	/
+adds Hat|4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	Hat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;shoe |4;coat|x;/|;	shoe|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|x;hat|2,3; hat|2,3;/SHOE|;	hat|2,3;/
+adds SHOE|2,3;coat|1;/	SHOE|2,3;coat|1;/
+adds hat|;coat|4;/	coat|4;/
+adds Hat|1;coat|x;/	Hat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/|1; hat|4;hat|0;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/
+adds shoe |x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	/
+adds hat|2,3;shoe |x;Hat|4;SHOE|4; hat|4;/	hat|2,3;SHOE|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;Hat|0;hat|x;|1;/ hat|2,3;|4;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds SHOE|0;coat|1;/|0;hat|2,3;	coat|1;/
+adds hat|0;SHOE|;/Hat|x;	/
+adds SHOE|;shoe |x;/hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;
+adds SHOE|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|;	/
+adds coat|4;SHOE|1;/coat|; hat|x;	SHOE|1;/coat|4;
+adds Hat|1;hat|4;/Hat|1;	/
+adds |4;hat|2,3;/|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	hat|2,3;/
+adds Hat|x;/ hat|4;	/
+adds shoe |2,3; hat|0;/|x;	shoe|2,3;/
+adds hat|; hat|;/	/
+adds hat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;|4;/shoe |;Hat|0;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;shoe |x; hat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	hat|1;/
+adds coat|x;/	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3; hat|4;shoe |4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;hat|4;	shoe|4;/
+adds  hat|0;coat|4;/shoe |0;	coat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/hat|x;shoe |1;	/
+adds coat|0;hat|x;|x;/coat|1;shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;hat|0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|0;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;|x;	/
+adds Hat|0; hat|2,3;/shoe |;	hat|2,3;/
+adds shoe |;SHOE|1;/	SHOE|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;|1;/Hat|x;coat|4;	/
+adds  hat|2,3;coat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/ hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	coat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/ hat|;	/
+adds coat|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	coat|2,3;/
+adds Hat|x;/shoe |1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;coat|4;	/
+adds SHOE|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;Hat|1;	/
+adds |4;hat|0;/coat|1;	/
+adds /	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/|;	/
+adds SHOE|4;hat|1;/|2,3;shoe |4;	hat|1;/
+adds SHOE|0;/|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;	/
+adds coat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/Hat|;	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;SHOE|1; hat|4;	/
+adds  hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/|2,3;	/
+adds SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/Hat|1;	SHOE|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/	/
+adds shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;SHOE|0;/shoe |;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/SHOE|1;coat|4;shoe |;	/
+adds |4; hat|x;/hat|1;	/
+adds shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/	/
+adds  hat|4;/	hat|4;/
+adds Hat|x;SHOE|4;shoe |x;/|1; hat|2,3;	SHOE|4;/
+adds SHOE|4; hat|2,3;hat|x;/shoe |1;coat|0;	hat|2,3;/
+adds hat|4; hat|x;/ hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;Hat|x;	/Hat|4;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;/hat|;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/|2,3;shoe |0;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds shoe |x; hat|;Hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/ hat|4;shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;	/
+adds / hat|4;	/
+adds shoe |1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;Hat|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	shoe|1;/
+adds SHOE|x;shoe |4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/hat|;coat|1;|2,3;	shoe|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds hat|0;shoe |4;/coat|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	shoe|4;/
+adds /	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|1; hat|x;/hat|1;	/
+adds /Hat|x;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;Hat|;/	/
+adds |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/shoe |1;Hat|4;SHOE|1;	/
+adds coat|x;Hat|2,3;/Hat|2,3;shoe |x;	/
+adds hat|1;Hat|0;/	hat|1;/
+adds shoe |1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/Hat|x;	shoe|1;/
+adds |2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1; hat|x;/	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;shoe |0;/Hat|1;	/
+adds /shoe |0;hat|2,3;Hat|1;	/
+adds coat|x;SHOE|x;shoe |2,3;|2,3;/	shoe|2,3;/
+adds |2,3;/	/
+adds hat|;/|0;shoe |4;	/
+adds  hat|0;shoe |4;/ hat|x;	shoe|4;/
+adds Hat|1;coat|2,3;/|1;shoe |x;Hat|0;	coat|2,3;/Hat|1;
+adds hat|2,3;/	hat|2,3;/
+adds coat|0;shoe |;hat|2,3;/	hat|2,3;/
+adds Hat|4;hat|4;/coat|2,3;	Hat|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;Hat|x;	/
+adds |1;hat|0;SHOE|4;/|;	SHOE|4;/|1;
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;shoe |0;/Hat|;hat|2,3;	/
+adds  hat|0;/coat|4;	/
+adds /	/
+adds  hat|1;Hat|1;/|0;	hat|1;/
+adds coat|0;Hat|;/	/
+adds hat|1;shoe |;/ hat|2,3;	/
+adds shoe |0;/coat|x;shoe |4;	/
+adds /	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;Hat|4;/	Hat|4;/
+adds /	/
+adds hat|2,3;SHOE|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/ hat|1;Hat|x;shoe |x;	/Hat|2,3;shoe |2,3;
+adds /|;	/
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;|2,3;	/
+adds /shoe |x;	/
+adds  hat|1;coat|0;/SHOE|x;	hat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/ hat|x;	/
+adds SHOE|1;|x;/ hat|x;coat|4;	SHOE|1;/
+adds Hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;hat|1;/coat|1;	Hat|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|4; hat|1;/	hat|1;/
+adds / hat|;	/
+adds hat|0;/ hat|x;shoe |0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds hat|1;/hat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/ hat|2,3;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;coat|x;|2,3;shoe |2,3;/Hat|1;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;shoe|2,3;/
+adds Hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/coat|1;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;	/
+adds shoe |x;Hat|x; hat|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;Hat|;	/Hat|2,3;
+adds /nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;coat|2,3;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|0;Hat|x;|1;	/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;
+adds  hat|;|2,3;Hat|0;hat|2,3;/	hat|2,3;/
+adds |x;/SHOE|;	/
+adds coat|;|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;|4;	/
+adds |0;coat|;/	/
+adds SHOE|4;/coat|x;	SHOE|4;/
+adds /SHOE|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;shoe |2,3;	/
+adds shoe |;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;/coat|x;	/
+adds shoe |0;/SHOE|;coat|1;	/
+adds Hat|;/|0;coat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	/
+adds /	/
+adds Hat|;/SHOE|1;Hat|;	/
+adds /SHOE|4;	/
+adds |; hat|x;SHOE|2,3;/hat|;SHOE|0;	/SHOE|2,3;
+adds Hat|x;SHOE|x; hat|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;shoe |2,3;	hat|1;/
+adds hat|;Hat|0;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1; hat|x;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|4;coat|1;	/
+adds /hat|x;|;	/
+adds SHOE|0;|1;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;SHOE|1;|x;	/|1;
+adds hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/	hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds hat|2,3;shoe |1;/hat|2,3;	shoe|1;/
+adds Hat|0;|4;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;coat|2,3;|2,3;	/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/hat|4;Hat|0;	/
+adds  hat|2,3;shoe |1;/coat|4;	hat|2,3;shoe|1;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/ hat|2,3;	nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|1;/
+adds /hat|;Hat|2,3;	/
+adds /hat|x;SHOE|2,3;	/
+adds Hat|;coat|0;|0;hat|2,3;/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|2,3;	hat|2,3;/
+adds shoe |2,3;SHOE|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;/Hat|2,3;hat|1;	shoe|2,3;/
+adds hat|2,3;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;/|4;nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|x;shoe |;	hat|2,3;/
+adds nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn|;coat|4;/	coat|4;/
+adds SHOE|1;|2,3;/ hat|2,3;	SHOE|1;/
+adds SHOE|4;shoe |x;hat|0; hat|1;Hat|4;/Hat|2,3;	SHOE|4;/
+adds coat|0;Hat|0;/	/
+adds coat|;SHOE|1;/	SHOE|1;/
+adds /	/

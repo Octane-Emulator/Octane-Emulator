@@ -78,8 +78,6 @@ pub enum WiredCommand {
     ChangeKey(VisitId, ItemId, bool, WebKey),
     /// This is who some users are that the room has asked for. One that is nobody has no name.
     HearFaces(Vec<Face>),
-    /// Whoever comes in from now on does not see the boxes, and none of them lights up, or they do again.
-    HideBoxes(bool),
     /// This is what the room has [asked for](crate::room::Provision::Make), for this square, facing this way.
     PutOut(Vec<Item>, Position, Direction),
     /// Somebody may go whom the room has [wanted to go](crate::room::Provision::SendOff).
@@ -172,7 +170,6 @@ impl<C: Client> Room<C> {
             }
             WiredCommand::SkipScene(visit) => self.skip_scene(visit),
             WiredCommand::WarnOfInvitations => self.warn_of_invitations(),
-            WiredCommand::HideBoxes(are_hidden) => self.settings.wired.hides_boxes = are_hidden,
             WiredCommand::PutOut(items, square, facing) => {
                 self.put_out_made(items, square, facing);
             }

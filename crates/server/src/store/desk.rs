@@ -5,21 +5,90 @@
 //! the order they were asked, so what is written about a user last is what stands; those with
 //! different keys do not wait for each other, as far as there are threads.
 
+use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{Builder, JoinHandle};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::{Store, StoreError};
 use crate::hotel::Message;
 
-type Errand = Box<dyn FnOnce(&dyn Store) + Send>;
+/// How many errands that came to nothing are remembered.
+const REMEMBERED: usize = 64;
+
+type Work = Box<dyn FnOnce(&dyn Store) -> Option<&'static str> + Send>;
+
+/// Something to be done, and what to call it if nothing comes of it.
+struct Errand {
+    number: u64,
+    what: &'static str,
+    work: Work,
+}
+
+/// What the threads have done so far.
+#[derive(Debug, Clone, Default)]
+pub struct Errands {
+    /// How many errands there were.
+    pub given: u64,
+    /// How many are done.
+    pub done: u64,
+    /// How many came to nothing.
+    pub failed: u64,
+    /// How many threads are on one.
+    pub running: usize,
+    /// How many wait for a thread.
+    pub waiting: usize,
+    /// The most that ever waited.
+    pub most_waiting: usize,
+    /// How long all of them took together.
+    pub took: Duration,
+    /// How long the longest took.
+    pub longest: Duration,
+    /// Those that came to nothing last, the latest first.
+    pub failures: VecDeque<Failure>,
+}
+
+/// An errand that came to nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    /// Which it was, counted from 1.
+    pub number: u64,
+    /// What it was for.
+    pub what: &'static str,
+    /// When it began.
+    pub at: SystemTime,
+    /// How long it took.
+    pub took: Duration,
+    /// What was wrong.
+    pub problem: &'static str,
+}
+
+/// Where the threads write that down.
+type Book = Arc<Mutex<Errands>>;
+
+fn open(book: &Book) -> MutexGuard<'_, Errands> {
+    book.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl StoreError {
+    /// What sort of thing is wrong, in one word.
+    const fn sort(&self) -> &'static str {
+        match self {
+            Self::Database(_) => "Database",
+            Self::Column { .. } => "Column",
+            Self::Panicked => "Panicked",
+        }
+    }
+}
 
 /// The threads that ask the [`Store`]. Dropping it waits for what has been asked.
 #[derive(Debug)]
 pub struct Desk {
     clerks: Vec<Clerk>,
     inbox: Sender<Message>,
+    book: Book,
 }
 
 #[derive(Debug)]
@@ -39,17 +108,29 @@ impl Desk {
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> std::io::Result<Self> {
+        let book = Book::default();
         let clerks = (0..clerks.max(1))
             .map(|number| {
                 let (errands, waiting) = channel();
                 let store = Arc::clone(store);
+                let book = Arc::clone(&book);
                 let thread = Builder::new()
                     .name(format!("clerk-{number}"))
-                    .spawn(move || work(&waiting, &*store))?;
+                    .spawn(move || work(&waiting, &*store, &book))?;
                 Ok(Clerk { errands, thread })
             })
             .collect::<std::io::Result<_>>()?;
-        Ok(Self { clerks, inbox })
+        Ok(Self {
+            clerks,
+            inbox,
+            book,
+        })
+    }
+
+    /// What has been done here so far.
+    #[must_use]
+    pub fn errands(&self) -> Errands {
+        open(&self.book).clone()
     }
 
     /// Asks the store something, and sends the hotel what `into_message` makes of the answer.
@@ -65,11 +146,14 @@ impl Desk {
         let inbox = self.inbox.clone();
         self.hand_over(
             key,
+            "question",
             Box::new(move |store| {
                 let answer = catch_unwind(AssertUnwindSafe(|| question(store)))
                     .unwrap_or(Err(StoreError::Panicked));
+                let problem = answer.as_ref().err().map(StoreError::sort);
                 // Nobody is left to hear it when the hotel has closed.
                 drop(inbox.send(into_message(answer)));
+                problem
             }),
         );
     }
@@ -83,17 +167,25 @@ impl Desk {
     ) {
         self.hand_over(
             key,
+            what,
             Box::new(move |store| {
                 let outcome = catch_unwind(AssertUnwindSafe(|| note(store)))
                     .unwrap_or(Err(StoreError::Panicked));
-                if let Err(error) = outcome {
-                    tracing::error!(what, %error, "could not be written down");
-                }
+                let error = outcome.err()?;
+                tracing::error!(what, %error, "could not be written down");
+                Some(error.sort())
             }),
         );
     }
 
-    fn hand_over(&self, key: u64, errand: Errand) {
+    fn hand_over(&self, key: u64, what: &'static str, work: Work) {
+        let mut book = open(&self.book);
+        book.given = book.given.saturating_add(1);
+        book.waiting = book.waiting.saturating_add(1);
+        book.most_waiting = book.most_waiting.max(book.waiting);
+        let number = book.given;
+        drop(book);
+        let errand = Errand { number, what, work };
         let count = u64::try_from(self.clerks.len()).unwrap_or(1).max(1);
         let clerk = usize::try_from(key % count)
             .ok()
@@ -117,8 +209,32 @@ impl Drop for Desk {
     }
 }
 
-fn work(waiting: &Receiver<Errand>, store: &dyn Store) {
-    while let Ok(errand) = waiting.recv() {
-        errand(store);
+fn work(waiting: &Receiver<Errand>, store: &dyn Store, book: &Book) {
+    while let Ok(Errand { number, what, work }) = waiting.recv() {
+        {
+            let mut book = open(book);
+            book.waiting = book.waiting.saturating_sub(1);
+            book.running = book.running.saturating_add(1);
+        }
+        let (at, began) = (SystemTime::now(), Instant::now());
+        let problem = work(store);
+        let took = began.elapsed();
+        let mut book = open(book);
+        book.running = book.running.saturating_sub(1);
+        book.took = book.took.saturating_add(took);
+        book.longest = book.longest.max(took);
+        let Some(problem) = problem else {
+            book.done = book.done.saturating_add(1);
+            continue;
+        };
+        book.failed = book.failed.saturating_add(1);
+        book.failures.push_front(Failure {
+            number,
+            what,
+            at,
+            took,
+            problem,
+        });
+        book.failures.truncate(REMEMBERED);
     }
 }

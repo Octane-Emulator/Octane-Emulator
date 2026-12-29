@@ -9,6 +9,7 @@ use super::adorning::Adorning;
 use super::bot::BotEntry;
 use super::building::Tool;
 use super::command::Command;
+use super::dimming::Dimming;
 use super::ledger::Entry;
 use super::packet::{BotRefusal, bot_refused};
 use super::pet::{PetEntry, packet as pet_packet};
@@ -36,8 +37,10 @@ impl<C: Client> Room<C> {
             | Command::PutAt(visit, ..)
             | Command::MoveOnWall(visit, ..)
             | Command::PickUp(visit, _)
+            | Command::TryPickUp(visit, _)
+            | Command::PickUpMany(visit, _)
             | Command::SetLevel(visit, ..)
-            | Command::Dim(visit, _)
+            | Command::Dim(visit, Dimming::Switch | Dimming::Set(..))
             | Command::Adorn(visit, _, Adorning::Tint(_))
             | Command::Build(visit, Tool::Height(Some(_)) | Tool::Underpass(true))
             | Command::PlaceBot(visit, ..)

@@ -8,7 +8,6 @@ use polaris_net::ConnectionId;
 use super::chests::News;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
-use crate::command::packet::alert;
 use crate::furniture::packet::{item_changed, item_removed};
 use crate::furniture::rental::{Extended, Extension, Price, price};
 use crate::purse::{Booking, Currency, packet};
@@ -115,7 +114,7 @@ impl Hotel {
             return;
         };
         if account.is_safety_locked {
-            return self.tell(id, alert(&self.lock_text()));
+            return self.put_before(id, &self.lock_text());
         }
         let record = &offer.record;
         let user = account.id;

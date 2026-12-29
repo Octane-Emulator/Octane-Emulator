@@ -124,8 +124,9 @@ async fn whoever_is_here_sees_at_once_what_they_get() {
 
     assert_eq!(world.order("giveachievementscore", amount(5)).await, done());
     assert_eq!(numbers(&mut one, POINTS).await, [5]);
-    let score = |tables: &Tables| tables.achieved.scores.get(&1).copied();
-    world.keeps(score, Some(5)).await;
+    world
+        .keeps(|tables| tables.achieved.scores.get(&1).copied(), Some(5))
+        .await;
 
     assert_eq!(
         world.order("giverewardtrackpoints", amount(30)).await,

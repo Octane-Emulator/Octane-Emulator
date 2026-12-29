@@ -30,14 +30,14 @@ pub struct RankChange {
 }
 
 /// For how long somebody has a rank.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RankTerm {
     /// Until when, in seconds since 1970.
     pub until: i64,
     /// Which rank they have after that.
     pub then: i32,
     /// Why, in a word.
-    pub why: &'static str,
+    pub why: String,
 }
 
 /// A permission as it is in the database.
@@ -223,7 +223,7 @@ pub trait HousekeepingRecords {
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn drop_note(&self, note: i32, user: i32, by: i32) -> Result<bool, StoreError>;
+    fn drop_note(&self, note: i32, user: i32, by: Option<i32>) -> Result<bool, StoreError>;
 
     /// Has a word be read as another.
     ///
@@ -231,6 +231,18 @@ pub trait HousekeepingRecords {
     ///
     /// [`StoreError`] when the database does not take it.
     fn add_word(&self, word: &str, replacement: &str) -> Result<(), StoreError>;
+
+    /// Has a word be read as another that was read as it is so far, or only in what is before a name.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it, as it does not when it has the word.
+    fn coin_word(
+        &self,
+        word: &str,
+        replacement: &str,
+        is_for_prefixes: bool,
+    ) -> Result<(), StoreError>;
 
     /// Has a word be read as it is. Says whether it was not.
     ///

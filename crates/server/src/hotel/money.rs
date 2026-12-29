@@ -14,7 +14,6 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
-use crate::command::packet::alert;
 use crate::furniture::packet::out_of_date;
 use crate::purse::{Booking, Currency, MoneyCare, Payout, Verdict, Worth, packet};
 use crate::session::MoneyRequest;
@@ -207,7 +206,7 @@ impl Hotel {
         if self.whereabouts(id).is_some() {
             self.notify(id, remark.text);
         } else if remark.reaches_front {
-            self.tell(id, alert(&remark.text));
+            self.put_before(id, &remark.text);
         }
     }
 

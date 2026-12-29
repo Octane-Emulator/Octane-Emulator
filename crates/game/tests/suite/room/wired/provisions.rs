@@ -6,8 +6,8 @@ use polaris_game::furniture::wired::{
 };
 use polaris_game::furniture::{FloorItem, Kind};
 use polaris_game::{
-    Command, Disc, Dispatch, Entrance, Entry, Exit, ItemId, Jukebox, OtherRoom, Provision, Rights,
-    VisitId, WiredCommand, WiredRules,
+    Command, Disc, Dispatch, Entrance, Entry, Exit, ItemId, Jukebox, OtherRoom, Outfit, Provision,
+    Rights, VisitId, WiredCommand, WiredRules,
 };
 use polaris_protocol::{Header, Packet, PacketWriter};
 use polaris_runtime::Room as _;
@@ -86,7 +86,14 @@ fn whoever_is_dressed_by_boxes_has_their_own_look_back_when_they_leave() {
     assert_eq!(told, ["0 looks like hd-180-2"]);
     say(&mut stage, visit, "on", &ear);
     stage.room.apply(Command::Leave(visit));
-    let kitted = |figure: &str, is_own| Entry::Kitted(visit, figure.to_owned(), is_own);
+    let kitted = |figure: &str, is_own| {
+        let outfit = Outfit {
+            figure: figure.to_owned(),
+            is_own,
+            is_worn: true,
+        };
+        Entry::Kitted(visit, outfit)
+    };
     let entered = [
         kitted("hd-180-2", false),
         kitted("hd-180-3", false),
@@ -433,7 +440,7 @@ fn hidden_boxes_do_not_light_up_and_are_not_seen_by_whoever_comes_in() {
         heard
     };
     assert_eq!(told(&ear), ["1=1"]);
-    stage.room.apply(WiredCommand::HideBoxes(false).into());
+    stage.room.apply(Command::HideWired(false));
     for _ in 0..3 {
         tick(&mut stage.room);
     }

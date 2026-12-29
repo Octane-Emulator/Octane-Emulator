@@ -191,7 +191,7 @@ impl<C: Client> Room<C> {
         if item.state == OPEN || self.is_going(id) {
             return;
         }
-        if item.rented_for >= 0 {
+        if item.is_borrowed() {
             self.ledger
                 .enter(Entry::Objected(visit, Objection::BoxIsRented));
             return;

@@ -145,6 +145,9 @@ impl Hotel {
         let user = self.guest(id).map(|guest| guest.account.id);
         let Some(user) = user.filter(|_| has_new) else {
             self.tell(id, packet::index(&self.shop, shopper, &shop, false));
+            if !shop.eq_ignore_ascii_case("normal") {
+                self.tell_builder(id, now);
+            }
             return;
         };
         self.desk.ask(

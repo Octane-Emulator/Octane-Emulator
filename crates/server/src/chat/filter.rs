@@ -24,8 +24,8 @@ pub enum Judgement {
     Shown(String),
     /// Nobody is to read any of it.
     Hidden,
-    /// Nobody is to read any of it, and whoever wrote it is to answer for it.
-    Reported,
+    /// Nobody is to read any of it, and whoever wrote it is to answer for this word.
+    Reported(String),
 }
 
 /// The words, and how they are looked for.
@@ -44,7 +44,7 @@ pub enum Judgement {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WordFilter {
     words: Vec<Word>,
-    sees_through: bool,
+    pub(super) sees_through: bool,
 }
 
 impl WordFilter {
@@ -79,8 +79,9 @@ impl WordFilter {
         let read_first = plain(text).to_lowercase();
         let has = |word: &Word| read.contains(&word.text) || read_first.contains(&word.text);
 
-        if self.words.iter().any(|word| word.is_reported && has(word)) {
-            return Judgement::Reported;
+        let mut words = self.words.iter();
+        if let Some(word) = words.find(|word| word.is_reported && has(word)) {
+            return Judgement::Reported(word.text.clone());
         }
         if self.words.iter().any(|word| word.hides && has(word)) {
             return Judgement::Hidden;
@@ -95,6 +96,16 @@ impl WordFilter {
             }
         }
         Judgement::Shown(if found { filtered } else { text.to_owned() })
+    }
+
+    /// Whether there is any word in a text, whatever is to be done about it, as it is written or as it reads after this.
+    #[must_use]
+    pub fn finds(&self, text: &str, read: impl Fn(&str) -> String) -> bool {
+        let folded = read(text);
+        let mut words = self.words.iter();
+        words.any(|word| {
+            replace_ignoring_case(text, word).is_some() || folded.contains(&read(&word.text))
+        })
     }
 
     /// What is left of a text once every word has its replacement, whatever else is to be done about

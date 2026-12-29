@@ -21,31 +21,36 @@ pub mod room;
 pub mod walking;
 mod wall_clock;
 
-pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
+pub use floor::{Direction, Layout, LayoutError, Position, Tells, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
+pub use room::filming::{gibberish, seen_from_outside};
 pub use room::pet::{Pet, PetId};
 pub use room::{
     About, Adorning, AlertLooks, Answer, Arrival, Away, BanzaiRules, Bequest, BoardWish, BotRule,
     Broken, ByHand, CellQuery, Census, ChatRules, ChestCall, ChestCommand, ChestDeed, ChestGift,
     ChestInsight, ChestQuestion, ChestShare, ChestWish, Client, ColourReach, Coming, Command,
     Craft, Delivery, Departure, Dimming, Disc, Dispatch, Due, Ears, Echoes, Emotion, Encounter,
-    End, Endowment, Entrance, Entry, Errand, ExactSpot, Exit, Face, Feat, FeatRules, Force,
-    FreezeRules, Gear, Gesture, GiftReason, Goal, Handling, Held, HolderQuery, IdleChoice,
-    IdleRules, Invitation, Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level, Licence, Line,
-    LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits, MenuOf, Monitor,
-    MonitorRules, MonitorWish, Moved, MusicOrder, MusicRules, Naming, Needs, Objection, Ongoing,
-    Order, OtherRoom, Pad, Pair, PieceWish, Pinned, Placement, Plant, PlantRules, Playlist,
-    Playlists, Pocket, Presence, Profile, PromiseWish, Provision, Purpose, Question, Results,
-    Rights, RollerRules, Room, Score, ScreenOrder, SetNumber, Settings, SharedNews, Shipment,
-    Shove, Space, Step, Stock, Survey, Sway, TableEntry, Talker, Telling, Told, Tool, ToolWish,
-    Trouble, Understanding, Unpacked, Upkeep, VariableEntry, Video, VisitId, Voice, Wanted,
-    WebCall, WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules, Writing,
-    mystery_colour,
+    End, Endowment, Entrance, Entry, Errand, ExactSpot, Exit, Face, Feat, FeatRules, Filming,
+    Findings, Fitted, Force, FreezeRules, Gear, Gesture, GiftReason, Goal, Handling, Held,
+    Hindrance, HolderQuery, IdleChoice, IdleRules, Invitation, Jukebox, Keeper, Keys, Lead, Lease,
+    Ledger, Lens, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, LogLevel,
+    LogQuery, LookLimits, MenuOf, Monitor, MonitorRules, MonitorWish, Moved, MusicOrder,
+    MusicRules, Naming, Needs, Objection, Ongoing, Order, OtherRoom, Outfit, Pad, Pair, PieceWish,
+    Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket, Presence, Profile,
+    PromiseWish, Provision, Purpose, Question, Redrawing, Results, Rights, RollerRules, Room,
+    Score, ScreenOrder, SetNumber, Settings, Shape, SharedNews, Shipment, Shove, Space, Stage,
+    Step, Stock, Survey, Sway, TableEntry, Talker, Telling, Told, Tool, ToolWish, Trouble,
+    Understanding, Unpacked, Upkeep, VariableEntry, Video, VisitId, Voice, Wanted, WebCall,
+    WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules, Writing,
+    mystery_colour, squares_taken,
 };
 pub use room::{
     Advancement, Assignment, Exercise, Gain, Headway, OpenTo, PursuitDeed, QuestHeadway, Syllabus,
     TaskHeadway,
 };
 pub use room::{Appraisal, Construction, Fate, Finding, Material, Spare, Supplies};
+pub use room::{
+    Fitting, LoadCommand, LoadFigures, LoadPhase, LoadPiece, LoadTally, Scenario, Stress,
+};
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

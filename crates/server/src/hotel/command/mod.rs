@@ -5,20 +5,29 @@
 //! [pets], and what is [run](running) of the room and the hotel.
 
 pub(in crate::hotel) mod banning;
+mod bestowing;
 mod bots;
 mod bundles;
+mod calling;
+mod copying;
 mod deals;
+mod disguising;
 mod doing;
 mod emptying;
+mod enrolling;
+mod finery;
 mod inquiry;
+mod measuring;
 mod money;
 mod order;
+mod permissions;
 mod pets;
 mod polls;
 mod running;
 mod telling;
 mod trading;
 
+use bestowing::Many;
 use money::{Crowd, Kind};
 use polaris_game::{Command, Order, Rights, VisitId};
 use polaris_net::ConnectionId;
@@ -54,6 +63,8 @@ enum Outcome {
     Said,
     /// Nobody can make anything of it.
     Failed,
+    /// They may not, or are not where it can be done.
+    Withheld,
 }
 
 /// Whether somebody of a rank may do something in a room where these are their rights.
@@ -83,11 +94,31 @@ impl Hotel {
         is_in_passing: bool,
         now: Moment,
     ) -> bool {
-        let Some(guest) = self.guest(id) else {
-            return true;
-        };
-        let Some(stay) = guest.stay() else {
-            return true;
+        self.do_typed(id, instruction, typed, is_in_passing, now) != Outcome::Said
+    }
+
+    /// Does what somebody has typed according to a website, who does not hear why it is not. Says whether it is done.
+    pub(super) fn carry_out_for_site(
+        &mut self,
+        id: ConnectionId,
+        instruction: &Instruction,
+        typed: &Typed,
+        now: Moment,
+    ) -> bool {
+        self.do_typed(id, instruction, typed, true, now) == Outcome::Done
+    }
+
+    fn do_typed(
+        &mut self,
+        id: ConnectionId,
+        instruction: &Instruction,
+        typed: &Typed,
+        is_in_passing: bool,
+        now: Moment,
+    ) -> Outcome {
+        let guest = self.guest(id);
+        let Some((guest, stay)) = guest.and_then(|guest| Some((guest, guest.stay()?))) else {
+            return Outcome::Withheld;
         };
         let account = &guest.account;
         let by = Typist {
@@ -103,18 +134,21 @@ impl Hotel {
         let is_allowed = instruction
             .permission
             .is_none_or(|permission| may(&account.rank, permission, by.rights));
-        if !is_allowed && is_in_passing {
-            return true;
-        }
         if !is_allowed {
-            self.answer(
-                &by,
-                "commands.error.no_permission",
-                "You do not have permission to use this command.",
-            );
-            return true;
+            if !is_in_passing {
+                self.answer(
+                    &by,
+                    "commands.error.no_permission",
+                    "You do not have permission to use this command.",
+                );
+            }
+            return Outcome::Withheld;
         }
 
+        if is_in_passing {
+            // Nobody who is asleep wakes up by that, for `:afk` minds whether they are.
+            self.act(id, |visit| Command::Type(visit, false));
+        }
         let outcome = self.do_as_typed(&by, instruction.verb, typed, now);
         if logs {
             let entry = command::Entry {
@@ -136,9 +170,10 @@ impl Hotel {
                 "Something went wrong running that command.",
             );
         }
-        outcome != Outcome::Said
+        outcome
     }
 
+    #[expect(clippy::too_many_lines, reason = "there is a line for each command")]
     fn do_as_typed(&mut self, by: &Typist, verb: Verb, typed: &Typed, now: Moment) -> Outcome {
         match verb {
             Verb::Sit => self.order(by, Order::Sit),
@@ -170,6 +205,8 @@ impl Hotel {
             Verb::StaffOnline => self.tell_staff(by, typed),
             Verb::AllowTrading => self.allow_trading(by, typed),
             Verb::BlockAlerts => self.block_alerts(by),
+            Verb::DisableMentions => self.shun_mentions(by, true),
+            Verb::DisableMassMentions => self.shun_mentions(by, false),
             Verb::ChatColour => self.colour_chat(by, typed, now),
             Verb::Alert => self.alert(by, typed),
             Verb::RoomAlert => self.alert_room(by, typed),
@@ -201,6 +238,7 @@ impl Hotel {
             Verb::PetInfo => self.tell_pet(by, typed, now),
             Verb::MutePets => self.mute_pets(by),
             Verb::EmptyPets => return self.empty_pets(by, typed),
+            Verb::Empty => return self.empty_furniture(by, typed),
 
             Verb::Credits => self.give_credits(by, typed),
             Verb::Duckets => self.give_to_one(by, Kind::Duckets, typed),
@@ -220,9 +258,10 @@ impl Hotel {
             Verb::SellRoom => self.put_up_room(by, typed),
             Verb::SetMax => self.set_max(by, typed, now),
             Verb::SetSpeed => return self.set_speed(by, typed),
-            Verb::Diagonal | Verb::HideWired => return self.turn_over(by, verb),
+            Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::Multi => self.tell(by.id, polaris_game::room::packet::leave_a_note(None)),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
+            Verb::PickAllLent => self.tell_room(by.room, Command::ReturnLoans(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
             Verb::ReloadRoom => self.reload_room(by, now),
             Verb::Wired => self.open_creator_tools(by.id),
@@ -234,14 +273,58 @@ impl Hotel {
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
             Verb::UpdateCatalogue => self.restock(by, now),
+            Verb::UpdateConfig => self.learn(by, Subject::Rules),
+            Verb::UpdateFurniture => self.learn(by, Subject::Furniture),
             Verb::UpdateGuildParts => self.learn(by, Subject::GuildParts),
+            Verb::UpdateAll => self.learn_everything(by),
+            Verb::Calendar => self.call_for_calendar(by, typed, now),
+            Verb::UpdateCalendar => self.learn(by, Subject::Calendars),
+            Verb::UpdateFront => self.learn(by, Subject::Front),
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
+            Verb::GivePrefix | Verb::ListPrefixes | Verb::RemovePrefix => {
+                self.run_prefixes(by, verb, typed);
+            }
             Verb::SetPoll | Verb::UpdatePolls | Verb::WordQuiz => self.run_polls(by, verb, typed),
             Verb::UpdateTracks => self.learn(by, Subject::Tracks),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
+            Verb::GiveBadge => self.give_badge(by, typed),
+            Verb::ProfilePicture => self.see_to_pictures(by, typed),
+            Verb::TakeBadge => self.take_badge(by, typed),
+            Verb::MassBadge => self.give_badge_to_many(by, typed, Many::Hotel),
+            Verb::RoomBadge => self.give_badge_to_many(by, typed, Many::Room),
+            Verb::GiveRank => return self.give_rank_to(by, typed),
+            Verb::GiveGift => self.send_gift(by, typed),
+            Verb::MassGift => self.send_gift_to_many(by, typed, Many::Hotel),
+            Verb::RoomGift => self.send_gift_to_many(by, typed, Many::Room),
+            Verb::Subscription => self.change_club_of(by, typed),
+
+            Verb::Perm => self.see_to_permissions(by, typed, now),
+            Verb::Mimic => self.mimic(by, typed, now),
+            Verb::Faceless => return self.lose_face(by),
+            Verb::Habnam => return self.dance_habnam(by, now),
+            Verb::Invisible => self.go_unseen(by),
+            Verb::Control => self.take_control(by, typed),
+            Verb::Transform => self.transform(by, typed),
+            Verb::FurniData => self.look_into_furniture(by),
+            Verb::CopyRoom => self.copy_this_room(by),
+            Verb::SetRoomTemplate => self.keep_as_template(by, typed),
+            Verb::HideWired => self.hide_wired_here(by),
+
+            Verb::Test => return self.send_as_written(by, typed),
+            Verb::DebugLoad => self.bring_crowd(by, typed),
+
+            Verb::Event => self.call_event(by, typed, now),
+            Verb::EpicPopup => self.show_large(by, typed),
+            Verb::HappyHour => self.call_happy_hour(),
+            Verb::RoomSpecialEffect => self.shake_room(by, typed),
+            Verb::FilterWord => self.filter_word(by, typed),
+            Verb::PoweredBy => self.tell_powered_by(by),
+            Verb::Stats => self.tell_where_figures_are(by),
+            Verb::Plugins => self.list_plugins(by),
+            Verb::UpdatePlugins => self.reload_plugins(by),
             Verb::Maintenance => self.type_maintenance(by.id, typed, now),
             Verb::Shutdown => self.announce_closing(by, typed, now),
         }

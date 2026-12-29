@@ -306,7 +306,6 @@ fn request(what: &str, parts: &str) -> WheelRequest {
 }
 
 #[test]
-#[ignore = "wheel.txt is made, and is still to be put into tests/golden by hand"]
 fn the_wheel_gives_what_it_gives_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_WHEEL_GOLDEN")

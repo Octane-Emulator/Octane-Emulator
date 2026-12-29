@@ -114,6 +114,7 @@ fn piece(id: i32, behaviour: &str, (x, y): (&str, &str), service: Service) -> Fl
     };
     FloorItem {
         item: Item {
+            borrower: None,
             id: ItemId::new(id),
             definition: Arc::new(definition),
             owner: Owner {
@@ -222,8 +223,8 @@ impl Person {
         if self.dance > 0 {
             room.apply(Command::Order(visit, Order::Dance(self.dance)));
         }
-        if let Some(sign) = Gesture::sign(self.sign) {
-            room.apply(Command::Gesture(visit, sign));
+        if let Ok(sign) = u8::try_from(self.sign) {
+            room.apply(Command::Gesture(visit, Gesture::Sign(sign)));
         }
         if self.sits {
             room.apply(Command::Order(visit, Order::Sit));

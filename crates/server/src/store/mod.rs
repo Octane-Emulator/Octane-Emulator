@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
 use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::{Advert, SharedId, WebKeys};
+use polaris_game::furniture::wired::{SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
@@ -24,17 +24,20 @@ use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
-pub use self::desk::Desk;
+pub use self::desk::{Desk, Errands, Failure};
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
 use crate::badge::records::BadgeRecords;
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
+use crate::calendar::records::CalendarRecords;
 use crate::camera::{Exposure, Purchase};
+use crate::chat::records::WordRecords;
 use crate::chat::{Bubble, Entry, Word};
 use crate::chest::Emptied;
 use crate::chest::records::ChestRecords;
+use crate::cinema::records::CinemaRecords;
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
@@ -43,49 +46,83 @@ use crate::collectible::{
 };
 use crate::command;
 use crate::commons::{NeighbourRoom, SharedValue};
+use crate::composer::records::ComposerRecords;
+use crate::contest::records::ContestRecords;
 use crate::craft::{Made, Making, Recipes};
+use crate::earnings::records::EarningsRecords;
 use crate::effect::{Gift as EffectGift, Given};
+use crate::emblem::records::EmblemRecords;
+use crate::event::records::EventRecords;
+use crate::finery::records::FineryRecords;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
+use crate::front::records::FrontRecords;
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
+use crate::livecam::records::LivecamRecords;
+use polaris_persistence::PoolUse;
+
+use crate::goal::records::GoalRecords;
+use crate::guide::records::GuideRecords;
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::habbicon::records::HabbiconRecords;
 use crate::handout::records::PrizeRecords;
+use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
+use crate::insignia::records::InsigniaRecords;
+use crate::lending::records::LoanRecords;
+use crate::likeness::records::LikenessRecords;
 use crate::link::{Endpoint, Networks};
+use crate::looks::records::LooksRecords;
 use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
     Recall, Search, Stats, Upshot,
 };
+use crate::mention::records::MentionRecords;
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
-use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
+use crate::naming::records::NamingRecords;
+use crate::navigator::{Directory, Listing, Saved, Seeker, Shelf, Shown, Window};
+use crate::newcomer::records::NewcomerRecords;
+use crate::permission::records::PermissionRecords;
+use crate::pet::records::NurseryRecords;
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::poll::{Earned, Finish, Polls, Reply};
 use crate::prize::Present;
+use crate::profile::records::ProfileRecords;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
+use crate::raid::records::RaidRecords;
 use crate::rcon::bounty::BountyRecords;
 use crate::rcon::records::RconRecords;
 use crate::reception::records::ReceptionRecords;
 use crate::recycler::{Exchange, Exchanged, Opened, Prize};
+use crate::refit::records::RefitRecords;
+use crate::respect::records::RespectRecords;
+use crate::returning::records::ReturnRecords;
 use crate::room::estate::NewRoom;
+use crate::room::redrawing::PlanRecords;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing, Surface};
 use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
 use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound};
+use crate::standing::records::StandingRecords;
+use crate::studio::records::StudioRecords;
+use crate::sundry::records::SundryRecords;
 use crate::talent::{Climb, Rewards, StoredLevel};
 use crate::task::{Effort, OnDay, Task};
 use crate::track::edit::Edit;
 use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
+use crate::treasure::records::TreasureRecords;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
+use crate::website::records::WebsiteRecords;
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
 use crate::wired::{Masks, Remembered, RememberedTable};
 
@@ -158,10 +195,54 @@ pub trait Store:
     + ChestRecords
     + RconRecords
     + BountyRecords
+    + EventRecords
+    + WordRecords
+    + MentionRecords
+    + FrontRecords
+    + CalendarRecords
+    + LivecamRecords
+    + SundryRecords
+    + WebsiteRecords
+    + EmblemRecords
+    + StandingRecords
+    + LoanRecords
+    + ComposerRecords
+    + RefitRecords
+    + StudioRecords
+    + ContestRecords
+    + GuideRecords
+    + RaidRecords
+    + CinemaRecords
+    + EarningsRecords
+    + GoalRecords
+    + RespectRecords
+    + InsigniaRecords
+    + FineryRecords
+    + NamingRecords
+    + NewcomerRecords
+    + HabbiconRecords
+    + LikenessRecords
+    + ReturnRecords
+    + TreasureRecords
+    + ProfileRecords
+    + LooksRecords
+    + PlanRecords
+    + NurseryRecords
+    + PermissionRecords
     + Send
     + Sync
     + 'static
 {
+    /// The hotel's settings, as they are now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn rules(&self) -> Result<Box<House>, StoreError>;
+
+    /// How busy the connections to the database are. This does not wait for it.
+    fn connections(&self) -> PoolUse;
+
     /// Finds whose ticket this is and lets nobody use it again.
     ///
     /// # Errors
@@ -1154,28 +1235,6 @@ pub trait Store:
     /// [`StoreError`] when it is not done.
     fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError>;
 
-    /// Notes whether people watch videos together in a room.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError`] when it is not done.
-    fn allow_videos(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
-
-    /// Notes whether whoever comes into a room does not see its wired boxes.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError`] when it is not done.
-    fn hide_wired(&self, room: i32, is_hidden: bool) -> Result<(), StoreError>;
-
-    /// Advertises a room for a while from now on, in seconds since 1970, unless it is already. Says until when it is,
-    /// by this or by what was there.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError`] when it is not done.
-    fn advertise(&self, room: i32, advert: &Advert, now: i64) -> Result<i64, StoreError>;
-
     /// Makes copies of an article for somebody. There are none if there is no such article.
     ///
     /// # Errors
@@ -1312,6 +1371,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError>;
+
+    /// Notes that what is in a room is a copy of another piece from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError>;
 
     /// Notes that a copy is in no room, and its state.
     ///
@@ -1468,6 +1534,13 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn serves(&self) -> Result<Vec<Serve>, StoreError>;
 
+    /// What Frank says, as it is written down: words with a semicolon between them, and lines.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn answers(&self) -> Result<Vec<(String, String)>, StoreError>;
+
     /// The pets in a room. Of their kinds it is known what this says.
     ///
     /// # Errors
@@ -1521,6 +1594,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn delete_pets(&self, pets: &[PetId]) -> Result<(), StoreError>;
+
+    /// Does away with furniture, but for what is in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError>;
 
     /// The animals there are.
     ///
@@ -1970,6 +2050,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
 
+    /// Writes down whether nobody who comes in sees the wired of a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hide_wired(&self, room: i32, are_hidden: bool) -> Result<(), StoreError>;
+
     /// Notes how fast rollers go in a room.
     ///
     /// # Errors
@@ -2116,6 +2203,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn keep_search(&self, user: i32, view: &str, text: &str) -> Result<i32, StoreError>;
+
+    /// Gives somebody the searches everybody has to begin with.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not answer.
+    fn give_first_searches(&self, user: i32) -> Result<Vec<Saved>, StoreError>;
 
     /// Forgets a search of somebody's.
     ///

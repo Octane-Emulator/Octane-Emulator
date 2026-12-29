@@ -164,9 +164,10 @@ fn a_round_is_as_long_as_its_clock_says_whatever_starts_it_and_when() {
             cycle(&mut stage.room);
         }
         let written = markings(&stage.pages);
-        let [(BOARD, Marking::Added(mark))] = &written[..] else {
+        let [(board, Marking::Added(mark))] = &written[..] else {
             panic!("one round is over: {written:?}");
         };
+        assert_eq!(*board, BOARD);
         assert_eq!(mark.score, 5, "after {delay} from {late}");
     }
 }

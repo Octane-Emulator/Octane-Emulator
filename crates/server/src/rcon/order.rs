@@ -2,16 +2,21 @@
 //!
 //! What is asked for is checked here as far as that can be done without knowing who is in the hotel.
 
+use polaris_game::Scenario;
 use serde_json::Value;
 
 use super::care::plain;
 use super::data::Data;
 use super::gift::{self, Gift};
-use super::{RconCare, Reply};
+use super::reading::Reading;
+use super::{Errand, RconCare, Reply};
+use crate::event::{Hosting, LASTS, LONGEST_FROM_SITE, MOST_TIMES};
+use crate::knowledge::Subject;
 use crate::moderation::records::Reach;
 use crate::navigator::trim;
 use crate::purse::{Booking, Currency, Name};
-use crate::soundboard::folder::is_blank;
+use crate::soundboard::folder::{is_blank, strip};
+use crate::stress::{Profile, StressLimits};
 
 /// The most signs in a longer text.
 const LONG: usize = 4096;
@@ -19,6 +24,25 @@ const LONG: usize = 4096;
 /// Something for the hotel to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Order {
+    /// Read something again.
+    ReadAgain(Reading),
+    /// Do something the staff do from their own window.
+    KeepHouse(Errand),
+    /// Have somebody type a command.
+    Type {
+        /// Who.
+        user: i32,
+        /// What, with the colon in front.
+        line: String,
+    },
+    /// Fill a room, to see how it does.
+    Fill(Scenario),
+    /// Say how a room does that was filled.
+    TellOfFilled(i32),
+    /// Empty it again.
+    EmptyFilled(i32),
+    /// Let somebody who is on the website watch the livecam.
+    Film(i32),
     /// Tell somebody something.
     Alert {
         /// Whom.
@@ -122,6 +146,8 @@ pub enum Order {
         /// Where.
         room: i32,
     },
+    /// Have there be an event in a room.
+    Host(Box<Hosting>),
     /// Give somebody the room that a page of the shop stands for.
     SendRoom {
         /// Whom.
@@ -434,6 +460,18 @@ fn say(data: &mut Data<'_>) -> Result<Order, Reply> {
     })
 }
 
+fn type_line(data: &mut Data<'_>, care: &RconCare) -> Result<Order, Reply> {
+    let user = data.user();
+    let line = data.words("command", 512, "invalid command");
+    data.verdict()?;
+    let line = trim(&line);
+    if !line.starts_with(':') || line.encode_utf16().count() > care.typing.longest {
+        return Err(Reply::refused("invalid command"));
+    }
+    let line = line.to_owned();
+    Ok(Order::Type { user, line })
+}
+
 fn silence(data: &mut Data<'_>, care: &RconCare) -> Result<Order, Reply> {
     let user = data.user();
     let seconds = data.number("duration", 0);
@@ -575,9 +613,65 @@ fn in_room(data: &mut Data<'_>) -> Result<(i32, i32), Reply> {
     Ok((user, room))
 }
 
+/// An event in a room. Of what is wrong with it the emulator says another thing first when a text is far too long.
+fn event(data: &mut Data<'_>) -> Result<Hosting, Reply> {
+    const LONG_FROM_SITE: usize = 256;
+    let user = data.user();
+    let room = data.positive("room_id", "invalid room");
+    let title = data.short("title", None, LONG_FROM_SITE, "invalid title");
+    let text = data.short(
+        "description",
+        Some(""),
+        LONG_FROM_SITE,
+        "invalid description",
+    );
+    let category = data.number("category_id", 1);
+    let times = data.number("amount", 1);
+    data.verdict()?;
+    let fits = |text: &str| text.encode_utf16().count() <= LONGEST_FROM_SITE;
+    let title = strip(title.as_deref().unwrap_or_default()).to_owned();
+    if title.is_empty() || !fits(&title) {
+        return Err(Reply::refused("invalid title"));
+    }
+    let text = strip(text.as_deref().unwrap_or_default()).to_owned();
+    if !fits(&text) {
+        return Err(Reply::refused("invalid description"));
+    }
+    if times <= 0 {
+        return Err(Reply::refused("invalid amount"));
+    }
+    if times > MOST_TIMES {
+        return Err(Reply::refused("amount exceeds rcon grant ceiling"));
+    }
+    Ok(Hosting {
+        user,
+        room,
+        title,
+        text,
+        category,
+        lasts: LASTS.saturating_mul(times.into()),
+        credits: 0,
+        points: 0,
+        currency: Currency::CREDITS,
+        badge: None,
+    })
+}
+
 /// What only says a little.
 fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
+    let read_again = |subject| Ok(Order::ReadAgain(Reading::unasked(subject)));
     let order = match key {
+        "updatecatalog" => read_again(Subject::Assortment),
+        "updateitems" => read_again(Subject::Furniture),
+        "updatesoundboard" => read_again(Subject::Pads),
+        "updatewheel" => read_again(Subject::Wheel),
+        "updatewordfilter" => read_again(Subject::Words),
+        "reloadcontent" => {
+            let what = data.words("target", usize::MAX, "target is required");
+            let named = data.verdict().and_then(|()| Reading::named(&what));
+            named.map(Order::ReadAgain)
+        }
+        "housekeeping" => Errand::read(data).map(Order::KeepHouse),
         "alertuser" => {
             let user = data.user();
             let text = data.words("message", LONG, "invalid message");
@@ -607,6 +701,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
         "forwarduser" => in_room(data).map(|(user, room)| Order::Forward { user, room }),
         "giveroomrights" => in_room(data).map(|(user, room)| Order::GiveRights { user, room }),
         "giveroom" => in_room(data).map(|(user, room)| Order::CopyRoom { user, room }),
+        "giveroomad" => event(data).map(|hosting| Order::Host(Box::new(hosting))),
         "sendroombundle" => {
             let page = data.positive("catalog_page", "invalid catalog page");
             let user = data.user();
@@ -658,15 +753,57 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
     Some(order)
 }
 
+/// Filling a room, or something about one that is filled.
+fn stress(key: &str, data: &mut Data<'_>, limits: &StressLimits) -> Result<Order, Reply> {
+    let room = data.positive("room_id", "invalid room");
+    if key != "stressstart" {
+        data.verdict()?;
+        return Ok(if key == "stressstop" {
+            Order::EmptyFilled(room)
+        } else {
+            Order::TellOfFilled(room)
+        });
+    }
+    let profile = data.text("profile", None);
+    let mut count = |name, fault| {
+        let count = data.number(name, 0);
+        data.insist(count >= 0, name, fault);
+        u32::try_from(count).unwrap_or_default()
+    };
+    let scenario = Scenario {
+        room,
+        bots: count("bots", "invalid bot count"),
+        items: count("items", "invalid item count"),
+        rollers: count("rollers", "invalid roller count"),
+        stacks: count("wired_stacks", "invalid wired stack count"),
+        events: count("wired_events_per_second", "invalid wired event rate"),
+        lines: count("chat_per_second", "invalid chat rate"),
+        seconds: count("duration_seconds", "invalid duration"),
+        item: i32::try_from(count("item_id", "invalid item id")).unwrap_or_default(),
+        seed: data.long("seed"),
+        movement: data.flag("movement"),
+    };
+    data.verdict()?;
+    let scenario = match profile.filter(|name| !is_blank(name)) {
+        None => scenario,
+        Some(name) => Profile::named(&name)
+            .ok_or_else(|| Reply::refused("profile must be small, medium, or large"))?
+            .fill(scenario),
+    };
+    limits.admit(&scenario).map_err(Reply::refused)?;
+    Ok(Order::Fill(scenario))
+}
+
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 53] = [
+    pub const KEYS: [&'static str; 66] = [
         "alertuser",
         "banuser",
         "changeroomowner",
         "changeusername",
         "disconnect",
         "epicpopup",
+        "executecommand",
         "forwarduser",
         "friendrequest",
         "giveachievement",
@@ -681,28 +818,35 @@ impl Order {
         "giveeffect",
         "givefurni",
         "givegroupmembership",
+        "givehabbicon",
         "givemarketplacetokens",
+        "givenickicon",
         "givepet",
         "givepetitem",
         "givepixels",
         "givepoints",
+        "giveprefix",
         "giverecipe",
         "giverespect",
         "giverewardtrackpoints",
         "giveroom",
+        "giveroomad",
         "giveroomrights",
         "givetemporaryrank",
         "givetrophy",
         "giveuserclothing",
         "givewheelspins",
         "hotelalert",
+        "housekeeping",
         "ignoreuser",
         "imagealertuser",
         "imagehotelalert",
         "modifysubscription",
+        "livecamticket",
         "modticket",
         "muteuser",
         "progressachievement",
+        "reloadcontent",
         "sendgift",
         "sendroombundle",
         "setmotto",
@@ -713,8 +857,22 @@ impl Order {
         "takepoints",
         "talkuser",
         "unbanuser",
+        "updatecatalog",
+        "updateitems",
+        "updatesoundboard",
         "updateuser",
+        "updatewheel",
+        "updatewordfilter",
     ];
+
+    /// What it can be asked as well, where a hotel has it said that rooms may be [filled](crate::stress).
+    pub const STRESS_KEYS: [&'static str; 3] = ["stressstart", "stressstatus", "stressstop"];
+
+    /// All that this hotel can be asked.
+    pub fn keys(care: &RconCare) -> impl Iterator<Item = &'static str> {
+        let more = care.stress.map(|_| Self::STRESS_KEYS);
+        Self::KEYS.into_iter().chain(more.into_iter().flatten())
+    }
 
     /// What this is that is asked, with what comes with it.
     ///
@@ -723,7 +881,7 @@ impl Order {
     /// What to answer, if it is nothing the hotel can do.
     pub fn read(key: &str, data: &Value, care: &RconCare) -> Result<Self, Reply> {
         let key = plain(key);
-        if !Self::KEYS.contains(&key.as_str()) {
+        if !Self::keys(care).any(|known| known == key) {
             return Err(Reply::refused("unknown command"));
         }
         let fields = match data {
@@ -736,6 +894,13 @@ impl Order {
             return order;
         }
         let data = &mut data;
+        if let Some(limits) = care
+            .stress
+            .as_ref()
+            .filter(|_| Self::STRESS_KEYS.contains(&key.as_str()))
+        {
+            return stress(&key, data, limits);
+        }
         match key.as_str() {
             "imagehotelalert" => bubble(data, None),
             "imagealertuser" => {
@@ -744,6 +909,12 @@ impl Order {
             }
             "epicpopup" => popup(data, care),
             "talkuser" => say(data),
+            "livecamticket" => {
+                let user = data.number("user_id", 0);
+                data.insist(user > 0, "user_id", "invalid user");
+                data.verdict().map(|()| Self::Film(user))
+            }
+            "executecommand" => type_line(data, care),
             "givecredits" => pay(data, Sort::Credits, false, care),
             "givepixels" => pay(data, Sort::Pixels, false, care),
             "givepoints" => pay(data, Sort::Points, false, care),
@@ -762,11 +933,15 @@ impl Order {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
+    use polaris_game::Scenario;
     use serde_json::json;
 
     use super::{Order, picture};
+    use crate::house::Settings;
     use crate::rcon::{RconCare, Reply};
+    use crate::stress::{Profile, StressLimits};
 
     #[test]
     fn every_name_is_one_of_something() {
@@ -775,6 +950,51 @@ mod tests {
             let read = Order::read(key, &json!({}), &care);
             assert_ne!(read, Err(Reply::refused("unknown command")), "{key}");
         }
+    }
+
+    #[test]
+    fn rooms_are_only_filled_where_the_hotel_says_so() {
+        let mut care = RconCare::default();
+        let ask = |care: &RconCare, data| Order::read("stressstart", &data, care);
+        let unknown = Err(Reply::refused("unknown command"));
+        assert_eq!(ask(&care, json!({"room_id": 1, "bots": 1})), unknown);
+
+        let settings = [("stress.enabled".to_owned(), "1".to_owned())];
+        care.stress = StressLimits::read(&Settings::new(settings.into()));
+        let refused = |data| ask(&care, data).unwrap_err();
+        for (data, why) in [
+            (json!({"bots": -1}), "invalid bot count"),
+            (json!({}), "invalid room"),
+            (
+                json!({"room_id": 1, "wired_stacks": -1}),
+                "invalid wired stack count",
+            ),
+            (
+                json!({"room_id": 1, "profile": "huge"}),
+                "profile must be small, medium, or large",
+            ),
+            (
+                json!({"room_id": 1, "bots": 5001}),
+                "bots must be between 0 and 5000",
+            ),
+        ] {
+            assert_eq!(refused(data), Reply::refused(why));
+        }
+        let seed = i64::MIN;
+        let data = json!({
+            "room_id": 1, "profile": " Small ", "bots": 7, "seed": seed, "item_id": 3, "movement": true,
+        });
+        let wanted = Scenario {
+            room: 1,
+            item: 3,
+            seed,
+            movement: true,
+            ..Profile::Small.fill(Scenario::default())
+        };
+        assert_eq!(ask(&care, data), Ok(Order::Fill(wanted)));
+        let stop = Order::read("stress_stop", &json!({"room_id": 4}), &care);
+        assert_eq!(stop, Ok(Order::EmptyFilled(4)));
+        assert_eq!(Order::keys(&care).count(), 69);
     }
 
     #[test]

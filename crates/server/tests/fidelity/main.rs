@@ -28,43 +28,67 @@ mod craft;
 mod creator;
 mod deals;
 mod door;
+mod drawing;
+mod emblem;
 mod estate;
+mod events;
 mod facings;
+mod finery;
 mod friends;
 mod gates;
+mod gauges;
+mod gestures;
 mod gifts;
+mod guides;
 mod guilds;
 mod handouts;
 mod housekeeping;
+mod insignia;
 mod inventory;
+mod lending;
+mod likeness;
+mod livecam;
+mod looks;
 mod market;
 mod moderation;
 mod money;
 mod moves;
+mod naming;
 mod navigator;
+mod newcomers;
 mod notes;
+mod permissions;
 mod pets;
 mod polls;
+mod profile;
 mod progress;
 mod promises;
 mod quests;
+mod raids;
 mod recycler;
 mod regime;
+mod returning;
 mod rounds;
 mod scenes;
 mod screen;
 mod settings;
 mod sights;
 mod soundboard;
+mod studio;
+mod sundry;
 mod talents;
+mod talk;
 mod tasks;
 mod tools;
 mod tracks;
 mod trade;
 mod variables;
 mod web;
+mod website;
+mod whisper;
 mod windows;
 mod wired;
+mod words;
 
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -151,8 +175,13 @@ fn lines_of(golden: &'static str, kind: &str) -> impl Iterator<Item = Fields> {
 }
 
 fn hex(packet: &Packet) -> String {
+    hex_of(packet.frame())
+}
+
+/// Bytes as the golden files write them.
+fn hex_of(bytes: &[u8]) -> String {
     use std::fmt::Write;
-    packet.frame().iter().fold(String::new(), |mut hex, byte| {
+    bytes.iter().fold(String::new(), |mut hex, byte| {
         write!(hex, "{byte:02x}").unwrap();
         hex
     })
@@ -161,7 +190,7 @@ fn hex(packet: &Packet) -> String {
 #[test]
 fn what_is_the_same_for_everybody_is_the_same_here() {
     let ours = HashMap::from([
-        ("logged_in", session_packet::logged_in()),
+        ("logged_in", session_packet::logged_in(None, "")),
         ("availability", session_packet::availability()),
         ("ping", session_packet::ping()),
         ("notices", session_packet::notices(true)),
@@ -181,7 +210,7 @@ fn what_is_the_same_for_everybody_is_the_same_here() {
         ("wrong_password", room_packet::wrong_password()),
         ("opened", room_packet::opened()),
         ("is_owner", room_packet::is_owner()),
-        ("no_event", room_packet::no_event()),
+        ("no_event", polaris_server::event::packet::none()),
     ]);
     let mut compared = 0;
     for mut line in lines("always") {
@@ -239,11 +268,11 @@ fn account(line: &mut Fields) -> (Account, House) {
         },
         ..sample::account(id)
     };
-    let house = House {
-        daily_respects: line.read(),
+    let mut house = House {
         trading_is_earned: false,
         ..House::default()
     };
+    house.respect.daily.for_people = line.read();
     let rank = Rank {
         id: line.read(),
         level: line.read(),
@@ -341,7 +370,7 @@ fn the_way_home_is_told_the_same() {
         };
         line.compare(
             "home",
-            &account_packet::home_room(&account, &house).unwrap(),
+            &account_packet::home_room(&account, &house, false).unwrap(),
         );
     }
 }

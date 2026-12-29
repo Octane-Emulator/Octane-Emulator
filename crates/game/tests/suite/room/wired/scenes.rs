@@ -418,7 +418,11 @@ fn speaks(by: UserSource, picks: &[i32], goes_on_after: i32, endings: i32) -> Se
 fn points(stage: &Stage) -> Option<i32> {
     let entries = stage.pages.take_all().into_iter();
     let mut points = entries.filter_map(|entry| match entry {
-        Entry::Variable(VariableEntry::Kept(Keeper::Somebody(2), POINTS, held)) => held.number,
+        Entry::Variable(VariableEntry::Kept(Keeper::Somebody(2), points, held))
+            if points == POINTS =>
+        {
+            held.number
+        }
         _ => None,
     });
     points.next_back()

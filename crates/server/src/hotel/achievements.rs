@@ -16,6 +16,7 @@ use super::{Hotel, Message, Moment, promises, quests, tasks, tracks};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Advance, Badge, Due, packet};
 use crate::badge;
+use crate::earnings::Category;
 use crate::friend::packet as friend_packet;
 use crate::furniture::packet::{BADGE, things_are_new};
 use crate::shop::NewBadge;
@@ -231,7 +232,7 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
-        guest.account.achievement_score = score;
+        let before = std::mem::replace(&mut guest.account.achievement_score, score);
         let user = guest.account.id;
         let stay = guest.stay().map(|stay| (stay.room, stay.visit));
         let new = NewBadge {
@@ -248,6 +249,7 @@ impl Hotel {
             ..(&new).into()
         };
         guest.replace_badges(pinned, |code| achievement.level_of(code).is_some());
+        self.tell_of_step(user, Category::Achievements, (before, score));
         self.tell(id, badge::packet::new(&new));
         self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
         self.tell(id, points);

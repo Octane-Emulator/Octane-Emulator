@@ -2,7 +2,7 @@
 
 use polaris_game::room::Licence;
 use polaris_game::room::pet::packet::{self, NameFault};
-use polaris_game::room::pet::{Pet, PetEntry, PetId, PetRules, Words};
+use polaris_game::room::pet::{NestOrder, Pet, PetEntry, PetId, PetRules, Words};
 use polaris_game::{Command, Position, VisitId};
 use polaris_net::ConnectionId;
 
@@ -10,10 +10,10 @@ use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::account::Rank;
-use crate::command::packet::alert;
 use crate::furniture::packet::out_of_date;
 use crate::pet::{Whereabouts, packet::whereabouts};
 use crate::room::RoomRecord;
+use crate::session::PetRequest;
 use crate::store::StoreError;
 
 /// Whoever holds this may do in rooms of others what their owners may.
@@ -32,6 +32,40 @@ pub(super) fn placing_licence(rank: &Rank) -> Licence {
 }
 
 impl Hotel {
+    /// Somebody wants something with pets.
+    pub(super) fn with_pets(&mut self, id: ConnectionId, request: PetRequest, now: Moment) {
+        match request {
+            PetRequest::List => self.list_pets(id, now),
+            PetRequest::Place(pet, at) => self.place_pet(id, pet, at),
+            PetRequest::Move(pet, to, facing) => {
+                self.act(id, |visit| Command::MovePet(visit, pet, to, facing));
+            }
+            PetRequest::PickUp(pet) => self.pick_up_pet(id, pet),
+            PetRequest::Scratch(pet) => self.scratch_pet(id, pet, now),
+            PetRequest::Give(pet) => self.act(id, |visit| Command::GivePet(visit, pet)),
+            PetRequest::Inspect(pet) => {
+                self.act(id, |visit| Command::InspectPet(visit, pet, now.seconds()));
+            }
+            PetRequest::Ask(pet) => self.act(id, |visit| Command::AskPet(visit, pet)),
+            PetRequest::NameTricks(words) => self.name_tricks(id, words),
+            PetRequest::Rename(pet, name) => self.rename_pet(id, pet, &name),
+            PetRequest::LetGo(pet) => self.let_pet_go(id, pet),
+            PetRequest::Find => self.find_pets(id),
+            PetRequest::Garden(plant, what) => {
+                self.act(id, |visit| Command::Garden(visit, plant, what));
+            }
+            PetRequest::Court(plants, wish) => self.court_plants(id, plants, wish),
+            PetRequest::NameYoung(nest, name, parents) => {
+                self.name_young(id, nest, &name, parents);
+            }
+            PetRequest::LeaveNest(nest) => {
+                self.act(id, |visit| Command::Nest(visit, nest, NestOrder::Stop));
+            }
+            PetRequest::RetirementPrice => self.tell_retirement_price(id),
+            PetRequest::Retire(pet) => self.retire_pet(id, pet),
+        }
+    }
+
     /// A client wants to know what pets somebody has.
     pub(super) fn list_pets(&mut self, id: ConnectionId, now: Moment) {
         self.read_belongings_again(id, now);
@@ -85,7 +119,7 @@ impl Hotel {
         self.act(id, |visit| Command::TakePet(visit, pet, licence));
     }
 
-    /// Somebody goes to scratch a pet, if they have not scratched too many today.
+    /// Somebody goes to scratch a pet, if they have not scratched too many today, or to treat a plant.
     pub(super) fn scratch_pet(&self, id: ConnectionId, pet: PetId, now: Moment) {
         let (Some(session), Some(guest)) = (self.sessions.get(&id), self.guest(id)) else {
             return;
@@ -99,8 +133,9 @@ impl Hotel {
         );
         if days < takes {
             session.send(packet::too_young(takes, days));
-        } else if guest.account.respect.for_pets > 0 {
-            self.act(id, |visit| Command::ScratchPet(visit, pet));
+        } else {
+            let may = guest.account.respect.for_pets > 0;
+            self.act(id, |visit| Command::ScratchPet(visit, pet, may));
         }
     }
 
@@ -209,7 +244,7 @@ impl Hotel {
     }
 
     /// Something has become of a pet in a room.
-    pub(super) fn pet_entered(&mut self, room: i32, entry: PetEntry) {
+    pub(super) fn pet_entered(&mut self, room: i32, entry: PetEntry, now: Moment) {
         match entry {
             PetEntry::MovedIn(_, lodging) => {
                 let pet = lodging.pet;
@@ -246,13 +281,14 @@ impl Hotel {
             PetEntry::WornOut(visit, item) => self.worn_out(visit, item),
             PetEntry::SaddleOff(user, article) => self.saddle_off(user, article),
             PetEntry::Reached(visit, pet) => self.scratch(room, visit, pet),
+            other => self.has_flourished(room, other, now),
         }
     }
 
     /// Tells somebody that they have as many pets as they may keep.
     fn tell_of_pet_limit(&self, visit: VisitId) {
         if let Some(visit) = self.visits.get(&visit) {
-            self.tell(visit.id, alert(&self.pet_limit()));
+            self.put_before(visit.id, &self.pet_limit());
         }
     }
 

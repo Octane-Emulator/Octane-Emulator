@@ -15,8 +15,8 @@
 use polaris_game::ItemId;
 use polaris_game::furniture::packet as furniture_packet;
 use polaris_game::room::packet as game_packet;
-use polaris_server::broadcast::{Showing, packet};
-use polaris_server::room::{Promotion, packet as room_packet};
+use polaris_server::cinema::{Showing, packet};
+use polaris_server::event::{RoomEvent, packet as event_packet};
 use polaris_server::sample;
 
 use super::{Fields, lines_of};
@@ -36,11 +36,8 @@ fn a_video_is_told_of_the_same() {
         let (video, by, list) = (line.text(), line.text(), line.text());
         let count: usize = line.read();
         let list: Vec<String> = list.split('|').take(count).map(str::to_owned).collect();
-        let ours = match Showing::started(&video, (7, &by), list.clone()) {
-            Some(showing) => packet::shown(&showing),
-            None => packet::over(&by, &list),
-        };
-        line.compare("video", &ours.unwrap());
+        let showing = Showing::new(&video, &by, &list);
+        line.compare("video", &packet::showing(&showing).unwrap());
     }
 }
 
@@ -49,12 +46,12 @@ fn who_watches_and_whether_anybody_can_is_told_the_same() {
     for mut line in lines("watchers") {
         let watchers = line.text();
         let watchers = watchers.split(',').filter_map(|user| user.parse().ok());
-        let ours = packet::watchers(&watchers.collect()).unwrap();
+        let ours = packet::watchers(&watchers.collect::<Vec<_>>()).unwrap();
         line.compare("watchers", &ours);
     }
     for mut line in lines("allowed") {
         let are_allowed = line.text() == "1";
-        line.compare("allowed", &packet::allowed(are_allowed).unwrap());
+        line.compare("allowed", &packet::may_show(are_allowed).unwrap());
     }
 }
 
@@ -66,17 +63,15 @@ fn a_room_is_advertised_the_same() {
         room.owner_name = line.text();
         let (title, text) = (line.text(), line.text());
         let (since, left): (i64, i64) = (line.read(), line.read());
-        room.promotion = Some(Promotion {
+        let event = RoomEvent {
             title,
             text,
             since: NOW - since,
             until: NOW + left,
             category: line.read(),
-        });
-        line.compare("event", &room_packet::event(&room, NOW).unwrap());
-        // It is over by then.
-        let over = room_packet::event(&room, NOW + left).unwrap();
-        assert_eq!(over.frame(), room_packet::no_event().unwrap().frame());
+        };
+        line.compare("event", &event_packet::on(&room, &event, NOW).unwrap());
+        assert!(event.is_on(NOW + left - 1) && !event.is_on(NOW + left));
     }
 }
 
@@ -104,11 +99,7 @@ fn doubles_are_taken_away_the_same() {
         let ids = line.text();
         let ids = ids.split(',').filter_map(|id| id.parse().ok());
         let ids: Vec<ItemId> = ids.map(ItemId::new).collect();
-        let ours = if by == -1 {
-            furniture_packet::doubles_removed(&ids)
-        } else {
-            furniture_packet::floor_items_removed(&ids)
-        };
+        let ours = furniture_packet::floor_items_removed(&ids, by);
         line.compare("gone", &ours.unwrap());
     }
 }

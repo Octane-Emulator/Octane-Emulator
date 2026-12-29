@@ -1,8 +1,9 @@
 //! The floor of a running room, with everything on it and everybody.
 
 use super::chance::Chance;
+use super::pet::Couple;
 use crate::floor::{Direction, Layout, Position, Tile, TileState};
-use crate::furniture::{Arrangement, FurnishedFloor, Nature};
+use crate::furniture::{Arrangement, FurnishedFloor, ItemId, Nature};
 use crate::walking::{Cover, Grid as _, Occupied, Rules, Search, Status, Unit};
 
 /// How many squares in front of somebody lying down are their own bed, and no place to walk to.
@@ -36,6 +37,10 @@ pub(super) struct Ground {
     /// Where there are bots and pets, and no people, when anybody last set off.
     pub(super) figures: Vec<Position>,
     search: Search,
+    /// The pets that are in nests to breed.
+    pub(super) couples: Vec<Couple>,
+    /// The nests that have no room for another.
+    pub(super) full_nests: Vec<ItemId>,
 }
 
 impl Ground {
@@ -49,6 +54,8 @@ impl Ground {
             occupied: Occupied::for_floor(layout.width(), layout.length()),
             figures: Vec::new(),
             search: Search::new(),
+            couples: Vec::new(),
+            full_nests: Vec::new(),
             layout,
             arrangement,
         }
@@ -75,6 +82,7 @@ impl Ground {
 
     fn set_off(&mut self, unit: &mut Unit, to: Position) -> bool {
         let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied)
+            .with_full_nests(&self.full_nests)
             .with_figures(&self.figures)
             .crossed_by(unit);
         let goal = match self
@@ -106,6 +114,7 @@ impl Ground {
     pub(super) fn drive(&mut self, unit: &mut Unit, to: Position) {
         self.occupied.remove(unit.position());
         let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied)
+            .with_full_nests(&self.full_nests)
             .with_figures(&self.figures)
             .crossed_by(unit);
         unit.send_to(&mut self.search, &floor, &self.rules, to);
@@ -277,6 +286,7 @@ impl Ground {
     fn go_on(&mut self, unit: &mut Unit) -> bool {
         self.occupied.remove(unit.position());
         let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied)
+            .with_full_nests(&self.full_nests)
             .with_figures(&self.figures)
             .crossed_by(unit);
         let changed = unit.tick(&floor, &self.rules);

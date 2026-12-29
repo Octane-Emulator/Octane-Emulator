@@ -9,10 +9,22 @@ use crate::house::House;
 const PERMISSIONS: Header = Header::new(411);
 const PREFERENCES: Header = Header::new(513);
 const ACHIEVEMENT_SCORE: Header = Header::new(1968);
+const SAFETY: Header = Header::new(1243);
 const PERKS: Header = Header::new(2586);
 const LOOKS_LIKE: Header = Header::new(2429);
 const USER_DATA: Header = Header::new(2725);
 const HOME_ROOM: Header = Header::new(2875);
+
+/// Whether an account is locked for safety, which a client keeps showing for as long as it is.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn safety(is_locked: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(SAFETY);
+    packet.write_i32(i32::from(!is_locked));
+    Packet::seal(packet)
+}
 
 /// Something the client offers those who may have it.
 struct Perk {
@@ -110,10 +122,12 @@ pub(crate) const fn may_trade(account: &Account, house: &House) -> bool {
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn home_room(account: &Account, house: &House) -> Result<Packet, WriteError> {
+pub fn home_room(account: &Account, house: &House, goes_on: bool) -> Result<Packet, WriteError> {
     let starts_at_home =
-        !account.has_seen_the_tour || (house.starts_in_a_room && account.home_room != 0);
-    let start = if starts_at_home {
+        !account.tour.is_over || (house.starts_in_a_room && account.home_room != 0);
+    let start = if goes_on {
+        0
+    } else if starts_at_home {
         account.home_room
     } else if house.starts_in_a_room {
         house.home_room.max(0)
@@ -220,7 +234,7 @@ pub fn user_data(account: &Account, house: &House) -> Result<Packet, WriteError>
     // The colour of their name.
     packet.write_string("")?;
     packet.write_i32(account.respect.replenishes_left);
-    packet.write_i32(house.daily_respects);
+    packet.write_i32(house.respect.daily.for_people);
     Packet::seal(packet)
 }
 

@@ -11,11 +11,13 @@ use super::curios::Endowment;
 use super::feat::Feat;
 use super::games::Results;
 use super::goal::Goal;
+use super::guise::Findings;
 use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
 use super::plants::Plant;
 use super::promising::PromiseWish;
+use super::redrawing::{Hindrance, Redrawing};
 use super::rights::Rights;
 use super::spending::End;
 use super::syllabus::PursuitDeed;
@@ -40,8 +42,8 @@ pub trait Ledger: Send + 'static {
     fn enter(&self, entry: Entry);
 }
 
-/// The ledger of a room. What is only a double of some furniture is not entered in it, for nobody outside of the room
-/// knows of that.
+/// The ledger of a room. What is only a double of some furniture, or there to see how much the room can carry, is not
+/// entered in it, for nobody outside of the room knows of that.
 #[derive(Debug)]
 pub(super) struct Register<L>(L);
 
@@ -70,12 +72,23 @@ pub struct Encounter {
     pub rights: Rights,
 }
 
+/// What somebody is to look like.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outfit {
+    /// Which figure.
+    pub figure: String,
+    /// Whether that is what they look like of their own, and not for as long as they are in the room.
+    pub is_own: bool,
+    /// Whether they wear it. Otherwise the hotel is to look at it first, and to introduce them in what comes of it.
+    pub is_worn: bool,
+}
+
 impl Entry {
     /// The same without what is only a double of something, or nothing if there is no more to it.
     fn without_doubles(self) -> Option<Self> {
         match self {
             Self::Cleared(mut items) => {
-                items.retain(|item| !item.id.is_double());
+                items.retain(|item| !item.id.is_passing());
                 (!items.is_empty()).then_some(Self::Cleared(items))
             }
             // Whoever is in one waits to be told where it leads, be it nowhere.
@@ -87,15 +100,15 @@ impl Entry {
     /// Whether it is about something that is only a double.
     fn is_about_a_double(&self) -> bool {
         let is_kept_by_one =
-            |keeper: &Keeper| matches!(keeper, Keeper::Piece(id) if id.is_double());
+            |keeper: &Keeper| matches!(keeper, Keeper::Piece(id) if id.is_passing());
         match self {
-            Self::Placed(_, record) | Self::Changed(record) => record.id.is_double(),
+            Self::Placed(_, record) | Self::Changed(record) => record.id.is_passing(),
             Self::PickedUp(_, item)
             | Self::GivenUp(_, item)
             | Self::Unwrapped(item)
             | Self::UsedUp(_, _, item)
             | Self::Broken(Broken { item, .. })
-            | Self::DiscOut(_, item) => item.id.is_double(),
+            | Self::DiscOut(_, item) => item.id.is_passing(),
             Self::Refused(_, id)
             | Self::Discarded(id)
             | Self::RanOut(id, _)
@@ -110,18 +123,22 @@ impl Entry {
             | Self::PrizesChanged(id)
             | Self::Wished(_, id, ..)
             | Self::Consulted(_, id, _)
-            | Self::PromiseAsked(_, id, ..) => id.is_double(),
+            | Self::PromiseAsked(_, id, ..) => id.is_passing(),
             Self::DiscIn(_, one, other) | Self::Relinked(_, one, other) => {
-                one.is_double() || other.is_double()
+                one.is_passing() || other.is_passing()
             }
-            Self::SpaceAsked(_, space) | Self::SpaceWanted(_, space) => space.item.is_double(),
+            Self::SpaceAsked(_, space) | Self::SpaceWanted(_, space) => space.item.is_passing(),
             Self::Variable(entry) => match entry {
                 VariableEntry::Kept(keeper, ..)
                 | VariableEntry::Lost(keeper, _)
                 | VariableEntry::Tabled(keeper, ..)
                 | VariableEntry::Untabled(keeper, _) => is_kept_by_one(keeper),
-                VariableEntry::Gone(id, _) => id.is_double(),
+                VariableEntry::Gone(id, _) => id.is_passing(),
             },
+            Self::Bot(BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger)) => {
+                lodger.bot.id.is_passing()
+            }
+            Self::Bot(BotEntry::MovedOut(bot)) => bot.id.is_passing(),
             _ => false,
         }
     }
@@ -132,6 +149,10 @@ impl Entry {
 pub enum Entry {
     /// It was put in the room by [`Command::Place`](super::Command::Place).
     Placed(VisitId, Record),
+    /// The room is to have this floor plan, by whom, and what was in its way is out.
+    Redrawn(VisitId, Box<Redrawing>),
+    /// It is not to have the plan somebody has drawn, for this.
+    Hindered(VisitId, Hindrance),
     /// It could not be put in the room by whom, and stays where it was.
     Refused(VisitId, ItemId),
     /// Something about it has changed: where it is, or its state.
@@ -144,13 +165,15 @@ pub enum Entry {
     /// It was torn off the wall, and is no more.
     Discarded(ItemId),
     /// Somebody has put on what a mannequin wears, and looks like this from now on.
-    Dressed(VisitId, String),
+    Dressed(VisitId, Outfit),
     /// Somebody looks like this from now on, in the clothes of a team, or, if this is so, in their own again.
-    Kitted(VisitId, String, bool),
+    Kitted(VisitId, Outfit),
     /// Whether everybody may show everybody else out now.
     KickWars(bool),
     /// Nobody may take photos from now on, or people may again.
     CameraOff(bool),
+    /// It is a copy of this piece from now on, which only has another colour.
+    Exchanged(ItemId, i32),
     /// The colour behind the room is another now: red, green and blue.
     Toned([u8; 3]),
     /// Something was not done, which the hotel has words for.
@@ -191,6 +214,15 @@ pub enum Entry {
     /// Somebody asked by [`Command::Identify`](super::Command::Identify) who goes by this number: it is this user, who
     /// looks like this.
     Identified(VisitId, i32, i32, String),
+    /// Somebody asked by [`Command::LookInto`](super::Command::LookInto) how a piece of furniture is.
+    LookedInto(Box<Findings>),
+    /// Somebody has clicked this by [`Command::Seek`](super::Command::Seek), and it is there.
+    Sought(VisitId, ItemId),
+    /// They have said this aloud, which has an `@` in it, in a room with bots and pets of these names.
+    Called(VisitId, String, Vec<String>),
+    /// Somebody wants to respect somebody who is here too. It is answered with
+    /// [`Command::Respected`](super::Command::Respected) if they may.
+    Respects(VisitId, VisitId),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
     /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.

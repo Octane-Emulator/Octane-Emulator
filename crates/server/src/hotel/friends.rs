@@ -79,7 +79,7 @@ impl Hotel {
     }
 
     /// Whether somebody is to be seen in the hotel, and whether they are in a room.
-    fn presence(&self, user: i32) -> (bool, bool) {
+    pub(super) fn presence(&self, user: i32) -> (bool, bool) {
         if user == STAFF {
             return (true, false);
         }

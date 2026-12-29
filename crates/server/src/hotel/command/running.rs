@@ -3,18 +3,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::{BotRule, Command, Rights, WiredCommand};
+use polaris_game::{BotRule, Command, Rights};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;
-use crate::command::Verb;
 use crate::command::{Closing, Typed, Vocabulary, packet};
 use crate::craft::Workshop;
 use crate::hotel::Message;
-use crate::knowledge::{Lesson, Stock, Subject};
+use crate::hotel::money::paydays;
+use crate::house::House;
+use crate::knowledge::{Lesson, Stock, Subject, Warehouse};
 use crate::market;
 use crate::recycler::Prizes;
+use crate::session::Session;
 use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
 use crate::talent::Talents;
@@ -32,6 +34,30 @@ const STANDSTILL: i32 = -1;
 /// The rank of those whose own is no longer there.
 const FIRST_RANK: i32 = 1;
 
+/// What is read again when everything is.
+const EVERYTHING: [Subject; 14] = [
+    Subject::Rules,
+    Subject::Achievements,
+    Subject::Menu,
+    Subject::Furniture,
+    Subject::Assortment,
+    Subject::GuildParts,
+    Subject::Front,
+    Subject::Directory,
+    Subject::Ranks,
+    Subject::Fauna,
+    Subject::Polls,
+    Subject::Tracks,
+    Subject::Texts,
+    Subject::Words,
+];
+
+/// What is said once the calendars are read again.
+const CALENDARS_READ: (&str, &str) = (
+    "commands.success.cmd_update_calendar",
+    "Calendar updated successfully!",
+);
+
 /// What is said when something cannot be read again.
 const fn failure(subject: Subject) -> (&'static str, &'static str) {
     match subject {
@@ -39,6 +65,8 @@ const fn failure(subject: Subject) -> (&'static str, &'static str) {
             "commands.error.cmd_update_texts.failed",
             "Failed to update texts!",
         ),
+        // As it is with calendars.
+        Subject::Calendars => CALENDARS_READ,
         // The emulator says so either way, and goes on with those it has.
         Subject::Polls => super::polls::READ_AGAIN,
         _ => (
@@ -130,17 +158,8 @@ impl Hotel {
         Outcome::Done
     }
 
-    /// Turns something about the room on, or off again.
-    pub(super) fn turn_over(&mut self, by: &Typist, what: Verb) -> Outcome {
-        if what == Verb::HideWired {
-            self.toggle_boxes(by);
-            return Outcome::Done;
-        }
-        self.toggle_diagonals(by)
-    }
-
     /// Has people walk diagonally in the room, or not any more.
-    fn toggle_diagonals(&mut self, by: &Typist) -> Outcome {
+    pub(super) fn toggle_diagonals(&mut self, by: &Typist) -> Outcome {
         if by.rights == Rights::None {
             return Outcome::Said;
         }
@@ -168,37 +187,6 @@ impl Hotel {
             );
         }
         Outcome::Done
-    }
-
-    /// Hides the wired boxes of the room from whoever comes in from now on, or shows them again. That is for its owner.
-    fn toggle_boxes(&mut self, by: &Typist) {
-        if by.rights != Rights::Owner {
-            self.answer(
-                by,
-                "commands.errors.cmd_hidewired.permission",
-                "You don't have permission to hide wireds in this room!",
-            );
-            return;
-        }
-        let Some(open) = self.open.get_mut(&by.room) else {
-            return;
-        };
-        open.record.hides_wired = !open.record.hides_wired;
-        let (room, are_hidden) = (by.room, open.record.hides_wired);
-        self.tell_room(room, Command::Wired(WiredCommand::HideBoxes(are_hidden)));
-        self.desk
-            .note(key(room), "whether boxes are seen", move |store| {
-                store.hide_wired(room, are_hidden)
-            });
-        let (name, otherwise) = if are_hidden {
-            (
-                "commands.succes.cmd_hidewired.hidden",
-                "Wired is now hidden.",
-            )
-        } else {
-            ("commands.succes.cmd_hidewired.shown", "Wired is now shown.")
-        };
-        self.answer(by, name, otherwise);
     }
 
     /// Closes the room and opens it again, with everybody in it. That is for its owner, and not to
@@ -241,6 +229,31 @@ impl Hotel {
         );
     }
 
+    /// Has everything read again.
+    pub(super) fn learn_everything(&self, by: &Typist) {
+        let id = by.id;
+        self.ask_then(
+            key(by.user),
+            |store| Ok(EVERYTHING.map(|subject| (subject, subject.learn(store)))),
+            move |hotel, lessons, now| {
+                for (subject, lesson) in lessons.into_iter().flatten() {
+                    match lesson {
+                        Ok(lesson) => drop(hotel.go_by(lesson, now)),
+                        Err(error) => {
+                            tracing::error!(?subject, %error, "it could not be read again");
+                        }
+                    }
+                }
+                hotel.read_playlists();
+                let done = hotel.texts.say(
+                    "commands.succes.cmd_update_all",
+                    "Successfully updated everything!",
+                );
+                hotel.notify(id, done);
+            },
+        );
+    }
+
     /// Has the shop read again, but not over and over.
     pub(super) fn restock(&mut self, by: &Typist, now: Moment) {
         if self.may_restock(by.id, now) {
@@ -251,19 +264,31 @@ impl Hotel {
     /// Whether the shop may be read again. Whoever wants that is told if it was just now, and otherwise
     /// it is from now on.
     pub(in crate::hotel) fn may_restock(&mut self, id: ConnectionId, now: Moment) -> bool {
-        let is_recent = self
-            .restocked_at
-            .is_some_and(|at| now.instant.saturating_duration_since(at) < BETWEEN_RESTOCKINGS);
-        if is_recent {
+        let may = self.restocks(now);
+        if !may {
             self.notify(
                 id,
                 "The catalog was just updated, please wait a few seconds before running this again."
                     .to_owned(),
             );
-        } else {
+        }
+        may
+    }
+
+    /// Whether the shop was not read just now. If so, it is from now on.
+    pub(in crate::hotel) fn restocks(&mut self, now: Moment) -> bool {
+        let is_recent = self
+            .restocked_at
+            .is_some_and(|at| now.instant.saturating_duration_since(at) < BETWEEN_RESTOCKINGS);
+        if !is_recent {
             self.restocked_at = Some(now.instant);
         }
         !is_recent
+    }
+
+    /// Tells everybody what is taken off when somebody buys many of a thing.
+    pub(in crate::hotel) fn announce_discount(&self) {
+        self.tell_each(self.everybody(), &shop::discount(&self.house.shop));
     }
 
     /// Tells everybody that the shop is not what it was.
@@ -282,10 +307,11 @@ impl Hotel {
 
     /// The shop has something else from now on, and other things can be made.
     fn stock_with(&mut self, stock: Stock) {
+        self.clothing = stock.clothing;
         self.shop = Shop::new(stock.assortment, &self.catalogue, &self.house.shop);
         self.workshop = Workshop::new(stock.recipes, &self.catalogue);
         self.prizes = Prizes::new(stock.prizes, &self.catalogue);
-        self.announce_shop();
+        self.mix_colours();
     }
 
     /// Something has been read again, as somebody wanted.
@@ -305,7 +331,18 @@ impl Hotel {
                 return;
             }
         };
-        let answer = match lesson {
+        if let Some(answer) = self.go_by(lesson, now) {
+            self.notify(id, answer);
+        }
+    }
+
+    /// Goes by something that has been read again from now on, and gives back what is said of that, if anything is.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "each subject has a few lines of its own"
+    )]
+    pub(in crate::hotel) fn go_by(&mut self, lesson: Lesson, now: Moment) -> Option<String> {
+        Some(match lesson {
             Lesson::Words(words) => {
                 self.editor.learn_words(words);
                 self.texts.say(
@@ -328,11 +365,15 @@ impl Hotel {
                 self.texts
                     .say("commands.succes.cmd_update_texts", "Updated texts!")
             }
-            Lesson::Menu(menu) => {
+            Lesson::Menu(menu, manners) => {
                 for &room in self.open.keys() {
-                    self.tell_room(room, Command::RuleBots(BotRule::Serve(menu.clone())));
+                    self.tell_room(
+                        room,
+                        Command::RuleBots(BotRule::Serve(menu.clone(), manners.clone())),
+                    );
                 }
                 self.menu = menu;
+                self.manners = manners;
                 self.texts
                     .say("commands.succes.cmd_update_bots", "Updated bots!")
             }
@@ -365,9 +406,11 @@ impl Hotel {
             Lesson::Polls(polls) => self.learn_polls(polls),
             Lesson::GuildParts(parts) => {
                 self.darkroom.learn(parts.clone());
+                self.painter.learn(parts.clone());
                 self.guild_parts = parts;
+                self.fill_in_badges();
                 // Whoever has typed it is told nothing.
-                return;
+                return None;
             }
             Lesson::Directory(directory) => {
                 let heading = self.house.navigator.staff_picks;
@@ -379,6 +422,7 @@ impl Hotel {
             }
             Lesson::Assortment(read) => {
                 self.stock_with(*read);
+                self.announce_shop();
                 self.texts.say(
                     "commands.succes.cmd_update_catalog",
                     "Catalogue has been refreshed!",
@@ -395,8 +439,91 @@ impl Hotel {
                 );
                 format!("{done} ({refreshed} online refreshed, {changes} permission changes)")
             }
-        };
-        self.notify(id, answer);
+
+            Lesson::Quests(quests) => {
+                self.quests = Arc::new(quests);
+                return None;
+            }
+            Lesson::Tasks(tasks) => {
+                self.tasks = tasks;
+                return None;
+            }
+            Lesson::Wheel(wheel, care) => {
+                self.wheel = wheel;
+                self.house.wheel = care;
+                return None;
+            }
+            Lesson::Pads(sounds, ranks) => {
+                self.ranks = ranks;
+                self.equip_rooms();
+                self.hand_out_ranks(now);
+                self.know_pads(Some(sounds));
+                return None;
+            }
+            Lesson::Furniture(warehouse) => {
+                self.refurnish(*warehouse);
+                self.texts.say(
+                    "commands.succes.cmd_update_items",
+                    "Items have been refreshed!",
+                )
+            }
+            Lesson::Front(front, choices) => {
+                self.learn_front(*front, &choices);
+                self.texts.say(
+                    "commands.succes.cmd_update_hotel_view",
+                    "Hotelview reloaded!",
+                )
+            }
+            Lesson::Calendars(campaigns) => {
+                self.lobby.campaigns = campaigns;
+                self.texts.say(CALENDARS_READ.0, CALENDARS_READ.1)
+            }
+            Lesson::Rules(house) => {
+                self.be_run_as(*house, now);
+                self.texts.say(
+                    "commands.succes.cmd_update_config",
+                    "Configuration reloaded!",
+                )
+            }
+        })
+    }
+
+    /// There is other furniture from now on. What stands in open rooms or lies with people is what it has become.
+    fn refurnish(&mut self, warehouse: Warehouse) {
+        let mut catalogue = warehouse.catalogue;
+        let changed = Arc::new(catalogue.succeed(&self.catalogue));
+        self.catalogue = Arc::new(catalogue);
+        self.songs = Arc::new(warehouse.songs);
+        self.talents = Talents::new(&warehouse.talents, &self.achievements, &self.catalogue);
+        self.stock_with(warehouse.stock);
+        for guest in self.sessions.values_mut().filter_map(Session::guest) {
+            for item in guest.furniture.all_mut() {
+                if let Some(to) = changed.get(&item.definition.id) {
+                    item.redefine(to);
+                }
+            }
+        }
+        for &room in self.open.keys() {
+            self.tell_room(room, Command::Redefine(Arc::clone(&changed)));
+        }
+    }
+
+    /// The hotel is set differently from now on. Rooms that are open go by what held when they were opened, and what
+    /// is only settled when the hotel opens stays as it is.
+    fn be_run_as(&mut self, house: House, now: Moment) {
+        let before = std::mem::replace(&mut self.house, house);
+        self.house.payday.next = before.payday.next;
+        self.editor.follow(&self.house.chat);
+        if before.money.payouts != self.house.money.payouts {
+            self.paydays = paydays(&self.house.money.payouts, now.instant);
+        }
+        if before.club.looks_every != self.house.club.looks_every {
+            self.clubs_at = self.looks_at_clubs(now.instant);
+        }
+        if before.respect.every != self.house.respect.every && self.day_ends_at.is_some() {
+            self.day_ends_at = Some(now.instant);
+        }
+        self.equip_rooms();
     }
 
     /// Tells the open rooms what is settled about single sorts of furniture, as some of it is no longer what it was.
@@ -422,8 +549,7 @@ impl Hotel {
                 .find(guest.account.rank.id)
                 .or_else(|| self.ranks.find(FIRST_RANK));
             if let Some(rank) = rank {
-                guest.closet.give_rank(rank.effect);
-                guest.account.rank = rank.clone();
+                guest.hold(rank);
             }
             let packet = permissions(&guest.account, now.seconds());
             session.send(packet);

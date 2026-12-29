@@ -11,9 +11,16 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use polaris_net::{
     Answers, CROSS_DOMAIN_POLICY, CloseReason, ConnectionEvent, KeepaliveConfig, Origins, Ping,
-    Proxies, RateLimitConfig, SendError, ServerConfig, Source, Web, WebReply, WebRequest, serve,
+    Proxies, RateLimitConfig, Sealing, SendError, ServerConfig, SigningKey, Source, Web, WebReply,
+    WebRequest, serve,
 };
 use polaris_protocol::{Header, Packet, PacketWriter, frame};
+use ring::aead::{AES_256_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
+use ring::agreement::{self, ECDH_P256, EphemeralPrivateKey, agree_ephemeral};
+use ring::digest::{SHA256, digest};
+use ring::hkdf::{HKDF_SHA256, Salt};
+use ring::rand::SystemRandom;
+use ring::signature::{ECDSA_P256_SHA256_FIXED, UnparsedPublicKey};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -738,4 +745,160 @@ async fn a_page_that_keeps_its_connection_does_not_keep_the_server_open() {
     harness.shutdown.send(()).unwrap();
     let closed = tokio::time::timeout(Duration::from_secs(5), harness.server).await;
     closed.expect("it does not wait").unwrap();
+}
+
+/// A client that has agreed on a key for each way.
+struct Agreed {
+    client: Client,
+    cipher: ClientSide,
+}
+
+/// What a client seals with and opens with, one key for each way, and how much went over each.
+struct ClientSide {
+    keys: [LessSafeKey; 2],
+    counts: [u64; 2],
+}
+
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that ends there has found something"
+)]
+impl ClientSide {
+    fn mark(&mut self, way: usize) -> [u8; 12] {
+        let mut mark = [0; 12];
+        mark[..4].copy_from_slice(&[[0, 0, 0, 1], [0, 0, 0, 2]][way]);
+        mark[4..].copy_from_slice(&self.counts[way].to_be_bytes());
+        self.counts[way] += 1;
+        mark
+    }
+
+    fn seal(&mut self, plain: &[u8]) -> Vec<u8> {
+        let mark = self.mark(0);
+        let mut sealed = plain.to_vec();
+        self.keys[0]
+            .seal_in_place_append_tag(
+                Nonce::assume_unique_for_key(mark),
+                Aad::empty(),
+                &mut sealed,
+            )
+            .unwrap();
+        [&mark[..], &sealed].concat()
+    }
+
+    fn open(&mut self, sealed: &[u8]) -> Vec<u8> {
+        let mark = self.mark(1);
+        assert_eq!(sealed[..12], mark);
+        let mut plain = sealed[12..].to_vec();
+        let nonce = Nonce::assume_unique_for_key(mark);
+        let opened = self.keys[1].open_in_place(nonce, Aad::empty(), &mut plain);
+        opened.unwrap().to_vec()
+    }
+}
+
+/// Agrees on a key for each way with the server, whose public key to sign with this is.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a test that ends there has found something"
+)]
+async fn agree(harness: &Harness, signs_with: &[u8]) -> Agreed {
+    let asked = [("sec-websocket-protocol", "something, octane-ws-v2")];
+    let mut client = harness.try_connect(&asked).await.expect("it is let in");
+    let hello = next_binary(&mut client).await;
+    assert_eq!(hello[..7], [0xC0, 0xDE, 0xC0, 0xDE, 1, 0, 91]);
+    let (half, signature) = (&hello[7..98], &hello[100..]);
+    assert_eq!(hello[98..100], [0, 64]);
+    UnparsedPublicKey::new(&ECDSA_P256_SHA256_FIXED, &signs_with[26..])
+        .verify(half, signature)
+        .expect("it is signed by the hotel");
+
+    let secret = EphemeralPrivateKey::generate(&ECDH_P256, &SystemRandom::new()).unwrap();
+    let ours = [&half[..26], secret.compute_public_key().unwrap().as_ref()].concat();
+    let theirs = agreement::UnparsedPublicKey::new(&ECDH_P256, &half[26..]);
+    let keys = agree_ephemeral(secret, &theirs, |secret| {
+        let halves = digest(&SHA256, &[half, &ours].concat());
+        ["octane-ws-v2 c2s", "octane-ws-v2 s2c"].map(|way| {
+            let secret = Salt::new(HKDF_SHA256, &[]).extract(secret);
+            let parts = [way.as_bytes(), halves.as_ref()];
+            let key = secret.expand(&parts, &AES_256_GCM).unwrap();
+            LessSafeKey::new(UnboundKey::from(key))
+        })
+    });
+    let answer = [&[0xC0, 0xDE, 0xC0, 0xDE, 2, 0, 91], &ours[..]].concat();
+    client.send(Message::binary(answer)).await.unwrap();
+    let cipher = ClientSide {
+        keys: keys.unwrap(),
+        counts: [0; 2],
+    };
+    Agreed { client, cipher }
+}
+
+fn sealing() -> (ServerConfig, Vec<u8>) {
+    let (key, _) = SigningKey::make().unwrap();
+    let public = key.public();
+    let config = ServerConfig {
+        sealing: Some(Sealing {
+            signs_with: Some(Arc::new(key)),
+        }),
+        ..config()
+    };
+    (config, public)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_said_is_sealed_both_ways_once_there_is_a_key() {
+    let (config, public) = sealing();
+    let harness = Harness::start(config).await;
+    let Agreed {
+        mut client,
+        mut cipher,
+    } = agree(&harness, &public).await;
+    // Whatever it says right after its half is heard, in several messages or in one.
+    for said in [b"a", b"b"] {
+        let message = cipher.seal(&framed(4000, said));
+        client.send(Message::binary(message)).await.unwrap();
+    }
+    let ConnectionEvent::Opened { outbound, .. } = harness.next() else {
+        panic!("it opens first");
+    };
+    for said in [b"a", b"b"] {
+        let heard = harness.next();
+        assert!(matches!(heard, ConnectionEvent::Packet { body, .. } if body == said));
+    }
+    for said in [b"one", b"two"] {
+        outbound.send(&sealed(10, said)).unwrap();
+        let sent = next_binary(&mut client).await;
+        assert_eq!(cipher.open(&sent), framed(10, said));
+    }
+
+    // The same thing is not heard twice.
+    let message = cipher.seal(&framed(4000, b"c"));
+    for _ in 0..2 {
+        client.send(Message::binary(message.clone())).await.unwrap();
+    }
+    assert!(matches!(harness.next(), ConnectionEvent::Packet { .. }));
+    let end = harness.next();
+    assert!(
+        matches!(end, ConnectionEvent::Closed { reason, .. } if reason == CloseReason::BadSeal),
+        "{end:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_that_answers_with_no_key_is_let_go_and_nobody_hears_of_it() {
+    let (config, _) = sealing();
+    let harness = Harness::start(config).await;
+    let mut client = harness.connect().await;
+    next_binary(&mut client).await;
+    client
+        .send(Message::binary(framed(4000, b"a packet as it is")))
+        .await
+        .unwrap();
+    let end = client.next().await;
+    assert!(!matches!(end, Some(Ok(Message::Binary(_)))), "{end:?}");
+    assert!(
+        harness
+            .events
+            .recv_timeout(Duration::from_millis(100))
+            .is_err()
+    );
 }

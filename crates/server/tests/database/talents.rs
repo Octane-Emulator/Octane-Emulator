@@ -1,6 +1,7 @@
 //! What people can become, and what they get for it.
 
 use polaris_server::club::{Bill, Club, Joining, Limits};
+use polaris_server::lending::Allotment;
 use polaris_server::purse::Currency;
 use polaris_server::store::Store as _;
 use polaris_server::talent::{Climb, Track};
@@ -51,6 +52,7 @@ fn free_week() -> Joining {
             friends: 900,
             rooms: 90,
         }),
+        allotment: Allotment::default(),
         counts_from: NOW,
         now: NOW,
     }

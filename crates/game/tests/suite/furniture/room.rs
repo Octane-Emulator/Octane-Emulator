@@ -53,6 +53,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
             id: owner,
             name: format!("user {owner}").into(),
         },
+        borrower: None,
         state: "0".to_owned(),
         limited: None,
         rented_for: -1,
@@ -301,7 +302,7 @@ fn people_pick_up_what_is_theirs_and_owners_what_is_anybodys() {
     );
     let (mut room, pages) = room_with(there, Limits::default());
     let (owner, _) = enter(&mut room, 1, Rights::Owner);
-    let (guest, _) = enter(&mut room, 2, Rights::Given);
+    let (guest, _) = enter(&mut room, 2, Rights::GroupMember);
     let whose = |entries: Vec<Entry>| -> Vec<(VisitId, i32)> {
         entries
             .into_iter()

@@ -57,7 +57,6 @@ fn costumes(details: &str) -> String {
 }
 
 #[test]
-#[ignore = "gates.txt is made, and is still to be put into tests/golden by hand"]
 fn gates_and_furniture_of_a_group_are_as_the_emulator_has_them() {
     let golden = golden();
     let mut lines = 0;

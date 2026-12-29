@@ -35,7 +35,7 @@ impl Hotel {
         };
         let (name, words, now) = (
             name.to_lowercase(),
-            PetInfo::new(&self.texts),
+            PetInfo::new(&self.texts, self.house.habits.window),
             now.seconds(),
         );
         let question = Question::new(None, move |survey| {

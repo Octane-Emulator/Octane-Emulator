@@ -62,8 +62,9 @@ use polaris_server::chat::Editor;
 use polaris_server::chest::size;
 use polaris_server::command::Vocabulary;
 use polaris_server::knowledge::Texts;
+use polaris_server::sundry::packet::{Donated, donated};
 use polaris_server::wired::blueprint::Status;
-use polaris_server::wired::packet::{self, Donated};
+use polaris_server::wired::packet;
 use polaris_server::wired::{blueprint, stored};
 use polaris_server::{House, sample};
 
@@ -951,9 +952,9 @@ fn a_client_is_told_of_codes_and_of_furniture_for_nothing_in_the_same_packets() 
                 let why = status(number).unwrap();
                 packet::report(&blueprint::refusal(why, is_meant == "true"))
             }
-            ["donated", what] => packet::donated(match what {
+            ["donated", what] => donated(match what {
                 "0" => Donated::Done,
-                "1" => Donated::NotAllowed,
+                "1" => Donated::Forbidden,
                 _ => Donated::Failed,
             }),
             _ => panic!("what is this: {line}"),

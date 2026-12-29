@@ -1,16 +1,17 @@
 //! [`Store`] over the database the Java emulator uses.
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
 
 use ::mysql::PooledConn;
 use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::{Advert, SharedId, WebKeys};
+use polaris_game::furniture::wired::{SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::room::profile::Gender;
 use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
-use polaris_persistence::{Database, Prepared};
+use polaris_persistence::{Database, PoolUse, Prepared};
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
@@ -30,6 +31,7 @@ use crate::collectible::{
 };
 use crate::command::{self, table as commands};
 use crate::commons::{NeighbourRoom, SharedValue, table as commons};
+use crate::config::Config;
 use crate::craft::{Made, Making, Recipes, table as crafts};
 use crate::effect::{Gift as EffectGift, Given, table as effect};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
@@ -40,13 +42,17 @@ use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
 use crate::games::{boards, table as games};
+use crate::habbicon::table as habbicons;
+use crate::house::{House, Settings};
 use crate::link::{Endpoint, Networks, table as link};
 use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
     Recall, Search, Stats, Upshot, table as market,
 };
 use crate::music::{Pause, Song, table as music};
-use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
+use crate::navigator::{
+    Directory, Listing, Saved, Seeker, Shelf, Shown, Window, table as navigator,
+};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::poll::{Earned, Finish, Polls, Reply, table as poll};
 use crate::prize::Present;
@@ -79,6 +85,12 @@ use crate::wired::{Masks, Remembered, RememberedTable, table as wired};
 pub struct MySqlStore {
     database: Database,
     keep_tickets: bool,
+    /// Where the settings are that the database does not have.
+    file: Option<PathBuf>,
+}
+
+fn is_of_wired(name: &str) -> bool {
+    name.starts_with("wired.") || name.starts_with("hotel.wired.")
 }
 
 impl MySqlStore {
@@ -88,7 +100,15 @@ impl MySqlStore {
         Self {
             database,
             keep_tickets: false,
+            file: None,
         }
+    }
+
+    /// Takes the settings that the database does not have from this file, when they are read again.
+    #[must_use]
+    pub fn beside(mut self, file: Option<PathBuf>) -> Self {
+        self.file = file;
+        self
     }
 
     /// A connection to it.
@@ -113,12 +133,15 @@ impl MySqlStore {
         let mut conn = self.database.conn()?;
         let rows: Vec<(String, String)> =
             conn.exec("SELECT `key`, `value` FROM emulator_settings", ())?;
-        let of_wired: Vec<(String, String)> =
-            conn.exec("SELECT `key`, `value` FROM wired_emulator_settings", ())?;
-        let of_wired = of_wired
-            .into_iter()
-            .filter(|(name, _)| name.starts_with("wired.") || name.starts_with("hotel.wired."));
-        Ok(rows.into_iter().chain(of_wired).collect())
+        let mut settings: HashMap<String, String> = rows.into_iter().collect();
+        // Those of wired have a table of their own, which a hotel may do without.
+        let wired: Result<Vec<(String, String)>, _> =
+            conn.exec("SELECT `key`, `value` FROM wired_emulator_settings", ());
+        match wired {
+            Ok(rows) => settings.extend(rows.into_iter().filter(|(name, _)| is_of_wired(name))),
+            Err(error) => tracing::warn!(%error, "there are no settings of wired apart"),
+        }
+        Ok(settings)
     }
 
     /// Notes that nobody is in, which is so when the hotel opens, whatever it said when it was last
@@ -135,18 +158,27 @@ impl MySqlStore {
 }
 
 impl Store for MySqlStore {
+    fn connections(&self) -> PoolUse {
+        self.database.in_use()
+    }
+
+    fn rules(&self) -> Result<Box<House>, StoreError> {
+        let read = self.file.as_deref().map(|file| Config::read(file, true));
+        let config = read.transpose().unwrap_or_else(|error| {
+            tracing::error!(%error, "only the settings in the database are read again");
+            None
+        });
+        let settings = config.unwrap_or_default().settings(self.settings()?);
+        Ok(Box::new(House::new(&Settings::new(settings))))
+    }
+
     fn redeem(&self, ticket: &Ticket, caller: &Caller, now: i64) -> Result<Login, StoreError> {
         let mut conn = self.database.conn()?;
         let Some(user) = accounts::redeem(&mut conn, ticket, self.keep_tickets)? else {
             return Ok(Login::UnknownTicket);
         };
-        if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
-            return Ok(Login::Banned(ban));
-        }
-        let account = accounts::find(&mut conn, user)?;
-        Ok(account.map_or(Login::UnknownTicket, |account| {
-            Login::Known(Box::new(account))
-        }))
+        drop(conn);
+        self.admit(user, caller, now)
     }
 
     fn ban(&self, user: i32, caller: &Caller, now: i64) -> Result<Option<Ban>, StoreError> {
@@ -781,18 +813,6 @@ impl Store for MySqlStore {
         soundboard::order(&mut self.database.conn()?, staff, ids)
     }
 
-    fn allow_videos(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
-        rooms::allow_videos(&mut self.database.conn()?, room, are_allowed)
-    }
-
-    fn hide_wired(&self, room: i32, is_hidden: bool) -> Result<(), StoreError> {
-        rooms::hide_wired(&mut self.database.conn()?, room, is_hidden)
-    }
-
-    fn advertise(&self, room: i32, advert: &Advert, now: i64) -> Result<i64, StoreError> {
-        rooms::advertise(&mut self.database.conn()?, room, advert, now)
-    }
-
     fn make_furniture(
         &self,
         user: i32,
@@ -862,6 +882,13 @@ impl Store for MySqlStore {
 
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError> {
         furniture::put(&mut self.database.conn()?, room, record)
+    }
+
+    fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError> {
+        Ok(self.database.conn()?.exec_drop(
+            "UPDATE items SET item_id = ? WHERE id = ? AND room_id = ?",
+            (article, item.get(), room),
+        )?)
     }
 
     fn put_away(&self, item: &Item) -> Result<(), StoreError> {
@@ -972,6 +999,10 @@ impl Store for MySqlStore {
         bots::serves(&mut self.database.conn()?)
     }
 
+    fn answers(&self) -> Result<Vec<(String, String)>, StoreError> {
+        bots::answers(&mut self.database.conn()?)
+    }
+
     fn pets_in(&self, room: i32, fauna: &Fauna) -> Result<Vec<Lodging>, StoreError> {
         pets::in_room(&mut self.database.conn()?, room, fauna)
     }
@@ -1002,6 +1033,14 @@ impl Store for MySqlStore {
 
     fn delete_pets(&self, pets: &[PetId]) -> Result<(), StoreError> {
         pets::delete(&mut self.database.conn()?, pets)
+    }
+
+    fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError> {
+        let mut conn = self.database.conn()?;
+        Ok(conn.exec_batch(
+            "DELETE FROM items WHERE id = ? AND room_id <= 0",
+            items.iter().map(|item| (item.get(),)),
+        )?)
     }
 
     fn fauna(&self) -> Result<Fauna, StoreError> {
@@ -1233,6 +1272,10 @@ impl Store for MySqlStore {
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         rooms::allow_diagonals(&mut self.database.conn()?, room, are_allowed)
     }
+    fn hide_wired(&self, room: i32, are_hidden: bool) -> Result<(), StoreError> {
+        rooms::hide_wired(&mut self.database.conn()?, room, are_hidden)
+    }
+
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
         rooms::set_roller_speed(&mut self.database.conn()?, room, speed)
     }
@@ -1356,7 +1399,32 @@ impl Store for MySqlStore {
         navigator::keep_search(&mut self.database.conn()?, user, view, text)
     }
 
+    fn give_first_searches(&self, user: i32) -> Result<Vec<Saved>, StoreError> {
+        navigator::give_first_searches(&mut self.database.conn()?, user)
+    }
+
     fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {
         navigator::forget_search(&mut self.database.conn()?, user, search)
+    }
+}
+
+impl MySqlStore {
+    /// Lets this user in, unless they are banned.
+    pub(crate) fn admit(&self, user: i32, caller: &Caller, now: i64) -> Result<Login, StoreError> {
+        let mut conn = self.database.conn()?;
+        if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
+            return Ok(Login::Banned(ban));
+        }
+        let mut account = accounts::find(&mut conn, user, now)?;
+        if let Some(account) = &mut account {
+            // It is no reason to keep somebody out.
+            account.icons = habbicons::album(&mut conn, user)
+                .inspect_err(|error| tracing::error!(user, %error, "habbicons cannot be read"))
+                .ok()
+                .map(Box::new);
+        }
+        Ok(account.map_or(Login::UnknownTicket, |account| {
+            Login::Known(Box::new(account))
+        }))
     }
 }

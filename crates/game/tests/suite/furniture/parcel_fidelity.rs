@@ -53,7 +53,6 @@ fn answer(what: &str) -> String {
 }
 
 #[test]
-#[ignore = "parcels.txt is made, and is still to be put into tests/golden by hand"]
 fn boxes_and_seeds_are_as_the_emulator_has_them() {
     let mut compared = 0;
     for line in golden().lines().filter(|line| !line.starts_with('#')) {

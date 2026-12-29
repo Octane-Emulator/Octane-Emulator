@@ -1,5 +1,7 @@
 //! What people are told, by the hotel or by those who run it.
 
+use std::collections::HashSet;
+
 use polaris_game::floor::Position;
 use polaris_game::{Command, Question};
 
@@ -14,19 +16,50 @@ const ALERTS_STAFF: &str = "cmd_staffalert";
 
 impl Hotel {
     pub(super) fn tell_about(&self, by: &Typist, now: Moment) {
-        let statistics = self.house.shows_statistics.then(|| Statistics {
+        let statistics = self.house.shows_statistics.then(|| self.statistics(now));
+        self.put_before(by.id, &about(statistics.as_ref()));
+    }
+
+    /// How the hotel is doing.
+    pub(in crate::hotel) fn statistics(&self, now: Moment) -> Statistics {
+        Statistics {
             people: self.connections.len(),
             rooms: self.open.len(),
+            pages: self.shop.pages(),
+            offers: self.shop.len(),
             furniture: self.catalogue.len(),
             open_for: now.instant.saturating_duration_since(self.opened_at),
             processors: std::thread::available_parallelism().map_or(1, usize::from),
-        });
-        self.tell_each([by.id], &packet::alert(&about(statistics.as_ref())));
+        }
+    }
+
+    /// What the client offers whoever types a colon: the first word for each command of a rank, and what it does.
+    pub(in crate::hotel) fn offered_commands(&self, rank: i32) -> Vec<(&str, String)> {
+        let Some(rank) = self.ranks.find(rank) else {
+            return Vec::new();
+        };
+        let mut commands: Vec<(&str, &str)> = self
+            .vocabulary
+            .listed()
+            .filter_map(|(instruction, word)| Some((instruction.permission?, word)))
+            .filter(|(permission, _)| rank.holds_in_room(permission, true))
+            .collect();
+        commands.sort_by_key(|&(permission, _)| permission);
+        let mut words = HashSet::new();
+        commands.retain(|&(_, word)| words.insert(word));
+        commands
+            .into_iter()
+            .map(|(permission, word)| {
+                let text = format!("commands.description.{permission}");
+                (word, self.texts.say(&text, permission))
+            })
+            .collect()
     }
 
     /// Everything they may type, wherever that would be.
     pub(super) fn tell_commands(&self, by: &Typist) {
-        let Some(rank) = self.guest(by.id).map(|guest| &guest.account.rank) else {
+        // Not what they have of their own, as the emulator goes by the rank here.
+        let Some(rank) = self.ranks.find(by.rank) else {
             return;
         };
         let mut commands: Vec<(&str, String)> = self
@@ -53,7 +86,7 @@ impl Hotel {
 
     /// Where they stand, or what is on a square.
     pub(super) fn tell_where(&self, by: &Typist, typed: &Typed) -> Outcome {
-        let words = Words::new(&self.texts);
+        let words = Words::new(&self.texts, self.house.habits.window);
         let question = if typed.arguments() == 0 {
             Question::new(None, |survey| words.here(survey))
         } else {
@@ -126,7 +159,7 @@ impl Hotel {
                 list.extend([&guest.account.name, ": ", &rank.name, "\r"]);
             }
         }
-        self.tell_each([by.id], &packet::alert(&list));
+        self.put_before(by.id, &list);
     }
 
     /// Has them told no more, or again, of what the hotel tells everybody.
@@ -152,6 +185,41 @@ impl Hotel {
             "Alerts are now turned %state%",
             ("%state%", &state),
         );
+    }
+
+    /// Has somebody told no more, or again, when they are named: at all, or only as one of many.
+    pub(super) fn shun_mentions(&mut self, by: &Typist, is_all: bool) {
+        let Some(guest) = self.guest_mut(by.id) else {
+            return;
+        };
+        let likes = &mut guest.account.preferences;
+        let shuns = if is_all {
+            &mut likes.shuns_mentions
+        } else {
+            &mut likes.shuns_crowds
+        };
+        *shuns = !*shuns;
+        let shuns = *shuns;
+        let (names, crowds) = (!likes.shuns_mentions, !likes.shuns_crowds);
+        let user = by.user;
+        self.desk.note(
+            key(user),
+            "whether they hear who names them",
+            move |store| store.hear_mentions(user, names, crowds),
+        );
+        let text = match (is_all, shuns) {
+            (true, false) => "@mention notifications are now ENABLED for you.",
+            (true, true) => {
+                "@mention notifications are now DISABLED for you. You will not receive direct or broadcast mentions."
+            }
+            (false, false) => {
+                "Broadcast mentions (@all / @friends / @room) are now ENABLED for you."
+            }
+            (false, true) => {
+                "Broadcast mentions (@all / @friends / @room) are now DISABLED for you. Direct @nick mentions still work."
+            }
+        };
+        self.notify(by.id, text.to_owned());
     }
 
     /// Chooses a bubble for them, or the plain one.
@@ -238,7 +306,7 @@ impl Hotel {
             return;
         }
         let text = format!("{}\r\n    -{}", typed.text(1), by.name);
-        self.tell_each([whom], &packet::alert(&text));
+        self.put_before(whom, &text);
         self.answer_about(
             by,
             "commands.succes.cmd_alert.message_send",

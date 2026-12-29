@@ -80,7 +80,6 @@ fn answer(hotel: &Fixture, line: &[&str]) -> String {
 }
 
 #[test]
-#[ignore = "sounds.txt is made, and is still to be put into tests/golden by hand"]
 fn pads_are_kept_as_the_emulator_keeps_them() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_SOUNDS_GOLDEN")

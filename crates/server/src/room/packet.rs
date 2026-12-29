@@ -7,6 +7,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::line::{Aim, Position};
 use super::{Papers, RoomRecord, Standing, Surface, estate};
+use crate::event::packet::left;
 
 const BUILD_HEIGHT: Header = Header::new(9350);
 const RIGHTS: Header = Header::new(780);
@@ -17,7 +18,6 @@ const OPENED: Header = Header::new(758);
 const NOBODY_ANSWERED: Header = Header::new(878);
 const REFUSED: Header = Header::new(899);
 const ERROR: Header = Header::new(1600);
-const EVENT: Header = Header::new(1840);
 const MODEL: Header = Header::new(2031);
 const PAPER: Header = Header::new(2454);
 const THICKNESS: Header = Header::new(3547);
@@ -37,6 +37,8 @@ pub enum Refusal {
     Banned,
     /// The owner has blocked them.
     Blocked,
+    /// There is a raid, and they may be part of it.
+    Raided,
 }
 
 /// Tells somebody why they cannot come in.
@@ -48,6 +50,7 @@ pub fn refused(why: Refusal) -> Result<Packet, WriteError> {
     let (number, detail) = match why {
         Refusal::Full => (1, ""),
         Refusal::FriendsOnly => (2, "friends_only"),
+        Refusal::Raided => (2, ""),
         Refusal::Banned => (4, ""),
         Refusal::Blocked => (5, ""),
     };
@@ -222,51 +225,13 @@ pub fn score(room: &RoomRecord, standing: Standing) -> Result<Packet, WriteError
     estate::packet::score(room.score, standing.may_like())
 }
 
-/// What the room is advertised with, or that it is not by now, in seconds since 1970.
-///
-/// # Errors
-///
-/// [`WriteError`] when a text is too long to send.
-pub fn event(room: &RoomRecord, now: i64) -> Result<Packet, WriteError> {
-    let Some(promotion) = room.promotion.as_ref().filter(|p| p.until > now) else {
-        return no_event();
-    };
-    let minutes = |seconds: i64| i32::try_from(seconds.div_euclid(60)).unwrap_or_default();
-    let mut packet = PacketWriter::new(EVENT);
-    // It is known by the number of the room.
-    packet.write_i32(room.id);
-    packet.write_i32(room.owner_id);
-    packet.write_string(&room.owner_name)?;
-    packet.write_i32(room.id);
-    packet.write_i32(1);
-    packet.write_string(&promotion.title)?;
-    packet.write_string(&promotion.text)?;
-    packet.write_i32(minutes(now - promotion.since));
-    packet.write_i32(minutes(promotion.until - now));
-    packet.write_i32(promotion.category);
-    Packet::seal(packet)
-}
-
-/// There is no event on in the room.
+/// The same for whoever is nobody here.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn no_event() -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::new(EVENT);
-    // The event, whose it is, their name, the room, what kind it is, its name and what is said of
-    // it, and when it began, when it ends and its category.
-    packet.write_i32(-1);
-    packet.write_i32(-1);
-    packet.write_string("")?;
-    packet.write_i32(0);
-    packet.write_i32(0);
-    packet.write_string("")?;
-    packet.write_string("")?;
-    packet.write_i32(0);
-    packet.write_i32(0);
-    packet.write_i32(0);
-    Packet::seal(packet)
+pub fn score_of(room: &RoomRecord, may_like: bool) -> Result<Packet, WriteError> {
+    estate::packet::score(room.score, may_like)
 }
 
 /// Which room this is, and whether it is theirs.
@@ -326,6 +291,7 @@ pub struct Occasion<'a> {
 /// [`WriteError`] when a text is too long to send.
 pub fn room_data(room: &RoomRecord, occasion: &Occasion<'_>) -> Result<Packet, WriteError> {
     const HAS_GROUP: i32 = 2;
+    const HAS_EVENT: i32 = 4;
     const HAS_OWNER: i32 = 8;
     const ALLOWS_PETS: i32 = 16;
     let flag = |is_set: bool, flag: i32| if is_set { flag } else { 0 };
@@ -355,8 +321,11 @@ pub fn room_data(room: &RoomRecord, occasion: &Occasion<'_>) -> Result<Packet, W
         packet.write_string(tag)?;
     }
 
+    let now = occasion.now.div_euclid(1000);
+    let event = room.event.as_ref().filter(|event| event.is_on(now));
     packet.write_i32(
         flag(room.group.is_some(), HAS_GROUP)
+            | flag(event.is_some(), HAS_EVENT)
             | flag(!room.is_public, HAS_OWNER)
             | flag(room.allows_pets, ALLOWS_PETS),
     );
@@ -364,6 +333,12 @@ pub fn room_data(room: &RoomRecord, occasion: &Occasion<'_>) -> Result<Packet, W
         packet.write_i32(group.id);
         packet.write_string(&group.name)?;
         packet.write_string(&group.badge)?;
+    }
+
+    if let Some(event) = event {
+        packet.write_string(&event.title)?;
+        packet.write_string(&event.text)?;
+        packet.write_i32(left(event, now));
     }
 
     packet.write_bool(occasion.asked);

@@ -217,8 +217,7 @@ async fn somebody_gives_a_chair_that_another_unwraps() {
     let mut giver = world.log_in(1).await;
     let mut owner = world.log_in(2).await;
     giver.so_far().await;
-    owner.go_to(2).await;
-    owner.so_far().await;
+    owner.settle_in(2).await;
 
     // Nobody but staff leaves out whom it is from.
     give(&mut giver, 1, 1, (two, 50, 3, 10, false)).await;

@@ -13,7 +13,8 @@ use super::ledger::{
 };
 use super::records::ChestRecords;
 use super::{
-    Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, Settlement, StoredChest, StoredPiece,
+    Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, Payment, Settlement, StoredChest,
+    StoredPiece,
 };
 use crate::furniture::table as furniture;
 use crate::purse::table::book_within;
@@ -145,6 +146,23 @@ impl ChestRecords for MySqlStore {
             Verdict::Refused(_) => work.rollback()?,
         }
         Ok(verdict)
+    }
+
+    fn release_chests(
+        &self,
+        user: i32,
+        chests: &[ItemId],
+    ) -> Result<Vec<(i32, Emptied)>, StoreError> {
+        let mut conn = self.conn()?;
+        let mut released = Vec::new();
+        for chest in chests {
+            conn.exec_drop(
+                "UPDATE wired_chests SET owner_id = ? WHERE item_id = ?",
+                (user, chest.get()),
+            )?;
+            released.extend(release(&mut conn, chest.get())?);
+        }
+        Ok(released)
     }
 
     fn clear_lost_chests(&self) -> Result<(), StoreError> {
@@ -388,7 +406,7 @@ pub(crate) fn release_within(work: &mut Work<'_>, chest: i32) -> Result<Release,
             tracing::warn!(chest, "what is in a chest is nobody's, and stays there");
             return Ok(Release::Done(None));
         };
-        let booking = (coins > 0).then(|| refund(chest, owner, coins));
+        let payment = (coins > 0).then(|| Payment::AtOnce(refund(chest, owner, coins)));
         let emptying = Emptying {
             user: owner,
             parts: vec![Part {
@@ -396,7 +414,7 @@ pub(crate) fn release_within(work: &mut Work<'_>, chest: i32) -> Result<Release,
                 items,
                 coins,
             }],
-            booking,
+            payment,
         };
         let Some(emptied) = empty_within(work, &emptying)? else {
             tracing::error!(chest, owner, "what is in a chest cannot be given back");
@@ -520,11 +538,22 @@ fn empty_within(work: &mut Work<'_>, emptying: &Emptying) -> Result<Option<Empti
         }
         emptied.items.extend(furniture::several(work, &out)?);
     }
-    if let Some(booking) = &emptying.booking {
-        let Verdict::Done(lines) = book_within(work, std::slice::from_ref(booking))? else {
-            return Ok(None);
-        };
-        emptied.line = lines.into_iter().next();
+    match &emptying.payment {
+        None => {}
+        Some(Payment::AtOnce(booking)) => {
+            let Verdict::Done(lines) = book_within(work, std::slice::from_ref(booking))? else {
+                return Ok(None);
+            };
+            emptied.line = lines.into_iter().next();
+        }
+        Some(Payment::InWindow(row, coins)) => {
+            work.exec_drop(
+                "INSERT INTO users_wired_earnings (user_id, category, credits) VALUES (?, ?, ?) \
+                 ON DUPLICATE KEY UPDATE credits = LEAST(credits + VALUES(credits), 2147483647)",
+                (emptying.user, row.key(), coins),
+            )?;
+            emptied.waits = Some(*row);
+        }
     }
     Ok(Some(emptied))
 }

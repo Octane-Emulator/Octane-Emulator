@@ -1,5 +1,7 @@
 //! Getting in and out of the hotel.
 
+use crate::house::Customs;
+use crate::mention::Words;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::account::Ban;
@@ -7,7 +9,9 @@ use crate::account::Ban;
 const ECHO: Header = Header::new(10);
 const AVAILABILITY: Header = Header::new(2033);
 const LOGGED_IN: Header = Header::new(2491);
+const FIRST_OF_THE_DAY: Header = Header::new(793);
 const NOTICES: Header = Header::new(3284);
+const CUSTOMS: Header = Header::new(9477);
 const PING: Header = Header::new(3928);
 const DISCONNECTED: Header = Header::new(4000);
 const BANNED: Header = Header::new(9471);
@@ -41,12 +45,12 @@ impl Dismissal {
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn logged_in() -> Result<Packet, WriteError> {
+pub fn logged_in(goes_on_in: Option<i32>, token: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(LOGGED_IN);
     // Whether an earlier session goes on, the room it was in, and a token to take this one up with.
-    packet.write_bool(false);
-    packet.write_i32(0);
-    packet.write_string("")?;
+    packet.write_bool(goes_on_in.is_some());
+    packet.write_i32(goes_on_in.unwrap_or_default().max(0));
+    packet.write_string(token)?;
     Packet::seal(packet)
 }
 
@@ -64,6 +68,18 @@ pub fn availability() -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// Whether it is the first time today that somebody comes in, which quests of the day go by.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn first_of_the_day(last_here: i64, now: i64) -> Result<Packet, WriteError> {
+    let day = |at: i64| at.div_euclid(86_400);
+    let mut packet = PacketWriter::new(FIRST_OF_THE_DAY);
+    packet.write_bool(last_here <= 0 || day(now) > day(last_here));
+    Packet::seal(packet)
+}
+
 /// Whether the client shows its little notices.
 ///
 /// # Errors
@@ -72,6 +88,25 @@ pub fn availability() -> Result<Packet, WriteError> {
 pub fn notices(are_shown: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NOTICES);
     packet.write_bool(are_shown);
+    Packet::seal(packet)
+}
+
+/// How things are here: how long texts may be, where photos are, and what words name more than one.
+///
+/// # Errors
+///
+/// [`WriteError`] when it does not fit in a packet.
+pub fn customs(customs: &Customs, words: &Words) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(CUSTOMS);
+    // Which version of this it is.
+    packet.write_i32(1);
+    packet.write_string(&customs.photos)?;
+    for length in [customs.line, customs.motto, customs.bot, customs.pet] {
+        packet.write_i32(length);
+    }
+    for words in [&words.everybody, &words.friends, &words.room] {
+        packet.write_string(&words.join(","))?;
+    }
     Packet::seal(packet)
 }
 

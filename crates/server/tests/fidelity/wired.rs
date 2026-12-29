@@ -229,6 +229,7 @@ const WALLS: [(i32, &str, &str); 2] = [
 
 fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> Item {
     Item {
+        borrower: None,
         id: ItemId::new(id),
         definition: Arc::new(Definition {
             id: article,

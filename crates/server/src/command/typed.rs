@@ -53,6 +53,12 @@ impl Typed {
         (self.arguments() == 1).then(|| self.argument(0)).flatten()
     }
 
+    /// The words from this one on.
+    pub(crate) fn from(&self, first: usize) -> &[String] {
+        let first = first.saturating_add(1);
+        self.words.get(first..).unwrap_or_default()
+    }
+
     /// The words from this one on, for somebody to read. There is a space after each, the last as
     /// well.
     #[must_use]

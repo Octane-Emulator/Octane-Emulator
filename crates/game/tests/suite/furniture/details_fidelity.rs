@@ -55,6 +55,7 @@ pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
             id: 1,
             name: "Ada".into(),
         },
+        borrower: None,
         state: if state.is_empty() { "0" } else { state }.to_owned(),
         limited: is_limited.then_some(Limited { number: 7, of: 50 }),
         rented_for: -1,
@@ -90,7 +91,6 @@ fn set(kind: &str, state: &str, said: &str) -> String {
 }
 
 #[test]
-#[ignore = "details.txt is made, and is still to be put into tests/golden by hand"]
 fn what_furniture_shows_is_as_the_emulator_has_it() {
     let mut wrong = Vec::new();
     let mut lines = 0;
@@ -139,7 +139,6 @@ fn what_furniture_shows_is_as_the_emulator_has_it() {
 }
 
 #[test]
-#[ignore = "cracks.txt is made, and is still to be put into tests/golden by hand"]
 fn what_breaks_is_told_of_and_filled_as_in_the_emulator() {
     let path = std::env::var("POLARIS_CRACKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/cracks.txt").into());

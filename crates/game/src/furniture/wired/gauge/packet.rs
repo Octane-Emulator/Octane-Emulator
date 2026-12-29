@@ -76,7 +76,7 @@ pub(crate) fn faces<'a>(
     let mut packet = PacketWriter::new(FACES);
     packet.write_i32(length(faces.len()));
     for face in faces {
-        packet.write_i32(face.id.get());
+        packet.write_i32(face.id.shown());
         packet.write_bool(face.is_of_people);
         packet.write_i32(face.showing.number());
         packet.write_i32(face.moments);
@@ -103,7 +103,7 @@ pub(crate) fn faces_gone(gone: &[ItemId]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(FACES_GONE);
     packet.write_i32(length(gone.len()));
     for id in gone {
-        packet.write_i32(id.get());
+        packet.write_i32(id.shown());
     }
     Packet::seal(packet)
 }

@@ -148,6 +148,19 @@ impl Fixture {
             .expect("a row")
     }
 
+    /// Everything an answer has, as text. What is nothing is a `~`.
+    pub(crate) fn rows(&self, question: &str) -> Vec<Vec<String>> {
+        let mut conn = self.conn(&self.asking);
+        let conn = conn.as_mut().unwrap();
+        let rows: Vec<mysql::Row> = conn.query(question).unwrap();
+        let text = |value| match value {
+            mysql::Value::NULL => "~".to_owned(),
+            value => mysql::from_value(value),
+        };
+        let row = |row: mysql::Row| row.unwrap().into_iter().map(text).collect();
+        rows.into_iter().map(row).collect()
+    }
+
     fn conn<'k>(&self, kept: &'k Kept) -> MutexGuard<'k, Option<mysql::Conn>> {
         let mut kept = kept.lock().unwrap();
         kept.get_or_insert_with(|| {

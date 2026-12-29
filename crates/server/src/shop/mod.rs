@@ -4,7 +4,7 @@
 //! offer is looked up in the furniture there is while it is read, so what is told of it later only
 //! has to be written.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 
 mod contents;
@@ -16,6 +16,7 @@ pub mod packet;
 mod page;
 mod parcel;
 mod purchase;
+mod reshelving;
 pub(crate) mod table;
 pub(crate) mod till;
 
@@ -81,6 +82,8 @@ pub struct ShopCare {
     pub most_owned: usize,
     /// How many copies of editions anybody may buy in a day, in all and of the same.
     pub daily: Option<(i32, i32)>,
+    /// Whether clothing goes straight into somebody's wardrobe as they buy it, and does not come as furniture.
+    pub unlocks_clothing: bool,
     /// For how many seconds those are heard who want a copy of an edition, before lots are drawn for
     /// it. `None` when whoever comes first has it.
     pub draws_after: Option<u64>,
@@ -111,6 +114,7 @@ impl Default for ShopCare {
             pause: 1,
             most_owned: 10_000,
             daily: None,
+            unlocks_clothing: false,
             draws_after: None,
             rooms_have_bots: false,
             deal: 0,
@@ -213,6 +217,8 @@ pub struct Shop {
     /// What the clubs offer.
     pub plans: Plans,
     deals: HashMap<i32, Deal>,
+    /// The furniture that builders can have one by one, on whichever page.
+    lent: HashSet<i32>,
 }
 
 /// The numbers of these in the order the emulator comes by them.
@@ -255,8 +261,12 @@ impl Shop {
         let (club_offers, offers): (Vec<_>, Vec<_>) = offers
             .into_iter()
             .partition(|offer| offer.name.contains(FOR_THE_CLUB));
-        let normal = Shelves::new(pages, offers, catalogue, care);
-        let builders = Shelves::new(builders_pages, builders_offers, catalogue, care);
+        let normal = Shelves::new(pages, offers, None, catalogue, care);
+        let alone = |offer: &StoredOffer| crate::soundboard::trim(&offer.contents).parse().ok();
+        let on_loan = builders_offers.iter().filter_map(alone).collect();
+        // An offer of theirs that names another means one of everybody's.
+        let builders = (builders_pages, builders_offers);
+        let builders = Shelves::new(builders.0, builders.1, Some(&normal), catalogue, care);
         let club_offers = club_offers
             .into_iter()
             .map(|record| {
@@ -283,6 +293,7 @@ impl Shop {
             builders,
             club_offers,
             editions,
+            lent: on_loan,
             featured,
             wrapping: Wrapping {
                 paper: in_order(wrapping.paper),
@@ -326,6 +337,11 @@ impl Shop {
         numbers
             .into_iter()
             .filter_map(|number| self.deals.get(&number))
+    }
+
+    /// Whether builders can have this piece of furniture, and nothing else with it.
+    pub(crate) fn is_lent(&self, article: i32) -> bool {
+        self.lent.contains(&article)
     }
 
     const fn shelves(&self, wing: Wing) -> &Shelves {
@@ -452,6 +468,12 @@ impl Shop {
         })
     }
 
+    /// Whether anything is known of how many there are of an offer.
+    #[must_use]
+    pub fn has_edition(&self, offer: i32) -> bool {
+        self.editions.contains_key(&offer)
+    }
+
     /// How many of an offer are left, if there is an end to them.
     #[must_use]
     pub fn left_of(&self, offer: i32) -> i32 {
@@ -490,6 +512,20 @@ impl Shop {
         all.into_iter().find(|offer| offer.record.finds == number)
     }
 
+    /// Everything on the pages, in the order the emulator goes through it.
+    pub(crate) fn on_pages(&self) -> impl Iterator<Item = &Offer> {
+        let shelves = &self.normal;
+        let pages = shelves.order.iter().filter_map(|id| shelves.pages.get(id));
+        let offers = pages.flat_map(|page| &page.unsorted);
+        offers.filter_map(|id| shelves.offers.get(id))
+    }
+
+    /// Whether a piece is sold with a number on it.
+    pub(crate) fn sells_numbered(&self, article: i32) -> bool {
+        self.on_pages()
+            .any(|offer| offer.is_limited() && offer.articles.contains(&article))
+    }
+
     /// Whether there is an end to an offer, and it has been reached.
     #[must_use]
     pub fn is_sold_out(&self, offer: &Offer) -> bool {
@@ -498,13 +534,6 @@ impl Shop {
                 .editions
                 .get(&offer.record.id)
                 .is_some_and(VecDeque::is_empty)
-    }
-
-    /// Whether there is only so much of some furniture, going by what is for sale.
-    #[must_use]
-    pub fn has_an_end_to(&self, article: i32) -> bool {
-        let mut offers = self.normal.offers.values();
-        offers.any(|offer| offer.is_limited() && offer.articles.contains(&article))
     }
 
     /// What a page sells at this moment, in order.
@@ -630,12 +659,13 @@ impl Shelves {
     fn new(
         pages: Vec<StoredPage>,
         offers: Vec<StoredOffer>,
+        named: Option<&Self>,
         catalogue: &Catalogue,
         care: &ShopCare,
     ) -> Self {
         let mut shelves = Self::default();
         let order = shelves.put_up(pages, care);
-        let mut on_pages = shelves.fill(offers, catalogue);
+        let mut on_pages = shelves.fill(offers, named, catalogue);
 
         for &id in &order {
             let Some(page) = shelves.pages.get(&id) else {
@@ -661,7 +691,10 @@ impl Shelves {
             sort(&mut sold, care);
             page.offers = sold.iter().map(|offer| offer.record.id).collect();
         }
-        shelves.order = order;
+        // Once they are up they are in a map of another kind.
+        let mut up = Slots::default();
+        up.put_all(&order);
+        shelves.order = up.all();
         shelves
     }
 
@@ -727,8 +760,14 @@ impl Shelves {
         order
     }
 
-    /// Takes in the offers, and says which are on which page.
-    fn fill(&mut self, offers: Vec<StoredOffer>, catalogue: &Catalogue) -> HashMap<i32, Slots> {
+    /// Takes in the offers, and says which are on which page. Those they name are among `named`, or else among
+    /// themselves.
+    fn fill(
+        &mut self,
+        offers: Vec<StoredOffer>,
+        named: Option<&Self>,
+        catalogue: &Catalogue,
+    ) -> HashMap<i32, Slots> {
         let mut on_pages: HashMap<i32, Slots> = HashMap::new();
         let mut sold: BTreeMap<i32, StoredOffer> = BTreeMap::new();
         for offer in offers {
@@ -744,7 +783,13 @@ impl Shelves {
             .values()
             .map(|offer| {
                 Contents::read((&offer.contents, offer.amount), |other| {
-                    let other = sold.get(&other).filter(|other| other.id != offer.id)?;
+                    if other == offer.id {
+                        return None;
+                    }
+                    if let Some(named) = named {
+                        return named.written(other);
+                    }
+                    let other = sold.get(&other)?;
                     Some((other.contents.as_str(), other.amount))
                 })
             })
