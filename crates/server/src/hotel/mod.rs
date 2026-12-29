@@ -117,7 +117,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use commons::Commons;
 use links::Switchboard;
 use polaris_game::furniture::wired::Neighbour;
-use polaris_game::room::bot::Serve;
+use polaris_game::room::bot::{Manners, Serve};
 use polaris_game::{
     Census, Command, Departure, Disc, Entry, ItemId, Loan, Needs, Playlists, Room, VisitId,
 };
@@ -641,6 +641,7 @@ pub struct Hotel {
     ranks: Ranks,
     /// What barkeepers have.
     menu: Arc<[Serve]>,
+    manners: Arc<Manners>,
     /// The animals there are.
     fauna: Fauna,
     /// The guides and guardians on duty.
@@ -783,6 +784,7 @@ impl Hotel {
             texts: knowledge.texts,
             ranks: knowledge.ranks,
             menu: knowledge.menu,
+            manners: knowledge.manners,
             fauna: knowledge.fauna,
             directory: Arc::new(
                 knowledge

@@ -8,7 +8,7 @@ use polaris_protocol::Packet;
 
 use super::adorning::Adorning;
 use super::altar::Craft;
-use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
+use super::bot::{Bot, BotId, Briefing, Lesson, Manners, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
 use super::chore::Handling;
@@ -91,8 +91,8 @@ pub struct Arrival<C> {
 pub enum BotRule {
     /// Whether they may walk, and pets do anything.
     MayWalk(bool),
-    /// What barkeepers have.
-    Serve(Arc<[Serve]>),
+    /// What barkeepers have, and what Frank says.
+    Serve(Arc<[Serve]>, Arc<Manners>),
 }
 
 /// Where something new is meant to go in a room.

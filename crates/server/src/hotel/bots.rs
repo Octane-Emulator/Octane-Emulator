@@ -3,6 +3,8 @@
 use std::fmt::Write;
 
 use polaris_game::room::Licence;
+use std::sync::Arc;
+
 use polaris_game::room::bot::{Account, BotEntry, BotRules, Briefing, Lesson, Phrases};
 use polaris_game::room::packet::{BotRefusal, bot_refused};
 use polaris_game::{BotId, Command, Position, Rights, VisitId};
@@ -250,6 +252,7 @@ impl Hotel {
         let care = &self.house.bots;
         let mut serving = care.serving.clone();
         serving.menu = self.menu.clone();
+        serving.manners = Arc::clone(&self.manners);
         let otherwise = Phrases::default();
         BotRules {
             limit: care.per_room,

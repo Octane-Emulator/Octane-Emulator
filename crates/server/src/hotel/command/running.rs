@@ -364,11 +364,15 @@ impl Hotel {
                 self.texts
                     .say("commands.succes.cmd_update_texts", "Updated texts!")
             }
-            Lesson::Menu(menu) => {
+            Lesson::Menu(menu, manners) => {
                 for &room in self.open.keys() {
-                    self.tell_room(room, Command::RuleBots(BotRule::Serve(menu.clone())));
+                    self.tell_room(
+                        room,
+                        Command::RuleBots(BotRule::Serve(menu.clone(), manners.clone())),
+                    );
                 }
                 self.menu = menu;
+                self.manners = manners;
                 self.texts
                     .say("commands.succes.cmd_update_bots", "Updated bots!")
             }

@@ -149,6 +149,7 @@ pub(crate) struct Tables {
     pub(crate) species: Vec<Species>,
     /// What barkeepers have.
     pub(crate) serves: Vec<Serve>,
+    pub(crate) answers: Vec<(String, String)>,
     /// Who has been where.
     pub(crate) visits: Vec<Visit>,
     /// What the hotel says.
@@ -2395,6 +2396,10 @@ impl Store for Memory {
 
     fn serves(&self) -> Result<Vec<Serve>, StoreError> {
         Ok(self.tables()?.serves.clone())
+    }
+
+    fn answers(&self) -> Result<Vec<(String, String)>, StoreError> {
+        Ok(self.tables()?.answers.clone())
     }
 
     fn texts(&self) -> Result<HashMap<String, String>, StoreError> {

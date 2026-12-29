@@ -929,6 +929,10 @@ impl Store for MySqlStore {
         bots::serves(&mut self.database.conn()?)
     }
 
+    fn answers(&self) -> Result<Vec<(String, String)>, StoreError> {
+        bots::answers(&mut self.database.conn()?)
+    }
+
     fn pets_in(&self, room: i32, fauna: &Fauna) -> Result<Vec<Lodging>, StoreError> {
         pets::in_room(&mut self.database.conn()?, room, fauna)
     }

@@ -129,6 +129,14 @@ pub(crate) fn serves(conn: &mut Conn) -> Result<Vec<Serve>, StoreError> {
         .collect())
 }
 
+/// What Frank says, as it is written down: to what, and what.
+pub(crate) fn answers(conn: &mut Conn) -> Result<Vec<(String, String)>, StoreError> {
+    Ok(conn.exec(
+        "SELECT `keys`, responses FROM bot_chat_responses WHERE bot_type = 'frank' ORDER BY id",
+        (),
+    )?)
+}
+
 fn words_of(words: &str) -> impl Iterator<Item = String> {
     words
         .split(';')
@@ -189,12 +197,13 @@ fn lodger(row: &mut Columns) -> Result<Option<Lodger>, StoreError> {
     }))
 }
 
-/// What a bot of a kind does. Frank has a story to tell besides, which this hotel does not know.
+/// What a bot of a kind does.
 fn trade_of(kind: &str) -> Option<Trade> {
     match kind {
-        "generic" | "frank" => Some(Trade::None),
+        "generic" => Some(Trade::None),
         "bartender" => Some(Trade::Barkeeper),
         "visitor_log" => Some(Trade::Doorman),
+        "frank" => Some(Trade::Escort),
         _ => None,
     }
 }

@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Treasure hunts (`crates/server/src/treasure/`).
+Frank (`room/bot/escort.rs` in `game`, `bot/manners.rs` in `server`).
+
+Before that treasure hunts (`crates/server/src/treasure/`).
 
 Before that coming back after the line has dropped (`crates/server/src/returning/`).
 
@@ -218,6 +220,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `frank.txt`: `POLARIS_FRANK_GOLDEN`, for `-p polaris-server --test database frank_says -- --ignored`, with a database.
 - `treasure.txt`: `POLARIS_TREASURE_GOLDEN`, for `-p polaris-server --test database treasure -- --ignored`, with a database.
 - `returning.txt`: `POLARIS_RETURNING_GOLDEN`, for `-p polaris-server --test fidelity returning -- --ignored`.
 - `gauges.txt`: `POLARIS_GAUGES_GOLDEN`, for `-p polaris-server --test fidelity gauges -- --ignored`.

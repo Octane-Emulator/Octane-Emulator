@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 914 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 920 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1564 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1566 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -2509,8 +2509,22 @@ hundred things to say, sent by clients that mean well and by others. Beyond that
 | A "yes" to a doorman with nobody to tell of | is answered with a list of 0 visits | is not answered |
 | Dates by the pattern hotels come with, `yyyy-mm-dd HH:mm` | have the minute in place of the month, by the clock of the machine | have the month, by the clock of the hotel |
 
-Not here yet: Frank, who has a conversation to hold and stands about like any other bot; bots that wired
-has talk, walk or follow somebody; and buying one, as there is no shop.
+### Frank
+
+The mascot (`frank`, [`room/bot/escort.rs`](../crates/game/src/room/bot/escort.rs) in `game`) serves like a barkeeper, and has an answer to some words (`bot_chat_responses`). Whoever asks to be let out is shown out: he goes to the door,
+or waits a second and a half where he cannot, and is back as soon as they are gone. All he can be taught is to turn.
+
+What looks odd and is the emulator's: whatever anybody says keeps him busy for the better part of a second, however far off they are, and whoever says something meanwhile is told so in a whisper, once in five seconds. He turns
+back to where he was looking before he has handed something over. Somebody who runs the room is shown out like anybody else.
+
+| Thing | The emulator | Here |
+|---|---|---|
+| Two of his words in one line | either answers | the first that is written down answers |
+| A word with an accent at its beginning or end | is never heard | is heard |
+
+`golden/frank.txt` has 60 ways to write down what he says, and what he makes of 1500 lines.
+
+A bot's menu can have a conversation in it (10211 and 10212) that somebody has written a plugin for. The emulator has none of its own, and does nothing without; nothing is what is done here.
 
 ## Pets
 

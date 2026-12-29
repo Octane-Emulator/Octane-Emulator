@@ -55,7 +55,7 @@ pub(super) fn standing(bot: Bot, position: Position) -> Lodger {
     }
 }
 
-fn settings() -> Settings {
+pub(super) fn settings() -> Settings {
     let serve = |word: &str, item| Serve {
         word: word.to_owned(),
         item,
@@ -72,6 +72,7 @@ fn settings() -> Settings {
                 hears: 3,
                 hands_over: 2,
                 reaches: 1,
+                ..Serving::default()
             },
             ..BotRules::default()
         },
@@ -80,13 +81,13 @@ fn settings() -> Settings {
 }
 
 /// A room with these bots in it, and nobody else.
-fn room_of(settings: Settings, bots: Vec<Lodger>) -> (Room<Ear>, Pages) {
+pub(super) fn room_of(settings: Settings, bots: Vec<Lodger>) -> (Room<Ear>, Pages) {
     let (room, pages) = room_with_ledger(settings);
     (room.with_bots(bots), pages)
 }
 
 /// Lets the owner in, who then has every right, and has them walk to a square.
-fn enter_owner(room: &mut Room<Ear>, to: Position) -> (VisitId, Ear) {
+pub(super) fn enter_owner(room: &mut Room<Ear>, to: Position) -> (VisitId, Ear) {
     let ear = Ear::default();
     let mut arrival = arrival(i32::from(OWNER), u64::from(OWNER), &ear);
     arrival.rights = Rights::Owner;
@@ -97,18 +98,18 @@ fn enter_owner(room: &mut Room<Ear>, to: Position) -> (VisitId, Ear) {
     (visit, ear)
 }
 
-fn ticks(room: &mut Room<Ear>, count: u32) {
+pub(super) fn ticks(room: &mut Room<Ear>, count: u32) {
     for _ in 0..count {
         tick(room);
     }
 }
 
-fn say(room: &mut Room<Ear>, visit: VisitId, text: &str) {
+pub(super) fn say(room: &mut Room<Ear>, visit: VisitId, text: &str) {
     room.apply(Command::Say(visit, Box::new(line(Voice::Talk, text))));
 }
 
 /// What a client hears of one unit, of all there is to hear.
-fn of_unit(heard: Vec<String>, unit: &str) -> Vec<String> {
+pub(super) fn of_unit(heard: Vec<String>, unit: &str) -> Vec<String> {
     heard.into_iter().filter(|h| h.starts_with(unit)).collect()
 }
 

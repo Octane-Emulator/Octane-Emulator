@@ -1,5 +1,6 @@
 //! A bot in a room, and what it does there of its own accord.
 
+use super::escort::Escort;
 use super::service::Errand;
 use super::{Account, Bot, BotRules, Lodger};
 use crate::floor::Position;
@@ -37,6 +38,8 @@ pub(in crate::room) struct Resident {
     next_line: usize,
     /// What it is bringing to somebody.
     pub(super) errand: Option<Errand>,
+    /// What it does if it shows people out.
+    pub(super) escort: Escort,
     /// What it has to tell the owner of the room.
     pub(super) account: Option<Account>,
     /// It has told them.
@@ -55,6 +58,7 @@ impl Resident {
             pause: Countdown::of(seconds(bot.patter.every)),
             next_line: 0,
             errand: None,
+            escort: Escort::default(),
             account: None,
             has_reported: false,
             bot,
@@ -162,6 +166,7 @@ impl<C: Client> Room<C> {
         for packet in stopped {
             self.tell(packet);
         }
+        self.run_escorts(cycles);
         self.run_errands(cycles);
         for (bot, name, line) in lines {
             let line = self.fill_in(&line, &name);

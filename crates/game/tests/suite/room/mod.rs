@@ -11,6 +11,7 @@ mod cracking;
 mod curios;
 mod dimmers;
 mod echoes;
+mod escort;
 mod feats;
 mod football;
 mod games;

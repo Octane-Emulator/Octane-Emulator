@@ -5,7 +5,7 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::bot::{Bot, BotId};
+use super::bot::{Bot, BotId, Trade};
 use super::chat::{Line, Voice};
 use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
@@ -78,6 +78,9 @@ const KIND_BOT: i32 = 4;
 
 /// What a bot can be taught or asked, by the client's numbers, in the order its menu gets them.
 const BOT_SKILLS_OFFERED: [i16; 11] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
+
+/// What can be had of Frank: that he turns.
+const ESCORT_SKILLS: [i16; 1] = [11];
 
 /// Those of them that take something to go with them, which the client makes buttons of. There is
 /// nothing to go with them here, so the buttons would be empty.
@@ -465,8 +468,13 @@ fn bot_record(packet: &mut PacketWriter, bot: &Bot, unit: &Unit) -> Result<(), W
     })?;
     packet.write_i32(bot.owner.id);
     packet.write_string(&bot.owner.name)?;
-    packet.write_i32(length(BOT_SKILLS_OFFERED.len()));
-    for skill in BOT_SKILLS_OFFERED {
+    let skills: &[i16] = if bot.trade == Trade::Escort {
+        &ESCORT_SKILLS
+    } else {
+        &BOT_SKILLS_OFFERED
+    };
+    packet.write_i32(length(skills.len()));
+    for &skill in skills {
         packet.write_i16(skill);
     }
 

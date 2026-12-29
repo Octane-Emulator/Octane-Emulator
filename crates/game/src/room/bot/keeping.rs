@@ -1,6 +1,6 @@
 //! Putting bots in a room, moving them about, teaching them and taking them out again.
 
-use super::{Bot, BotEntry, BotId, Lesson, Lodger, Resident};
+use super::{Bot, BotEntry, BotId, Lesson, Lodger, Resident, Trade};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::packet as furniture_packet;
 use crate::furniture::placing::Refusal as FurnitureRefusal;
@@ -84,6 +84,7 @@ impl<C: Client> Room<C> {
         let Some(resident) = self.residents.iter_mut().find(|r| r.bot.id == id) else {
             return;
         };
+        resident.escort.settle(at, FACING);
         let lodger = Box::new(resident.lodger());
         let status = resident.unit.announce();
         self.tell(packet::user_status(&[status]));
@@ -208,6 +209,9 @@ impl<C: Client> Room<C> {
         let Some(resident) = self.residents.iter_mut().find(|r| r.bot.id == id) else {
             return;
         };
+        if resident.bot.trade == Trade::Escort && lesson != Lesson::Turn {
+            return;
+        }
         let unit = resident.unit.id();
         let bot = &mut resident.bot;
 
@@ -245,6 +249,7 @@ impl<C: Client> Room<C> {
             Lesson::Turn => {
                 let rotation = i32::from(resident.unit.body().rotation()) + TURN;
                 resident.unit.turn_to(Direction::from_rotation(rotation));
+                resident.escort.face(resident.unit.body());
                 let status = resident.unit.report(self.wired.seen());
                 status.map(|status| packet::user_status(&[status]))
             }
@@ -270,7 +275,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn write_down(&self, id: BotId) {
+    pub(super) fn write_down(&self, id: BotId) {
         if let Some(resident) = self.resident(id) {
             let lodger = Box::new(resident.lodger());
             self.ledger.enter(Entry::Bot(BotEntry::Changed(lodger)));

@@ -250,6 +250,10 @@ async fn whoever_is_out_of_the_club_hears_of_it() {
     .await;
     let mut one = world.log_in(1).await;
     one.until(PERMISSIONS).await;
+    // It is written down while they hear of it.
+    world
+        .wait_for(|tables| !tables.left_the_club.is_empty())
+        .await;
     let left = world.change(|tables| tables.left_the_club.clone());
     let limits = Limits {
         friends: 300,

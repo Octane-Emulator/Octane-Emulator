@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::room::bot::Serve;
+use polaris_game::room::bot::{Manners, Serve};
 
 use crate::account::Ranks;
 use crate::achievement::Achievements;
@@ -72,6 +72,8 @@ pub struct Knowledge {
     pub ranks: Ranks,
     /// What barkeepers have.
     pub menu: Arc<[Serve]>,
+    /// What Frank says.
+    pub manners: Arc<Manners>,
     /// The animals there are.
     pub fauna: Fauna,
     /// How it sorts its rooms.
@@ -151,6 +153,7 @@ impl Knowledge {
             texts: Texts(store.texts()?),
             ranks: store.ranks()?,
             menu: store.serves()?.into(),
+            manners: Arc::new(manners(store)),
             fauna: store.fauna()?,
             directory: store.directory()?,
             assortment: store.assortment()?,
@@ -285,7 +288,7 @@ pub enum Lesson {
     /// The ranks people have in it.
     Ranks(Ranks),
     /// What barkeepers have.
-    Menu(Arc<[Serve]>),
+    Menu(Arc<[Serve]>, Arc<Manners>),
     /// The animals there are.
     Fauna(Fauna),
     /// How it sorts its rooms.
@@ -341,7 +344,7 @@ impl Subject {
             Self::Bubbles => Lesson::Bubbles(store.bubbles()?),
             Self::Texts => Lesson::Texts(Texts(store.texts()?)),
             Self::Ranks => Lesson::Ranks(store.ranks()?),
-            Self::Menu => Lesson::Menu(store.serves()?.into()),
+            Self::Menu => Lesson::Menu(store.serves()?.into(), Arc::new(manners(store))),
             Self::Fauna => Lesson::Fauna(store.fauna()?),
             Self::Directory => Lesson::Directory(store.directory()?),
             Self::GuildParts => Lesson::GuildParts(store.guild_parts()?.into_iter().collect()),
@@ -390,4 +393,13 @@ impl Texts {
             .map_or(otherwise, String::as_str)
             .to_owned()
     }
+}
+
+/// What Frank says. A hotel that has nothing of it has him say what he always has.
+fn manners(store: &dyn Store) -> Manners {
+    let answers = store.answers().unwrap_or_else(|error| {
+        tracing::warn!(%error, "Frank has no answers");
+        Vec::new()
+    });
+    crate::bot::manners(&answers)
 }

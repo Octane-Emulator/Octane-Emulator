@@ -1438,6 +1438,13 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn serves(&self) -> Result<Vec<Serve>, StoreError>;
 
+    /// What Frank says, as it is written down: words with a semicolon between them, and lines.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn answers(&self) -> Result<Vec<(String, String)>, StoreError>;
+
     /// The pets in a room. Of their kinds it is known what this says.
     ///
     /// # Errors

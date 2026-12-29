@@ -59,6 +59,15 @@ CREATE TABLE `bans` (
   KEY `general` (`id`,`type`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `bot_chat_responses` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `bot_type` varchar(32) NOT NULL,
+  `keys` varchar(255) NOT NULL COMMENT 'semicolon-separated trigger words',
+  `responses` text NOT NULL COMMENT 'newline-separated replies; bot picks one at random',
+  PRIMARY KEY (`id`),
+  KEY `bot_type` (`bot_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `bot_serves` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `keys` varchar(128) NOT NULL,
