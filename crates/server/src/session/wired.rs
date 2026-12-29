@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use polaris_game::furniture::wired::contract::Draft;
 use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{ItemId, LinkWish, LogQuery, MonitorWish, Understanding};
+use polaris_game::{ItemId, LinkWish, LogQuery, MenuOf, MonitorWish, Telling, Understanding};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::link;
@@ -31,8 +31,12 @@ const SET_EFFECT: Header = Header::new(2281);
 const SET_MAKER: Header = Header::new(2310);
 const SET_CONDITION: Header = Header::new(3203);
 const SET_SELECTOR: Header = Header::new(3883);
+const CHOOSE: Header = Header::new(1390);
+const TAP_FOR_MENU: Header = Header::new(3122);
+const PRESS_KEY: Header = Header::new(9311);
 const SHOW_CONTRACT: Header = Header::new(9346);
 const SET_CONTRACT: Header = Header::new(9347);
+const TAP: Header = Header::new(10020);
 const UNDERSTAND: Header = Header::new(10029);
 
 /// How many bytes there are in what a client of old says of who may do what.
@@ -44,7 +48,8 @@ const MOST_VARIABLES: usize = 4_096;
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     let pause = match header {
-        SUM_UP_VARIABLES | COMPARE_VARIABLES => 50,
+        SUM_UP_VARIABLES | COMPARE_VARIABLES | TAP_FOR_MENU => 50,
+        CHOOSE | PRESS_KEY => 100,
         SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER
         | EVERYTHING | STATS | TROUBLES => 200,
         OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT | PAGE | SHOW_RULES | SET_RULES
@@ -76,6 +81,12 @@ pub enum WiredRequest {
     SetContract(Box<Draft>),
     /// Somebody wants something with a Link.
     Link(ItemId, LinkWish),
+    /// Somebody has pressed a key, by the client's number.
+    PressKey(i32),
+    /// Somebody has clicked whoever goes by this number in the room.
+    Tap(i32, Telling),
+    /// Somebody has chosen a button in one of the menus that boxes make.
+    Choose(MenuOf, ItemId),
     /// Somebody wants to know who may do what with the boxes in a room, and by which clocks they go.
     ShowRules,
     /// Somebody says so. A client of old says nothing of the clocks.
@@ -110,6 +121,19 @@ impl WiredRequest {
             UNDERSTAND => Self::Understand(understanding(body)?),
             SUM_UP_VARIABLES => Self::SumUpVariables,
             COMPARE_VARIABLES => Self::CompareVariables(variables(body)?),
+            PRESS_KEY => Self::PressKey(body.read_i32()?),
+            TAP => Self::Tap(body.read_i32()?, Telling::Always),
+            TAP_FOR_MENU => Self::Tap(body.read_i32()?, Telling::ForMenu),
+            CHOOSE => {
+                let is_about_somebody = body.read_bool()?;
+                let number = body.read_i32()?;
+                let of = if is_about_somebody {
+                    MenuOf::Somebody(number)
+                } else {
+                    MenuOf::Piece(number)
+                };
+                Self::Choose(of, ItemId::new(body.read_i32()?))
+            }
             SHOW_RULES => Self::ShowRules,
             SET_RULES => {
                 let (modify, inspect) = (body.read_i32()?, body.read_i32()?);

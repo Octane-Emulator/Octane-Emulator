@@ -74,6 +74,8 @@ pub struct Arrival<C> {
     /// Until when they may say nothing in the room, in seconds since 1970. Nobody is kept from it here: only
     /// wired goes by it.
     pub muted_until: i64,
+    /// The same for the whole hotel.
+    pub silenced_until: i64,
     /// How fast they walk.
     pub pace: Pace,
     /// The teleporter they come by. If it is not there they come by the door.
@@ -140,6 +142,10 @@ pub enum Command<C> {
     Leave(VisitId),
     /// Somebody may say nothing in the room until then, in seconds since 1970, or may again if that has been.
     Mute(VisitId, i64),
+    /// The same, but nowhere in the hotel.
+    Silence(VisitId, i64),
+    /// Nobody but those with rights may say anything in the room, or everybody may again.
+    Hush(bool),
     /// Somebody clicked a square to walk there.
     Walk(VisitId, Position),
     /// Somebody clicked a square to look at it.

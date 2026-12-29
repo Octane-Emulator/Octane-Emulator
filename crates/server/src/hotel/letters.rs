@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use polaris_game::Goal;
 use polaris_net::ConnectionId;
 
-use super::chat::mute;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::chat::shorten;
@@ -202,10 +201,8 @@ impl Hotel {
     /// one that is muted for is.
     fn reword(&mut self, id: ConnectionId, text: &str, now: Moment) -> String {
         let (text, mutes) = self.editor.reword(text);
-        if let Some(session) = self.sessions.get_mut(&id) {
-            for seconds in mutes {
-                mute(session, &self.desk, seconds, now);
-            }
+        for seconds in mutes {
+            self.keep_quiet(id, seconds, now);
         }
         text
     }

@@ -17,7 +17,7 @@ use super::pocket::Pocket;
 use super::profile::Profile;
 use super::rights::Rights;
 use super::syllabus::Headway;
-use super::wired::{Ration, Understanding, WiredPass};
+use super::wired::{Ration, Taps, Understanding, WiredPass};
 use crate::floor::Position;
 use crate::furniture::ItemId;
 use crate::walking::{Status, Unit};
@@ -122,6 +122,8 @@ pub(super) struct Visitor<C> {
     pub(super) wired: WiredPass,
     /// What they have done that wired remembers for a while.
     pub(super) doings: Doings,
+    /// What has come of their last click on somebody.
+    pub(super) taps: Taps,
     /// The pulse from which they may give things another colour again.
     pub(super) colours_at: u64,
     /// What their client understands of it.
@@ -148,6 +150,8 @@ pub(super) struct Visitor<C> {
     pub(super) leaps: bool,
     /// Until when they may say nothing in the room, in seconds since 1970.
     pub(super) muted_until: i64,
+    /// The same for the whole hotel.
+    pub(super) silenced_until: i64,
     /// How many cycles they have left to walk out of the door, having been told to leave.
     pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
@@ -211,14 +215,15 @@ impl<C> Visitor<C> {
         }
     }
 
-    /// Turns them towards a square, unless they are asleep or on their way somewhere. Says whether they could.
-    pub(super) fn look(&mut self, at: Position) -> bool {
+    /// Whether they can turn anywhere, for they are neither asleep nor on their way somewhere.
+    pub(super) fn may_look(&self) -> bool {
         let is_moving = self.unit.is_walking() || self.unit.status(Status::Move).is_some();
-        let can = !is_moving
-            && !self.is_lying()
-            && !self.idleness.is_asleep()
-            && self.unit.may_turn()
-            && self.unit.position() != at;
+        !is_moving && !self.is_lying() && !self.idleness.is_asleep() && self.unit.may_turn()
+    }
+
+    /// Turns them towards a square, if they can. Says whether they could.
+    pub(super) fn look(&mut self, at: Position) -> bool {
+        let can = self.may_look() && self.unit.position() != at;
         if can {
             self.unit.look_at(at);
         }

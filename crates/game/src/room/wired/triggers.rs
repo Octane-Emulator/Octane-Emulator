@@ -1,11 +1,11 @@
 //! Whether what has happened is what a trigger has been waiting for.
 
 use super::event::{Cause, Event, Who};
-use super::stack;
+use super::stack::{self, Scene};
 use super::wording::Caught;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Cast, CastSource, FurniSource, Keyword, Matching, Picks, Side, Trigger, Watch,
+    Cast, CastSource, FurniSource, Happening, Keyword, Matching, Picks, Side, Tap, Trigger, Watch,
 };
 use crate::room::Room;
 use crate::room::visitor::Client;
@@ -41,6 +41,7 @@ impl Trigger {
             Self::Scored { .. } => Cause::Scored,
             Self::Ticked { .. } => Cause::Ticked,
             Self::Acts(_) => Cause::Acted,
+            Self::Happens(happening) => happening.cause(),
         }
     }
 
@@ -48,7 +49,9 @@ impl Trigger {
     pub(super) const fn needs_somebody(&self) -> bool {
         !matches!(
             self,
-            Self::Every(..)
+            Self::Happens(
+                Happening::DiceRests(_) | Happening::PressesKey(_) | Happening::RoomOpens
+            ) | Self::Every(..)
                 | Self::At(..)
                 | Self::Signalled(_)
                 | Self::Varied(_)
@@ -63,7 +66,48 @@ impl Trigger {
 
     /// Whether nobody hears a line that sets it off.
     pub(super) const fn hides_line(&self) -> bool {
-        matches!(self, Self::Says(keyword) if keyword.is_hidden)
+        matches!(
+            self,
+            Self::Says(keyword) | Self::Happens(Happening::SaysOwnName(keyword))
+                if keyword.is_hidden
+        )
+    }
+
+    /// What a click on somebody does not do, if that is what has set it off.
+    pub(super) fn tap(&self, scene: &Scene) -> Tap {
+        match self {
+            Self::Happens(Happening::ClicksSomebody(tap))
+                if scene.event.cause == Cause::Tapped && !scene.is_called =>
+            {
+                *tap
+            }
+            _ => Tap::default(),
+        }
+    }
+
+    /// Whether something comes of it even if there is nothing else in the stack.
+    pub(super) fn acts_alone(&self, scene: &Scene) -> bool {
+        self.hides_line() || self.tap(scene) != Tap::default()
+    }
+}
+
+impl Happening {
+    const fn cause(&self) -> Cause {
+        match self {
+            Self::DozesOff => Cause::DozedOff,
+            Self::WakesUp => Cause::WokeUp,
+            Self::BeginsDancing => Cause::BeganDancing,
+            Self::StopsDancing => Cause::StoppedDancing,
+            Self::TakesItem(_) => Cause::TookItem,
+            Self::DiceRests(_) => Cause::Rolled,
+            Self::PressesKey(_) => Cause::Pressed,
+            Self::RoomOpens => Cause::Opened,
+            Self::SaysOwnName(_) => Cause::SaidName,
+            Self::ClicksTile(_) => Cause::ClickedTile,
+            Self::ClicksSomebody(_) => Cause::Tapped,
+            Self::ChangesGroup(_) => Cause::ChangedGroup,
+            Self::ChoosesButton(_) => Cause::Chose,
+        }
     }
 }
 
@@ -106,15 +150,8 @@ impl<C: Client> Room<C> {
                 self.is_awaited_bot(id, bots, event) && self.is_at(id, picks, event)
             }
             Trigger::BotMeets(bots) => self.is_awaited_bot(id, bots, event),
-            Trigger::Clicks(picks) => match picks.source {
-                FurniSource::Trigger | FurniSource::SecondPicks => event.item == Some(id),
-                FurniSource::Picked => event.item.is_some_and(|item| picks.items.contains(&item)),
-                FurniSource::Selector => {
-                    let found = self.found_beside(id, event);
-                    event.item.is_some_and(|item| found.contains(&item))
-                }
-                FurniSource::Signal => false,
-            },
+            Trigger::Clicks(picks) => self.is_clicked(id, picks, event),
+            Trigger::Happens(happening) => self.has_happened(id, happening, event),
             Trigger::Toggled(watch) | Trigger::Changed(watch) => self.is_seen(id, watch, event),
             Trigger::Signalled(listening) => self.is_received(id, listening, event),
             Trigger::Varied(watch) => event.varied.as_ref().is_some_and(|varied| {
@@ -143,7 +180,10 @@ impl<C: Client> Room<C> {
             }
             Trigger::Says(keyword) => {
                 let said = event.said.as_deref();
-                said.is_some_and(|said| keyword.is_said(said)) && self.may_say(keyword, event)
+                // Of a whisper there is no more to know than that there was one.
+                let is_said = event.is_whispered() && keyword.matching == Matching::Anything
+                    || said.is_some_and(|said| keyword.is_said(said));
+                is_said && self.may_say(keyword, event)
             }
             Trigger::Enters(name) | Trigger::Leaves(name) => {
                 let Some(Who::Visitor(visit)) = event.who else {
@@ -153,6 +193,19 @@ impl<C: Client> Room<C> {
                     name.is_empty() || name.to_lowercase() == visitor.profile.name.to_lowercase()
                 })
             }
+        }
+    }
+
+    /// Whether it is one of these that somebody has clicked.
+    pub(super) fn is_clicked(&mut self, id: ItemId, picks: &Picks, event: &Event) -> bool {
+        match picks.source {
+            FurniSource::Trigger | FurniSource::SecondPicks => event.item == Some(id),
+            FurniSource::Picked => event.item.is_some_and(|item| picks.items.contains(&item)),
+            FurniSource::Selector => {
+                let found = self.found_beside(id, event);
+                event.item.is_some_and(|item| found.contains(&item))
+            }
+            FurniSource::Signal => false,
         }
     }
 

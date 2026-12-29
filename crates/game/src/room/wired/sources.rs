@@ -1,11 +1,17 @@
 //! Finding the furniture and the people a box is about.
 
-use super::event::Who;
+use super::event::{Cause, Event, Who};
 use super::stack::Scene;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{FurniSource, Picks, UserSource};
 use crate::room::Room;
 use crate::room::visitor::Client;
+
+/// Whom somebody has clicked, or has chosen a button in the menu of.
+fn clicked_in(event: &Event) -> Option<Who> {
+    let is_click = matches!(event.cause, Cause::Tapped | Cause::Chose);
+    event.target.filter(|_| is_click)
+}
 
 impl<C: Client> Room<C> {
     /// The furniture a box is about, as far as it is in the room. If there is none, that is something to tell whoever
@@ -72,8 +78,11 @@ impl<C: Client> Room<C> {
     pub(super) fn people_at(&self, users: UserSource, scene: &Scene) -> Vec<Who> {
         let people = match users {
             UserSource::Trigger => scene.event.who.into_iter().collect(),
-            UserSource::Reached => scene.event.target.into_iter().collect(),
-            UserSource::Clicked => Vec::new(),
+            UserSource::Reached if scene.event.cause == Cause::Met => {
+                scene.event.target.into_iter().collect()
+            }
+            UserSource::Reached => Vec::new(),
+            UserSource::Clicked => clicked_in(&scene.event).into_iter().collect(),
             UserSource::Selector => scene.selection.ask_for_people().to_vec(),
             UserSource::Signal => match &scene.event.signal {
                 Some(signal) if !signal.people.is_empty() => signal.people.clone(),

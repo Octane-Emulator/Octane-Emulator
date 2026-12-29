@@ -13,7 +13,7 @@ use crate::room::wired::stack::Scene;
 /// Something that has variables, or could. What goes with an occasion is had by the stacks that go off then,
 /// and there is no telling them apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Target {
+pub(in crate::room::wired) enum Target {
     Occasion,
     Lasting(Keeper),
 }
@@ -142,7 +142,12 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether something has a variable. The room has all of its own.
-    pub(super) fn has(&self, target: Target, variable: &Variable, scene: &Scene) -> bool {
+    pub(in crate::room::wired) fn has(
+        &self,
+        target: Target,
+        variable: &Variable,
+        scene: &Scene,
+    ) -> bool {
         match variable {
             Variable::BuiltIn(name) => self.has_fact(target, name, scene),
             Variable::Made(id) => {
@@ -158,7 +163,7 @@ impl<C: Client> Room<C> {
 
     /// The number of a variable that something has. One that a box makes is zero for what does not have it,
     /// unless it goes with an occasion.
-    pub(super) fn number_of(
+    pub(in crate::room::wired) fn number_of(
         &self,
         target: Target,
         variable: &Variable,

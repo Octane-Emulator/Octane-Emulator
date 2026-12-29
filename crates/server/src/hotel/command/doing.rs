@@ -1,7 +1,7 @@
 //! What people in a room are made to do, by themselves or by others.
 
 use polaris_game::room::profile::Gender;
-use polaris_game::{Command, Force, Order, Pace, Shove, Voice};
+use polaris_game::{Away, Command, Force, Order, Pace, Shove, Voice};
 
 use super::{Hotel, Moment, Outcome, Typist, number};
 use crate::chat::Entry;
@@ -42,13 +42,17 @@ pub(super) const SHOUT: Saying = Saying {
 };
 
 impl Hotel {
+    /// Has somebody fall asleep. What they type wakes them first, but a box may have somebody do this who is asleep, and
+    /// then it wakes them.
     pub(super) fn go_away(&self, by: &Typist) {
-        self.order(by, Order::Sleep);
-        self.answer(
-            by,
+        let gone = self.texts.say(
             "commands.generic.cmd_afk.away",
             "You are now away. When you send a message you will automaticly will be back.",
         );
+        let back = self
+            .texts
+            .say("commands.generic.cmd_afk.back", "Welcome back!");
+        self.order(by, Order::GoAway(Box::new(Away { gone, back })));
     }
 
     pub(super) fn dance(&self, by: &Typist, typed: &Typed) {

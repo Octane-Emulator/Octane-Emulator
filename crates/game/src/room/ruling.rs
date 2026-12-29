@@ -276,7 +276,8 @@ impl<C: Client> Room<C> {
     }
 
     /// Tells whoever has just come in what rules the room.
-    pub(super) fn explain_rules(&self) {
+    pub(super) fn explain_rules(&mut self) {
+        let environment = self.note_environment();
         let Some(newcomer) = self.visitors.last() else {
             return;
         };
@@ -289,6 +290,7 @@ impl<C: Client> Room<C> {
         let packets = std::iter::once(self.unseen()).chain(hidden).chain([
             room_packet::hands_are_tied(self.id.get(), self.rules(Rule::HandItems)),
             self.rules_for(newcomer),
+            environment,
         ]);
         for packet in packets {
             if let Some(packet) = self.sound(packet) {

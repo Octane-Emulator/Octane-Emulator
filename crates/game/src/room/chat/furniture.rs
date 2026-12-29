@@ -6,7 +6,7 @@ use super::{Emotion, Line, Voice};
 use crate::floor::Position;
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
-use crate::room::packet;
+use crate::room::packet::{self, Balloon};
 use crate::room::visitor::{Client, VisitId, Visitor};
 
 /// The state of something that is talking, and of something that is not.
@@ -49,12 +49,19 @@ impl<C: Client> Room<C> {
         tents.next().map(|tent| tent.footprint().collect())
     }
 
-    /// Shows a line from a tent to those outside who may read it.
-    pub(super) fn tell_of_tent(&self, speaker: &Visitor<C>, line: &Line, tent: &Tent) {
+    /// Shows a line from a tent to those outside who may read it, as far as it is meant for them.
+    pub(super) fn tell_of_tent(
+        &self,
+        speaker: &Visitor<C>,
+        line: &Line,
+        balloon: Balloon,
+        tent: &Tent,
+        is_meant: impl Fn(&Visitor<C>) -> bool,
+    ) {
         let mut readers = self
             .visitors
             .iter()
-            .filter(|v| v.ears.hears_tents && !tent.contains(&v.unit.position()))
+            .filter(|v| v.ears.hears_tents && !tent.contains(&v.unit.position()) && is_meant(v))
             .peekable();
         if readers.peek().is_none() {
             return;
@@ -64,7 +71,8 @@ impl<C: Client> Room<C> {
             text: format!("[{}] {}", self.settings.gear.echoes.tent, line.text),
             ..line.clone()
         };
-        let packet = packet::line(&told, speaker.unit.id(), &speaker.profile.name_style);
+        let style = &speaker.profile.name_style;
+        let packet = packet::line_in(&told, speaker.unit.id(), style, balloon);
         if let Some(packet) = self.sound(packet) {
             readers.for_each(|reader| reader.client.send(&packet));
         }

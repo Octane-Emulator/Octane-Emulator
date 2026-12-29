@@ -21,6 +21,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
     show what has changed before it tells the hotel that something is used up.
 - **The store of the tests has to do as the real one does.** It was stricter once, and a right feature failed. When a method
   of `Store` gets a test in `tests/hotel/`, give the SQL behind it one in `tests/database/` as well.
+- **Whatever sets boxes off may change what is told next.** A packet that was made before a box had its turn, and is sent after it, says what is not so any more: that
+  somebody sleeps whom the box has woken, or stands where it has moved them from. Tell first, or make the packet once the boxes are through, whichever the emulator does.
+- **A packet more for whoever comes in is one more in several places.** `INSIDE` in `tests/hotel/rooms.rs` lists them, and `of_rules` in
+  `tests/suite/room/stage.rs` has to be able to read it, or hundreds of tests fail at once for that one reason.
 - **Expect what the emulator does, not what seems likely.** Pets of a guest go home when the guest does. A test of riding
   took it for a bug that the horse was gone.
 

@@ -127,7 +127,7 @@ pub use ledger::{Encounter, Entry, Ledger};
 pub use letting::{Lease, Space};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
-pub use order::{Force, Order, Shove};
+pub use order::{Away, Force, Order, Shove};
 pub use pads::Pad;
 pub use plants::{Plant, PlantRules};
 pub use pocket::{Coming, Ongoing, Pinned, Pocket};
@@ -146,10 +146,11 @@ pub use syllabus::{
 };
 pub use visitor::{Client, Departure, Entrance, VisitId};
 pub use wired::{
-    About, Advancement, Bequest, Census, Delivery, Dispatch, Errand, Exit, Gain, Held, Keeper,
-    LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits, Monitor, MonitorRules,
-    MonitorWish, Needs, OtherRoom, Provision, SharedNews, Shipment, Stock, Sway, TableEntry, Told,
-    Trouble, Understanding, VariableEntry, Who, WiredCommand, WiredPass, WiredRules,
+    About, Advancement, AlertLooks, Bequest, Census, Delivery, Dispatch, Errand, Exit, Gain, Held,
+    Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits, MenuOf,
+    Monitor, MonitorRules, MonitorWish, Needs, OtherRoom, Provision, SharedNews, Shipment, Stock,
+    Sway, TableEntry, Telling, Told, Trouble, Understanding, VariableEntry, Who, WiredCommand,
+    WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -171,7 +172,7 @@ use intent::Act;
 use ledger::Register;
 use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
-use wired::{Cause, Event, Ration, Wired};
+use wired::{Cause, Event, Ration, Taps, Wired};
 
 /// How many cycles a room stays open with nobody in it: half a minute.
 const EMPTY_CYCLES: u32 = 60;
@@ -444,6 +445,7 @@ impl<C: Client> Room<C> {
             keys: arrival.keys,
             wired: arrival.wired,
             doings: gestures::Doings::default(),
+            taps: Taps::default(),
             colours_at: 0,
             understands: arrival.understands,
             pocket: arrival.pocket,
@@ -457,6 +459,7 @@ impl<C: Client> Room<C> {
             by,
             is_travelling: false,
             muted_until: arrival.muted_until,
+            silenced_until: arrival.silenced_until,
             cycles_to_go: None,
             is_leaving: false,
         };
@@ -628,7 +631,6 @@ impl<C: Client> Room<C> {
         let visit = newcomer.visit;
         self.warn_of_repeats(visit);
         self.explain_rules();
-        self.describe_wired_to(visit);
         self.describe_looks();
     }
 
@@ -690,11 +692,18 @@ impl<C: Client> Room<C> {
             self.tread(Who::Visitor(visit), leap.from.0, leap.to.0);
             self.bring_horses_at_once();
         }
+        if walked.woke {
+            self.befall(Cause::WokeUp, Who::Visitor(visit));
+        }
     }
 
     fn look(&mut self, visit: VisitId, at: Position) {
+        let now = self.wired.now();
         if self.ground.layout.holds(at)
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            // Whoever has just clicked somebody may have to stay as they are.
+            && visitor.may_look()
+            && !visitor.taps.swallows_look(now)
             && visitor.look(at)
         {
             self.reach_out(visit, at);
@@ -721,6 +730,7 @@ impl<C: Client> Room<C> {
                     .pass(cycles, rules, visitor.bearing.is_dancing())
             {
                 news.push(packet::user_idle(unit, true));
+                self.wired.note_deed(Cause::DozedOff, visitor.visit);
             }
             news.extend(visitor.bearing.pass(unit, cycles, self.settings.hold_for));
             news.extend(visitor.bearing.pass_effect(unit, cycles));
@@ -728,7 +738,10 @@ impl<C: Client> Room<C> {
                 && !fence::is_jumping(&self.companions, visitor.visit)
             {
                 let walked = visitor.walk(&mut self.ground, to);
-                news.extend(walked.woke.then(|| packet::user_idle(unit, false)));
+                if walked.woke {
+                    news.push(packet::user_idle(unit, false));
+                    self.wired.note_deed(Cause::WokeUp, visitor.visit);
+                }
                 let leap = walked.leapt;
                 news.extend(leap.map(|leap| packet::leapt(unit, None, leap.from, leap.to)));
             }
@@ -749,7 +762,10 @@ impl<C: Client> Room<C> {
                 moved.push(Who::Visitor(visitor.visit));
             }
             if visitor.is_seated() && !was_seated {
-                news.extend(visitor.bearing.stop_dancing(unit));
+                if let Some(packet) = visitor.bearing.stop_dancing(unit) {
+                    news.push(packet);
+                    self.wired.note_deed(Cause::StoppedDancing, visitor.visit);
+                }
                 self.wired.note_act(visitor.visit, Action::Sit);
             }
             let now_at = visitor.unit.position();
@@ -759,6 +775,7 @@ impl<C: Client> Room<C> {
                 }
                 if visitor.idleness.stir() {
                     news.push(packet::user_idle(unit, false));
+                    self.wired.note_deed(Cause::WokeUp, visitor.visit);
                 }
                 let top = self.ground.arrangement.top(now_at, None);
                 let is_by_teleporter = top.is_some_and(|top| {
@@ -956,6 +973,7 @@ impl<C: Client> Room<C> {
     fn follow_up(&mut self) {
         self.declare();
         self.show_gauges_early();
+        self.tell_environment();
     }
 }
 
@@ -970,6 +988,8 @@ impl<C: Client> Room<C> {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => self.walk_out(visit),
             Command::Mute(visit, until) => self.mute(visit, until),
+            Command::Silence(visit, until) => self.silence(visit, until),
+            Command::Hush(is_quiet) => self.settings.chat.is_quiet = is_quiet,
             Command::Walk(visit, to) => self.walk(visit, to),
             Command::Understand(visit, what) => self.understand(visit, what),
             Command::Look(visit, at) => self.look(visit, at),
@@ -1097,6 +1117,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
     fn apply(&mut self, command: Self::Command) {
         self.wired.interrupt();
+        self.begin_wired();
         if let Some(command) = self.hold_back(command) {
             self.obey(command);
         }
@@ -1109,6 +1130,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
         // Whatever wired makes of somebody's leaving counts from the cycle that begins now.
         self.wired.begin_cycle(tick.skipped);
+        self.begin_wired();
         self.timetable.look_ahead(cycles);
         self.show_out(Departure::Door, |visitor| visitor.is_leaving);
 
@@ -1150,6 +1172,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             self.tell(packet::user_status(&[record]));
         }
         self.declare();
+        self.tell_environment();
 
         if !self.visitors.is_empty() {
             return Next::Run;

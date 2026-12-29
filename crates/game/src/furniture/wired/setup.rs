@@ -8,18 +8,21 @@ use super::bot::{Cast, Cue};
 use super::catching::Catcher;
 use super::chest::{Payout, Stocktaking, Stored};
 use super::contract::{Contract, Dealing, Rescission};
+use super::directive::Directive;
 use super::enrolling::Enrolling;
 use super::flight::{Curve, Throw};
 use super::form::FormLimits;
 use super::game::{GameCheck, Play, Reading as ClockReading, Side};
 use super::gauge::Gauge;
 use super::gift::{Gift, Raffle, Stock, Wealth};
+use super::happening::Happening;
 use super::hours::Timing;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::log::Note;
 use super::look::Look;
 use super::media::Media;
+use super::menu::Button;
 use super::path::{Detour, Heading, Turn};
 use super::person::PersonCheck;
 use super::place::PlaceCheck;
@@ -145,6 +148,8 @@ pub enum Trigger {
     },
     /// Somebody does this.
     Acts(Action),
+    /// Something else happens that people do, or that is done with them.
+    Happens(Happening),
 }
 
 /// What somebody has to say.
@@ -525,6 +530,8 @@ pub enum Deed {
     Tune(Tuning),
     /// People wear something, or get a tag.
     Style(Box<Style>),
+    /// People are told something, or have to say or do it.
+    Direct(Box<Directive>),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -1054,6 +1061,8 @@ pub enum Extra {
     Import(Ticks),
     /// What the variable is that lies with it is drawn beside whoever has it.
     Gauge(Box<Gauge>),
+    /// It is a button in a menu.
+    Button(Box<Button>),
     /// Boxes of the room can get people further with these achievements, if the hotel lets them.
     Achievements(Vec<String>),
 }
@@ -1269,6 +1278,7 @@ impl Setup {
                     has(&listening.antennas) || listening.channel == id.get()
                 }
                 Trigger::Varied(watch) => watch.items.contains(&id),
+                Trigger::Happens(happening) => happening.picks().is_some_and(has),
                 Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
                     links.contains(&id)
                 }
@@ -1337,6 +1347,11 @@ impl Setup {
                 }
                 Trigger::Signalled(listening) => listening.forget(id),
                 Trigger::Varied(watch) => watch.items.retain(|item| *item != id),
+                Trigger::Happens(happening) => {
+                    if let Some(picks) = happening.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
                 Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
                     links.retain(|link| *link != id);
                 }
@@ -1462,6 +1477,7 @@ impl Trigger {
                 time: ClockReading::default(),
             },
             TriggerKind::Acts => Self::Acts(Action::Wave),
+            TriggerKind::Happens(kind) => Self::Happens(Happening::fresh(kind)),
         }
     }
 
@@ -1498,6 +1514,7 @@ impl Trigger {
             Self::Scored { .. } => TriggerKind::Scored,
             Self::Ticked { .. } => TriggerKind::Ticked,
             Self::Acts(_) => TriggerKind::Acts,
+            Self::Happens(happening) => TriggerKind::Happens(happening.kind()),
         }
     }
 }
@@ -1666,10 +1683,15 @@ impl Deed {
             EffectKind::Look(kind) => Self::Look(Box::new(Look::fresh(kind))),
             EffectKind::Tune(kind) => Self::Tune(Tuning::fresh(kind)),
             EffectKind::Style(kind) => Self::Style(Box::new(Style::fresh(kind))),
-            EffectKind::Gather => Self::Gather {
-                picks,
-                onto: Picks::default(),
-            },
+            EffectKind::Direct(kind) => Self::Direct(Box::new(Directive::fresh(kind))),
+            EffectKind::Gather => Self::gather_nothing(),
+        }
+    }
+
+    fn gather_nothing() -> Self {
+        Self::Gather {
+            picks: Picks::default(),
+            onto: Picks::default(),
         }
     }
 
@@ -1742,6 +1764,7 @@ impl Deed {
             Self::Look(look) => EffectKind::Look(look.kind()),
             Self::Tune(tuning) => EffectKind::Tune(tuning.kind()),
             Self::Style(style) => EffectKind::Style(style.kind()),
+            Self::Direct(directive) => EffectKind::Direct(directive.kind()),
         }
     }
 
@@ -1813,6 +1836,7 @@ impl Deed {
             Self::Enrol(enrolling) => matches!(enrolling.users, UserSource::Trigger),
             Self::Look(look) => look.needs_somebody(),
             Self::Style(style) => style.needs_somebody(),
+            Self::Direct(directive) => matches!(directive.users(), UserSource::Trigger),
             _ => false,
         }
     }
@@ -1822,6 +1846,7 @@ impl Deed {
         match self {
             Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. } => true,
             Self::Cue(cue) => cue.is_worded(),
+            Self::Direct(directive) => directive.is_worded(),
             Self::Treat(treat) => matches!(&**treat, Treat::Hold(_)),
             _ => false,
         }
@@ -1914,6 +1939,7 @@ impl Deed {
             | Self::Freeze { .. }
             | Self::Grant(_)
             | Self::Raffle(_)
+            | Self::Direct(_)
             | Self::Progress(_)
             | Self::Enrol(_)
             | Self::Thaw(_) => false,
@@ -2010,6 +2036,7 @@ impl Deed {
             | Self::Freeze { .. }
             | Self::Grant(_)
             | Self::Raffle(_)
+            | Self::Direct(_)
             | Self::Progress(_)
             | Self::Enrol(_)
             | Self::Thaw(_) => {}
@@ -2240,6 +2267,7 @@ impl Extra {
             ExtraKind::Share => Self::Share(Ticks::default()),
             ExtraKind::Import => Self::Import(Ticks::default()),
             ExtraKind::Gauge(kind) => Self::Gauge(Box::new(Gauge::unset(kind))),
+            ExtraKind::Button => Self::Button(Box::default()),
             ExtraKind::Achievements => Self::Achievements(Vec::new()),
         }
     }
@@ -2280,6 +2308,7 @@ impl Extra {
             Self::Share(_) => ExtraKind::Share,
             Self::Import(_) => ExtraKind::Import,
             Self::Gauge(gauge) => ExtraKind::Gauge(gauge.kind),
+            Self::Button(_) => ExtraKind::Button,
             Self::Achievements(_) => ExtraKind::Achievements,
         }
     }

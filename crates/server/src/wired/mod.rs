@@ -20,11 +20,12 @@ use std::sync::Arc;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Advert, Bounty, Form, FormLimits, Message, Notice, Payout, Quality, Setup, Speech, StoredRows,
-    Wardrobe, Zone,
+    Advert, Bounty, Form, FormLimits, Message, Mute, Notice, Payout, Quality, Setup, Speech,
+    StoredRows, Wardrobe, Zone,
 };
 use polaris_game::{
-    Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights, Sway, WiredPass,
+    AlertLooks, Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights,
+    Sway, WiredPass,
 };
 
 use crate::account::Account;
@@ -35,7 +36,7 @@ use crate::navigator::EventCategory;
 use crate::room::{RoomRecord, Standing};
 
 /// Whoever holds this may have boxes say anything, and give people whatever there is.
-const SUPERWIRED: &str = "acc_superwired";
+pub(crate) const SUPERWIRED: &str = "acc_superwired";
 
 /// Whoever holds this is shown out by nobody, boxes included.
 const UNKICKABLE: &str = "acc_unkickable";
@@ -74,6 +75,8 @@ pub struct WiredCare {
     pub own_chests_only: bool,
     /// The effects that boxes can have people wear.
     pub wardrobe: Arc<Wardrobe>,
+    /// What the windows look like in which boxes tell people something.
+    pub alerts: AlertLooks,
     /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
     pub anybody_gives: bool,
     /// Which achievements it may get people further with.
@@ -155,11 +158,17 @@ impl WiredCare {
         form.line = censor(shorten(line, self.line_length));
         form.advert = self.advert(&form.text, form.numbers.first().copied(), editor);
         form.keyword = shorten(&form.text, keyword_length).to_owned();
+        form.hush = censor(&Mute::typed(&form.text));
+        // Everybody reads what is on a button, and so nobody writes there whatever they like.
+        let label = form.text.split_once('\t').map(|(_, label)| label);
+        form.label = editor.censor(label.unwrap_or_default());
         form.zone = zone(&form.text);
 
         let bubble = form.numbers.get(1).copied();
+        let is_theirs = |bubble: &i32| editor.bubbles.may_use(*bubble, author, now);
+        form.own_bubble = bubble.filter(is_theirs).unwrap_or(Message::USUAL_BUBBLE);
         form.bubble = bubble
-            .filter(|&bubble| bubble >= FREE_BUBBLES || editor.bubbles.may_use(bubble, author, now))
+            .filter(|bubble| *bubble >= FREE_BUBBLES || is_theirs(bubble))
             .unwrap_or(Message::USUAL_BUBBLE);
     }
 
@@ -175,14 +184,14 @@ impl WiredCare {
         }
     }
 
-    /// As much of a message as there may be of it.
+    /// As much of a message as there may be of it. It never begins with an empty line.
     fn clamp(&self, text: &str) -> String {
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
         // Empty lines before the first with anything on it count, but are left out.
         let lines = text.split('\n').take(self.message_lines);
         let lines: Vec<&str> = lines.skip_while(|line| line.is_empty()).collect();
         let text = lines.join("\n");
-        shorten(&text, self.message_length).to_owned()
+        shorten(text.trim_start_matches('\n'), self.message_length).to_owned()
     }
 }
 

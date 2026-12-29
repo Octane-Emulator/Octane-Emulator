@@ -59,6 +59,8 @@ impl Hotel {
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
             Entry::Tagged(user, tags) => self.tagged(user, tags),
+            Entry::Muted(visit, until) => self.muted_by_box(room, visit, until),
+            Entry::Commanded { who, by, line } => self.carry_out_for_box(&who, by, &line, now),
             Entry::Feat(feat) => self.did(&feat),
             Entry::Strove(user, goal) => self.strive(user, goal, now),
             Entry::PromiseAsked(visit, item, name, wish) => {
@@ -247,6 +249,8 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         Entry::Pet(entry) => write_down_pet(desk, room, entry),
         // Who may do what in a room is for the hotel to see to, and where something goes.
         Entry::Rights(..)
+        | Entry::Muted(..)
+        | Entry::Commanded { .. }
         | Entry::Sent(_)
         | Entry::Wished(..)
         | Entry::Declared(..)

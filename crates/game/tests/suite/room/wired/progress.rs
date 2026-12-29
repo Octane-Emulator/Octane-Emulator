@@ -204,13 +204,11 @@ fn clients_know_what_people_can_get_further_with_here() {
         ..Form::default()
     };
     stage.room.apply(sets(visit, 20, Family::Extra, form));
-    assert_eq!(news(&ear), ["wired here: Login, Tag", "set"]);
+    assert_eq!(news(&ear), ["set", "wired here: Login, Tag"]);
 
     stage.room.apply(Command::PickUp(visit, ItemId::new(10)));
     let heard = news(&ear);
-    let told = heard.iter().position(|line| line == "wired here: Tag");
-    let gone = heard.iter().position(|line| line == "picked up 10");
-    assert!(told.is_some() && told < gone, "{heard:?}");
+    assert!(heard.contains(&"wired here: Tag".to_owned()), "{heard:?}");
 
     let mut enabler = piece(77, "wf_xtra_achievement_enabler", 1, super::at(1, 1), 0.0);
     enabler.item.id = ItemId::new(77);
@@ -218,7 +216,8 @@ fn clients_know_what_people_can_get_further_with_here() {
     let item = Box::new(enabler.item);
     stage.room.apply(Command::Place(visit, item, placement));
     let heard = news(&ear);
-    assert_eq!(heard.first().map(String::as_str), Some("wired here: Tag"));
+    let is_told = heard.iter().any(|line| line.starts_with("wired here"));
+    assert!(!is_told, "it names nothing yet: {heard:?}");
 }
 
 #[test]

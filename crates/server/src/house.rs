@@ -16,8 +16,8 @@ use polaris_game::furniture::wired::{
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, LookLimits, MonitorRules,
-    MusicRules, PlantRules, mystery_colour,
+    AlertLooks, BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, LookLimits,
+    MonitorRules, MusicRules, PlantRules, mystery_colour,
 };
 use polaris_net::{Origins, Proxies};
 use polaris_photo::{Limits as SceneLimits, Places};
@@ -938,6 +938,11 @@ fn wired_care(settings: &Settings) -> WiredCare {
                 .into_iter()
                 .collect(),
         }),
+        alerts: if settings.flag("hotel.alert.oldstyle", false) {
+            AlertLooks::Old
+        } else {
+            AlertLooks::Usual
+        },
         anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
         achievements: Policy::new(
             settings.flag("hotel.wired.achievements.enabled", false),

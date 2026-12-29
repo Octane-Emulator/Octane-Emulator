@@ -218,6 +218,17 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// Wired keeps somebody from saying anything in the room until then, in seconds since 1970.
+    Muted(VisitId, i64),
+    /// Wired has these people carry out a command, if this user may have boxes do that. It is not said by anybody.
+    Commanded {
+        /// The people.
+        who: Vec<VisitId>,
+        /// The user who has set the box.
+        by: i32,
+        /// The command as it was typed, with a colon before it or without one.
+        line: String,
+    },
     /// Wired wants something that is for the hotel to see to.
     Provided(Provision),
     /// These are the tags of somebody now.

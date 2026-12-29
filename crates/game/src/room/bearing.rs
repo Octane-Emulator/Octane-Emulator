@@ -130,6 +130,12 @@ impl Bearing {
         packet::hand_item(unit, item)
     }
 
+    /// Empties their hand, which the room is told of some other time.
+    pub(super) const fn put_away(&mut self) {
+        self.item = 0;
+        self.held_for = 0;
+    }
+
     /// Lets some cycles go by. What they hold is gone once they have held it for longer than people
     /// do in this hotel, if there is an end to it.
     pub(super) fn pass(

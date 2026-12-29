@@ -78,7 +78,11 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-What came last are the boxes of wired that get people further with what the whole hotel counts, and those about groups (`room/wired/progress.rs`,
+What came last are the triggers of wired that wait for what people do, clicks on people and the menus boxes put buttons into, and the boxes that
+talk to people and for them (`happening.rs`, `menu.rs` and `directive.rs` in `furniture/wired/`, `happenings.rs`, `taps.rs`, `menu.rs`,
+`directives.rs` and `environment.rs` in `room/wired/`, `hotel/dictation.rs` in `server`).
+
+Before that the boxes of wired that get people further with what the whole hotel counts, and those about groups (`room/wired/progress.rs`,
 `room/wired/variables/pursuits.rs` and `room/syllabus.rs` in `game`, `hotel/progress.rs`, `hotel/enrolling.rs` and `wired/progress.rs` in `server`).
 
 Beside that, the boxes of wired that ask who people are, that let them by only so often, and that give them effects and tags
@@ -198,8 +202,8 @@ has asked for it that says during which visit, and it is the answer the room wai
 that room told how far they are, for it has asked for something else, if for anything.
 Every `Entry::Pursued` has to be answered with a `Headway` that says so, for the room counts how many it still waits for.
 
-What clients are told of the wired in a room when they come in is `Environment` in `room/wired/environment.rs`. Boxes that wait for clicks on people, open
-windows or put something on a menu set its other fields there, and are to be named in `is_told_of`, so that clients hear when one comes or goes.
+What clients are told of the wired in a room is `Environment` in `room/wired/environment.rs`, which is packet 347. They are told again
+whenever it is something else after a box has been set, put down or taken away. Boxes that open windows set its other fields there.
 
 Anything new that has a bot say something goes through `speak_up`, or `utter_as_bot` for what wired has already heard. A bot
 that brings something or goes after somebody is a `Job` that plans the next look itself. Going after somebody ends when
@@ -208,8 +212,13 @@ or when the bot has been taken out.
 
 What people do by a button of their client comes to the room as a `Gesture` (`room/gestures.rs`). `Doings` in there remembers it for
 wired, longer for selectors than for conditions, and `Room::has_acted` says so to it and sets the triggers off. Whatever else has
-somebody wave, dance or show a sign has to go by that; a bot or a pet has no `Doings`. What waits for somebody to fall asleep, wake
-up or be idle, and for clicks on people, is not here yet.
+somebody wave, dance or show a sign has to go by that; a bot or a pet has no `Doings`.
+
+What waits for something that somebody does is another `Happening`, and `Room::befall` sets it off. Whatever else has somebody dance, hold something or
+fall asleep goes through what is there for that (`notice_dancing`, `give`, `fall_asleep`), so that boxes hear of it. What boxes are to hear of that
+happens in the hotel and not in the room is a `WiredCommand`, such as `ChangeGroup`.
+
+Whatever mutes somebody, or a room, goes through `keep_quiet`, `let_talk` and `quieten` in `hotel/`, for the room has to know of it: boxes have people talk without asking the hotel.
 
 A condition that lets people by only so often is asked by `lets_by`, which changes nothing, and told by `let_by` once its stack goes off
 (`room/wired/passes.rs`). Whom it has let by is in the `Memory` of the box, and only gets into its setup when that is written down:
@@ -288,8 +297,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 1. The rest of wired, as above.
 2. What is left of furniture waits for another subject: seeds for monster
-   plants, the key to press for wired, and
-   checking sold clothing for changing one's looks.
+   plants, and checking sold clothing for changing one's looks.
 3. The rest of RCON.
 4. What is left: habbicons and so on.
 

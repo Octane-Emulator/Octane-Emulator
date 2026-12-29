@@ -11,7 +11,8 @@ use super::packet as wired_packet;
 use super::stack::{self, Laid, Scene, Stack};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Deed, Draft, Extra, FurniSource, Insert, Keyword, Notice, SAID, Setup, Written, catch, place,
+    Deed, Directive, Draft, Extra, FurniSource, Insert, Keyword, Notice, SAID, Setup, Written,
+    catch, place,
 };
 use crate::room::Room;
 use crate::room::visitor::{Client, VisitId};
@@ -57,6 +58,9 @@ impl<C: Client> Room<C> {
         let repeats = |setup: &Setup| match stack::effect(setup).map(|effect| &effect.deed) {
             Some(Deed::Say { message, .. }) => message.text.contains(&said),
             Some(Deed::Message(letter)) => letter.text.contains(&said),
+            Some(Deed::Direct(directive)) => {
+                matches!(&**directive, Directive::Alert(message) if message.text.contains(&said))
+            }
             _ => false,
         };
         let mut boxes = self.wired.boxes.values();

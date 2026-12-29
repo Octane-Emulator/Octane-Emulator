@@ -7,9 +7,11 @@ mod approach;
 mod bot;
 mod chest;
 mod contract;
+mod directive;
 mod game;
 mod gauge;
 mod gift;
+mod happening;
 mod link;
 mod look;
 mod media;
@@ -28,18 +30,21 @@ use std::collections::BTreeSet;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::ActKind;
+use super::directive::DirectiveKind;
 use super::enrolling::OwnGuild;
 use super::form::Fault;
 use super::game::Play;
+use super::happening::Happening;
 use super::kind::Traits;
 use super::kind::{BoxKind, CheckKind, EffectKind, Family, PICKS};
 use super::log::Note;
+use super::menu::Button;
 use super::person::PersonKind;
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Effect, Extra, Matching, Message, Patrol, Physics, Quantifier,
-    Setup, Snapshot, Trigger,
+    Aspects, Beat, Check, Deed, Effect, Extra, Keyword, Matching, Message, Patrol, Physics,
+    Quantifier, Setup, Snapshot, Trigger,
 };
 use super::shared::Neighbour;
 use super::signal::Signal;
@@ -122,6 +127,10 @@ pub struct Around<'a> {
     most_picks: Option<usize>,
     /// What the other rooms of the owner offer.
     neighbours: &'a [Neighbour],
+    /// The buttons that boxes of the room are, by their numbers.
+    buttons: Vec<(ItemId, &'a Button)>,
+    /// Whether a trigger there waits for somebody to say something.
+    is_spoken_to: bool,
     /// The groups of whoever has the box.
     guilds: &'a [OwnGuild],
     /// The effects the hotel lets boxes have people wear.
@@ -142,9 +151,14 @@ impl<'a> Around<'a> {
         let mut places = BTreeSet::new();
         let mut catches = BTreeSet::new();
         let mut captions = Vec::new();
+        let mut is_spoken_to = false;
         for beside in beside {
             match beside {
-                Setup::Trigger(Trigger::Says(_) | Trigger::Message(_)) => {
+                Setup::Trigger(Trigger::Says(_) | Trigger::Happens(Happening::SaysOwnName(_))) => {
+                    is_spoken_to = true;
+                    places.insert(SAID.to_owned());
+                }
+                Setup::Trigger(Trigger::Message(_)) => {
                     places.insert(SAID.to_owned());
                 }
                 Setup::Trigger(Trigger::Frame(intake)) => {
@@ -180,6 +194,8 @@ impl<'a> Around<'a> {
             holders: Vec::new(),
             most_picks: None,
             neighbours: &[],
+            buttons: Vec::new(),
+            is_spoken_to,
             guilds: &[],
             wardrobe: None,
             known: Vec::new(),
@@ -207,6 +223,12 @@ impl<'a> Around<'a> {
     #[must_use]
     pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
         Self { neighbours, ..self }
+    }
+
+    /// The same with the buttons that boxes of the room are, by the numbers of those.
+    #[must_use]
+    pub fn showing(self, buttons: Vec<(ItemId, &'a Button)>) -> Self {
+        Self { buttons, ..self }
     }
 
     /// The same where whoever has the box has these groups.
@@ -256,18 +278,10 @@ pub fn sheet(
     if let Some(text) = table::text(setup, around) {
         sheet.text = text;
     }
-    if matches!(setup, Setup::Trigger(Trigger::Dealt { .. })) {
-        // It remembers what is gone.
-        sheet.picks.retain(|id| arrangement.item(*id).is_some());
-    }
     if is_fresh {
         sheet.begin_as(&traits);
     }
-    if let (Setup::Trigger(Trigger::Signalled(_)), Some(senders)) =
-        (setup, sheet.numbers.get_mut(1))
-    {
-        *senders = length(around.senders);
-    }
+    sheet.look_around(setup, around, arrangement);
 
     let header = match kind.family() {
         Family::Trigger => TRIGGER,
@@ -352,6 +366,12 @@ fn appendix(
         }
         Setup::Reference(reference) => {
             shared::choices(packet, reference, around.neighbours)?;
+        }
+        Setup::Trigger(Trigger::Happens(Happening::ChoosesButton(_))) => {
+            happening::buttons(packet, &around.buttons)?;
+        }
+        _ if kind == BoxKind::Effect(EffectKind::Direct(DirectiveKind::Audience)) => {
+            directive::speech(packet, around.is_spoken_to);
         }
         Setup::Effect(Effect {
             deed: Deed::Enrol(_),
@@ -451,6 +471,7 @@ fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Resu
                 | EffectKind::SayOtherwise
                 | EffectKind::Message
                 | EffectKind::Cue(ActKind::Speak | ActKind::Address)
+                | EffectKind::Direct(DirectiveKind::Alert)
                 | EffectKind::Treat(TreatKind::Hold)
                 // Nothing is written in this one, but it was made out of the one for messages.
                 | EffectKind::Style(StyleKind::Effect)
@@ -595,15 +616,7 @@ impl Sheet {
 
     fn of_trigger(trigger: &Trigger) -> Self {
         match trigger {
-            Trigger::Says(keyword) => {
-                let matching = match keyword.matching {
-                    Matching::Contains => 0,
-                    Matching::Whole => 1,
-                    Matching::Anything => 2,
-                };
-                let ticks = [keyword.by_owner.into(), matching, keyword.is_hidden.into()];
-                Self::written(&keyword.key).and(&ticks)
-            }
+            Trigger::Says(keyword) => Self::of_keyword(keyword),
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
                 Self::with(picks)
             }
@@ -634,7 +647,18 @@ impl Sheet {
             Trigger::Scored { score, side } => Self::default().and(&[*score, side.number()]),
             Trigger::Ticked { picks, time } => Self::with(picks).and(&time.numbers()),
             Trigger::Acts(action) => Self::of_action(*action),
+            Trigger::Happens(happening) => Self::of_happening(happening),
         }
+    }
+
+    fn of_keyword(keyword: &Keyword) -> Self {
+        let matching = match keyword.matching {
+            Matching::Contains => 0,
+            Matching::Whole => 1,
+            Matching::Anything => 2,
+        };
+        let ticks = [keyword.by_owner.into(), matching, keyword.is_hidden.into()];
+        Self::written(&keyword.key).and(&ticks)
     }
 
     fn of_note(note: &Note) -> Self {
@@ -671,6 +695,7 @@ impl Sheet {
             Deed::Look(look) => Self::of_look(look),
             Deed::Tune(tuning) => Self::of_tuning(tuning),
             Deed::Style(style) => Self::of_style(style),
+            Deed::Direct(directive) => Self::of_directive(directive),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Note(note) => Self::of_note(note),
             Deed::Teleport {
@@ -1195,6 +1220,31 @@ impl Sheet {
         ])
     }
 
+    /// The numbers for how many conditions have to be met. The client has one choice for the three that go with a number.
+    fn of_tally(tally: super::setup::Tally, value: u16) -> [i32; 3] {
+        let (choice, of_three) = match tally.number() {
+            number @ 0..4 => (number, 0),
+            number => (-1, number - 4),
+        };
+        [choice, of_three, i32::from(value)]
+    }
+
+    /// Puts in what the box does not know by itself.
+    fn look_around(&mut self, setup: &Setup, around: &Around<'_>, arrangement: &Arrangement) {
+        match setup {
+            // It remembers what is gone.
+            Setup::Trigger(Trigger::Dealt { .. }) => {
+                self.picks.retain(|id| arrangement.item(*id).is_some());
+            }
+            Setup::Trigger(Trigger::Signalled(_)) => {
+                if let Some(number) = self.numbers.get_mut(1) {
+                    *number = length(around.senders);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn of_ranking(ranking: &Ranking) -> Self {
         let amount = &ranking.amount;
         let variable = ranking.variable.as_ref();
@@ -1280,6 +1330,7 @@ impl Sheet {
             Extra::Notice(notice) => Self::of_notice(notice, &[]),
             Extra::Share(ticks) | Extra::Import(ticks) => Self::of_ticks(*ticks),
             Extra::Gauge(gauge) => Self::of_gauge(gauge),
+            Extra::Button(button) => Self::of_button(button),
             Extra::Achievements(names) => Self::written(&names.join("\n")),
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
@@ -1288,14 +1339,7 @@ impl Sheet {
                 tally,
                 value,
                 picks,
-            } => {
-                // The client has one choice for the three that go with a number.
-                let (choice, of_three) = match tally.number() {
-                    number @ 0..4 => (number, 0),
-                    number => (-1, number - 4),
-                };
-                Self::with(picks).and(&[choice, of_three, i32::from(*value)])
-            }
+            } => Self::with(picks).and(&Self::of_tally(*tally, *value)),
             Extra::Limit { times, window } => {
                 let steps = i32::try_from(window.div_euclid(500)).unwrap_or(i32::MAX);
                 Self::default().and(&[i32::from(*times), steps])

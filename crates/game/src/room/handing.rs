@@ -4,6 +4,7 @@ use super::Room;
 use super::intent::Act;
 use super::packet;
 use super::visitor::{Client, VisitId};
+use super::wired::{Cause, Who};
 use crate::furniture::Rule;
 
 impl<C: Client> Room<C> {
@@ -15,13 +16,13 @@ impl<C: Client> Room<C> {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        let unit = visitor.unit.id();
-        let woke = visitor.idleness.stir();
-        let empty = visitor.bearing.hold(unit, 0);
-        if woke {
-            self.tell_idle(unit, false);
+        visitor.bearing.put_away();
+        self.wake(Who::Visitor(visit));
+        // A box that waits for them to wake up may have given them something else by now.
+        if let Some(visitor) = self.visitor(visit) {
+            let held = visitor.bearing.holding();
+            self.tell(packet::hand_item(visitor.unit.id(), held));
         }
-        self.tell(empty);
     }
 
     /// Somebody goes up to somebody, by the number of their account, to give them what they hold.
@@ -60,5 +61,6 @@ impl<C: Client> Room<C> {
         let held = taker.bearing.hold(taker.unit.id(), item);
         self.tell_one(whom, packet::handed(unit, item));
         self.tell(held);
+        self.befall(Cause::TookItem, Who::Visitor(whom));
     }
 }

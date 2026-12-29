@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::Sway;
-use super::{Census, selection};
+use super::{Census, menu, selection};
 use crate::furniture::wired::sheet::{self, Around};
 use crate::furniture::wired::{
     Deed, Extra, Family, Fault, Form, GuildFault, Neighbour, OwnGuild, Setup, Tailor, Terms,
@@ -72,11 +72,7 @@ impl<C: Client> Room<C> {
 
     /// Takes note of something that has left the room, which may have been a box.
     pub(in crate::room) fn unwire(&mut self, id: ItemId) {
-        let is_told_of = self.is_told_of(id);
         self.wired.forget(id);
-        if is_told_of {
-            self.describe_wired();
-        }
     }
 
     /// Somebody uses a box. It lights up, and they are shown what it is set to if they may see that.
@@ -233,6 +229,9 @@ impl<C: Client> Room<C> {
         let around = around.among(enquiry.neighbours);
         let around = around.with_guilds(enquiry.guilds);
         let around = around.offering(&self.settings.wired.wardrobe);
+        let buttons = self.wired.boxes.iter();
+        let buttons = buttons.filter_map(|(&id, placed)| Some((id, menu::button(&placed.setup)?)));
+        let around = around.showing(buttons.collect());
         let tables = self.settings.wired.limits.tables;
         let around = around.knowing(self.known_variables(), tables);
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
@@ -302,9 +301,6 @@ impl<C: Client> Room<C> {
                 }
                 let setup = self.wired.with_passed(id, setup);
                 self.ledger.enter(Entry::Wired(id, Box::new(setup)));
-                if self.is_told_of(id) {
-                    self.describe_wired();
-                }
                 self.tell_one(visit, sheet::saved());
                 self.rest_selector(id);
                 if let Some(before) = before {

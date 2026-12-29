@@ -218,11 +218,6 @@ impl Progress {
         }
     }
 
-    /// Whether clients are told what it gets people further with.
-    pub(crate) const fn is_told_of(&self) -> bool {
-        matches!(self, Self::Achieve { .. })
-    }
-
     /// The achievement that they are told of, whatever that is.
     pub(crate) fn given_name(&self) -> Option<&str> {
         match self {

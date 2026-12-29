@@ -274,6 +274,9 @@ impl<C: Client> Room<C> {
                 if let Some(packet) = packet {
                     self.tell(packet);
                 }
+                if name == HAND && number > 0 && !matches!(who, Who::Pet(_)) {
+                    self.befall(Cause::TookItem, who);
+                }
                 true
             }
             _ => false,

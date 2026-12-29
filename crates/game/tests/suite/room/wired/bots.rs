@@ -34,7 +34,7 @@ fn called(id: i32, name: &str, at: Position) -> Lodger {
     standing(bot, at)
 }
 
-fn robbie(at: Position) -> Lodger {
+pub(super) fn robbie(at: Position) -> Lodger {
     called(50, "Robbie", at)
 }
 

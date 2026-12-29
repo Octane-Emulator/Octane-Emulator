@@ -112,6 +112,9 @@ pub struct ChatRules {
     pub mask: String,
     /// Whether people may whisper where nobody is heard.
     pub whispers_pass_silence: bool,
+    /// Whether only those with rights in the room may say something. The hotel looks after that for what people say
+    /// themselves, and the room for what boxes have them say.
+    pub is_quiet: bool,
 }
 
 impl Default for ChatRules {
@@ -121,6 +124,7 @@ impl Default for ChatRules {
             banned_words: Vec::new(),
             mask: mask::MASK.to_owned(),
             whispers_pass_silence: false,
+            is_quiet: false,
         }
     }
 }

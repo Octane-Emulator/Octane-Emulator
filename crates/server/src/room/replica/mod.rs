@@ -32,6 +32,9 @@ const OTHERS: [&str; 7] = [
     "type_id",
 ];
 
+/// What the field of one is called that says which user has set it, and has to be allowed what it does.
+const AUTHOR: &str = "configuredbyuserid";
+
 /// What goes before the number of the piece that a variable is kept by.
 const VARIABLES: [&str; 6] = ["custom:", "user:", "furni:", "room:", "ctx:", ""];
 
@@ -90,8 +93,8 @@ fn end_of_text(rest: &str) -> usize {
 /// `None` when it says none of them.
 ///
 /// Only the numbers change. A number that is that of a piece by chance, such as a delay, is told apart by the name of
-/// its field.
-pub(crate) fn repointed(data: &str, copies: &HashMap<i32, i32>) -> Option<String> {
+/// its field. Whoever has set a box is whoever has the copies, or it would go on doing what only the other may.
+pub(crate) fn repointed(data: &str, copies: &HashMap<i32, i32>, owner: i32) -> Option<String> {
     let is_json = data.trim_start().starts_with(['{', '[']);
     if !is_json || serde_json::from_str::<serde_json::Value>(data).is_err() {
         return None;
@@ -122,7 +125,11 @@ pub(crate) fn repointed(data: &str, copies: &HashMap<i32, i32>) -> Option<String
                 let is_over = |sign: char| !matches!(sign, '0'..='9' | '.' | '-' | '+' | 'e' | 'E');
                 let length = rest.find(is_over).unwrap_or(rest.len());
                 let number = rest.get(..length).unwrap_or_default();
-                let other = other_piece(number, copies).filter(|_| names_pieces(field));
+                let other = if field == AUTHOR {
+                    Some(owner.to_string())
+                } else {
+                    other_piece(number, copies).filter(|_| names_pieces(field))
+                };
                 (length, other)
             }
             _ => {
@@ -149,13 +156,20 @@ mod tests {
     use super::repointed;
 
     fn after(data: &str) -> Option<String> {
-        repointed(data, &HashMap::from([(5, 105), (12, 112)]))
+        repointed(data, &HashMap::from([(5, 105), (12, 112)]), 77)
     }
 
     #[test]
     fn a_box_works_on_the_copies() {
         let data = r#"{"delay":5,"itemIds":[5,6,12],"items":[{"id":5,"itemId":5.0}],"baseItemId":5,"typeId":12}"#;
         let other = r#"{"delay":5,"itemIds":[105,6,112],"items":[{"id":5,"itemId":105}],"baseItemId":5,"typeId":12}"#;
+        assert_eq!(after(data).as_deref(), Some(other));
+    }
+
+    #[test]
+    fn whoever_has_the_copy_has_set_the_box() {
+        let data = r#"{"command":":sit","delay":5,"userSource":0,"configuredByUserId":5}"#;
+        let other = r#"{"command":":sit","delay":5,"userSource":0,"configuredByUserId":77}"#;
         assert_eq!(after(data).as_deref(), Some(other));
     }
 

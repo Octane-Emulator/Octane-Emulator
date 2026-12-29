@@ -57,6 +57,13 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Notes until when somebody may say nothing anywhere.
+    pub(super) fn silence(&mut self, visit: VisitId, until: i64) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.silenced_until = until;
+        }
+    }
+
     /// Sets the room up otherwise.
     pub(super) fn revise(&mut self, revision: Revision) {
         self.ground

@@ -51,6 +51,7 @@ pub(super) mod clock;
 mod command;
 mod conditions;
 mod contracts;
+mod directives;
 mod effects;
 mod environment;
 mod event;
@@ -61,11 +62,13 @@ mod games;
 mod gauges;
 mod gifts;
 mod gravity;
+mod happenings;
 mod links;
 mod look_packet;
 mod looks;
 mod media;
 mod memory;
+mod menu;
 mod meter;
 mod monitor;
 mod movers;
@@ -91,6 +94,7 @@ mod sources;
 mod stack;
 mod styling;
 mod supplies;
+mod taps;
 mod teleport;
 mod treating;
 mod triggers;
@@ -108,6 +112,7 @@ use approaching::Search;
 use bots::{Delivery as Carrying, Tail};
 use clock::Clock;
 pub use command::WiredCommand;
+use environment::Environment;
 pub use event::Who;
 pub(super) use event::{Cause, Event};
 use following::Follower;
@@ -119,6 +124,7 @@ pub use links::{Delivery, Errand, LinkRules, LinkStanding, LinkWish, Shipment};
 pub use looks::LookLimits;
 use looks::Looks;
 use memory::Memory;
+pub use menu::MenuOf;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
 use monitor::Unmet;
@@ -131,6 +137,8 @@ use pushing::{Arrival, Departing};
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
 use stack::{Laid, Scene};
+pub(super) use taps::Taps;
+pub use taps::Telling;
 use teleport::Traveller;
 use variables::commons::Commons;
 pub use variables::commons::{Loan, Needs, SharedNews, Told};
@@ -155,6 +163,16 @@ const MOST_WAITING: usize = 1_000;
 
 /// How long dice roll that boxes throw, in thousandths of a second.
 const ROLLS_FOR: u32 = 1_500;
+
+/// What a window looks like in which a box tells somebody something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AlertLooks {
+    /// Like any other.
+    #[default]
+    Usual,
+    /// As it did in the past.
+    Old,
+}
 
 /// What holds for the wired of a room.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,6 +205,8 @@ pub struct WiredRules {
     pub looks: LookLimits,
     /// The effects that boxes can have people wear.
     pub wardrobe: Arc<Wardrobe>,
+    /// What the windows look like in which boxes tell people something.
+    pub alerts: AlertLooks,
     /// How much it may do, and from when on that is too much.
     pub monitor: MonitorRules,
     /// How many variables a person or a piece of furniture can have.
@@ -210,6 +230,7 @@ impl Default for WiredRules {
             syllabus: Arc::default(),
             looks: LookLimits::default(),
             wardrobe: Arc::default(),
+            alerts: AlertLooks::Usual,
             monitor: MonitorRules::default(),
             held: variables::USUALLY_HELD,
         }
@@ -354,12 +375,52 @@ enum Job {
 }
 
 /// What wired makes of something that is said.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Hearing {
     /// Whether signals wait until it has been heard.
     keeps_signals: bool,
     /// Whether a stack has gone off for it that keeps it from being heard.
     is_hushed: bool,
+    /// Who hears it, if one has said so.
+    audience: Option<Audience>,
+}
+
+/// Who hears a line besides whoever has said it.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Audience {
+    who: BTreeSet<Who>,
+    /// The colour of the mark on it, by the client's number.
+    colour: i32,
+}
+
+impl Audience {
+    /// Whether some visitor does.
+    pub(super) fn has(&self, visit: VisitId) -> bool {
+        self.who.contains(&Who::Visitor(visit))
+    }
+
+    /// The colour of the mark on it.
+    pub(super) fn mark(&self) -> Option<u8> {
+        u8::try_from(self.colour).ok()
+    }
+}
+
+/// What has come of a line that wired has heard.
+#[derive(Debug, Default)]
+pub(super) struct Answer {
+    /// Whether nobody else is to hear it, but for those who are.
+    pub(super) is_hidden: bool,
+    /// Who hears it, if that is not whoever is near.
+    pub(super) audience: Option<Audience>,
+}
+
+/// Something that is noticed as everybody has their turn, and told of when all have.
+#[derive(Debug)]
+enum Noted {
+    /// Somebody has sat down or got up.
+    Acted(VisitId, Action),
+    /// Something else has become of them.
+    Befell(Cause, VisitId),
 }
 
 /// The wired of a room.
@@ -429,6 +490,9 @@ pub(super) struct Wired {
     gauges: Gauges,
     /// Where people are to be once the effects are done that say so.
     strides: Strides,
+    /// What clients know of the boxes there are, and how often one had been set by then. Nothing yet if it has not been told of
+    /// that the room is open.
+    environment: Option<(u64, Environment)>,
     /// The boxes about quests and tasks of the day.
     pursuits: BTreeSet<ItemId>,
     /// The day those of the day are of, counted from 1970.
@@ -437,8 +501,8 @@ pub(super) struct Wired {
     looks: Looks,
     /// The dice that roll because boxes have thrown them, and the pulses they come to rest in.
     rolling: BTreeMap<ItemId, u64>,
-    /// Who has sat down or got up as they walk, which is told of when everybody has had their turn.
-    acts: Vec<(VisitId, Action)>,
+    /// What people have done as they walk, which is told of when everybody has had their turn.
+    acts: Vec<Noted>,
     /// The boxes that have let somebody by since that was written down.
     passed: Passed,
     /// How it gets on, for whoever builds with it.
@@ -497,6 +561,7 @@ impl Wired {
             looks: Looks::default(),
             rolling: BTreeMap::new(),
             acts: Vec::new(),
+            environment: None,
             passed: Passed::default(),
             monitor: Monitor::default(),
             unmet: RefCell::default(),
@@ -572,7 +637,12 @@ impl Wired {
 
     /// Somebody has done something in their turn. That is for when everybody has had theirs.
     pub(super) fn note_act(&mut self, visit: VisitId, action: Action) {
-        self.acts.push((visit, action));
+        self.acts.push(Noted::Acted(visit, action));
+    }
+
+    /// Something else has become of somebody in their turn.
+    pub(super) fn note_deed(&mut self, cause: Cause, visit: VisitId) {
+        self.acts.push(Noted::Befell(cause, visit));
     }
 
     /// Somebody does not walk anywhere by the next click they make in this cycle.
@@ -599,6 +669,11 @@ impl Wired {
         self.listening
             .get(&cause)
             .is_some_and(|triggers| !triggers.is_empty())
+    }
+
+    /// Whether any waits for somebody to say something.
+    pub(super) fn hears_lines(&self) -> bool {
+        self.waits_for(Cause::Said) || self.waits_for(Cause::SaidName)
     }
 
     /// The number of the next time a stack goes off.
@@ -777,18 +852,32 @@ impl<C: Client> Room<C> {
 
     /// Somebody has said something. Says whether nobody else is to hear it, which is settled before anything comes
     /// of it. What the signals come to that it has stacks send is for [after](Self::answer_signals) it has been heard.
-    pub(super) fn answer(&mut self, line: &Event) -> bool {
+    pub(super) fn answer(&mut self, line: &Event) -> Answer {
         if self.rules(Rule::WiredStop) {
-            return false;
+            return Answer::default();
         }
-        self.wired.line.keeps_signals = true;
+        self.wired.line = Hearing {
+            keeps_signals: true,
+            ..Hearing::default()
+        };
+        // Those that wait for the name of whoever speaks have their turn after all others.
+        let by_name = self
+            .wired
+            .waits_for(Cause::SaidName)
+            .then(|| line.as_name());
         let is_hidden = self.see_to(|room| {
-            let is_hidden = room.hides(line);
-            room.set_off(line);
+            let events = || std::iter::once(line).chain(&by_name);
+            let is_hidden = events().any(|event| room.hides(event));
+            for event in events() {
+                room.set_off(event);
+            }
             is_hidden
         });
-        self.wired.line.keeps_signals = false;
-        is_hidden
+        let heard = std::mem::take(&mut self.wired.line);
+        Answer {
+            is_hidden,
+            audience: heard.audience,
+        }
     }
 
     /// A line has been heard, or has not. Sees to the signals that it had stacks send.
@@ -808,7 +897,7 @@ impl<C: Client> Room<C> {
             &mut self.wired.line,
             Hearing {
                 keeps_signals: !self.wired.is_busy,
-                is_hushed: false,
+                ..Hearing::default()
             },
         );
         if self.wired.is_busy {
@@ -1079,8 +1168,11 @@ impl<C: Client> Room<C> {
             Some((who, from, to))
         });
         let places: Vec<_> = places.collect();
-        for (visit, action) in std::mem::take(&mut self.wired.acts) {
-            self.has_acted(visit, action);
+        for noted in std::mem::take(&mut self.wired.acts) {
+            match noted {
+                Noted::Acted(visit, action) => self.has_acted(visit, action),
+                Noted::Befell(cause, visit) => self.befall(cause, Who::Visitor(visit)),
+            }
         }
         for (who, from, to) in places {
             let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
@@ -1186,8 +1278,10 @@ impl<C: Client> Room<C> {
         };
         if let Some(packet) = packet {
             self.tell(packet);
-            if let Who::Bot(bot) = who {
-                self.write_down(bot);
+            match who {
+                Who::Visitor(_) => self.befall(Cause::StoppedDancing, who),
+                Who::Bot(bot) => self.write_down(bot),
+                Who::Pet(_) => {}
             }
         }
     }
@@ -1320,6 +1414,7 @@ impl<C: Client> Room<C> {
         {
             let unit = visitor.unit.id();
             self.tell_idle(unit, false);
+            self.befall(Cause::WokeUp, who);
         }
     }
 }

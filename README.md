@@ -12,7 +12,7 @@ hotel with a different engine underneath.
 > people put theirs down, move it, use it and take it back. They talk, shout and whisper to each other,
 > and 72 of the `:commands` do what they do in the existing hotel. Bots stroll about, serve drinks and tell
 > who has called. Pets do as they are told, or not, and get hungry, tired and bored. Rooms do things
-> by themselves with the first 288 wired boxes. The rest of those and of the hotel come next:
+> by themselves with the first 308 wired boxes. The rest of those and of the hotel come next:
 > [`docs/STATUS.md`](docs/STATUS.md) says what is done and what is not.
 
 ## What is here
@@ -24,10 +24,10 @@ hotel with a different engine underneath.
 | [`polaris-net`](crates/net) | WebSocket transport, web requests, policy probe, rate limiting, keepalive | Complete — 70 tests, 27 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 1212 tests, held to the emulator's own classes |
+| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 1291 tests, held to the emulator's own classes |
 | [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java |
 | [`polaris-photo`](crates/photo) | Photos: what a client says there is to see, and the picture of it | Complete — 17 tests, point for point what the Java draws |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1452 tests, 674 over real connections and 262 against a real MariaDB in CI |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1471 tests, 685 over real connections and 262 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

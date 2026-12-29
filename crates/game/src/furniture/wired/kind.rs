@@ -3,12 +3,15 @@
 use super::approach::ApproachKind;
 use super::bot::{ActKind, CastSource};
 use super::contract::ContractKind;
+use super::directive::DirectiveKind;
 use super::enrolling::EnrollingKind;
 use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
+use super::happening::HappeningKind;
 use super::hours::TimingKind;
 use super::look::LookKind;
 use super::media::MediaKind;
+use super::menu;
 use super::person::{Company, PersonKind};
 use super::place::PlaceCheckKind;
 use super::progress::ProgressKind;
@@ -137,6 +140,8 @@ pub enum TriggerKind {
     Ticked,
     /// Somebody waves, dances or does something else that can be seen.
     Acts,
+    /// Something else that people do, or that is done with them.
+    Happens(HappeningKind),
 }
 
 /// What an effect does.
@@ -256,6 +261,8 @@ pub enum EffectKind {
     Tune(TuningKind),
     /// People wear something, or get a tag.
     Style(StyleKind),
+    /// People are told something, or have to say or do it.
+    Direct(DirectiveKind),
 }
 
 /// What a condition looks at.
@@ -384,6 +391,8 @@ pub enum ExtraKind {
     Import,
     /// What a variable is can be seen beside whoever has it.
     Gauge(GaugeKind),
+    /// It is a button in a menu about people, or about furniture.
+    Button,
     /// It names what boxes of the room can get people further with.
     Achievements,
 }
@@ -985,6 +994,27 @@ impl TriggerKind {
             Self::Scored => Traits::of(10, IDLE_PICKS),
             Self::Ticked => Traits::of(15, PICKS),
             Self::Acts => Traits::of(16, IDLE_PICKS),
+            Self::Happens(kind) => kind.traits(),
+        }
+    }
+}
+
+impl HappeningKind {
+    const fn traits(self) -> Traits {
+        match self {
+            // The client has one window for all that has nothing to choose on it.
+            Self::DozesOff | Self::WakesUp | Self::BeginsDancing | Self::StopsDancing => {
+                Traits::of(11, PICKS)
+            }
+            Self::TakesItem => Traits::of(1_001, PICKS),
+            Self::DiceRests => Traits::of(1_000, PICKS),
+            Self::PressesKey => Traits::of(1_002, PICKS),
+            Self::RoomOpens => Traits::of(28, IDLE_PICKS),
+            Self::SaysOwnName => Traits::of(1_005, IDLE_PICKS),
+            Self::ClicksTile => Traits::of(21, PICKS).about(TRIGGER_LOT),
+            Self::ClicksSomebody => Traits::of(24, IDLE_PICKS),
+            Self::ChangesGroup => Traits::of(31, PICKS).starting_with(&[0]),
+            Self::ChoosesButton => Traits::of(35, PICKS).starting_with(&[1]),
         }
     }
 }
@@ -1070,6 +1100,7 @@ impl EffectKind {
                 .starting_with(&[0, 1, 0, -10, 0, 300]),
             Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
             Self::Style(kind) => kind.traits(),
+            Self::Direct(kind) => kind.traits(),
             Self::Play(play) => play.traits(),
             Self::Supply(supply) => supply.traits(),
             Self::Media(media) => media.traits(),
@@ -1173,6 +1204,20 @@ impl PlaceCheckKind {
             numbers,
             quantifier,
             ..Traits::of(code, PICKS)
+        }
+    }
+}
+
+impl DirectiveKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Alert => Traits::of(1_122, 0),
+            // The client has the window for messages for it.
+            Self::Utter => Traits::of(7, 0),
+            Self::Command => Traits::of(1_123, 0),
+            Self::Mute => Traits::of(20, IDLE_PICKS),
+            Self::Audience => Traits::of(82, PICKS).and_people().starting_with(&[0]),
+            Self::Clicks => Traits::of(54, IDLE_PICKS).and_people(),
         }
     }
 }
@@ -1496,6 +1541,7 @@ impl ExtraKind {
             Self::Share => Traits::of(1_003, 0),
             Self::Import => Traits::of(1_004, 0),
             Self::Gauge(kind) => Traits::of(FIRST_GAUGE + kind.number(), 0),
+            Self::Button => Traits::of(2_004, 0).starting_with(&menu::USUAL),
             Self::Achievements => Traits::of(2_001, 0),
         }
     }
@@ -1665,6 +1711,25 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "score_achieved" => TriggerKind::Scored,
         "clock_counter" => TriggerKind::Ticked,
         "user_performs_action" => TriggerKind::Acts,
+        _ => return happening_named(name).map(TriggerKind::Happens),
+    })
+}
+
+fn happening_named(name: &str) -> Option<HappeningKind> {
+    Some(match name {
+        "idles" => HappeningKind::DozesOff,
+        "unidles" | "anti_afk" => HappeningKind::WakesUp,
+        "starts_dancing" => HappeningKind::BeginsDancing,
+        "stops_dancing" => HappeningKind::StopsDancing,
+        "user_gets_handitem" => HappeningKind::TakesItem,
+        "dice_rolled" => HappeningKind::DiceRests,
+        "press_keybind" => HappeningKind::PressesKey,
+        "room_initialized" => HappeningKind::RoomOpens,
+        "username_as_trigger" => HappeningKind::SaysOwnName,
+        "click_tile" => HappeningKind::ClicksTile,
+        "click_user" | "click_bot" => HappeningKind::ClicksSomebody,
+        "group_membership" => HappeningKind::ChangesGroup,
+        "click_context_menu" => HappeningKind::ChoosesButton,
         _ => return None,
     })
 }
@@ -1788,6 +1853,12 @@ fn effect_of_an_area_named(name: &str) -> Option<EffectKind> {
         "give_effect" | "give_enable" => EffectKind::Style(StyleKind::Effect),
         "give_user_effect" => EffectKind::Style(StyleKind::Outfit),
         "give_user_effect_sandbox" => EffectKind::Style(StyleKind::AnyOutfit),
+        "alert" | "alert_habbo" => EffectKind::Direct(DirectiveKind::Alert),
+        "make_user_say" | "send_bubble" => EffectKind::Direct(DirectiveKind::Utter),
+        "say_command" => EffectKind::Direct(DirectiveKind::Command),
+        "mute_triggerer" => EffectKind::Direct(DirectiveKind::Mute),
+        "set_speech_visibility" => EffectKind::Direct(DirectiveKind::Audience),
+        "click_conf" => EffectKind::Direct(DirectiveKind::Clicks),
         _ => return provider_named(name),
     })
 }
@@ -1984,6 +2055,7 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "varfx_status" | "var_fx_status" => ExtraKind::Gauge(GaugeKind::Status),
         "varfx_boss" | "var_fx_boss" => ExtraKind::Gauge(GaugeKind::Boss),
         "varfx_number" | "var_fx_number" => ExtraKind::Gauge(GaugeKind::Number),
+        "context_menu_item" => ExtraKind::Button,
         _ => return None,
     })
 }

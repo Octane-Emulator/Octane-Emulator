@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
-use polaris_game::furniture::{Mount, Nature};
+use polaris_game::furniture::{Mount, Nature, Record};
 use polaris_game::{
     Adorning, Command, Dimming, End, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool,
     VisitId,
@@ -251,18 +251,7 @@ impl Hotel {
     /// Something has become of a copy in a room.
     pub(super) fn furniture_entered(&mut self, entry: Entry) {
         match entry {
-            Entry::Placed(_, record) => {
-                if let Some(session) = self.session_of(record.owner) {
-                    let known = session.guest().and_then(|guest| {
-                        let shown = guest.furniture.get(record.id).map(Item::shown_id);
-                        guest.furniture.remove(record.id);
-                        shown
-                    });
-                    session.send(packet::item_removed(
-                        known.unwrap_or_else(|| record.id.get()),
-                    ));
-                }
-            }
+            Entry::Placed(_, record) => self.out_of_inventory(&record),
             Entry::Refused(visit, item) => {
                 // Whoever has left meanwhile has everything back already.
                 if let Some(id) = self.visits.get(&visit).map(|visit| visit.id)
@@ -288,6 +277,8 @@ impl Hotel {
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Tagged(..)
+            | Entry::Muted(..)
+            | Entry::Commanded { .. }
             | Entry::Variable(_)
             | Entry::Lit(_)
             | Entry::Boarded(..)
@@ -350,6 +341,21 @@ impl Hotel {
                 self.given_back(items);
             }
         }
+    }
+
+    /// A copy is in a room now, and so not in the inventory of its owner any more.
+    fn out_of_inventory(&mut self, record: &Record) {
+        let Some(session) = self.session_of(record.owner) else {
+            return;
+        };
+        let known = session.guest().and_then(|guest| {
+            let shown = guest.furniture.get(record.id).map(Item::shown_id);
+            guest.furniture.remove(record.id);
+            shown
+        });
+        session.send(packet::item_removed(
+            known.unwrap_or_else(|| record.id.get()),
+        ));
     }
 
     /// A copy is out of a room, and back with its owner.

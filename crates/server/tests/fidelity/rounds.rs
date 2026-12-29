@@ -359,6 +359,7 @@ impl Stage {
             headway: polaris_game::Headway::default(),
             understands: Understanding::default(),
             muted_until: 0,
+            silenced_until: 0,
             effect: 0,
             effect_for: 0,
             pace: Pace::Walk,
