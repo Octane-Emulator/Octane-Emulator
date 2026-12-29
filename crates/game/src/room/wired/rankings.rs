@@ -492,9 +492,10 @@ impl<C: Client> Room<C> {
         });
         if is_kept {
             let present: BTreeSet<i32> = self.visitors.iter().map(|v| v.profile.id).collect();
-            for (keeper, held) in self.wired.values.of(id) {
+            for (keeper, _) in self.wired.values.of(id) {
                 if let Keeper::Somebody(user @ 1..) = keeper
                     && !present.contains(&user)
+                    && let Some(held) = self.kept_today((keeper, id))
                 {
                     people.insert(user, held);
                 }

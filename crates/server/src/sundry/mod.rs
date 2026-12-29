@@ -176,22 +176,36 @@ pub fn is_claim(name: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     /// They have it.
-    Claimed = 0,
+    Claimed,
     /// They have had it.
-    Had = 1,
+    Had,
     /// There is no such thing.
-    Unavailable = 2,
+    Unavailable,
     /// It is not to be chosen like that.
-    NoChoice = 3,
+    NoChoice,
+    /// It is not its time yet, or no longer.
+    NotNow,
     /// Something went wrong.
-    Failed = 4,
+    Failed,
 }
 
 impl Outcome {
     /// Whether a client is told that they have it, so that it does not ask again.
     #[must_use]
     pub const fn is_over(self) -> bool {
-        !matches!(self, Self::Failed | Self::NoChoice)
+        !matches!(self, Self::Failed | Self::NoChoice | Self::NotNow)
+    }
+
+    /// The number clients know it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Claimed => 0,
+            Self::Had => 1,
+            Self::Unavailable => 2,
+            Self::NoChoice | Self::NotNow => 3,
+            Self::Failed => 4,
+        }
     }
 }
 

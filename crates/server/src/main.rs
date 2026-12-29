@@ -12,14 +12,25 @@
 //! | `POLARIS_DB_NAME` | which one it is | `db.database`, or `polaris` |
 //! | `POLARIS_BIND` | the address to listen on | `ws.host` and `ws.port` in the settings |
 //! | `RUST_LOG` | what to report | `info` |
+//!
+//! Before it opens it brings the database up to date. What it is started with can say something else:
+//!
+//! | Argument | What it does |
+//! |---|---|
+//! | `--migrations=apply` | brings it up to date even if `db.migrate.on_startup` is off |
+//! | `--migrations-only` | does that, and opens no hotel |
+//! | `--migrations=validate` | says how the database is, and what would be done |
+//! | `--migrations=repair` | forgets migrations that failed, and writes down what the others are now |
+//! | `--migrations=reconcile` | writes down those of which everything is there already |
 
 #![forbid(unsafe_code)]
 
 mod console;
+mod errand;
 mod opening;
 
 use std::env;
-use std::io::{self, IsTerminal};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -27,6 +38,7 @@ use tokio::runtime::Runtime;
 use tracing_subscriber::EnvFilter;
 
 use self::console::Console;
+use self::errand::Wish;
 use self::opening::{Ready, Trouble};
 
 fn main() -> ExitCode {
@@ -35,6 +47,28 @@ fn main() -> ExitCode {
         .with_env_filter(filter)
         .with_ansi(can_show_colours())
         .init();
+
+    let wish = match Wish::read(env::args().skip(1)) {
+        Ok(wish) => wish,
+        Err(error) => {
+            tracing::error!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Some(errand) = wish.errand {
+        return match opening::work(errand) {
+            // Whoever asked may not be listening any more.
+            Ok(told) => match io::stdout().write_all(told.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            },
+            Err(trouble) => {
+                tracing::error!("{trouble}. {}", trouble.advice());
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let make = move || Ready::make(wish.is_migrated);
 
     let runtime = match Runtime::new() {
         Ok(runtime) => runtime,
@@ -49,9 +83,9 @@ fn main() -> ExitCode {
             out: io::stdout(),
             lines: console::typed(),
         };
-        runtime.block_on(console.keep(Ready::make, asked_to_close))
+        runtime.block_on(console.keep(make, asked_to_close))
     } else {
-        match runtime.block_on(run_unwatched()) {
+        match runtime.block_on(run_unwatched(make())) {
             Ok(()) => ExitCode::SUCCESS,
             Err(trouble) => {
                 tracing::error!("the hotel is not open: {trouble}. {}", trouble.advice());
@@ -64,8 +98,10 @@ fn main() -> ExitCode {
     code
 }
 
-async fn run_unwatched() -> Result<(), Trouble> {
-    Box::pin(Ready::make().await?.run(asked_to_close())).await
+async fn run_unwatched(
+    making: impl Future<Output = Result<Ready, Trouble>>,
+) -> Result<(), Trouble> {
+    Box::pin(making.await?.run(asked_to_close())).await
 }
 
 /// Whether whoever reads the reports sees colours, and not the signs that make them.

@@ -1,8 +1,4 @@
-//! What a client is told about forums.
-//!
-//! Most of it only names those who are in the hotel. So whoever writes such a packet says who is.
-
-use std::fmt;
+//! What a client is told about forums. `now` is in seconds since 1970, as clients are told how long ago something was.
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
@@ -21,33 +17,9 @@ const THREAD_CHANGED: Header = Header::new(2528);
 const LISTED: Header = Header::new(3001);
 const FORUM: Header = Header::new(3011);
 
-/// When it is, and who is in the hotel.
-#[derive(Clone, Copy)]
-pub struct Scene<'a> {
-    /// The time, in seconds since 1970.
-    pub now: i64,
-    /// Whether somebody is.
-    pub is_here: &'a dyn Fn(i32) -> bool,
-}
-
-impl fmt::Debug for Scene<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Scene")
-            .field("now", &self.now)
-            .finish_non_exhaustive()
-    }
-}
-
-impl Scene<'_> {
-    /// How many seconds ago something was.
-    fn since(self, at: i64) -> i32 {
-        i32::try_from(self.now.saturating_sub(at)).unwrap_or(0)
-    }
-
-    /// What somebody is called, if they are in the hotel.
-    fn name(self, user: i32, name: &str) -> &str {
-        if (self.is_here)(user) { name } else { "" }
-    }
+/// How many seconds before `now` something was.
+fn since(now: i64, at: i64) -> i32 {
+    i32::try_from(now.saturating_sub(at)).unwrap_or(0)
 }
 
 /// Something about a forum could not be done, with the number that says why.
@@ -67,7 +39,7 @@ fn sum_up(
     packet: &mut PacketWriter,
     guild: &Guild,
     totals: &Totals,
-    scene: Scene<'_>,
+    now: i64,
 ) -> Result<(), WriteError> {
     packet.write_i32(guild.id);
     packet.write_string(&guild.name)?;
@@ -81,8 +53,8 @@ fn sum_up(
     if let Some(last) = &totals.last {
         packet.write_i32(last.id);
         packet.write_i32(last.user);
-        packet.write_string(scene.name(last.user, &last.name))?;
-        packet.write_i32(scene.since(last.at));
+        packet.write_string(&last.name)?;
+        packet.write_i32(since(now, last.at));
     } else {
         packet.write_i32(-1);
         packet.write_i32(-1);
@@ -92,17 +64,13 @@ fn sum_up(
     Ok(())
 }
 
-/// Why somebody may not do something, or nothing if they may.
-///
-/// Whoever has only asked to be in the group is told they may do what its members may, and then
-/// cannot.
+/// Why somebody may not do something, or nothing if they may. Whoever has only asked to be in the group is no member.
 fn why_not(reader: Reader, reach: Reach) -> &'static str {
-    let is_admin = reader.tie.is_some_and(|tie| tie.runs() || reader.is_owner);
     match reach {
-        _ if reader.is_staff => "",
-        Reach::Members if reader.tie.is_none() => "not_member",
-        Reach::Admins if !is_admin => "not_admin",
-        Reach::Owner if !reader.is_owner => "not_owner",
+        _ if reader.is_staff || reader.is_owner => "",
+        Reach::Members if !reader.is_in() => "not_member",
+        Reach::Admins if !reader.tie.is_some_and(super::Tie::runs) => "not_admin",
+        Reach::Owner => "not_owner",
         _ => "",
     }
 }
@@ -116,28 +84,21 @@ pub fn forum(
     guild: &Guild,
     totals: &Totals,
     reader: Reader,
-    scene: Scene<'_>,
+    now: i64,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(FORUM);
-    sum_up(&mut packet, guild, totals, scene)?;
+    sum_up(&mut packet, guild, totals, now)?;
     let rules = guild.rules;
     for reach in [rules.read, rules.post, rules.start, rules.moderate] {
         packet.write_i32(reach.number());
     }
-    for reach in [rules.read, rules.post, rules.start] {
+    for reach in [rules.read, rules.post, rules.start, rules.moderate] {
         packet.write_string(why_not(reader, reach))?;
     }
-    let mut not_moderate = why_not(reader, Reach::Admins);
-    if rules.moderate == Reach::Owner && !reader.is_owner && !reader.is_staff {
-        not_moderate = "not_owner";
-    }
-    packet.write_string(not_moderate)?;
     // Why they may not report anything.
     packet.write_string("")?;
     packet.write_bool(reader.is_owner);
-    let is_admin = reader.tie.is_some_and(super::Tie::runs);
-    let may_moderate = is_admin && rules.moderate != Reach::Owner;
-    packet.write_bool(reader.is_owner || reader.is_staff || may_moderate);
+    packet.write_bool(reader.is_staff);
     Packet::seal(packet)
 }
 
@@ -151,7 +112,7 @@ pub fn forums(
     count: i32,
     from: i32,
     forums: &[(Guild, Totals)],
-    scene: Scene<'_>,
+    now: i64,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(LISTED);
     packet.write_i32(kind);
@@ -159,38 +120,34 @@ pub fn forums(
     packet.write_i32(from);
     packet.write_i32(i32::try_from(forums.len()).unwrap_or(i32::MAX));
     for (guild, totals) in forums {
-        sum_up(&mut packet, guild, totals, scene)?;
+        sum_up(&mut packet, guild, totals, now)?;
     }
     Packet::seal(packet)
 }
 
-fn write_thread(
-    packet: &mut PacketWriter,
-    thread: &Thread,
-    scene: Scene<'_>,
-) -> Result<(), WriteError> {
+fn write_thread(packet: &mut PacketWriter, thread: &Thread, now: i64) -> Result<(), WriteError> {
     let last = thread.last.as_ref();
     packet.write_i32(thread.id);
     packet.write_i32(thread.opener.0);
-    packet.write_string(scene.name(thread.opener.0, &thread.opener.1))?;
+    packet.write_string(&thread.opener.1)?;
     packet.write_string(&thread.subject)?;
     packet.write_bool(thread.is_pinned);
     packet.write_bool(thread.is_locked);
-    packet.write_i32(scene.since(thread.started));
+    packet.write_i32(since(now, thread.started));
     packet.write_i32(thread.posts);
     packet.write_i32(thread.unread);
     packet.write_i32(last.map_or(0, |last| last.id));
-    if let Some(Last { user, name, .. }) = last.filter(|last| (scene.is_here)(last.user)) {
+    if let Some(Last { user, name, .. }) = last {
         packet.write_i32(*user);
         packet.write_string(name)?;
     } else {
         packet.write_i32(-1);
         packet.write_string("")?;
     }
-    packet.write_i32(scene.since(last.map_or(thread.updated, |last| last.at)));
+    packet.write_i32(since(now, last.map_or(thread.updated, |last| last.at)));
     packet.write_u8(thread.condition.number());
     packet.write_i32(thread.admin.0);
-    packet.write_string(scene.name(thread.admin.0, &thread.admin.1))?;
+    packet.write_string(&thread.admin.1)?;
     packet.write_i32(thread.id);
     Ok(())
 }
@@ -200,18 +157,13 @@ fn write_thread(
 /// # Errors
 ///
 /// [`WriteError`] when they do not fit.
-pub fn threads(
-    guild: i32,
-    from: i32,
-    threads: &[Thread],
-    scene: Scene<'_>,
-) -> Result<Packet, WriteError> {
+pub fn threads(guild: i32, from: i32, threads: &[Thread], now: i64) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(THREADS);
     packet.write_i32(guild);
     packet.write_i32(from);
     packet.write_i32(i32::try_from(threads.len()).unwrap_or(i32::MAX));
     for thread in threads {
-        write_thread(&mut packet, thread, scene)?;
+        write_thread(&mut packet, thread, now)?;
     }
     Packet::seal(packet)
 }
@@ -221,8 +173,8 @@ pub fn threads(
 /// # Errors
 ///
 /// [`WriteError`] when it does not fit.
-pub fn started(thread: &Thread, scene: Scene<'_>) -> Result<Packet, WriteError> {
-    one_thread(STARTED, thread, scene)
+pub fn started(thread: &Thread, now: i64) -> Result<Packet, WriteError> {
+    one_thread(STARTED, thread, now)
 }
 
 /// A thread as it is now.
@@ -230,24 +182,24 @@ pub fn started(thread: &Thread, scene: Scene<'_>) -> Result<Packet, WriteError> 
 /// # Errors
 ///
 /// [`WriteError`] when it does not fit.
-pub fn thread_changed(thread: &Thread, scene: Scene<'_>) -> Result<Packet, WriteError> {
-    one_thread(THREAD_CHANGED, thread, scene)
+pub fn thread_changed(thread: &Thread, now: i64) -> Result<Packet, WriteError> {
+    one_thread(THREAD_CHANGED, thread, now)
 }
 
-fn one_thread(header: Header, thread: &Thread, scene: Scene<'_>) -> Result<Packet, WriteError> {
+fn one_thread(header: Header, thread: &Thread, now: i64) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(header);
     packet.write_i32(thread.guild);
-    write_thread(&mut packet, thread, scene)?;
+    write_thread(&mut packet, thread, now)?;
     Packet::seal(packet)
 }
 
-fn write_post(packet: &mut PacketWriter, post: &Post, scene: Scene<'_>) -> Result<(), WriteError> {
+fn write_post(packet: &mut PacketWriter, post: &Post, now: i64) -> Result<(), WriteError> {
     packet.write_i32(post.id);
     packet.write_i32(post.place);
     packet.write_i32(post.user);
     packet.write_string(&post.name)?;
     packet.write_string(&post.figure)?;
-    packet.write_i32(scene.since(post.at));
+    packet.write_i32(since(now, post.at));
     packet.write_string(&post.text)?;
     packet.write_u8(post.condition.number());
     packet.write_i32(post.admin.0);
@@ -267,7 +219,7 @@ pub fn posts(
     (guild, thread): (i32, i32),
     from: i32,
     posts: &[Post],
-    scene: Scene<'_>,
+    now: i64,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(POSTS);
     packet.write_i32(guild);
@@ -275,7 +227,7 @@ pub fn posts(
     packet.write_i32(from);
     packet.write_i32(i32::try_from(posts.len()).unwrap_or(i32::MAX));
     for post in posts {
-        write_post(&mut packet, post, scene)?;
+        write_post(&mut packet, post, now)?;
     }
     Packet::seal(packet)
 }
@@ -285,8 +237,8 @@ pub fn posts(
 /// # Errors
 ///
 /// [`WriteError`] when it does not fit.
-pub fn posted(at: (i32, i32), post: &Post, scene: Scene<'_>) -> Result<Packet, WriteError> {
-    one_post(POSTED, at, post, scene)
+pub fn posted(at: (i32, i32), post: &Post, now: i64) -> Result<Packet, WriteError> {
+    one_post(POSTED, at, post, now)
 }
 
 /// Something that was written as it is now.
@@ -294,20 +246,20 @@ pub fn posted(at: (i32, i32), post: &Post, scene: Scene<'_>) -> Result<Packet, W
 /// # Errors
 ///
 /// [`WriteError`] when it does not fit.
-pub fn post_changed(at: (i32, i32), post: &Post, scene: Scene<'_>) -> Result<Packet, WriteError> {
-    one_post(POST_CHANGED, at, post, scene)
+pub fn post_changed(at: (i32, i32), post: &Post, now: i64) -> Result<Packet, WriteError> {
+    one_post(POST_CHANGED, at, post, now)
 }
 
 fn one_post(
     header: Header,
     (guild, thread): (i32, i32),
     post: &Post,
-    scene: Scene<'_>,
+    now: i64,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(header);
     packet.write_i32(guild);
     packet.write_i32(thread);
-    write_post(&mut packet, post, scene)?;
+    write_post(&mut packet, post, now)?;
     Packet::seal(packet)
 }
 

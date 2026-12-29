@@ -63,6 +63,7 @@ fn an_owner_who_tries_the_room_out_builds_nothing() {
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
     room.apply(Command::Entitle(one, Rights::Owner, TRIES_OUT));
     pages.take_all();
+    ear.take();
     let lamp = ItemId::new(5);
 
     // Their client has moved it already, so it hears where it still is.
@@ -100,6 +101,7 @@ fn what_may_not_be_put_down_stays_with_whose_it_is() {
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
     room.apply(Command::Entitle(one, Rights::Owner, TRIES_OUT));
     pages.take_all();
+    ear.take();
 
     let lamp = of(1, "default", 8);
     let spot = Placement::Floor(at(0, 3), Direction::North);

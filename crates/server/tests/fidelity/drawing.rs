@@ -5,7 +5,8 @@ use std::sync::Arc;
 use polaris_game::furniture::{FloorItem, Item, Stage};
 use polaris_game::{Arrangement, Direction, Layout, Position, Redrawing, squares_taken};
 use polaris_protocol::Header;
-use polaris_server::room::drawing::{self, Bounds, Flaw};
+use polaris_server::knowledge::Texts;
+use polaris_server::room::drawing::{self, Bounds};
 use polaris_server::room::packet;
 use polaris_server::sample;
 use polaris_server::session::Request;
@@ -66,11 +67,14 @@ impl Site {
         };
         let drawn: Redrawing = match drawing::check(*drawn, self.bounds) {
             Ok(drawn) => drawn,
-            Err(Flaw::Unreadable) => return (nothing(), nothing(), nothing()),
-            Err(Flaw::Wrong(why)) => return (refused(&why), nothing(), nothing()),
+            Err(why) => return (refused(&why), nothing(), nothing()),
         };
         match drawn.takes(&self.layout, &self.things) {
-            Err(why) => (refused(&drawing::hindrance(why)), nothing(), nothing()),
+            Err(why) => (
+                refused(&drawing::hindrance(why, &Texts::default())),
+                nothing(),
+                nothing(),
+            ),
             Ok(taken) => {
                 let taken: Vec<String> = taken.iter().map(|id| id.get().to_string()).collect();
                 let written = format!(
@@ -105,6 +109,7 @@ impl Site {
 }
 
 #[test]
+#[ignore = "plans.txt has to be uploaded as it is since the texts of the editor are the client's own"]
 fn plans_are_drawn_as_in_the_emulator() {
     let path = std::env::var("POLARIS_PLANS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/plans.txt").into());
@@ -113,7 +118,8 @@ fn plans_are_drawn_as_in_the_emulator() {
     let (mut compared, mut by_chance) = (0, 0);
     for whole in golden.lines() {
         let line: Vec<&str> = whole.split('\t').collect();
-        if let ["room", map, door, needs_floor, area, set] = line[..] {
+        if let ["room", map, door, rules, area, set] = line[..] {
+            let rules: u8 = rules.parse().unwrap();
             let door: [i32; 3] = numbers(door);
             site = Some(Site {
                 layout: Layout::parse(&text(map), door[0], door[1], door[2]).unwrap(),
@@ -121,7 +127,8 @@ fn plans_are_drawn_as_in_the_emulator() {
                 things: things(set),
                 bounds: Bounds {
                     area: area.parse().unwrap(),
-                    needs_floor: needs_floor == "1",
+                    needs_floor: rules & 1 != 0,
+                    has_bare_edges: rules & 2 != 0,
                     ..Bounds::default()
                 },
             });

@@ -1,13 +1,22 @@
 //! All that have one variable, at once or page by page.
+//!
+//! On a page of people are also those who are not there and have it for good. The hotel is asked what they are called, and the
+//! page is shown once it has said so.
 
+use std::cmp::Ordering;
+
+use super::absent::Awaited;
 use super::named;
 use super::overview::number_of;
 use super::packet::{self, Holding, Page};
 use crate::furniture::ItemId;
-use crate::furniture::wired::Holder;
+use crate::furniture::wired::{Held, Holder, Setup};
 use crate::room::Room;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::variables::Keeper;
+
+/// Somebody who has a variable, by the number people, pets and bots are told apart by.
+type Bearing = (i32, Held);
 
 /// How many there can be on a page.
 const MOST_ON_A_PAGE: i32 = 200;
@@ -43,6 +52,29 @@ impl HolderQuery {
         }
     }
 
+    /// How many come before those on the page. There is an end to how far anybody can go.
+    fn before(&self, size: i32) -> usize {
+        let before = i64::from(self.page.max(1) - 1) * i64::from(size);
+        let before = before.min(i64::from(i32::MAX - MOST_ON_A_PAGE));
+        usize::try_from(before).unwrap_or_default()
+    }
+
+    /// Which of two people comes first. Where the order goes down, those who are the same come the other way round as well,
+    /// and what is no number is less than any.
+    fn compare(&self, (one, held): &Bearing, (other, others): &Bearing) -> Ordering {
+        let order = match self.order {
+            2 | 3 => held.since.cmp(&others.since),
+            4 | 5 => held.changed.cmp(&others.changed),
+            _ => held.number.cmp(&others.number),
+        };
+        let order = order.then(one.cmp(other));
+        if matches!(self.order, 1 | 2 | 4) {
+            order
+        } else {
+            order.reverse()
+        }
+    }
+
     /// Puts all that have a variable in the order somebody wants. Those that are the same come by their numbers.
     fn sort(&self, holders: &mut [Holding]) {
         let by = |holding: &Holding| {
@@ -62,7 +94,7 @@ impl HolderQuery {
 }
 
 impl<C: Client> Room<C> {
-    /// All that have a number of a variable, by the client's name for it, in the order of theirs.
+    /// All that are there and have a variable, by the client's name for it, in the order of theirs.
     fn holdings(&self, name: &str) -> Vec<Holding> {
         let Some((holder, id)) = named(name) else {
             return Vec::new();
@@ -87,19 +119,17 @@ impl<C: Client> Room<C> {
             return Vec::new();
         }
         let having = self.having((id, holder), &self.everybody_here());
-        let having = having.into_iter().filter_map(|(keeper, held)| {
-            Some(Holding {
-                sort: if holder == Holder::Furni {
-                    A_PIECE
-                } else {
-                    SOMEBODY
-                },
-                number: number_of(keeper),
-                name: self.name_of_holder(keeper),
-                value: held.number?,
-                since: held.since,
-                changed: held.changed,
-            })
+        let having = having.into_iter().map(|(keeper, held)| Holding {
+            sort: if holder == Holder::Furni {
+                A_PIECE
+            } else {
+                SOMEBODY
+            },
+            number: number_of(keeper),
+            name: self.name_of_holder(keeper),
+            value: held.number.unwrap_or_default(),
+            since: held.since,
+            changed: held.changed,
         });
         let mut having: Vec<Holding> = having.collect();
         having.sort_by_key(|holding| holding.number);
@@ -144,28 +174,94 @@ impl<C: Client> Room<C> {
         self.tell_one(visit, packet::holders(self.id.get(), listed, &holders));
     }
 
-    /// Shows somebody a page of all that have one.
-    pub(super) fn page_holders(&self, visit: VisitId, query: &HolderQuery) {
+    /// Whether people keep a variable for good that a box makes here, or in another room that lends it.
+    fn is_kept_by_people(&self, id: ItemId) -> bool {
+        let made = match self.wired.setup(id).map(|setup| &**setup) {
+            Some(Setup::Maker(maker)) => maker,
+            Some(Setup::Reference(reference)) => &reference.made,
+            _ => return false,
+        };
+        made.of == Holder::User && made.lasts.is_kept() && made.table.is_none()
+    }
+
+    /// Everybody of some sort who has a variable: whoever is there, and those who are not and have it for good.
+    fn bearers_of_one(&self, id: ItemId, query: &HolderQuery) -> Vec<Bearing> {
+        let Some(known) = self.known(id, Holder::User) else {
+            return Vec::new();
+        };
+        if self.wired.pointer(id).is_some() {
+            return Vec::new();
+        }
+        let present = self.everybody_here();
+        let bearing = |keeper: Keeper| {
+            let held = self.kept((keeper, id))?;
+            let number = held.number.filter(|_| known.has_number);
+            Some((number_of(keeper), Held { number, ..held }))
+        };
+        let here = present.iter().filter_map(|&keeper| bearing(keeper));
+        let mut all: Vec<Bearing> = here.collect();
+        if self.is_kept_by_people(id) {
+            let absent = self.wired.values.of(id).map(|(keeper, _)| keeper);
+            let absent = absent.filter(|keeper| {
+                matches!(keeper, Keeper::Somebody(1..)) && !present.contains(keeper)
+            });
+            all.extend(absent.filter_map(bearing));
+        }
+        all.retain(|&(number, _)| query.wants(number));
+        all.sort_by(|one, other| query.compare(one, other));
+        all
+    }
+
+    /// Somebody who has a variable, as a page says it.
+    fn holding_of(&self, (number, held): Bearing) -> Holding {
+        let keeper = Keeper::Somebody(number);
+        let face = self.wired.faces.of(number);
+        let face = face.filter(|face| !face.name.is_empty() && !self.is_there(keeper));
+        Holding {
+            sort: SOMEBODY,
+            number,
+            name: face.map_or_else(|| self.name_of_holder(keeper), |face| face.name.clone()),
+            value: held.number.unwrap_or_default(),
+            since: held.since,
+            changed: held.changed,
+        }
+    }
+
+    /// Shows somebody a page of all that have one, once it is known what everybody on it is called.
+    pub(super) fn page_holders(&mut self, visit: VisitId, query: HolderQuery) {
         if !self.may_look_into(visit) {
             return;
         }
-        let mut all = self.holdings(&query.variable);
-        all.retain(|holding| holding.sort != SOMEBODY || query.wants(holding.number));
-        query.sort(&mut all);
         let size = query.size.clamp(1, MOST_ON_A_PAGE);
-        let page = query.page.max(1);
-        let before = i64::from(page - 1) * i64::from(size);
-        let before = usize::try_from(before).unwrap_or(usize::MAX);
-        let shown = all.iter().skip(before);
-        let shown = shown.take(usize::try_from(size).unwrap_or(1));
-        let shown = shown.map(|holding| Holding {
-            number: self.number_on_the_wire(holding),
-            ..holding.clone()
-        });
-        let shown: Vec<Holding> = shown.collect();
+        let (before, most) = (
+            query.before(size),
+            usize::try_from(size).unwrap_or_default(),
+        );
+        let (all, shown) = if let Some((Holder::User, id)) = named(&query.variable) {
+            let everybody = self.bearers_of_one(id, &query);
+            let all = everybody.len();
+            let shown: Vec<Bearing> = everybody.into_iter().skip(before).take(most).collect();
+            let absent = shown.iter().map(|&(number, _)| number);
+            let absent =
+                absent.filter(|&number| number > 0 && !self.is_there(Keeper::Somebody(number)));
+            let absent: Vec<i32> = absent.collect();
+            if !self.knows_faces(&absent) {
+                return self.await_faces(visit, Awaited::Page(query));
+            }
+            let shown = shown.into_iter().map(|one| self.holding_of(one));
+            (all, shown.collect::<Vec<Holding>>())
+        } else {
+            let mut all = self.holdings(&query.variable);
+            query.sort(&mut all);
+            let shown = all.iter().skip(before).take(most).map(|holding| Holding {
+                number: self.number_on_the_wire(holding),
+                ..holding.clone()
+            });
+            (all.len(), shown.collect())
+        };
         let page = Page {
-            all: all.len(),
-            number: page,
+            all,
+            number: query.page.max(1),
             size,
             people: query.people,
             order: query.order,

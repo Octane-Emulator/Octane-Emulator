@@ -87,7 +87,7 @@ impl Hotel {
             }
             SundryRequest::Warn(other) => self.warn_as_ambassador(id, other, now),
             SundryRequest::Visit(name) => self.visit_as_ambassador(id, &name),
-            SundryRequest::HasClaimed(name) => self.look_at_claim(id, user, name),
+            SundryRequest::HasClaimed(name) => self.look_at_claim(id, user, name, now),
             SundryRequest::Claim(name, choice) => {
                 let claim = Claim {
                     user,
@@ -231,14 +231,14 @@ impl Hotel {
         ranks.is_some_and(|(rank, other)| self.ranks.may_act_on(rank, other))
     }
 
-    fn look_at_claim(&self, id: ConnectionId, user: i32, name: String) {
+    fn look_at_claim(&self, id: ConnectionId, user: i32, name: String, now: Moment) {
         if !is_claim(&name) {
             return;
         }
-        let asked = name.clone();
+        let (asked, now) = (name.clone(), now.seconds());
         self.ask_then(
             key(user),
-            move |store| store.has_claimed(user, &asked),
+            move |store| store.has_claimed(user, &asked, now),
             move |hotel, had, _| match had {
                 Ok(had) => hotel.tell(id, packet::has_claimed(&name, had)),
                 Err(error) => tracing::error!(user, %error, "nobody knows what somebody has had"),

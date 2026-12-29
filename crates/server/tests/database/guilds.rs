@@ -382,7 +382,7 @@ fn a_forum_keeps_what_people_write() {
     let first = store.start_thread(id, 1, "A subject", "Text", 100).unwrap();
     let second = store.start_thread(id, 2, "Another", "Text", 200).unwrap();
     let answer = store.write_post(first, 3, "An answer", 300).unwrap();
-    let mut thread = store.thread(first).unwrap().unwrap();
+    let mut thread = store.thread(first, 1000).unwrap().unwrap();
     assert_eq!((thread.guild, thread.posts, thread.unread), (id, 2, 0));
     assert_eq!((thread.started, thread.updated), (100, 300));
     assert_eq!(thread.opener, (1, "Ada".to_owned()));
@@ -404,7 +404,7 @@ fn a_forum_keeps_what_people_write() {
     thread.condition = Condition::Restored;
     (thread.is_pinned, thread.is_locked) = (true, true);
     store.set_thread(&thread).unwrap();
-    let thread = store.thread(first).unwrap().unwrap();
+    let thread = store.thread(first, 1000).unwrap().unwrap();
     assert!(thread.is_pinned && thread.is_locked);
 
     let posts = store.posts(first, 1, 20).unwrap();
@@ -420,10 +420,24 @@ fn a_forum_keeps_what_people_write() {
     assert_eq!(post.admin, (1, "Ada".to_owned()));
     assert_eq!(store.post(second, answer).unwrap(), None);
 
-    let totals = store.forum_totals(id, 150).unwrap();
+    let totals = store.forum_totals(id, member, 150).unwrap();
     assert_eq!((totals.threads, totals.posts, totals.unread), (2, 3, 2));
     assert_eq!(totals.last.unwrap().id, answer);
-    assert_eq!(store.forum_totals(99, 0).unwrap(), Totals::default());
+    assert_eq!(
+        store.forum_totals(99, member, 0).unwrap(),
+        Totals::default()
+    );
+    let mut hidden = store.thread(first, 150).unwrap().unwrap();
+    assert_eq!((hidden.unread, &*hidden.admin.1), (1, ""));
+    hidden.condition = Condition::HiddenByStaff;
+    hidden.admin.0 = 1;
+    store.set_thread(&hidden).unwrap();
+    assert_eq!(store.thread(first, 1000).unwrap().unwrap().admin.1, "Ada");
+    let totals = store.forum_totals(id, member, 0).unwrap();
+    assert_eq!((totals.threads, totals.posts, totals.unread), (1, 1, 1));
+    assert_eq!(totals.last.unwrap().user, 2);
+    assert_eq!(store.written_at(id, answer).unwrap(), Some(300));
+    assert_eq!(store.written_at(99, answer).unwrap(), None);
 
     let mut guild = store.guild(id).unwrap().unwrap();
     assert_eq!(guild.rules, Rules::numbered([0, 0, 0, 2]).unwrap());
@@ -449,20 +463,38 @@ fn a_hotel_knows_which_forums_are_read() {
     let thread = store.start_thread(2, 1, "A subject", "Text", 100).unwrap();
     store.write_post(thread, 1, "Text", 200).unwrap();
     store.start_thread(3, 1, "A subject", "Text", 100).unwrap();
-    assert_eq!(store.active_forums(50).unwrap(), [2, 1]);
+    // Only those that everybody may read are listed, and only those of groups one is in are one's own.
+    assert_eq!(store.active_forums(50).unwrap(), [1]);
     assert_eq!(store.active_forums(100).unwrap(), [0; 0]);
-    assert_eq!(store.forums_of(2).unwrap(), [1, 2]);
+    assert_eq!(store.forums_of(2).unwrap(), [1]);
+    hotel.run(
+        "UPDATE guilds_members SET level_id = 2 WHERE guild_id = 2;
+         UPDATE guilds SET read_forum = 'EVERYONE' WHERE id = 2",
+    );
+    assert_eq!(store.active_forums(50).unwrap(), [2, 1]);
+    assert_eq!(store.forums_of(2).unwrap(), [2, 1]);
 
-    assert_eq!(store.unread_forums(2).unwrap(), 2);
+    assert_eq!(store.unread_forums(2, false).unwrap(), 2);
+    hotel.run("UPDATE guilds_forums_threads SET state = 10 WHERE guild_id = 2");
+    let mut unread = vec![store.unread_forums(2, false).unwrap()];
+    unread.push(store.unread_forums(2, true).unwrap());
+    hotel.run("UPDATE guilds_members SET level_id = 1 WHERE guild_id = 2");
+    unread.push(store.unread_forums(2, false).unwrap());
+    assert_eq!(unread, [1, 2, 2]);
+
     assert_eq!(store.forum_seen(2, 1).unwrap(), 0);
     store.visit_forum(2, 1, 150).unwrap();
     store.visit_forum(2, 1, 900).unwrap();
-    assert_eq!(store.forum_seen(2, 1).unwrap(), 150);
+    // Where nobody writes down apart who has been there, whoever has been has read it.
+    let read_at_first = if Fixture::is_old() { 150 } else { 0 };
+    assert_eq!(store.forum_seen(2, 1).unwrap(), read_at_first);
     store.read_forum(2, 1, 160).unwrap();
+    store.read_forum(2, 1, 90).unwrap();
     store.read_forum(2, 2, 160).unwrap();
-    store.visit_forum(3, 3, 160).unwrap();
+    store.visit_forum(3, 2, 160).unwrap();
+    store.visit_forum(1, 2, 160).unwrap();
     store.visit_forum(1, 3, 160).unwrap();
     assert_eq!(store.forum_seen(2, 1).unwrap(), 160);
-    assert_eq!(store.unread_forums(2).unwrap(), 1);
-    assert_eq!(store.visited_forums(155).unwrap(), [3, 1]);
+    assert_eq!(store.unread_forums(2, false).unwrap(), 1);
+    assert_eq!(store.visited_forums(155).unwrap(), [2, 1]);
 }

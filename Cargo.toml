@@ -59,6 +59,7 @@ png = "0.18"
 gif = "0.14"
 zune-jpeg = "0.5"
 jpeg-encoder = "0.7"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # What a program takes of its machine, on each system it runs on.
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }

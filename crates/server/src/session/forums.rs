@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use crate::guild::forum::affairs::Read;
+
 const POSTS: Header = Header::new(232);
 const MODERATE_POST: Header = Header::new(286);
 const THREADS: Header = Header::new(436);
@@ -83,8 +85,8 @@ pub enum ForumRequest {
     },
     /// Somebody says who may read, answer, start threads and moderate.
     SetRules(i32, [i32; 4]),
-    /// Somebody has read the forums of these groups.
-    MarkRead(Vec<i32>),
+    /// Somebody has read forums this far.
+    MarkRead(Vec<Read>),
     /// Somebody wants to know in how many forums something is unread.
     Unread,
 }
@@ -136,16 +138,17 @@ impl ForumRequest {
             ),
             MARK_READ => {
                 let count = body.read_i32()?;
-                let mut guilds = Vec::new();
+                let mut read = Vec::new();
                 if count <= MOST_READ {
                     for _ in 0..count {
-                        guilds.push(body.read_i32()?);
-                        // Which post they have read last, and whether they have.
-                        body.read_i32()?;
-                        body.read_bool()?;
+                        read.push(Read {
+                            guild: body.read_i32()?,
+                            last: body.read_i32()?,
+                            is_all: body.read_bool()?,
+                        });
                     }
                 }
-                Self::MarkRead(guilds)
+                Self::MarkRead(read)
             }
             UNREAD => Self::Unread,
             _ => return Ok(None),

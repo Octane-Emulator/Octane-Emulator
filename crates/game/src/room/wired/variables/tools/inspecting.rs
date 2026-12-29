@@ -13,6 +13,7 @@ use crate::room::wired::event::Who;
 use crate::room::wired::moves::Manner;
 use crate::room::wired::variables::Keeper;
 use crate::room::wired::variables::reading::Target;
+use crate::room::wired::variables::tables::nothing;
 
 /// What sort of thing is looked at, by the client's number.
 const A_PIECE: i32 = ToolWish::A_PIECE;
@@ -33,6 +34,16 @@ const OF_PIECES: [(&str, i32); 6] = [
     ("~recolorable_furni.color.rgb.blue", 0xFF),
 ];
 
+/// What there is to know of something by itself that is not on the client's list, by its name.
+pub(super) const fn unlisted(holder: Holder) -> &'static [&'static str] {
+    match holder {
+        Holder::Furni => &["@opacity", "@gravity"],
+        Holder::User => &["@player_score"],
+        Holder::Room => &["@timezone_server"],
+        Holder::Context => &[],
+    }
+}
+
 impl<C: Client> Room<C> {
     /// Whoever goes by a number in the room.
     fn who_goes_by(&self, number: i32) -> Option<Who> {
@@ -41,23 +52,30 @@ impl<C: Client> Room<C> {
         found.map(|(who, _)| who)
     }
 
+    /// What is meant by a number of some sort, if it is there.
+    pub(super) fn looked_at(&self, sort: i32, number: i32) -> Option<Keeper> {
+        let item = ItemId::new(number);
+        match sort {
+            A_PIECE => {
+                let is_there = self.ground.arrangement.item(item).is_some();
+                is_there.then_some(Keeper::Piece(item))
+            }
+            SOMEBODY => self.keeper_of(self.who_goes_by(number)?),
+            THE_ROOM => Some(Keeper::Room),
+            _ => None,
+        }
+    }
+
     /// Shows somebody what a piece, a person or the room has of all the variables there are.
     pub(super) fn inspect(&self, visit: VisitId, sort: i32, number: i32) {
         if !self.may_look_into(visit) {
             return;
         }
-        let item = ItemId::new(number);
-        let keeper = match sort {
-            A_PIECE if self.ground.arrangement.item(item).is_some() => Some(Keeper::Piece(item)),
-            SOMEBODY => self.who_goes_by(number).and_then(|who| self.keeper_of(who)),
-            THE_ROOM => Some(Keeper::Room),
-            _ => None,
-        };
-        let Some(keeper) = keeper else {
+        let Some(keeper) = self.looked_at(sort, number) else {
             return;
         };
         let values = self.values_of(keeper);
-        let boxes = (sort == A_PIECE).then(|| self.boxes_with(item));
+        let boxes = (sort == A_PIECE).then(|| self.boxes_with(ItemId::new(number)));
         let number = (keeper != Keeper::Room).then(|| match keeper {
             Keeper::Piece(_) => self.shown_number(keeper),
             _ => number,
@@ -66,8 +84,32 @@ impl<C: Client> Room<C> {
         self.tell_one(visit, packet);
     }
 
-    /// The variables something has, by the client's names and in the order of the boxes that make them.
-    fn values_of(&self, keeper: Keeper) -> Vec<(String, i32)> {
+    /// The variables something has, by the client's names: those that boxes make in the order of the boxes, and then those
+    /// that are there by themselves.
+    pub(super) fn values_of(&self, keeper: Keeper) -> Vec<(String, i32)> {
+        let mut values = self.made_values_of(keeper);
+        let target = Target::Lasting(keeper);
+        let scene = nothing();
+        let number = |name| self.lasting_fact(keeper, name).unwrap_or_default();
+        for (id, name, is_a_number) in keeper.holder().built_in() {
+            if self.has_fact(target, name, &scene) {
+                let number = if is_a_number { number(name) } else { 0 };
+                values.push((id.to_owned(), number));
+            }
+        }
+        for &name in unlisted(keeper.holder()) {
+            if self.has_fact(target, name, &scene) {
+                values.extend(
+                    self.lasting_fact(keeper, name)
+                        .map(|n| (name.to_owned(), n)),
+                );
+            }
+        }
+        values
+    }
+
+    /// Those of them that boxes make.
+    fn made_values_of(&self, keeper: Keeper) -> Vec<(String, i32)> {
         if !self.is_among_holders(keeper) {
             return Vec::new();
         }

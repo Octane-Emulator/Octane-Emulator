@@ -21,6 +21,8 @@ pub enum ToolWish {
         /// The number of the piece, or the one somebody goes by in the room.
         number: i32,
     },
+    /// To change what a piece, somebody or the room has of one variable, and to see all it has then.
+    Change(Box<Change>),
     /// To see what is in a table.
     InspectCells(CellQuery),
     /// To change a number in one.
@@ -84,6 +86,21 @@ pub struct SetNumber {
     pub number: i32,
     /// What it is called if it is there by itself, or nothing.
     pub name: String,
+}
+
+/// Something somebody changes about the one thing they look at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    /// What sort of thing it is, by the client's number.
+    pub sort: i32,
+    /// The number of the piece, or the one somebody goes by in the room.
+    pub number: i32,
+    /// The client's name for the variable.
+    pub variable: String,
+    /// The number it is to be.
+    pub value: i32,
+    /// What is to be done: `0` sets the number, `1` gives the variable, and `2` takes it.
+    pub action: i32,
 }
 
 /// What somebody wants done with a variable.

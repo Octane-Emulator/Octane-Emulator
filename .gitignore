@@ -5,8 +5,13 @@
 
 # Where somebody's own database is, with the password to it.
 /config.ini
+# Copies of it, which have all of the hotel in them.
+/backups
 
 # Personal to whoever works here, not to the project.
 CLAUDE.local.md
 .claude/settings.local.json
 /.vs
+
+# What the Java emulator writes when it is run from here to compare the two.
+/logging

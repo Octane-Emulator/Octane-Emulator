@@ -28,11 +28,11 @@ pub use room::filming::{gibberish, seen_from_outside};
 pub use room::pet::{Pet, PetId};
 pub use room::{
     About, Adorning, AlertLooks, Answer, Arrival, Away, BanzaiRules, Bequest, BoardWish, BotRule,
-    Broken, ByHand, CellQuery, Census, ChatRules, ChestCall, ChestCommand, ChestDeed, ChestGift,
-    ChestInsight, ChestQuestion, ChestShare, ChestWish, Client, ColourReach, Coming, Command,
-    Craft, Delivery, Departure, Dimming, Disc, Dispatch, Due, Ears, Echoes, Emotion, Encounter,
-    End, Endowment, Entrance, Entry, Errand, ExactSpot, Exit, Face, Feat, FeatRules, Filming,
-    Findings, Fitted, Force, FreezeRules, Gear, Gesture, GiftReason, Goal, Handling, Held,
+    Broken, ByHand, CellQuery, Census, Change, ChatRules, ChestCall, ChestCommand, ChestDeed,
+    ChestGift, ChestInsight, ChestQuestion, ChestShare, ChestWish, Client, ColourReach, Coming,
+    Command, Craft, Delivery, Departure, Dimming, Disc, Dispatch, Due, Ears, Echoes, Emotion,
+    Encounter, End, Endowment, Entrance, Entry, Errand, ExactSpot, Exit, Face, Feat, FeatRules,
+    Filming, Findings, Fitted, Force, FreezeRules, Gear, Gesture, GiftReason, Goal, Handling, Held,
     Hindrance, HolderQuery, IdleChoice, IdleRules, Invitation, Jukebox, Keeper, Keys, Lead, Lease,
     Ledger, Lens, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, LogLevel,
     LogQuery, LookLimits, MenuOf, Monitor, MonitorRules, MonitorWish, Moved, MusicOrder,

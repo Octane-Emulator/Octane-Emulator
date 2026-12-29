@@ -205,6 +205,18 @@ pub fn horse(pet: &Pet, unit: &Unit) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+impl Pet {
+    /// What it looks like in short, as the creator tools say it: of most only the kind, the breed and the colour.
+    pub(in crate::room) fn outline(&self) -> String {
+        match &self.looks {
+            Looks::Gnome(_) | Looks::Plant(_) => look(self),
+            Looks::Plain | Looks::Horse(_) => {
+                format!("{} {} {}", self.species.number, self.breed, self.colour)
+            }
+        }
+    }
+}
+
 /// What a pet looks like, as the client reads it.
 fn look(pet: &Pet) -> String {
     let Pet {

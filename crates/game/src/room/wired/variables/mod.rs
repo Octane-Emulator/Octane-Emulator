@@ -40,8 +40,8 @@ use commons::{SharedNews, Told};
 pub(super) use facts::setting::Strides;
 pub use tables::TableEntry;
 pub use tools::{
-    ByHand, CellQuery, Face, HolderQuery, PieceWish, SetNumber, ToolWish, Upkeep, WebCall, WebRoom,
-    WebSort, WebVariable,
+    ByHand, CellQuery, Change, Face, HolderQuery, PieceWish, SetNumber, ToolWish, Upkeep, WebCall,
+    WebRoom, WebSort, WebVariable,
 };
 pub(super) use tools::{Faces, Overviews};
 

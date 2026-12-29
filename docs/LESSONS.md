@@ -233,3 +233,7 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   `UPDATE`, in a queue without an end.
 - **After making something faster, count again.** Packets were gathered in one place while another sent them off after each stack; the time was a little better and the number of packets was the same to the last one. The number told.
 - **How long ago something was is another number tomorrow.** A recorded answer had in it how long a rank was over that ended in 1970, in lots of 28 hours. It held for the first day.
+- **Run both over the same thing and compare what is left.** The migrations were right by every test that was written for them; a dump of both databases showed within a minute that a trigger had another `sql_mode`. The emulator uses one connection for
+  all of its migrations, and what the first of them says holds for the rest.
+- **What the tests go over has to be held against what it stands for.** `schema.sql` was to be what the emulator's migrations leave, and in five columns it was not. Now a test makes that database and compares the two.
+- **A build folder grows without an end.** After some days it was 56 GB, and the compiler gave up with an error that says nothing of a disk but in its last line. `cargo clean` and `CARGO_INCREMENTAL=0` for the large suites.

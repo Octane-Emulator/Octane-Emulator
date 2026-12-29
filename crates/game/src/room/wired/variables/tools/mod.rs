@@ -2,7 +2,7 @@
 //!
 //! Whoever may look into boxes sees which variables there are, who has them and what those are
 //! ([`overview`]), and hears of it whenever any of that changes ([`telling`]). They can look at one piece, person or the
-//! room by itself ([`inspecting`]), and at all that have one variable page by page ([`holders`]), also at what somebody has
+//! room by itself ([`inspecting`]) and [change](changing) what that has, and at all that have one variable page by page ([`holders`]), also at what somebody has
 //! for good who is [not there](absent).
 //!
 //! Whoever may set boxes can [give, take and change](writing) all of it by hand, tables among them. Triggers hear of that as of
@@ -10,6 +10,7 @@
 //! have done themselves.
 
 mod absent;
+mod changing;
 mod holders;
 mod inspecting;
 mod overview;
@@ -22,7 +23,7 @@ mod writing;
 pub use absent::Face;
 pub(in crate::room::wired) use absent::Faces;
 pub use holders::HolderQuery;
-pub use requests::{ByHand, CellQuery, PieceWish, SetNumber, ToolWish, Upkeep};
+pub use requests::{ByHand, CellQuery, Change, PieceWish, SetNumber, ToolWish, Upkeep};
 pub(in crate::room::wired) use telling::Overviews;
 pub use web::{WebCall, WebRoom, WebSort, WebVariable};
 
@@ -56,6 +57,7 @@ impl<C: Client> Room<C> {
             ToolWish::Keep(wish) => self.keep_by_hand(visit, wish),
             ToolWish::Clear(name) => self.clear_by_hand(visit, &name),
             ToolWish::Inspect { sort, number } => self.inspect(visit, sort, number),
+            ToolWish::Change(change) => self.change_one(visit, &change),
             ToolWish::InspectCells(query) => self.inspect_cells(visit, &query),
             ToolWish::SetCell {
                 query,
@@ -66,7 +68,7 @@ impl<C: Client> Room<C> {
             }
             ToolWish::Piece(wish) => self.see_to_piece(visit, &wish),
             ToolWish::ShowHolders(name) => self.show_holders(visit, &name),
-            ToolWish::PageHolders(query) => self.page_holders(visit, &query),
+            ToolWish::PageHolders(query) => self.page_holders(visit, query),
             ToolWish::ShowKept(holder) => self.show_kept(visit, holder),
             ToolWish::SetKept {
                 holder,

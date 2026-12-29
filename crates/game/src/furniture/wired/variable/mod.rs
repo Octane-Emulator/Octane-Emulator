@@ -185,6 +185,26 @@ impl Holder {
         built_in::find(self, name).is_some_and(BuiltIn::can_be_set)
     }
 
+    /// The variables that are there by themselves for something of some sort, in the order of the client's list: what the
+    /// client calls each, its name, and whether it is a number.
+    pub(crate) fn built_in(self) -> impl Iterator<Item = (&'static str, &'static str, bool)> {
+        let own = built_in::listed().filter(move |(holder, ..)| *holder == self);
+        own.map(|(_, number, variable)| (number, variable.name(), variable.has_number()))
+    }
+
+    /// The name of the one the client knows by a number, if something of this sort has it and somebody may set it by hand,
+    /// or give and take it if `is_given`.
+    pub(crate) fn changed_by_hand(self, number: &str, is_given: bool) -> Option<&'static str> {
+        let mut own = built_in::listed();
+        let (.., variable) = own.find(|(holder, own, _)| *holder == self && *own == number)?;
+        let may = if is_given {
+            variable.can_be_given()
+        } else {
+            variable.can_be_set()
+        };
+        may.then(|| variable.name())
+    }
+
     /// The number it is stored by.
     #[must_use]
     pub const fn number(self) -> i32 {

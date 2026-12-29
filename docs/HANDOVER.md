@@ -15,12 +15,17 @@ brought up to date with every piece of work. [PORTING.md](PORTING.md) counts it,
 python3 .claude/skills/port-feature/coverage.py <Polaris-Emulator checkout> > docs/PORTING.md
 ```
 
-The reference is the emulator's `dev` at `841c57a`. The golden files were made at `3b10d6a3`; "Fidelity
+The reference is the emulator's `dev` at `a78e959`. The golden files were made at `3b10d6a3`; "Fidelity
 discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
+
+- the emulator's migrations, run when the hotel opens (`upgrade/`, "Bringing it up to date" in ARCHITECTURE.md). When the emulator has new ones: copy the files and
+  `runtime-schema-contract.json` into `database/emulator/`, write those that are Java anew in `upgrade/coded/`, and correct the number of them in `tests/database/upgrade.rs`
+- what the emulator changed from `841c57a` to `a78e959`: campaigns by a schedule (`campaign/`), rewards that wait for whoever cannot have them yet (`prize/owed.rs`), windows for free claims, visits to forums, the texts of the
+  floor plan editor, and permanent variables of people who are not there (`variables/tools/` in `game`)
 
 - what a hotel carries: queues to clients that are counted in bytes and written together (`connection.rs` and `socket.rs` in `net`), changes that are written down once (`store/change.rs`), limits of wired that can be set, and the programs that measure
   it (`examples/` in `game` and `net`; "Without a hotel" in ARCHITECTURE.md has the numbers)
@@ -247,13 +252,13 @@ that is over is written into `room_game_scores` by when it began, and `Room::fil
 scores. What is on such a board belongs to the item (`Item::scores`), as what is in a chest does: whatever changes it
 gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody see it.
 
-What the emulator changed up to `841c57a` is here. Its migration for the official topics of
-calls for help only changes rows, so nothing here depends on it.
+What the emulator changed up to `a78e959` is here.
 
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
 The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `POLARIS_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
-Only `shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel.
+`shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel. Three more are left out until their files are uploaded: `forums.txt`, `plans.txt` and `rcon_desk.txt` have changed with the
+emulator. Once they are in `crates/server/tests/golden/`, take the `#[ignore]` off `forums.rs`, `drawing.rs` and `rcon.rs`.
 
 ## Next, as proposed
 

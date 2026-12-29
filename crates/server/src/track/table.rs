@@ -8,8 +8,9 @@ use polaris_persistence::Prepared;
 
 use super::edit::{Edit, Form};
 use super::{Journey, Journeys, Level, Paid, Premium, Prize, Task, Times, Track};
+use crate::campaign::Schedule;
 use crate::pet::Fauna;
-use crate::prize::table::{give, unbooked};
+use crate::prize::table::{hand_out, unbooked};
 use crate::prize::{Present, Reward};
 use crate::purse::table::book_within;
 use crate::purse::{Booking, Verdict};
@@ -26,9 +27,10 @@ type PrizeRow = (String, String, i32, i32, String, String, i32, bool, i32);
 /// All there are, those that are not on as well, with everything that is on them.
 pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Track>, StoreError> {
     let rows: Vec<Row> = conn.exec("SELECT * FROM reward_tracks ORDER BY sort_order, id", ())?;
+    let schedule = crate::campaign::table::all(conn)?;
     let mut tracks = Vec::with_capacity(rows.len());
     for row in rows {
-        tracks.push(read(&mut Columns(row))?);
+        tracks.push(read(&mut Columns(row), &schedule)?);
     }
     let mut places: BTreeMap<String, usize> = BTreeMap::new();
     for (place, track) in tracks.iter().enumerate() {
@@ -107,8 +109,14 @@ pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Track>, StoreError> {
     Ok(tracks.into_iter().map(Track::sorted).collect())
 }
 
-fn read(row: &mut Columns) -> Result<Track, StoreError> {
+fn read(row: &mut Columns, schedule: &Schedule) -> Result<Track, StoreError> {
     let theme: String = row.get("theme")?;
+    // Not every hotel has the column that says which campaign a track belongs to.
+    let campaign = if row.has("campaign_code") {
+        row.get_or("campaign_code", String::new())?
+    } else {
+        String::new()
+    };
     Ok(Track {
         id: row.get("id")?,
         theme: if theme.trim().is_empty() {
@@ -119,6 +127,7 @@ fn read(row: &mut Columns) -> Result<Track, StoreError> {
         order: row.get("sort_order")?,
         starts_at: row.get("starts_at")?,
         ends_at: row.get("ends_at")?,
+        campaign: schedule.of(&campaign),
         has_premium: row.flag("has_premium")?,
         premium: Premium {
             boost: row.get("premium_task_points_boost")?,
@@ -217,7 +226,8 @@ pub(crate) fn keep_times(
     Ok(())
 }
 
-/// Gives somebody a prize of a track, unless they have had it. `None`, and nothing of it, when they have, or cannot have it.
+/// Gives somebody a prize of a track, unless they have had it, or has it wait for them. `None`, and nothing of it, when they
+/// have, or neither can be.
 pub(crate) fn claim(
     conn: &mut Conn,
     present: &Present,
@@ -225,25 +235,14 @@ pub(crate) fn claim(
     fauna: &Fauna,
     now: i64,
 ) -> Result<Option<Receipt>, StoreError> {
-    let mut work = conn.transaction(TxOpts::default())?;
-    let taken = work.exec_iter(
-        "INSERT IGNORE INTO users_reward_track_prizes (user_id, track_id, prize_id, claimed_at) \
-         VALUES (?, ?, ?, ?)",
-        (present.user, track, prize, now),
-    )?;
-    let is_new = taken.affected_rows() == 1;
-    drop(taken);
-    let receipt = if is_new {
-        give(&mut work, present, fauna, now)?
-    } else {
-        None
-    };
-    if receipt.is_some() {
-        work.commit()?;
-    } else {
-        work.rollback()?;
-    }
-    Ok(receipt)
+    hand_out(conn, present, fauna, now, |work| {
+        let taken = work.exec_iter(
+            "INSERT IGNORE INTO users_reward_track_prizes (user_id, track_id, prize_id, claimed_at) \
+             VALUES (?, ?, ?, ?)",
+            (present.user, track, prize, now),
+        )?;
+        Ok(taken.affected_rows() == 1)
+    })
 }
 
 /// Takes what more of a track costs from somebody and lets them have it, with the points there are for that, or neither.

@@ -266,6 +266,8 @@ pub struct Receipt {
     pub unlocked: Vec<i32>,
     /// The badge something was to show that they do not have.
     pub is_mocked_for: Option<String>,
+    /// The groups that have a forum only now, and what they are called.
+    pub forums: Vec<(i32, String)>,
 }
 
 /// A badge somebody has just got.

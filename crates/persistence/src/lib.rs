@@ -16,18 +16,12 @@
 //!
 //! # Compatibility with an existing hotel
 //!
-//! A hotel being moved to this server already has a database, migrated by Flyway, with a
-//! `flyway_schema_history` table in it. This crate does not pretend to be Flyway: its fingerprints
-//! are its own, and it cannot reproduce Flyway's for migrations Flyway applied.
+//! What the emulator's own migrations have done, and still have to do, is no matter of this crate: `upgrade` in the server
+//! runs them as Flyway does, with its history and its sums. This crate is for the hotel's own.
 //!
-//! So an existing history is *adopted* rather than reinterpreted. The versions it names are taken
-//! as applied, with [`Applied::checksum`](plan::Applied::checksum) left `None` — their text cannot
-//! be verified, and recording a fingerprint that was never checked would be a lie that looks like a
-//! guarantee. Migrations applied from here on carry one.
-//!
-//! The alternative, reimplementing Flyway's checksum from its documentation, was rejected: it could
-//! not be verified against a real Flyway-migrated database from here, and getting it wrong means
-//! either re-running migrations on a live hotel or refusing to start one that is perfectly healthy.
+//! Where there is a `flyway_schema_history`, the versions in it are taken as applied, with
+//! [`Applied::checksum`](plan::Applied::checksum) left `None`: their text is not looked at here, and recording a fingerprint
+//! that was never checked would be a lie that looks like a guarantee. Migrations applied from here on carry one.
 
 pub mod checksum;
 pub mod database;

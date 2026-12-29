@@ -465,9 +465,6 @@ impl Hotel {
         open.amend(user, &mut standing, now.seconds());
         let rights = standing.rights(&open.record, &account.rank);
         let care = &self.house.wired;
-        // Whoever has them looked at again may have said already whose room it is, but not what they could do until now.
-        let before = care.access(&open.record, stay.standing, stay.rights);
-        let has_other_say = before != care.access(&open.record, standing, rights);
         let wired = care.pass(&open.record, standing, account);
         let may_build = may_build_high(account, rights);
         let shown = account.shown_rights(rights);
@@ -484,9 +481,7 @@ impl Hotel {
         if !may_build {
             self.tell_room(stay.room, Command::Build(stay.visit, Tool::Height(None)));
         }
-        if has_other_say {
-            self.show_wired_rules(id);
-        }
+        self.show_wired_rules(id);
         self.hand_keys(id, now);
         self.watch_bell(stay.room);
         if rights == Rights::Owner {

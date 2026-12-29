@@ -3,6 +3,7 @@
 use jiff::tz::TimeZone;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::absent::Face;
 use super::overview::{Belongings, Overview, Side};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Described, Held, Listed, remarks};
@@ -20,6 +21,8 @@ const HOLDERS: Header = Header::new(9462);
 
 /// What somebody is told who may not do that with a variable of somebody else.
 const NOT_THEIRS: i16 = 7;
+/// What they are told if nothing came of what they did to what they look at.
+const UNCHANGED: i16 = 100;
 
 /// How long the text can be that comes last in the overview, in bytes.
 const LONGEST_TEXT: usize = u16::MAX as usize;
@@ -138,6 +141,17 @@ pub(super) fn inspection(
     Packet::seal(packet)
 }
 
+/// What somebody wanted to change about what they look at could not be.
+///
+/// # Errors
+///
+/// None that can happen.
+pub(super) fn unchanged() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(MENU_ERROR);
+    packet.write_i16(UNCHANGED);
+    Packet::seal(packet)
+}
+
 /// Somebody cannot do that with a variable of whoever is not there, as they do not have its box.
 ///
 /// # Errors
@@ -234,24 +248,35 @@ pub(super) fn kept_changed(is_done: bool) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// What somebody has for good, and who they are.
+/// What somebody has for good, and who they are. With a pet or a bot comes whose it is.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when it is too much to send at once.
 pub(super) fn kept(
     holder: i32,
-    (name, figure): (&str, &str),
+    face: &Face,
+    owner: Option<&Face>,
     held: &[(ItemId, Held)],
     zone: &TimeZone,
 ) -> Result<Packet, WriteError> {
-    /// All that have variables count as people here, pets and bots too.
-    const PEOPLE: i32 = 1;
+    const A_PERSON: i32 = 1;
+    const A_PET: i32 = 2;
+    const A_BOT: i32 = 4;
     let mut packet = PacketWriter::new(KEPT);
-    packet.write_i32(PEOPLE);
+    packet.write_i32(match owner {
+        None => A_PERSON,
+        Some(_) if holder % 2 == 0 => A_PET,
+        Some(_) => A_BOT,
+    });
     packet.write_i32(holder);
-    packet.write_string(name)?;
-    packet.write_string(figure)?;
+    packet.write_string(&face.name)?;
+    packet.write_string(&face.figure)?;
+    if let Some(owner) = owner {
+        packet.write_i32(owner.user);
+        packet.write_string(&owner.name)?;
+        packet.write_string(&owner.figure)?;
+    }
     packet.write_i32(length(held.len()));
     for (variable, held) in held {
         packet.write_string(&format!("user:{variable}"))?;

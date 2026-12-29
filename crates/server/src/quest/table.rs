@@ -5,6 +5,7 @@ use polaris_game::{Goal, OpenTo};
 use polaris_persistence::Prepared;
 
 use super::{Completion, Pursuit, Pursuits, Quest, Rewards};
+use crate::campaign::{Schedule, Window};
 use crate::purse::table::book_within;
 use crate::purse::{Currency, Verdict};
 use crate::shop::till::award;
@@ -18,18 +19,35 @@ const KEEP: &str = "INSERT INTO users_quests (user_id, quest_id, progress, accep
      ON DUPLICATE KEY UPDATE progress = VALUES(progress), accepted = VALUES(accepted), \
          accepted_at = VALUES(accepted_at), completed_at = VALUES(completed_at)";
 
-/// All that people can take, without those for something nobody knows.
+/// All that people can take, without those for something nobody knows and those of campaigns that are off.
 pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Quest>, StoreError> {
     // Not every hotel has the columns that say when a quest is there.
     let rows: Vec<Row> = conn.exec(
         "SELECT * FROM quests WHERE enabled = 1 ORDER BY campaign_code, sort_order, id",
         (),
     )?;
-    let quests = rows.into_iter().map(|row| read(&mut Columns(row)));
+    let schedule = crate::campaign::table::all(conn)?;
+    let quests = rows
+        .into_iter()
+        .map(|row| read(&mut Columns(row), &schedule));
     quests.filter_map(Result::transpose).collect()
 }
 
-fn read(row: &mut Columns) -> Result<Option<Quest>, StoreError> {
+/// When a quest is there, or `None` while its campaign is off.
+fn time_of(quest: &Quest, schedule: &Schedule) -> Option<Window> {
+    let own = Window {
+        starts_at: quest.starts_at,
+        ends_at: quest.ends_at,
+    };
+    let campaign = if quest.lasts > 0 {
+        schedule.of_season(&quest.campaign)
+    } else {
+        schedule.of(&quest.campaign)
+    };
+    campaign.map_or(Some(own), |campaign| campaign.limit(own))
+}
+
+fn read(row: &mut Columns, schedule: &Schedule) -> Result<Option<Quest>, StoreError> {
     let id = row.get("id")?;
     let goal: String = row.get_or("goal_type", String::new())?;
     let Some(goal) = Goal::named(&goal) else {
@@ -53,7 +71,7 @@ fn read(row: &mut Columns) -> Result<Option<Quest>, StoreError> {
         }
     };
     let (starts_at, ends_at) = (time("starts_at")?, time("ends_at")?);
-    Ok(Some(Quest {
+    let quest = Quest {
         id,
         campaign: row.get_or("campaign_code", String::new())?,
         code: row.get_or("code", String::new())?,
@@ -72,6 +90,11 @@ fn read(row: &mut Columns) -> Result<Option<Quest>, StoreError> {
         starts_at,
         ends_at,
         open_to,
+    };
+    Ok(time_of(&quest, schedule).map(|window| Quest {
+        starts_at: window.starts_at,
+        ends_at: window.ends_at,
+        ..quest
     }))
 }
 

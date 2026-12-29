@@ -232,10 +232,7 @@ impl Hotel {
         let user = guest.account.id;
         let name = name_of_prize(user, &track.id, &prize.id, seconds);
         let known = (&*self.catalogue, &self.fauna);
-        prize.reward.present(user, name, known).ok_or_else(|| {
-            tracing::warn!(track = track.id, prize = prize.id, "nobody can be given it");
-            Claim::Failed
-        })
+        Ok(prize.reward.promise(user, name, known))
     }
 
     /// Somebody wants to pay for more of a track.

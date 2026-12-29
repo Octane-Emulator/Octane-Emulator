@@ -126,7 +126,7 @@ CREATE TABLE `camera_web` (
   `user_id` int(11) NOT NULL,
   `room_id` int(11) NOT NULL DEFAULT 0,
   `timestamp` int(11) NOT NULL,
-  `url` varchar(255) NOT NULL DEFAULT '',
+  `url` varchar(128) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE,
   KEY `user_id` (`user_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci ROW_FORMAT=DYNAMIC;
@@ -384,6 +384,7 @@ CREATE TABLE `guild_forum_views` (
   `user_id` int(11) NOT NULL,
   `guild_id` int(11) NOT NULL,
   `timestamp` int(11) NOT NULL,
+  `visited_at` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `user_guild` (`user_id`,`guild_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
@@ -509,7 +510,7 @@ CREATE TABLE `items` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0,
   `room_id` int(11) NOT NULL DEFAULT 0,
-  `item_id` int(11) DEFAULT 0,
+  `item_id` int(11) unsigned DEFAULT 0,
   `wall_pos` varchar(20) NOT NULL DEFAULT '',
   `x` int(11) NOT NULL DEFAULT 0,
   `y` int(11) NOT NULL DEFAULT 0,
@@ -1441,7 +1442,7 @@ CREATE TABLE `users` (
   `mail_verified` enum('0','1') NOT NULL DEFAULT '0',
   `account_created` int(11) NOT NULL,
   `account_day_of_birth` int(11) NOT NULL DEFAULT 0,
-  `last_login` int(11) NOT NULL DEFAULT 0,
+  `last_login` int(11) unsigned NOT NULL DEFAULT 0,
   `last_online` int(11) NOT NULL DEFAULT 0,
   `motto` varchar(127) NOT NULL DEFAULT '',
   `look` varchar(256) NOT NULL DEFAULT 'hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.fa-1201.ca-1804-64',
@@ -1753,7 +1754,7 @@ CREATE TABLE `users_settings` (
 
 CREATE TABLE `users_subscriptions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `user_id` int(10) unsigned DEFAULT NULL,
+  `user_id` int(11) DEFAULT NULL,
   `subscription_type` varchar(255) DEFAULT NULL,
   `timestamp_start` int(10) unsigned DEFAULT NULL,
   `duration` int(10) unsigned DEFAULT NULL,
@@ -2023,6 +2024,7 @@ CREATE TABLE `reward_tracks` (
   `premium_cost_credits` int(11) NOT NULL DEFAULT 0,
   `enabled` tinyint(1) NOT NULL DEFAULT 1,
   `created_ms` bigint(20) NOT NULL DEFAULT 0,
+  `campaign_code` varchar(64) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -2434,7 +2436,7 @@ CREATE TABLE `infostand_backgrounds` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `nux_gifts` (
-  `id` int(3) NOT NULL AUTO_INCREMENT,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `type` enum('item','room') NOT NULL DEFAULT 'item',
   `value` varchar(32) NOT NULL COMMENT 'If type item then items.item_name. If type room then room id to copy.',
   `image` varchar(256) NOT NULL,
@@ -2681,6 +2683,8 @@ CREATE TABLE `special_items_free_claims` (
   `claim_id` varchar(64) NOT NULL,
   `item_id` int(11) NOT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `starts_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`claim_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -2871,3 +2875,24 @@ CREATE TABLE `treasure_hunt_progress` (
   PRIMARY KEY (`hunt_id`,`user_id`),
   KEY `completed` (`hunt_id`,`completed`,`completed_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `users_pending_rewards` (
+  `operation_id` varchar(96) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `reward_type` varchar(32) NOT NULL,
+  `reward_extra` varchar(255) NOT NULL DEFAULT '',
+  `reward_amount` int(11) NOT NULL DEFAULT 1,
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`operation_id`),
+  KEY `idx_users_pending_rewards_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `campaign_schedule` (
+  `code` varchar(64) NOT NULL,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `starts_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

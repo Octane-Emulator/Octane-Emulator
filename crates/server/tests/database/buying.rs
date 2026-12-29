@@ -540,8 +540,11 @@ fn furniture_of_a_group_shows_it_and_may_open_its_forum() {
     let refused = Outcome::Refused(Refusal::Impossible);
     assert_eq!(buy(&hotel, &of(4, ForumWay::ForOwner)), refused);
     assert_eq!(buy(&hotel, &of(9, ForumWay::None)), refused);
-    done(buy(&hotel, &of(3, ForumWay::ForOwner)));
+    let bought = done(buy(&hotel, &of(3, ForumWay::ForOwner)));
+    assert_eq!(bought.forums, [(3, "Ours".to_owned())]);
     assert_eq!(forums(), "1,0");
+    let bought = done(buy(&hotel, &of(3, ForumWay::ForOwner)));
+    assert_eq!(bought.forums, [], "it has one already");
     let bought = done(buy(&hotel, &of(4, ForumWay::ForAnybody)));
     let crest = bought.furniture[0].crest.as_deref();
     assert_eq!(
@@ -556,7 +559,7 @@ fn furniture_of_a_group_shows_it_and_may_open_its_forum() {
     let theirs = hotel.store.furniture_of(1).unwrap();
     let crests = theirs.iter().filter_map(|item| item.crest.as_deref());
     let without: Vec<_> = crests.filter(|crest| crest.look.is_none()).collect();
-    assert_eq!(without.len(), 2);
+    assert_eq!(without.len(), 3);
 }
 
 #[test]

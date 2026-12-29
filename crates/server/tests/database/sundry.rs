@@ -101,7 +101,7 @@ fn small_things_are_kept_as_the_emulator_keeps_them() {
                 (vec![hex(&looks)], &row[2..])
             }
             "had" => {
-                let had = hotel.store.has_claimed(number_in(1), row[2]).unwrap();
+                let had = hotel.store.has_claimed(number_in(1), row[2], 9).unwrap();
                 let had = packet::has_claimed(row[2], had).unwrap();
                 (vec![hex(&had)], &row[3..])
             }
@@ -154,9 +154,37 @@ fn what_cannot_be_given_can_be_asked_for_again() {
         (given.0, given.1.furniture.len())
     };
     assert_eq!(ask(false), (Outcome::Unavailable, 0));
-    assert!(!hotel.store.has_claimed(1, "box").unwrap());
+    assert!(!hotel.store.has_claimed(1, "box", 9).unwrap());
     assert_eq!(ask(true), (Outcome::Claimed, 1));
     assert_eq!(ask(true), (Outcome::Had, 0));
     hotel.run("UPDATE items SET limited_data = '10:1', room_id = 4;");
     assert_eq!(hotel.store.much_in(1, 4).unwrap(), 1);
+}
+
+#[test]
+fn what_is_free_is_so_from_and_until_a_time() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run("INSERT INTO special_items_free_claims (claim_id, item_id) VALUES ('box', 5);");
+    if !hotel.has_column("special_items_free_claims", "starts_at") {
+        return;
+    }
+    hotel.run("UPDATE special_items_free_claims SET starts_at = 10, ends_at = 20;");
+    let fauna = Fauna::default();
+    let ask = |now| {
+        let claim = Claim {
+            user: 1,
+            name: "box".to_owned(),
+            choice: None,
+            now,
+        };
+        hotel.store.claim(&claim, &|_| true, &fauna).unwrap().0
+    };
+    let has = |now| hotel.store.has_claimed(1, "box", now).unwrap();
+    assert_eq!((ask(9), ask(20)), (Outcome::NotNow, Outcome::NotNow));
+    // Clients do not hold out what cannot be had.
+    assert_eq!((has(9), has(10), has(20)), (true, false, true));
+    assert_eq!(ask(10), Outcome::Claimed);
+    assert_eq!((ask(19), ask(20)), (Outcome::Had, Outcome::Had));
 }

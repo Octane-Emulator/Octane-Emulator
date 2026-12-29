@@ -124,10 +124,11 @@ impl<C: Client> Room<C> {
             if !is_there || matches!(keeper, Keeper::Somebody(..=0)) {
                 return;
             }
-            return self.change_by_hand(|room| match wish.what {
+            self.change_by_hand(|room| match wish.what {
                 Upkeep::Take => room.take_table_by_hand(place),
                 _ => room.give_table_by_hand(place),
             });
+            return;
         }
         if wish.what == Upkeep::Take {
             let is_somebody = matches!(keeper, Keeper::Somebody(_));

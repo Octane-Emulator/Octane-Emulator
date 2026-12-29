@@ -1,7 +1,8 @@
 //! What a client may ask in the creator tools about the variables of a room, and about what has them.
 
 use polaris_game::{
-    BoardWish, ByHand, CellQuery, HolderQuery, ItemId, PieceWish, SetNumber, ToolWish, Upkeep,
+    BoardWish, ByHand, CellQuery, Change, HolderQuery, ItemId, PieceWish, SetNumber, ToolWish,
+    Upkeep,
 };
 use polaris_protocol::{Header, PacketReader, ReadError};
 
@@ -13,6 +14,7 @@ const CLEAR: Header = Header::new(2480);
 const FOLLOW_BOARD: Header = Header::new(2833);
 const SHOW_HOLDERS: Header = Header::new(2973);
 const INSPECT: Header = Header::new(3661);
+const CHANGE: Header = Header::new(3978);
 const SHOW_AGAIN: Header = Header::new(9495);
 const SHOW_ALL: Header = Header::new(10_024);
 const SET: Header = Header::new(10_025);
@@ -36,7 +38,7 @@ pub(super) const fn pause_after(header: Header) -> Option<u64> {
     Some(match header {
         INSPECT | SHOW_ALL => 50,
         SHIFT | PIECE | INSPECT_CELLS => 100,
-        SET | KEEP | SET_KEPT | SET_CELL => 150,
+        SET | KEEP | SET_KEPT | SET_CELL | CHANGE => 150,
         PAGE_HOLDERS | SHOW_KEPT | SHOW_HOLDERS => 250,
         CLEAR | NEW_KEY => 500,
         SHOW_AGAIN => 5_000,
@@ -67,6 +69,13 @@ pub(super) fn read(
             sort: body.read_i32()?,
             number: body.read_i32()?,
         },
+        CHANGE => ToolWish::Change(Box::new(Change {
+            sort: body.read_i32()?,
+            number: body.read_i32()?,
+            variable: body.read_string()?.into_owned(),
+            value: body.read_i32()?,
+            action: body.read_i32()?,
+        })),
         SHOW_HOLDERS => ToolWish::ShowHolders(body.read_string()?.into_owned()),
         PAGE_HOLDERS => ToolWish::PageHolders(HolderQuery {
             variable: body.read_string()?.into_owned(),
@@ -278,6 +287,30 @@ mod tests {
         assert_eq!(short(KEEP), Some(ToolWish::Keep(None)));
         assert_eq!(short(INSPECT_CELLS), None);
         assert_eq!(short(SHIFT), None);
+    }
+
+    #[test]
+    fn a_change_to_what_somebody_looks_at_says_which_and_how() {
+        let change = |ends_early: bool| {
+            read(CHANGE, |packet| {
+                numbers(packet, &[1, 900]);
+                assert_eq!(packet.write_string("-12"), Ok(()));
+                numbers(packet, &[7]);
+                if !ends_early {
+                    numbers(packet, &[2]);
+                }
+            })
+        };
+        let whole = Change {
+            sort: 1,
+            number: 900,
+            variable: "-12".to_owned(),
+            value: 7,
+            action: 2,
+        };
+        assert_eq!(change(false), Some(ToolWish::Change(Box::new(whole))));
+        assert_eq!(change(true), None);
+        assert_eq!(pause_after(CHANGE), Some(150));
     }
 
     #[test]

@@ -68,8 +68,8 @@ use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing, Surface};
 use polaris_server::sample;
 use polaris_server::shop::{
-    Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
-    Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
+    Addressee, Assortment, Bargain, Dealings, ForumWay, Good, NewBadge, Order, Outcome, Parcel,
+    Receipt, Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
 };
 use polaris_server::soundboard::{PadDraft, PadRefusal, PadVerdict, Pressers, Sound};
 use polaris_server::store::{Caller, Login, Store, StoreError};
@@ -379,6 +379,9 @@ pub(crate) struct Tables {
     pub(crate) written: BTreeMap<i32, i32>,
     /// Until when users have read them, by user and group.
     pub(crate) forums_seen: BTreeMap<(i32, i32), i64>,
+    /// What waits for somebody, with how many times it was tried.
+    pub(crate) unpaid: Vec<(i32, polaris_server::prize::owed::Owed, i32)>,
+    pub(crate) forums_visited: BTreeMap<(i32, i32), i64>,
     /// Who was asked to join which.
     pub(crate) invitations: Vec<Invitation>,
     /// Who may ask whom, for those who have said so.
@@ -500,6 +503,13 @@ impl Tables {
                     };
                     self.furniture.insert(id, item.clone());
                     receipt.furniture.push(item);
+                }
+                // Whose the group is and whether it has one already is for the tests of the database.
+                let mark = guild.filter(|mark| mark.forum != ForumWay::None);
+                if let Some(mark) = mark {
+                    receipt
+                        .forums
+                        .push((mark.guild, format!("group {}", mark.guild)));
                 }
             }
             Good::Badge(code) => {
@@ -803,7 +813,7 @@ impl Store for Memory {
         _now: i64,
     ) -> Result<Option<Receipt>, StoreError> {
         let mut tables = self.tables()?;
-        let receipt = tables.give(present);
+        let receipt = tables.hand_out(present);
         if receipt.is_some() {
             tables.tasks.efforts.insert((present.user, at.1), effort);
         }

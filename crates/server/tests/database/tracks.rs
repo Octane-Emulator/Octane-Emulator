@@ -5,7 +5,7 @@ use polaris_server::pet::Fauna;
 use polaris_server::prize::Reward;
 use polaris_server::store::Store as _;
 use polaris_server::track::edit::{Edit, Form};
-use polaris_server::track::{Level, Paid, Prize, Task, Times, name_of_prize};
+use polaris_server::track::{Level, Paid, Prize, Task, Times, Tracks, name_of_prize};
 
 use super::fixture::Fixture;
 use super::tasks::{PEOPLE, money};
@@ -232,4 +232,27 @@ fn how_often_somebody_did_something_can_go_back_but_the_most_cannot() {
     let kept = "SELECT CONCAT(progress_count, ' ', peak_count) FROM users_reward_track_tasks \
          WHERE user_id = 7";
     assert_eq!(hotel.ask(kept), "0 5");
+}
+
+#[test]
+fn a_campaign_starts_and_stops_its_tracks() {
+    let Some(hotel) = with_a_track() else {
+        return;
+    };
+    if !hotel.has_column("reward_tracks", "campaign_code") {
+        return;
+    }
+    hotel.run(
+        "UPDATE reward_tracks SET campaign_code = 'warm'; \
+         INSERT INTO campaign_schedule (code, enabled, starts_at, ends_at) VALUES ('warm', 1, 30, 90);",
+    );
+    let read = || hotel.store.tracks().unwrap();
+    let running = |now| read().into_iter().collect::<Tracks>().running(now).count();
+    assert_eq!((running(29), running(30), running(90)), (0, 1, 0));
+    // Staff see the times it has of its own, and changing it leaves it in its campaign.
+    assert_eq!((read()[0].starts_at, read()[0].ends_at), (0, 0));
+    hotel.store.edit_track(&form("summer", 5), 1).unwrap();
+    assert_eq!((running(29), running(30)), (0, 1));
+    hotel.run("UPDATE campaign_schedule SET enabled = 0;");
+    assert_eq!(running(30), 0);
 }

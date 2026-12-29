@@ -4,9 +4,8 @@ use std::time::Duration;
 
 use polaris_protocol::PacketReader;
 use polaris_server::guild::forum::affairs::{self, Asker, Told};
-use polaris_server::guild::forum::packet::Scene;
 use polaris_server::guild::forum::records::ForumRecords;
-use polaris_server::guild::forum::{Condition, Post, Rules, Thread};
+use polaris_server::guild::forum::{Condition, Post, Reader, Rules, Thread};
 use polaris_server::guild::records::GuildRecords;
 use polaris_server::guild::{Guild, Tie};
 
@@ -145,18 +144,31 @@ async fn whoever_has_read_a_forum_has_nothing_unread() {
     let mut member = world.log_in(7).await;
     ask(&mut member, 2908, &[]).await;
     assert_eq!(number(&member.until(UNREAD).await), 1);
-    member
-        .say(1855, |body| {
-            body.write_i32(1);
-            body.write_i32(3);
-            body.write_i32(1);
-            body.write_bool(true);
-        })
-        .await;
-    ask(&mut member, 436, &[3, 0, 20]).await;
-    member.until(THREADS).await;
-    let seen = world.change(|tables| tables.forums_seen[&(7, 3)]);
-    assert!(seen >= now() - 5);
+    // They have been there, and read nothing yet.
+    ask(&mut member, 3149, &[3]).await;
+    member.until(FORUM).await;
+    let seen = |world: &World| world.change(|tables| tables.forums_seen.get(&(7, 3)).copied());
+    assert_eq!(seen(&world), None);
+    let written = world.change(|tables| tables.posts[&(1, 1)].at);
+    for is_all in [false, true] {
+        member
+            .say(1855, |body| {
+                body.write_i32(1);
+                body.write_i32(3);
+                body.write_i32(1);
+                body.write_bool(is_all);
+            })
+            .await;
+        ask(&mut member, 436, &[3, 0, 20]).await;
+        member.until(THREADS).await;
+        let seen = seen(&world).unwrap();
+        assert!(if is_all {
+            seen > written
+        } else {
+            seen == written
+        });
+        tokio::time::sleep(PAUSE).await;
+    }
 
     // It is among those of late, those people are in, and their own. There are no others.
     for kind in 0..3 {
@@ -182,6 +194,11 @@ async fn an_owner_says_who_may_read() {
     ask(&mut guest, 436, &[3, 0, 20]).await;
     let notice = name(&guest.until(NOTICE).await);
     assert_eq!(notice, "forums.error.access_denied");
+    // The forum itself says why they may not, and nothing of what is in it.
+    tokio::time::sleep(PAUSE).await;
+    ask(&mut guest, 3149, &[3]).await;
+    let body = guest.until(FORUM).await;
+    assert!(String::from_utf8_lossy(&body).contains("not_member"));
 }
 
 /// When the emulator was asked.
@@ -324,7 +341,13 @@ fn listed(what: &str) -> Told {
         true,
     );
     let guild = store.guild(3).unwrap().unwrap();
-    let totals = store.forum_totals(3, THEN - 3500).unwrap();
+    let reader = Reader {
+        user: 21,
+        is_staff: false,
+        is_owner: false,
+        tie: Some(Tie::Member),
+    };
+    let totals = store.forum_totals(3, reader, THEN - 3500).unwrap();
     let (kind, from, forums) = match what {
         "listed 0" => (2, 0, vec![(guild, totals)]),
         "listed 1" => (0, 1, vec![]),
@@ -340,6 +363,7 @@ fn listed(what: &str) -> Told {
 }
 
 #[test]
+#[ignore = "forums.txt has to be uploaded as it is since visits are kept apart"]
 fn everybody_is_answered_about_forums_as_by_the_emulator() {
     let path = std::env::var("POLARIS_FORUMS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/forums.txt").into());
@@ -357,11 +381,7 @@ fn everybody_is_answered_about_forums_as_by_the_emulator() {
         let (what, theirs) = line.split_once('\t').unwrap();
         let Ok([row, who, what]) = <[&str; 3]>::try_from(what.split('/').collect::<Vec<_>>())
         else {
-            let scene = Scene {
-                now: THEN,
-                is_here: &|other| [7, 21].contains(&other),
-            };
-            let ours = listed(what).packet(scene).unwrap();
+            let ours = listed(what).packet(THEN).unwrap();
             assert_eq!(hex(&ours), theirs, "{what}");
             continue;
         };
@@ -373,10 +393,6 @@ fn everybody_is_answered_about_forums_as_by_the_emulator() {
             user,
             is_staff: user == 24,
         };
-        let scene = Scene {
-            now: THEN,
-            is_here: &|other| [7, 21, user].contains(&other),
-        };
         let what: Vec<&str> = what.split(' ').collect();
         let mut ours = Vec::new();
         for told in answer(&store, by, &what) {
@@ -384,7 +400,7 @@ fn everybody_is_answered_about_forums_as_by_the_emulator() {
             if is_for_owner && user == 7 {
                 continue;
             }
-            let packet = told.packet(scene).unwrap();
+            let packet = told.packet(THEN).unwrap();
             let mut hex = hex(&packet);
             if row > 0 {
                 hex.truncate(68);

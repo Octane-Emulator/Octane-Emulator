@@ -94,6 +94,7 @@ use crate::pet::records::NurseryRecords;
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::poll::{Earned, Finish, Polls, Reply};
 use crate::prize::Present;
+use crate::prize::owed::OwedRecords;
 use crate::profile::records::ProfileRecords;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
@@ -178,6 +179,18 @@ pub(crate) fn if_there<T>(said: Result<T, ::mysql::Error>) -> Result<Option<T>, 
     }
 }
 
+/// The code of the error that a table has no such column.
+const NO_SUCH_COLUMN: u16 = 1054;
+
+/// What came of a question about a column, or `None` when there is no such column, as in hotels whose database is older
+/// than it.
+pub(crate) fn if_known<T>(said: Result<T, ::mysql::Error>) -> Result<Option<T>, StoreError> {
+    match said {
+        Err(::mysql::Error::MySqlError(error)) if error.code == NO_SUCH_COLUMN => Ok(None),
+        said => Ok(Some(said?)),
+    }
+}
+
 impl From<::mysql::Error> for StoreError {
     fn from(error: ::mysql::Error) -> Self {
         Self::Database(error.into())
@@ -194,6 +207,7 @@ pub trait Store:
     + ReceptionRecords
     + BadgeRecords
     + PrizeRecords
+    + OwedRecords
     + ChestRecords
     + RconRecords
     + BountyRecords

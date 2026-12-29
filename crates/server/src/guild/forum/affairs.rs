@@ -3,7 +3,7 @@
 use polaris_protocol::{Packet, WriteError};
 
 use super::super::{Guild, affairs::tie};
-use super::packet::{self, Scene};
+use super::packet;
 use super::{Condition, PER_PAGE, Post, RECENT, Reach, Reader, Rules, Thread, Totals};
 use crate::room::estate::packet::notice;
 use crate::store::{Store, StoreError};
@@ -72,28 +72,28 @@ pub enum Told {
 }
 
 impl Told {
-    /// What a client is told of it.
+    /// What a client is told of it. `now` is in seconds since 1970.
     ///
     /// # Errors
     ///
     /// [`WriteError`] when it does not fit.
-    pub fn packet(&self, scene: Scene<'_>) -> Result<Packet, WriteError> {
+    pub fn packet(&self, now: i64) -> Result<Packet, WriteError> {
         match self {
             Self::Fault(number) => packet::fault(*number),
             Self::Notice(name) => notice(name),
-            Self::Forum(guild, totals, reader) => packet::forum(guild, totals, *reader, scene),
+            Self::Forum(guild, totals, reader) => packet::forum(guild, totals, *reader, now),
             Self::Forums {
                 kind,
                 count,
                 from,
                 forums,
-            } => packet::forums(*kind, *count, *from, forums, scene),
-            Self::Threads(guild, from, threads) => packet::threads(*guild, *from, threads, scene),
-            Self::Started(thread) => packet::started(thread, scene),
-            Self::Thread(thread) => packet::thread_changed(thread, scene),
-            Self::Posts(at, from, posts) => packet::posts(*at, *from, posts, scene),
-            Self::Posted(at, post) => packet::posted(*at, post, scene),
-            Self::Post(at, post) => packet::post_changed(*at, post, scene),
+            } => packet::forums(*kind, *count, *from, forums, now),
+            Self::Threads(guild, from, threads) => packet::threads(*guild, *from, threads, now),
+            Self::Started(thread) => packet::started(thread, now),
+            Self::Thread(thread) => packet::thread_changed(thread, now),
+            Self::Posts(at, from, posts) => packet::posts(*at, *from, posts, now),
+            Self::Posted(at, post) => packet::posted(*at, post, now),
+            Self::Post(at, post) => packet::post_changed(*at, post, now),
             Self::Unread(count) => packet::unread(*count),
             Self::ToOwner(guild) => packet::written(guild),
         }
@@ -107,6 +107,17 @@ pub struct Asker {
     pub user: i32,
     /// Whether they are staff.
     pub is_staff: bool,
+}
+
+/// How far somebody has read a forum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Read {
+    /// Which group's.
+    pub guild: i32,
+    /// The last they have seen that was written there.
+    pub last: i32,
+    /// Whether they are done with all of it.
+    pub is_all: bool,
 }
 
 type Answer = Result<Vec<Told>, StoreError>;
@@ -132,16 +143,20 @@ fn reader(store: &dyn Store, guild: &Guild, by: Asker) -> Result<Reader, StoreEr
     })
 }
 
-/// A forum as somebody sees it.
+/// A forum as somebody sees it. Whoever may not read it is told of nothing in it.
 fn forum(store: &dyn Store, guild: Guild, reader: Reader) -> Result<Told, StoreError> {
-    let seen = store.forum_seen(reader.user, guild.id)?;
-    let totals = store.forum_totals(guild.id, seen)?;
+    let totals = if reader.may_read(&guild) {
+        let seen = store.forum_seen(reader.user, guild.id)?;
+        store.forum_totals(guild.id, reader, seen)?
+    } else {
+        Totals::default()
+    };
     Ok(Told::Forum(Box::new(guild), totals, reader))
 }
 
 /// A group with one of its threads.
 fn thread_of(store: &dyn Store, guild: i32, thread: i32) -> Lookup<(Guild, Thread)> {
-    let (Some(found), Some(thread)) = (store.guild(guild)?, store.thread(thread)?) else {
+    let (Some(found), Some(thread)) = (store.guild(guild)?, store.thread(thread, i64::MAX)?) else {
         return Ok(Err(MISSING));
     };
     Ok(if thread.guild == guild {
@@ -164,12 +179,11 @@ pub fn open(store: &dyn Store, guild: i32, by: Asker, now: i64) -> Answer {
         return Ok(Vec::new());
     };
     let reader = reader(store, &guild, by)?;
-    if !reader.may_read(&guild) {
-        return Ok(vec![Told::Notice(DENIED)]);
-    }
-    let id = guild.id;
+    let (id, may) = (guild.id, reader.may_read(&guild));
     let told = forum(store, guild, reader)?;
-    store.visit_forum(by.user, id, now)?;
+    if may {
+        store.visit_forum(by.user, id, now)?;
+    }
     Ok(vec![told])
 }
 
@@ -193,8 +207,9 @@ pub fn list(store: &dyn Store, kind: i32, from: i32, by: Asker, now: i64) -> Ans
     let most = usize::try_from(PER_PAGE).unwrap_or(0);
     let mut forums = Vec::new();
     for guild in guilds.into_iter().skip(skipped).take(most) {
+        let reader = reader(store, &guild, by)?;
         let seen = store.forum_seen(by.user, guild.id)?;
-        let totals = store.forum_totals(guild.id, seen)?;
+        let totals = store.forum_totals(guild.id, reader, seen)?;
         forums.push((guild, totals));
     }
     Ok(vec![Told::Forums {
@@ -241,8 +256,18 @@ pub fn thread(store: &dyn Store, guild: i32, thread: i32, by: Asker) -> Answer {
         return Ok(Vec::new());
     };
     let reader = reader(store, &guild, by)?;
-    let may = guild.has_forum && reader.may_read(&guild) && reader.sees(thread.condition);
-    Ok(may.then_some(Told::Thread(thread)).into_iter().collect())
+    if guild.has_forum && reader.may_read(&guild) && reader.sees(thread.condition) {
+        Ok(vec![as_seen(store, thread, reader)?])
+    } else {
+        Ok(Vec::new())
+    }
+}
+
+/// A thread as it is now, with how much of it somebody has not read.
+fn as_seen(store: &dyn Store, thread: Thread, reader: Reader) -> Result<Told, StoreError> {
+    let seen = store.forum_seen(reader.user, thread.guild)?;
+    let known = store.thread(thread.id, seen)?;
+    Ok(Told::Thread(known.unwrap_or(thread)))
 }
 
 /// Somebody reads a thread.
@@ -314,7 +339,7 @@ pub fn write(
             return fault(FORBIDDEN);
         }
         let id = store.start_thread(guild.id, by.user, subject, text, now)?;
-        let Some(thread) = store.thread(id)? else {
+        let Some(thread) = store.thread(id, i64::MAX)? else {
             return fault(FAILED);
         };
         return Ok(vec![Told::Started(thread), Told::ToOwner(Box::new(guild))]);
@@ -390,7 +415,7 @@ pub fn moderate_post(
     ])
 }
 
-/// Somebody hides a thread, or shows it again. Nothing says who it was.
+/// Somebody hides a thread, or shows it again.
 ///
 /// # Errors
 ///
@@ -415,13 +440,14 @@ pub fn moderate_thread(
         return Ok(vec![Told::Fault(why_not)]);
     }
     thread.condition = wanted;
+    thread.admin.0 = by.user;
     store.set_thread(&thread)?;
     let notice = if wanted == Condition::Restored {
         "forums.thread.restored"
     } else {
         "forums.thread.hidden"
     };
-    Ok(vec![Told::Notice(notice), Told::Thread(thread)])
+    Ok(vec![Told::Notice(notice), as_seen(store, thread, reader)?])
 }
 
 /// Somebody pins or locks a thread, or neither.
@@ -472,7 +498,7 @@ pub fn arrange(
     thread.is_pinned = is_pinned;
     thread.is_locked = is_locked;
     store.set_thread(&thread)?;
-    told.push(Told::Thread(thread));
+    told.push(as_seen(store, thread, reader)?);
     if is_moved {
         told.push(listed(store, guild.id, 0, reader)?);
     }
@@ -503,15 +529,23 @@ pub fn set_rules(store: &dyn Store, guild: i32, rules: [i32; 4], by: Asker) -> A
     ])
 }
 
-/// Somebody has read these forums. They are told nothing.
+/// Somebody has read forums until something that was written there, or all of them where they say so. What is not in the
+/// forum they name counts as all of it. They are told nothing.
 ///
 /// # Errors
 ///
 /// [`StoreError`] when the database does not take it.
-pub fn mark_read(store: &dyn Store, guilds: &[i32], by: Asker, now: i64) -> Answer {
-    for guild in store.guilds(guilds)? {
-        if guild.has_forum && reader(store, &guild, by)?.may_read(&guild) {
-            store.read_forum(by.user, guild.id, now)?;
+pub fn mark_read(store: &dyn Store, read: &[Read], by: Asker, now: i64) -> Answer {
+    for read in read {
+        let guild = store.guild(read.guild)?;
+        let Some(guild) = guild.filter(|guild| guild.has_forum) else {
+            continue;
+        };
+        if reader(store, &guild, by)?.may_read(&guild) {
+            let last = (!read.is_all && read.last > 0)
+                .then(|| store.written_at(guild.id, read.last))
+                .transpose()?;
+            store.read_forum(by.user, guild.id, last.flatten().unwrap_or(now))?;
         }
     }
     Ok(Vec::new())
@@ -523,5 +557,7 @@ pub fn mark_read(store: &dyn Store, guilds: &[i32], by: Asker, now: i64) -> Answ
 ///
 /// [`StoreError`] when the database cannot say.
 pub fn unread(store: &dyn Store, by: Asker) -> Answer {
-    Ok(vec![Told::Unread(store.unread_forums(by.user)?)])
+    Ok(vec![Told::Unread(
+        store.unread_forums(by.user, by.is_staff)?,
+    )])
 }

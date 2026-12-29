@@ -1,22 +1,22 @@
 //! The tasks of the day in the database.
 
-use mysql::{PooledConn, Row, TxOpts};
+use mysql::{PooledConn, Row};
 use polaris_game::{Goal, OpenTo};
 use polaris_persistence::Prepared;
 
 use super::{Effort, Efforts, OnDay, Status, Task};
 use crate::pet::Fauna;
-use crate::prize::table::give;
+use crate::prize::table::hand_out;
 use crate::prize::{Present, Reward};
 use crate::shop::Receipt;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
 
-/// Writes down how far somebody is with a task.
+/// Writes down how far somebody is with a task. Whoever has taken the reward for one has.
 const KEEP: &str = "INSERT INTO users_daily_tasks (user_id, task_id, task_day, repeats, status, updated_at) \
      VALUES (?, ?, DATE_ADD('1970-01-01', INTERVAL ? DAY), ?, ?, ?) \
-     ON DUPLICATE KEY UPDATE repeats = VALUES(repeats), status = VALUES(status), \
+     ON DUPLICATE KEY UPDATE repeats = VALUES(repeats), status = GREATEST(status, VALUES(status)), \
          updated_at = VALUES(updated_at)";
 
 /// All there are, without those for something nobody knows.
@@ -93,8 +93,8 @@ pub(crate) fn keep(
     Ok(())
 }
 
-/// Writes down that somebody has taken the reward for a task, and gives it to them. `None`, and nothing of it, when they
-/// cannot have it.
+/// Writes down that somebody has taken the reward for a task, and gives it to them, or has it wait for them. `None`, and
+/// nothing of it, when neither can be.
 pub(crate) fn claim(
     conn: &mut Conn,
     present: &Present,
@@ -102,15 +102,9 @@ pub(crate) fn claim(
     fauna: &Fauna,
     now: i64,
 ) -> Result<Option<Receipt>, StoreError> {
-    let mut work = conn.transaction(TxOpts::default())?;
-    let status = effort.status.get();
-    let user = present.user;
-    work.exec_drop(KEEP, (user, task, day, effort.repeats, status, now))?;
-    let receipt = give(&mut work, present, fauna, now)?;
-    if receipt.is_some() {
-        work.commit()?;
-    } else {
-        work.rollback()?;
-    }
-    Ok(receipt)
+    let (user, status) = (present.user, effort.status.get());
+    hand_out(conn, present, fauna, now, |work| {
+        work.exec_drop(KEEP, (user, task, day, effort.repeats, status, now))?;
+        Ok(true)
+    })
 }

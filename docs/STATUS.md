@@ -1,6 +1,6 @@
 # State of the works
 
-What of the Polaris emulator is here, and what is not. The reference is its `dev` branch at `841c57a`.
+What of the Polaris emulator is here, and what is not. The reference is its `dev` branch at `a78e959`.
 
 **Last updated:** 2026-12-29
 
@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3629 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3669 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -32,7 +32,7 @@ There are 3629 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Network | WebSocket, limits, keepalive, TLS, the client's own encryption, `/api/emustats` | |
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | ✅ | Sessions | logging in with a ticket, limits for each visitor, coming back after a lost connection or after the hotel has closed | |
-| ✅ | Database access | the pool, the migrations, both structures there are | |
+| ✅ | The database | the pool, both structures there are, and bringing a new one, that of an old hotel or that of Arcturus up to date, with a copy first | |
 | ✅ | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, events, dancing, waving, signs and respect, the word filter, drawing a floor plan, furniture on loan from the builders' club, trying a room out as a guest would | |
 | ✅ | Navigator | searching, categories, favourites, saved searches, staff picks, the lists older clients ask for | |
 | ✅ | Walking | finding the way, sitting, lying | |

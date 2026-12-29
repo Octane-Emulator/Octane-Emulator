@@ -24,25 +24,55 @@ fn has_choices<C: Queryable>(conn: &mut Prepared<C>, claim: &str) -> Result<bool
     Ok(any.is_some())
 }
 
-/// The furniture behind something that is had for nothing, or 0 when there is only a choice. `None` when it is not to be had.
-fn on_offer<C: Queryable>(conn: &mut Prepared<C>, claim: &str) -> Result<Option<i32>, StoreError> {
+/// Something that is had for nothing.
+struct Free {
+    /// The furniture, or 0 when there is only a choice.
+    item: i32,
+    /// Whether it is its time.
+    is_now: bool,
+}
+
+/// What there is to be had for nothing by this name. `None` when there is nothing.
+fn on_offer<C: Queryable>(
+    conn: &mut Prepared<C>,
+    claim: &str,
+    now: i64,
+) -> Result<Option<Free>, StoreError> {
     let row: Option<Row> = conn.exec_first(
-        "SELECT item_id, enabled FROM special_items_free_claims WHERE claim_id = ?",
+        "SELECT * FROM special_items_free_claims WHERE claim_id = ?",
         (claim,),
     )?;
-    let item = match row.map(Columns) {
-        None => 0,
-        Some(mut row) => {
-            if row.get::<i32>("enabled")? == 0 {
-                return Ok(None);
-            }
-            row.get("item_id")?
-        }
+    let mut free = Free {
+        item: 0,
+        is_now: true,
     };
-    if item > 0 {
-        return Ok(Some(item));
+    if let Some(mut row) = row.map(Columns) {
+        if row.get::<i32>("enabled")? == 0 {
+            return Ok(None);
+        }
+        free.item = row.get("item_id")?;
+        // Not every hotel has the columns that say when it is there.
+        if row.has("starts_at") && row.has("ends_at") {
+            let (starts_at, ends_at): (i64, i64) = (row.get("starts_at")?, row.get("ends_at")?);
+            free.is_now = starts_at <= now && (ends_at <= 0 || now < ends_at);
+        }
     }
-    Ok(has_choices(conn, claim)?.then_some(0))
+    if free.item > 0 || has_choices(conn, claim)? {
+        return Ok(Some(free));
+    }
+    Ok(None)
+}
+
+fn has_had<C: Queryable>(
+    conn: &mut Prepared<C>,
+    user: i32,
+    claim: &str,
+) -> Result<bool, StoreError> {
+    let had: Option<i32> = conn.exec_first(
+        "SELECT 1 FROM users_special_item_claims WHERE user_id = ? AND claim_id = ? LIMIT 1",
+        (user, claim),
+    )?;
+    Ok(had.is_some())
 }
 
 fn choice_of<C: Queryable>(
@@ -170,16 +200,13 @@ impl SundryRecords for MySqlStore {
         Ok(much.unwrap_or_default())
     }
 
-    fn has_claimed(&self, user: i32, name: &str) -> Result<bool, StoreError> {
+    fn has_claimed(&self, user: i32, name: &str, now: i64) -> Result<bool, StoreError> {
         let mut conn = self.conn()?;
-        if on_offer(&mut conn, name)?.is_none() {
+        let free = on_offer(&mut conn, name, now)?;
+        if free.is_none_or(|free| !free.is_now) {
             return Ok(true);
         }
-        let had: Option<i32> = conn.exec_first(
-            "SELECT 1 FROM users_special_item_claims WHERE user_id = ? AND claim_id = ? LIMIT 1",
-            (user, name),
-        )?;
-        Ok(had.is_some())
+        has_had(&mut conn, user, name)
     }
 
     fn claim(
@@ -191,9 +218,18 @@ impl SundryRecords for MySqlStore {
         let nothing = |outcome| Ok((outcome, Receipt::default()));
         let mut conn = self.conn()?;
         let mut work = conn.transaction(TxOpts::default())?;
-        let Some(item) = on_offer(&mut work, &claim.name)? else {
+        let Some(free) = on_offer(&mut work, &claim.name, claim.now)? else {
             return nothing(Outcome::Unavailable);
         };
+        if !free.is_now {
+            let is_had = has_had(&mut work, claim.user, &claim.name)?;
+            return nothing(if is_had {
+                Outcome::Had
+            } else {
+                Outcome::NotNow
+            });
+        }
+        let item = free.item;
         let choice = match claim.choice {
             Some(choice) => choice_of(&mut work, &claim.name, choice)?,
             None if has_choices(&mut work, &claim.name)? => None,

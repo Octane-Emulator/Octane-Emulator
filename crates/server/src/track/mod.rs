@@ -18,6 +18,7 @@ use std::sync::Arc;
 use polaris_game::Goal;
 use sha2::{Digest as _, Sha256};
 
+use crate::campaign::{Campaign, Window};
 use crate::prize::Reward;
 use crate::purse::{Booked, Booking, Currency, Name};
 
@@ -37,6 +38,8 @@ pub struct Track {
     pub starts_at: i64,
     /// From when it no longer is, or 0.
     pub ends_at: i64,
+    /// The campaign it belongs to, if that has a row. See [`campaign`](crate::campaign).
+    pub campaign: Option<Campaign>,
     /// Whether more of it is for sale.
     pub has_premium: bool,
     /// What that costs and what it does.
@@ -130,6 +133,22 @@ impl Task {
 }
 
 impl Track {
+    /// This track with its time limited to that of its campaign. `None` while that is off.
+    fn scheduled(self) -> Option<Self> {
+        let Some(campaign) = self.campaign else {
+            return Some(self);
+        };
+        let window = campaign.limit(Window {
+            starts_at: self.starts_at,
+            ends_at: self.ends_at,
+        })?;
+        Some(Self {
+            starts_at: window.starts_at,
+            ends_at: window.ends_at,
+            ..self
+        })
+    }
+
     /// Puts its tasks, their levels and its prizes in their places.
     #[must_use]
     pub fn sorted(mut self) -> Self {
@@ -361,9 +380,11 @@ impl Journeys {
 pub struct Tracks(Vec<Arc<Track>>);
 
 impl FromIterator<Track> for Tracks {
-    /// Leaves out what is not on, and tasks nobody could do.
+    /// Leaves out what is not on or belongs to a campaign that is not, and tasks nobody could do. When a track is there is
+    /// limited by its campaign.
     fn from_iter<I: IntoIterator<Item = Track>>(tracks: I) -> Self {
         let tracks = tracks.into_iter().filter(|track| track.is_on);
+        let tracks = tracks.filter_map(Track::scheduled);
         let mut tracks: Vec<Arc<Track>> = tracks
             .map(|mut track| {
                 track.tasks.retain(|task| {

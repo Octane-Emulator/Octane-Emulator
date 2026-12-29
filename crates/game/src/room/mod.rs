@@ -160,12 +160,12 @@ pub use syllabus::{
 pub use visitor::{Client, Departure, Entrance, VisitId};
 pub use wired::{
     About, Advancement, AlertLooks, Appraisal, Bequest, BoardWish, ByHand, CellQuery, Census,
-    Construction, Delivery, Dispatch, Errand, Exit, Face, Fate, Finding, Gain, Held, HolderQuery,
-    Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits, Material,
-    MenuOf, Monitor, MonitorRules, MonitorWish, Needs, OtherRoom, PieceWish, Provision, SetNumber,
-    SharedNews, Shipment, Spare, Stock, Supplies, Sway, TableEntry, Telling, Told, ToolWish,
-    Trouble, Understanding, Upkeep, VariableEntry, WebCall, WebRoom, WebSort, WebVariable, Who,
-    WiredCommand, WiredPass, WiredRules,
+    Change, Construction, Delivery, Dispatch, Errand, Exit, Face, Fate, Finding, Gain, Held,
+    HolderQuery, Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits,
+    Material, MenuOf, Monitor, MonitorRules, MonitorWish, Needs, OtherRoom, PieceWish, Provision,
+    SetNumber, SharedNews, Shipment, Spare, Stock, Supplies, Sway, TableEntry, Telling, Told,
+    ToolWish, Trouble, Understanding, Upkeep, VariableEntry, WebCall, WebRoom, WebSort,
+    WebVariable, Who, WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position, Tells};

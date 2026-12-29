@@ -224,10 +224,33 @@ fn time(body: &mut PacketReader<'_>) -> String {
 ///
 /// The boxes that a piece was picked for are more here than there, for the emulator only knows of those that write it down
 /// under one name.
+///
+/// Since then the emulator says more: what is there by itself of whatever somebody looks at. That is in none of these
+/// recordings, and is left out here. A test of its own has the tools of the emulator as it is now.
 pub(crate) fn as_told_there(mut ours: Vec<String>, theirs: &[String]) -> Vec<String> {
     const ALL: &str = "0 2704 tool 5103 ";
+    const KEPT: &str = "0 2704 tool 2933 ";
+    const INSPECTED: &str = "0 2704 tool 238 ";
     const ONE: &str = "0 2704 tool 238 0 ";
     for (ours, theirs) in ours.iter_mut().zip(theirs) {
+        if ours.starts_with(INSPECTED) {
+            let is_by_itself = |word: &&str| {
+                let is_named = word.starts_with(['@', '~', '-']) && word.contains('=');
+                !is_named
+            };
+            let words: Vec<&str> = ours.split(' ').filter(is_by_itself).collect();
+            *ours = words.join(" ");
+        }
+        // Nor did it tell pets and bots from people, or say whose they are.
+        for sort in ["2", "4"] {
+            if let Some(rest) = ours.strip_prefix(&format!("{KEPT}{sort} ")) {
+                let (face, _) = rest.rsplit_once(" of ").unwrap();
+                let (who, _) = face.rsplit_once(' ').unwrap();
+                let held = rest.split_once(" ; ");
+                let held = held.map_or(String::new(), |(_, held)| format!(" ; {held}"));
+                *ours = format!("{KEPT}1 {who} -{held}");
+            }
+        }
         if let (Some(hex), Some(there)) = (ours.strip_prefix(ALL), theirs.strip_prefix(ALL)) {
             let bytes: Vec<u8> = (0..hex.len())
                 .step_by(2)
@@ -322,6 +345,12 @@ pub(crate) fn told(
             let [name, look] = [(); 2].map(|()| body.read_string().unwrap());
             let look = if look.is_empty() { "-" } else { "look" };
             write!(told, "{sort} {holder} '{name}' {look}").unwrap();
+            if sort != 1 {
+                let owner = body.read_i32().unwrap();
+                let [name, look] = [(); 2].map(|()| body.read_string().unwrap());
+                let look = if look.is_empty() { "-" } else { "look" };
+                write!(told, " of {owner} '{name}' {look}").unwrap();
+            }
             for _ in 0..body.read_i32().unwrap() {
                 let name = body.read_string().unwrap().into_owned();
                 let value = body.read_i32().unwrap();

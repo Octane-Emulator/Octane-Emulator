@@ -10,8 +10,6 @@ use crate::furniture::{Arrangement, ItemId};
 
 /// How many pieces of furniture are taken out for a plan at most.
 const MOST_TAKEN: usize = 500;
-/// The highest a square of a plan is taken to be when it is compared to what is there.
-const HIGHEST: u32 = 26;
 
 /// A new floor plan for a room, which is one that a room can have.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,7 +106,7 @@ const fn is_nothing(square: char) -> bool {
 
 /// How high a square is, by its sign in a plan.
 fn height(square: char) -> Option<u32> {
-    Some(square.to_digit(36)?.min(HIGHEST))
+    square.to_digit(36)
 }
 
 /// The squares of a floor with furniture on them, row by row, and how much there is on each.

@@ -287,7 +287,7 @@ impl Hotel {
                 self.run_prefixes(by, verb, typed);
             }
             Verb::SetPoll | Verb::UpdatePolls | Verb::WordQuiz => self.run_polls(by, verb, typed),
-            Verb::UpdateTracks => self.learn(by, Subject::Tracks),
+            Verb::UpdateTracks => self.learn(by, Subject::Campaigns),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
             Verb::GiveBadge => self.give_badge(by, typed),

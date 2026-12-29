@@ -204,6 +204,7 @@ impl Hotel {
         self.tell(id, achievement::packet::levels(&self.achievements));
         self.tell_talents(id);
         self.tell_safety(id);
+        self.give_owed(id, user);
         self.tell_tracks(id, false, now);
         self.tell_tasks_at_the_door(id, now);
         self.tell_tracked_quest(id, now);

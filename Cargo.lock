@@ -1279,6 +1279,7 @@ dependencies = [
  "polaris-protocol",
  "polaris-runtime",
  "polaris-session",
+ "regex",
  "ring",
  "roxmltree",
  "serde",

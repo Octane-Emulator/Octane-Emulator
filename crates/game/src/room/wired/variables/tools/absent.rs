@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{named, packet};
+use super::{HolderQuery, named, packet};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Held, Holder, Setup};
 use crate::room::Room;
@@ -31,6 +31,15 @@ pub struct Face {
     pub figure: String,
 }
 
+/// What somebody waits to see until it is known who some people are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Awaited {
+    /// What somebody has for good.
+    Kept(i32),
+    /// A page of all that have a variable.
+    Page(HolderQuery),
+}
+
 /// What a room has been told of people who are not there.
 #[derive(Debug, Default)]
 pub(in crate::room::wired) struct Faces {
@@ -38,8 +47,8 @@ pub(in crate::room::wired) struct Faces {
     known: BTreeMap<i32, (Face, u64)>,
     /// Whom it has asked for and not heard of yet.
     asked: BTreeSet<i32>,
-    /// Who waits to see what somebody has for good.
-    waiting: Vec<(VisitId, i32)>,
+    /// Who waits to see what.
+    waiting: Vec<(VisitId, Awaited)>,
 }
 
 impl Faces {
@@ -92,14 +101,70 @@ impl<C: Client> Room<C> {
         let now = self.wired.clock.cycle();
         self.wired.faces.note(faces, now);
         let waiting = std::mem::take(&mut self.wired.faces.waiting);
-        for (visit, holder) in waiting {
-            if self.wired.faces.asked.contains(&holder) {
-                self.wired.faces.waiting.push((visit, holder));
-            } else if self.may_look_into(visit) {
-                self.tell_of_kept(visit, holder);
+        for (visit, what) in waiting {
+            // It waits again if there is still somebody nobody knows.
+            match what {
+                Awaited::Kept(holder) => self.show_kept(visit, holder),
+                Awaited::Page(query) => self.page_holders(visit, query),
             }
         }
         self.rank_known_people();
+    }
+
+    /// Whether it is known who some people are. The hotel is asked if it is not.
+    pub(super) fn knows_faces(&mut self, users: &[i32]) -> bool {
+        self.ask_for_faces(users.iter().copied());
+        let asked = &self.wired.faces.asked;
+        !users.iter().any(|user| asked.contains(user))
+    }
+
+    /// Has somebody wait to see something until the hotel has said more.
+    pub(super) fn await_faces(&mut self, visit: VisitId, what: Awaited) {
+        let (waiting, one) = (&mut self.wired.faces.waiting, (visit, what));
+        if !waiting.contains(&one) {
+            waiting.push(one);
+        }
+    }
+
+    /// Whose the pet or the bot is that keeps variables under a number, if it is there.
+    fn owner_of(&self, holder: i32) -> Option<i32> {
+        let owner = match self.who_is(Keeper::Somebody(holder))? {
+            Who::Pet(id) => {
+                let pet = self.companions.iter().find(|c| c.pet.id == id);
+                pet.map(|companion| companion.pet.owner.id)
+            }
+            Who::Bot(id) => {
+                let bot = self.residents.iter().find(|r| r.bot.id == id);
+                bot.map(|resident| resident.bot.owner.id)
+            }
+            Who::Visitor(_) => None,
+        };
+        owner.filter(|&owner| owner > 0)
+    }
+
+    /// What somebody is called and how they look, as far as that is known.
+    fn face_of(&self, holder: i32) -> Face {
+        let who = self.who_is(Keeper::Somebody(holder));
+        let Some(who) = who else {
+            let known = self.wired.faces.of(holder).filter(|_| holder > 0);
+            return known.cloned().unwrap_or_default();
+        };
+        let figure = match who {
+            Who::Visitor(visit) => self.visitor(visit).map(|v| v.profile.figure.clone()),
+            Who::Pet(id) => {
+                let pet = self.companions.iter().find(|c| c.pet.id == id);
+                pet.map(|companion| companion.pet.outline())
+            }
+            Who::Bot(id) => {
+                let bot = self.residents.iter().find(|r| r.bot.id == id);
+                bot.map(|resident| resident.bot.figure.clone())
+            }
+        };
+        Face {
+            user: holder,
+            name: self.name_of(who).unwrap_or_default(),
+            figure: figure.unwrap_or_default(),
+        }
     }
 
     /// Shows somebody what somebody has for good.
@@ -107,34 +172,35 @@ impl<C: Client> Room<C> {
         if !self.may_look_into(visit) {
             return;
         }
-        let is_there = self.who_is(Keeper::Somebody(holder)).is_some();
-        if holder > 0 && !is_there {
-            self.ask_for_faces([holder]);
-            if self.wired.faces.asked.contains(&holder) {
-                let waiting = &mut self.wired.faces.waiting;
-                if !waiting.contains(&(visit, holder)) {
-                    waiting.push((visit, holder));
-                }
-                return;
-            }
+        let person = if holder > 0 {
+            Some(holder)
+        } else {
+            self.owner_of(holder)
+        };
+        let absent = person.filter(|&person| self.who_is(Keeper::Somebody(person)).is_none());
+        if absent.is_some_and(|absent| !self.knows_faces(&[absent])) {
+            return self.await_faces(visit, Awaited::Kept(holder));
         }
         self.tell_of_kept(visit, holder);
     }
 
     fn tell_of_kept(&self, visit: VisitId, holder: i32) {
-        let who = self.who_is(Keeper::Somebody(holder));
-        let name = who.and_then(|who| self.name_of(who));
-        let figure = match who {
-            Some(Who::Visitor(visit)) => self.visitor(visit).map(|v| v.profile.figure.clone()),
-            _ => None,
-        };
-        let face = self.wired.faces.of(holder).filter(|_| who.is_none());
-        let name = name.or_else(|| face.map(|face| face.name.clone()));
-        let figure = figure.or_else(|| face.map(|face| face.figure.clone()));
-        let (name, figure) = (name.unwrap_or_default(), figure.unwrap_or_default());
+        let face = self.face_of(holder);
+        let is_a_person = holder > 0 || !is_somebody(holder);
+        let owner = (!is_a_person).then(|| {
+            // Nobody knows whose it is once it is not there any more.
+            let owner = self.owner_of(holder);
+            owner.map_or_else(Face::default, |user| Face {
+                user,
+                ..self.face_of(user)
+            })
+        });
         let held = self.kept_for_good(holder);
         let zone = &self.settings.zone;
-        self.tell_one(visit, packet::kept(holder, (&name, &figure), &held, zone));
+        self.tell_one(
+            visit,
+            packet::kept(holder, &face, owner.as_ref(), &held, zone),
+        );
     }
 
     /// Whether a box makes something for people that is a number or nothing, and remembered for good.
@@ -158,10 +224,9 @@ impl<C: Client> Room<C> {
         });
         let mut names: Vec<(String, ItemId)> = names.collect();
         names.sort();
-        let held = names.into_iter().filter_map(|(_, id)| {
-            let held = self.wired.values.get((Keeper::Somebody(holder), id))?;
-            Some((id, *held))
-        });
+        let held = names
+            .into_iter()
+            .filter_map(|(_, id)| Some((id, self.kept_today((Keeper::Somebody(holder), id))?)));
         held.collect()
     }
 

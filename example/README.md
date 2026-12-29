@@ -3,8 +3,12 @@
 [`config.ini`](config.ini) holds everything the server can be told, with the database at the top. That is the
 only part you have to fill in.
 
-You need the database of a hotel that the Java emulator has brought up to date. Make a copy of it to try this
-on, and never use one the emulator is running on: starting marks everybody as offline.
+You need the database of a hotel of Polaris or Arcturus, or an empty one for a new hotel. The server brings it up to date when it
+starts. Make a copy of it to try this on, and never use one the emulator is running on: starting marks everybody as offline.
+
+Before it changes anything the server copies the database into `backups/database`, beside `config.ini`. For that it needs `mariadb-dump`, which comes with
+MariaDB. On Windows it is in the `bin` folder of MariaDB: say where with `db.migrations.backup.executable`, with every backslash
+written twice. Without copies, `db.migrations.backup.enabled=0`.
 
 1. From the root of the repository, copy the file. Git leaves the copy alone, so your password stays with you.
 

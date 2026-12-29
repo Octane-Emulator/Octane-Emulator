@@ -363,6 +363,12 @@ fn next<'a>(chain: &'a [Arc<Quest>], pursuits: &Pursuits, now: i64) -> Option<&'
         .filter(|quest| quest.is_open(now))
 }
 
+/// What the reward for a quest is in the books as. One of the day can be completed again on another.
+#[must_use]
+pub fn name_of_pay(user: i32, quest: i32, completed_at: i64) -> String {
+    format!("quest:{user}:{quest}:{completed_at}:points")
+}
+
 /// Somebody has completed a quest, and is to have what there is for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Completion {

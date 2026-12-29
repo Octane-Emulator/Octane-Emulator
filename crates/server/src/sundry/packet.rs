@@ -116,7 +116,7 @@ pub fn has_claimed(claim: &str, is_had: bool) -> Result<Packet, WriteError> {
 pub fn claimed(claim: &str, outcome: Outcome) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(CLAIMED);
     packet.write_string(claim)?;
-    packet.write_i32(outcome as i32);
+    packet.write_i32(outcome.number());
     Packet::seal(packet)
 }
 

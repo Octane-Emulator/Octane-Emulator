@@ -7,13 +7,16 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use polaris_persistence::{Database, DatabaseError};
+use polaris_persistence::{Database, DatabaseConfig, DatabaseError};
 use polaris_server::config::{Config, ConfigError};
 use polaris_server::rcon::RconCare;
 use polaris_server::store::{MySqlStore, StoreError};
+use polaris_server::upgrade::{self, UpgradeError};
 use polaris_server::{Doors, House, RunError, Settings, Window, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
+
+use crate::errand::Errand;
 
 /// The file that says where the database is.
 const FILE: &str = "config.ini";
@@ -32,6 +35,8 @@ pub(crate) enum Trouble {
         file: Option<PathBuf>,
         error: DatabaseError,
     },
+    #[error(transparent)]
+    Upgrade(#[from] UpgradeError),
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error("the hotel cannot listen on {address}: {error}")]
@@ -63,6 +68,7 @@ impl Trouble {
                  certificate, unless db.ssl.mode is disable.",
                 file.display()
             ),
+            Self::Upgrade(error) => error.advice().to_owned(),
             Self::Store(_) => {
                 "The database answers, but not as that of a Polaris hotel should. Is db.database the right one?"
                     .to_owned()
@@ -103,8 +109,8 @@ impl Ready {
     }
 
     /// Reads the settings, reaches the database and takes the address.
-    pub(crate) async fn make() -> Result<Self, Trouble> {
-        let (house, store, bind, database, file) = spawn_blocking(prepare)
+    pub(crate) async fn make(is_migrated: bool) -> Result<Self, Trouble> {
+        let (house, store, bind, database, file) = spawn_blocking(move || prepare(is_migrated))
             .await
             .map_err(|_| Trouble::Panicked)??;
         let (web, address) = listen(&bind, "ws.host and ws.port").await?;
@@ -152,8 +158,14 @@ async fn listen(bind: &str, settings: &'static str) -> Result<(TcpListener, Sock
 
 type Prepared = (House, MySqlStore, String, String, Option<PathBuf>);
 
-/// All of it that waits for the database.
-fn prepare() -> Result<Prepared, Trouble> {
+/// What the hotel is told before it knows its database.
+struct Told {
+    file: Option<PathBuf>,
+    config: Config,
+    access: DatabaseConfig,
+}
+
+fn read() -> Result<Told, Trouble> {
     let named = env::var_os("POLARIS_CONFIG");
     let program = env::current_exe().ok();
     let file = config_file(named, program.as_deref(), Path::is_file);
@@ -165,6 +177,71 @@ fn prepare() -> Result<Prepared, Trouble> {
         None => Config::default(),
     };
     let access = config.database(|name| env::var(name).ok())?;
+    Ok(Told {
+        file,
+        config,
+        access,
+    })
+}
+
+impl Told {
+    /// Brings the database up to date, if that is asked for or the settings say so.
+    fn migrate(&self, is_asked_for: bool) -> Result<(), Trouble> {
+        let upgrades = self.config.upgrades(|name| env::var(name).ok())?;
+        if !is_asked_for && !upgrades.on_startup {
+            tracing::warn!("db.migrate.on_startup is off: the database is left as it is");
+            return Ok(());
+        }
+        let mut backup = upgrades.backup;
+        if let Some(backup) = &mut backup {
+            // Beside the settings, wherever the program is started from.
+            let beside = self.file.as_deref().and_then(Path::parent);
+            backup.folder = beside.unwrap_or(Path::new("")).join(&backup.folder);
+        }
+        let outcome = upgrade::bring_up_to_date(&self.access, backup.as_ref());
+        match outcome.map_err(|error| self.trouble(error))?.run.len() {
+            0 => tracing::info!("the database is up to date"),
+            count => tracing::info!(count, "the database has been brought up to date"),
+        }
+        Ok(())
+    }
+
+    /// One that cannot be reached is told of as it always is.
+    fn trouble(&self, error: UpgradeError) -> Trouble {
+        match error {
+            UpgradeError::Database(error) => Trouble::Database {
+                file: self.file.clone(),
+                error,
+            },
+            error => Trouble::Upgrade(error),
+        }
+    }
+}
+
+/// Does something with the database instead of opening the hotel, and says what came of it.
+pub(crate) fn work(errand: Errand) -> Result<String, Trouble> {
+    let told = read()?;
+    let done = match errand {
+        Errand::Migrate => {
+            told.migrate(true)?;
+            return Ok(String::new());
+        }
+        Errand::Status => upgrade::status(&told.access),
+        Errand::Repair => upgrade::repair(&told.access),
+        Errand::Reconcile => upgrade::reconcile(&told.access),
+    };
+    done.map_err(|error| told.trouble(error))
+}
+
+/// All of it that waits for the database.
+fn prepare(is_migrated: bool) -> Result<Prepared, Trouble> {
+    let told = read()?;
+    told.migrate(is_migrated)?;
+    let Told {
+        file,
+        config,
+        access,
+    } = told;
     let name = access.database.clone();
     let database = Database::connect(&access).map_err(|error| Trouble::Database {
         file: file.clone(),

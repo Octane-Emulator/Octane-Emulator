@@ -15,10 +15,11 @@ pub enum Content {
 }
 
 /// By what names a website asks, in the order it is told of them.
-const NAMES: [(&str, Content); 20] = [
+const NAMES: [(&str, Content); 21] = [
     ("achievements", Content::Of(Subject::Achievements)),
     ("bots", Content::Of(Subject::Menu)),
     ("calendar", Content::Of(Subject::Calendars)),
+    ("campaigns", Content::Of(Subject::Campaigns)),
     ("catalog", Content::Of(Subject::Assortment)),
     ("chatbubbles", Content::Of(Subject::Bubbles)),
     ("config", Content::Of(Subject::Rules)),

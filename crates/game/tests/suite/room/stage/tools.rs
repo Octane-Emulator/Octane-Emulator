@@ -48,14 +48,21 @@ pub(super) fn in_words(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         2425 => format!("changed for good: {}", body.read_bool().unwrap()),
         2933 => {
-            let [_, holder] = [(); 2].map(|()| number(body));
+            let [sort, holder] = [(); 2].map(|()| number(body));
             let [name, look] = [(); 2].map(|()| text(body));
+            let owner = if sort == 1 {
+                String::new()
+            } else {
+                let owner = number(body);
+                let [name, look] = [(); 2].map(|()| text(body));
+                format!(" of {owner} '{name}' '{look}'")
+            };
             let held = (0..number(body)).map(|_| {
                 let (name, value) = (text(body), number(body));
                 format!(" {name}={value} at {},{}", time(body), time(body))
             });
             let held: String = held.collect();
-            format!("{holder} '{name}' '{look}' has for good{held}")
+            format!("{holder} '{name}' '{look}'{owner} has for good{held}")
         }
         3979 => rows(body),
         5108 => {

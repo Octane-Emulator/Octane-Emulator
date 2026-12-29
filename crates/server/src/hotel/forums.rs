@@ -4,7 +4,7 @@ use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, guilds};
 use crate::guild::forum::affairs::{self, Asker, FAILED, Told};
-use crate::guild::forum::packet::{self, Scene};
+use crate::guild::forum::packet;
 use crate::navigator::trimmed;
 use crate::session::ForumRequest;
 use crate::store::{Store, StoreError};
@@ -75,8 +75,8 @@ impl Hotel {
             ForumRequest::SetRules(guild, rules) => {
                 self.ask_forum(id, move |store| affairs::set_rules(store, guild, rules, by));
             }
-            ForumRequest::MarkRead(guilds) => {
-                self.ask_forum(id, move |store| affairs::mark_read(store, &guilds, by, now));
+            ForumRequest::MarkRead(read) => {
+                self.ask_forum(id, move |store| affairs::mark_read(store, &read, by, now));
             }
             ForumRequest::Unread => self.ask_forum(id, move |store| affairs::unread(store, by)),
         }
@@ -98,10 +98,6 @@ impl Hotel {
 
     /// Something has come of what somebody asked about a forum.
     pub(super) fn forum_moved(&self, id: ConnectionId, told: &[Told], now: Moment) {
-        let scene = Scene {
-            now: now.seconds(),
-            is_here: &|user| self.connections.contains_key(&user),
-        };
         for told in told {
             if let Told::ToOwner(guild) = told {
                 let owner = self.connections.get(&guild.room_owner);
@@ -109,7 +105,7 @@ impl Hotel {
                     self.tell(owner, packet::written(guild));
                 }
             } else {
-                self.tell(id, told.packet(scene));
+                self.tell(id, told.packet(now.seconds()));
             }
         }
     }

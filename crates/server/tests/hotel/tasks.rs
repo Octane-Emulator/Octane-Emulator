@@ -186,7 +186,7 @@ async fn a_reward_of_the_days_before_can_still_be_taken() {
 }
 
 #[tokio::test]
-async fn whoever_cannot_be_paid_can_take_it_later() {
+async fn whoever_cannot_be_paid_is_paid_when_they_come_in_again() {
     let world = World::with(|tables| {
         rooms(tables);
         tables.tasks.all = vec![task(1, Goal::Dance, 1, reward("diamonds", "", 10))];
@@ -199,7 +199,15 @@ async fn whoever_cannot_be_paid_can_take_it_later() {
     one.breathe().await;
     one.say(4100, |_| {}).await;
     let status = shown(&one.until(LIST).await)[0].2;
-    assert_eq!(status, 1);
+    assert_eq!(status, 2);
+    world.change(|tables| {
+        assert_eq!(tables.unpaid.len(), 1);
+        tables.money.insert((1, 5), 3);
+    });
+    drop(one);
+    let _again = world.log_in(1).await;
+    world.keeps(|tables| tables.has(1, 5), 13).await;
+    world.keeps(|tables| tables.unpaid.len(), 0).await;
 }
 
 #[tokio::test]

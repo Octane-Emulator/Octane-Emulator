@@ -7,7 +7,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment, achievements};
-use crate::prize::{Present, Prize};
+use crate::prize::Prize;
 use crate::shop::Receipt;
 use crate::store::StoreError;
 use crate::task::{Effort, OnDay, Status, Task, day, left, name_of_reward, packet, show};
@@ -122,9 +122,7 @@ impl Hotel {
             _ => {}
         }
         let known = (&*self.catalogue, &self.fauna);
-        let present = reward.present(user, name_of_reward(user, at), known);
-        // What there is not they do not get, and it is over with.
-        let present = present.unwrap_or_else(|| Present::nothing(user));
+        let present = reward.promise(user, name_of_reward(user, at), known);
         let Some(effort) = self.set_task(id, at, Status::Claimed) else {
             return;
         };

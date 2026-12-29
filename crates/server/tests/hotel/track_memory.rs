@@ -67,7 +67,7 @@ impl Tables {
         if self.tracks.taken.contains(&taken) {
             return None;
         }
-        let receipt = self.give(present)?;
+        let receipt = self.hand_out(present)?;
         self.tracks.taken.insert(taken);
         Some(receipt)
     }

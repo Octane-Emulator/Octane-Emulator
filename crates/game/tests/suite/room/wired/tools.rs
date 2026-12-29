@@ -5,12 +5,13 @@ use polaris_game::furniture::wired::{
     Trigger, UserSource, Variable, VariableWatch,
 };
 use polaris_game::{
-    ByHand, Command, Entry, Face, Held, HolderQuery, ItemId, Keeper, PieceWish, SetNumber,
+    ByHand, Change, Command, Entry, Face, Held, HolderQuery, ItemId, Keeper, PieceWish, SetNumber,
     ToolWish, Upkeep, VariableEntry, VisitId, WiredCommand, WiredPass,
 };
 use polaris_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle};
+use super::super::{bots, pets};
 use super::facts::colourful;
 use super::{LAMP, OWNER, Stage, effect, news, says, tells, toggle};
 
@@ -137,6 +138,41 @@ fn has(stage: &mut Stage, visit: VisitId, ear: &Ear, unit: i32) -> Vec<String> {
     news(ear)
 }
 
+/// The same without what is there by itself.
+fn made(told: &[String]) -> Vec<String> {
+    let is_made = |word: &&str| !(word.starts_with(['@', '~', '-']) && word.contains('='));
+    let made = |line: &String| {
+        // The last of them has the comma.
+        let line = line.replace(", picked for", " , picked for");
+        let made: Vec<&str> = line.split(' ').filter(is_made).collect();
+        made.join(" ").replace(" , picked for", ", picked for")
+    };
+    told.iter().map(made).collect()
+}
+
+/// Changes something about what somebody looks at, and says whether that could be and what it has then.
+fn change(
+    stage: &mut Stage,
+    (visit, ear): (VisitId, &Ear),
+    (sort, number): (i32, i32),
+    variable: &str,
+    (value, action): (i32, i32),
+) -> (bool, String) {
+    news(ear);
+    let change = Change {
+        sort,
+        number,
+        variable: variable.to_owned(),
+        value,
+        action,
+    };
+    wish(stage, visit, ToolWish::Change(Box::new(change)));
+    let told = news(ear);
+    let has = told.iter().find(|line| line.contains(", picked for "));
+    let is_done = !told.contains(&"menu error 100".to_owned());
+    (is_done, has.cloned().unwrap_or_default())
+}
+
 /// What was written down for good since last asked.
 fn noted(stage: &Stage) -> Vec<VariableEntry> {
     let entries = stage.pages.take_all().into_iter();
@@ -190,22 +226,22 @@ fn whoever_may_set_boxes_gives_changes_and_takes_what_somebody_has() {
     settle(&mut stage.room, owner, at(1, 0));
     enter(&mut stage.room, 2);
     assert_eq!(
-        has(&mut stage, owner, &own, 1),
+        made(&has(&mut stage, owner, &own, 1)),
         ["unit 1 has, picked for []"]
     );
     keep(&mut stage, owner, Upkeep::Give, 2, 3);
     assert_eq!(
-        has(&mut stage, owner, &own, 1),
+        made(&has(&mut stage, owner, &own, 1)),
         ["unit 1 has user:10=3, picked for []"]
     );
     set(&mut stage, owner, (0, 2), POINTS, 8);
     assert_eq!(
-        has(&mut stage, owner, &own, 1),
+        made(&has(&mut stage, owner, &own, 1)),
         ["unit 1 has user:10=8, picked for []"]
     );
     keep(&mut stage, owner, Upkeep::Take, 2, 0);
     assert_eq!(
-        has(&mut stage, owner, &own, 1),
+        made(&has(&mut stage, owner, &own, 1)),
         ["unit 1 has, picked for []"]
     );
     let entries = noted(&stage);
@@ -234,7 +270,7 @@ fn a_piece_says_what_it_has_and_which_boxes_it_was_picked_for() {
     news(&own);
     wish(&mut stage, owner, ask.clone());
     assert_eq!(
-        news(&own),
+        made(&news(&own)),
         ["piece 1 has, picked for [21]"],
         "it has none to set"
     );
@@ -250,14 +286,17 @@ fn a_piece_says_what_it_has_and_which_boxes_it_was_picked_for() {
         })),
     );
     wish(&mut stage, owner, ask);
-    assert_eq!(news(&own), ["piece 1 has furni:11=4, picked for [21]"]);
+    assert_eq!(
+        made(&news(&own)),
+        ["piece 1 has furni:11=4, picked for [21]"]
+    );
     set(&mut stage, owner, (3, 0), GOAL, 9);
     let ask = ToolWish::Inspect {
         sort: -10,
         number: 0,
     };
     wish(&mut stage, owner, ask);
-    assert_eq!(news(&own), ["the room has room:12=9, picked for []"]);
+    assert_eq!(made(&news(&own)), ["the room has room:12=9, picked for []"]);
 }
 
 #[test]
@@ -397,7 +436,7 @@ fn what_somebody_has_who_is_away_is_shown_once_the_hotel_has_said_who_that_is() 
 }
 
 #[test]
-fn only_what_is_there_has_a_variable_on_a_page() {
+fn whoever_is_away_is_on_a_page_as_well_once_the_hotel_has_said_who_that_is() {
     let mut stage = stage(&[]);
     let (owner, own) = stage.enter_owner();
     keep(&mut stage, owner, Upkeep::Give, i32::from(OWNER), 3);
@@ -409,10 +448,175 @@ fn only_what_is_there_has_a_variable_on_a_page() {
         order: 0,
         people: -1,
     };
-    wish(&mut stage, owner, ToolWish::PageHolders(page));
+    let mut shown = |order, people| {
+        let page = HolderQuery {
+            order,
+            people,
+            ..page.clone()
+        };
+        wish(&mut stage, owner, ToolWish::PageHolders(page));
+        if stage.pages.take_all().iter().any(is_asked_for) {
+            assert_eq!(news(&own), [""; 0], "it waits for who that is");
+            stage
+                .room
+                .apply(WiredCommand::HearFaces(vec![nina()]).into());
+        }
+        news(&own)
+    };
+    let both = "page 1 of user:10 by 50, 2 in all: 77 Nina=5 1 user 1=3";
+    assert_eq!(shown(0, -1), [both], "the highest first");
+    let nobody = "page 1 of user:10 by 50, 0 in all:";
+    assert_eq!(shown(0, 4), [nobody]);
+}
+
+fn nina() -> Face {
+    Face {
+        user: AWAY,
+        name: "Nina".to_owned(),
+        figure: "hd-1".to_owned(),
+    }
+}
+
+fn is_asked_for(entry: &Entry) -> bool {
+    matches!(entry, Entry::FacesAsked(users) if users[..] == [AWAY])
+}
+
+#[test]
+fn what_is_there_by_itself_is_shown_of_whatever_somebody_looks_at() {
+    let mut stage = stage(&[]);
+    let (owner, own) = stage.enter_owner();
+    let mut looks = |sort, number| {
+        news(&own);
+        wish(&mut stage, owner, ToolWish::Inspect { sort, number });
+        news(&own).concat()
+    };
+    let lamp = looks(0, LAMP);
+    assert!(lamp.contains(" -180=1 "), "whose it is: {lamp}");
+    assert!(lamp.contains(" @opacity=100"), "ours go by name: {lamp}");
+    assert!(!lamp.contains("-2000="), "it does not move freely: {lamp}");
+    let person = looks(1, 0);
+    assert!(person.contains(" -200=0 "), "{person}");
+    assert!(!person.contains(" -110="), "no piece: {person}");
+    let room = looks(-10, 0);
+    assert!(room.contains(" -301=1 "), "one is in it: {room}");
+}
+
+/// What the emulator's own test of the same asks.
+#[test]
+fn a_flag_is_given_once_and_taken_away() {
+    let mut stage = stage(&[]);
+    let (owner, own) = stage.enter_owner();
+    settle(&mut stage.room, owner, at(1, 0));
+    enter(&mut stage.room, 2);
+    stage.pages.take_all();
+    let by = (owner, &own);
+    for (what, flag) in [((0, LAMP), "-2000"), ((1, 1), "-221")] {
+        let shown = format!(" {flag}=");
+        let (is_done, has) = change(&mut stage, by, what, flag, (1, 1));
+        assert!(is_done && has.contains(&shown), "{has}");
+        let (is_done, has) = change(&mut stage, by, what, flag, (1, 1));
+        assert!(!is_done && has.contains(&shown), "it has it: {has}");
+        let (is_done, has) = change(&mut stage, by, what, flag, (0, 2));
+        assert!(is_done && !has.contains(&shown), "{has}");
+        assert!(!change(&mut stage, by, what, flag, (0, 2)).0);
+    }
+    let entries = stage.pages.take_all();
+    let rights = entries.iter().filter_map(|entry| match entry {
+        Entry::Rights(user, has_rights) => Some((*user, *has_rights)),
+        _ => None,
+    });
+    let rights: Vec<_> = rights.collect();
+    assert_eq!(rights, [(2, true), (2, false)]);
+}
+
+/// This as well.
+#[test]
+fn what_cannot_be_changed_or_is_not_had_is_refused() {
+    let mut stage = stage(&[]);
+    let (owner, own) = stage.enter_owner();
+    let by = (owner, &own);
+    for (what, variable, action, why) in [
+        ((0, LAMP), "-180", 0, "whose it is stays"),
+        ((0, LAMP), "-110", 2, "no flag to take away"),
+        ((0, 999), "-110", 0, "no such piece"),
+        ((0, LAMP), "-221", 1, "that is of people"),
+        ((1, 0), "-240", 0, "an empty hand has none"),
+        ((-10, 0), "-300", 0, "that is as it is"),
+        ((0, LAMP), "furni:11", 0, "it does not have it"),
+        ((0, LAMP), "user:10", 1, "that is of people"),
+        ((0, LAMP), "-110", 9, "nothing one can do"),
+        ((0, LAMP), "nonsense", 0, "no variable"),
+    ] {
+        assert!(
+            !change(&mut stage, by, what, variable, (1, action)).0,
+            "{why}"
+        );
+    }
+    let (guest, ear) = enter(&mut stage.room, 2);
+    let by = (guest, &ear);
+    assert!(!change(&mut stage, by, (0, LAMP), "furni:11", (1, 1)).0);
+    assert_eq!(noted(&stage), []);
+}
+
+#[test]
+fn what_a_box_makes_is_given_set_and_taken_of_what_somebody_looks_at() {
+    let mut stage = stage(&[]);
+    let (owner, own) = stage.enter_owner();
+    let by = (owner, &own);
+    for (what, variable) in [((0, LAMP), "furni:11"), ((1, 0), "user:10")] {
+        let shows = |value| format!(" {variable}={value}");
+        for (value, action, is_done, shown) in [
+            (4, 0, false, None),
+            (4, 1, true, Some(4)),
+            (5, 1, false, Some(4)),
+            (6, 0, true, Some(6)),
+            (6, 0, true, Some(6)),
+            (0, 2, true, None),
+            (0, 2, false, None),
+        ] {
+            let (done, has) = change(&mut stage, by, what, variable, (value, action));
+            assert_eq!(done, is_done, "{variable} {value} {action}");
+            match shown {
+                Some(value) => assert!(has.contains(&shows(value)), "{has}"),
+                None => assert!(!has.contains(variable), "{has}"),
+            }
+        }
+    }
+    let goal = change(&mut stage, by, (-10, 0), "room:12", (9, 0));
+    assert!(goal.0 && goal.1.contains(" room:12=9"), "{goal:?}");
+}
+
+#[test]
+fn whose_a_pet_or_bot_is_goes_with_what_it_has_for_good() {
+    let mut stage = stage(&[]);
+    let mut bot = bots::bot(3);
+    bot.owner.id = AWAY;
+    let rex = pets::pet(6, OWNER);
+    let there = stage.room.with_bots([bots::standing(bot, at(3, 3))]);
+    stage.room = there.with_pets([pets::standing(rex, at(2, 3))]);
+    let (owner, own) = stage.enter_owner();
+    stage.pages.take_all();
+    news(&own);
+    let (rex, bot) = (-12, -7);
+    keep(&mut stage, owner, Upkeep::Give, rex, 3);
+    news(&own);
+    wish(&mut stage, owner, ToolWish::ShowKept(rex));
+    let told = news(&own).concat();
+    assert!(
+        told.starts_with("-12 'pet 6' '12 1 FFFFFF' of 1 'user 1' 'hd-")
+            && told.contains("user:10=3"),
+        "{told}"
+    );
+    wish(&mut stage, owner, ToolWish::ShowKept(bot));
+    assert_eq!(news(&own), [""; 0]);
+    assert!(stage.pages.take_all().iter().any(is_asked_for));
+    stage
+        .room
+        .apply(WiredCommand::HearFaces(vec![nina()]).into());
+    let told = news(&own);
     assert_eq!(
-        news(&own),
-        ["page 1 of user:10 by 50, 1 in all: 1 user 1=3"]
+        told,
+        ["-7 'bot 3' 'hd-180-1' of 77 'Nina' 'hd-1' has for good"]
     );
 }
 

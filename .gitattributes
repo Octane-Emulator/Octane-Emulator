@@ -1,0 +1,2 @@
+# The history of a database has a sum of each of these, and what is between quotes in them goes into it as it is.
+database/emulator/** -text

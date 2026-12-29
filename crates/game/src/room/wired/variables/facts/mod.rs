@@ -24,6 +24,11 @@ use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::stack::Scene;
 
+/// Whether somebody has rights in the room.
+pub(super) const RIGHTS: &str = "@has_rights";
+/// Whether furniture lets others through.
+pub(super) const MOVES_FREELY: &str = "@can_move_freely";
+
 /// A height in hundredths, to the nearest and up from half way.
 fn rounded(height: f64) -> i32 {
     let hundredths = (height * 100.0 + 0.5).floor();

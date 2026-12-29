@@ -3,13 +3,47 @@
 use polaris_game::room::pet::packet as pet_packet;
 use polaris_net::ConnectionId;
 
+use super::entrance::key;
 use super::{Hotel, Moment};
 use crate::badge;
 use crate::bot;
 use crate::furniture::packet::{BOT, PET, items_are_new, out_of_date, things_are_new};
+use crate::prize::owed::Owed;
 use crate::shop::Receipt;
 
 impl Hotel {
+    /// Looks whether something waits for somebody who comes in, and gives it to them.
+    pub(super) fn give_owed(&self, id: ConnectionId, user: i32) {
+        self.ask_then(
+            key(user),
+            move |store| store.owed(user),
+            move |hotel, owed, now| match owed {
+                Ok(owed) => {
+                    for owed in owed {
+                        hotel.settle_owed(id, user, owed, now);
+                    }
+                }
+                Err(error) => tracing::error!(user, %error, "nobody knows what waits for them"),
+            },
+        );
+    }
+
+    fn settle_owed(&self, id: ConnectionId, user: i32, owed: Owed, now: Moment) {
+        let present = owed.present(user, (&*self.catalogue, &self.fauna));
+        let (fauna, now) = (self.fauna.clone(), now.seconds());
+        let name = owed.name.clone();
+        self.ask_then(
+            key(user),
+            move |store| store.settle_owed(&name, present.as_ref(), &fauna, now),
+            move |hotel, came_to, now| match came_to {
+                Ok(Some(receipt)) => hotel.hand_present(id, receipt, now),
+                other => {
+                    tracing::warn!(user, ?owed, ?other, "what waits for somebody is not given");
+                }
+            },
+        );
+    }
+
     /// Somebody has all of this from now on.
     pub(super) fn hand_present(&mut self, id: ConnectionId, mut receipt: Receipt, now: Moment) {
         if let Some(change) = receipt.icons.take() {

@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1469 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1474 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1899 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1934 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -134,7 +134,7 @@ opening comment says what every field is, which is all it takes to ask the same 
 **The rewrite is at `7dcb420` of `dev`.** Whatever could be asked again was, there and at `3b10d6a`: nothing
 had changed but that there is a kind of furniture more. The composers behind `packets.txt`, the handlers and
 composers behind `navigator.txt`, `estate.txt`, `settings.txt` and `regime.txt`, and the classes behind
-`badges.txt` are the same in both. What has changed up to `841c57a` was read, and is here.
+`badges.txt` are the same in both. What has changed up to `a78e959` was read, and is here.
 Deleting a room takes it out of competitions there, and so it does here. The rooms with wired in which a client is given the list of all variables were
 recorded again at `841c57a`, as there are three more on it. Nothing else in them is different, but for the numbers of the rooms in `wired_commons.txt`.
 
@@ -353,7 +353,7 @@ Not here yet: closing connections that are idle or old (`db.pool.idle_timeout_ms
 
 `polaris` opens the hotel in three steps: it finds `config.ini`, reaches the database, and takes its address.
 Only then does it mark everybody as offline, so that starting it a second time does not touch the people in the
-hotel that is open already.
+hotel that is open already. Before the settings are read from it, the database is [brought up to date](#bringing-it-up-to-date).
 
 Where somebody is watching it shows a console: what it is doing, what is wrong and what to do about that, and
 the emulator's commands `info`, `rconcommands`, `thankyou` and `stop`. It never closes by itself while there is something to read. Where nobody is, because its input
@@ -1722,7 +1722,8 @@ and a hopper never; a drink from furniture that gives one to whoever is beside i
 | The reward for a quest | is given beside writing it down, and can be lost without the other | both are done or neither |
 | Somebody who cannot be paid | has completed it | is still on it |
 | How far somebody is cannot be read | they are shown nothing done, and can take nothing | they do not get in, as with the rest of their account |
-| A database without `starts_at` and `ends_at` | has them added by a migration | has quests that are always there |
+| A database without `starts_at` and `ends_at` | cannot be used | has quests that are always there |
+| What cannot be given at once | waits in `users_pending_rewards`, and is tried again; this is written down beside the rest | the same for prizes, all in one transaction; a quest is not completed until its points can be paid |
 
 The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
 
@@ -1907,22 +1908,58 @@ years, in `Old_setup/export.sql`. The database tests run over both. Where they d
 queries and ours come to the same: over the old one, a room is only found by its owner's name when that is
 typed with the same capitals.
 
-A hotel moved to this server arrives with its data, a schema built by 278 Flyway migrations, and a
-`flyway_schema_history` table recording them. That history is the only record of what has been done
-to it, so how it is read is the decision with the most at stake in the project: get it wrong in one
+A hotel moved to this server arrives with its data, and most often with the history of what has been done to it, in
+`flyway_schema_history`. How that is read is the decision with the most at stake in the project: get it wrong in one
 direction and migrations re-run against live data, in the other and a healthy hotel refuses to
 start.
+
+### Bringing it up to date
+
+[`upgrade/`](../crates/server/src/upgrade/mod.rs) does this before anything else is read, as the emulator does. The emulator's 302 files are in
+[`database/emulator/migrations/`](../database/emulator) and go into the program when it is built; three more are written in Java there, and here in
+`upgrade/coded/`: the permissions of Arcturus, what is in the chests of wired, and the levels of the boxes that write into the log.
+
+| What the database is | What is done |
+|---|---|
+| nothing is in it | all of them are run: a new hotel |
+| it has a history | those that are not in it, also if they are older than others that are |
+| that of a hotel, without a history | it is taken over up to where all is there that they make; what is there beyond that is written down as run, and what is gone is made again |
+| anything else | nothing: the hotel does not open, and says what it lacks |
+
+**The history is the emulator's own**, line for line as Flyway writes it and with the same sums, so either of the two can open the hotel after the
+other. It is refused if one of its migrations is not known here, is not what it was, or has failed. After all of them the database is held to
+`database/emulator/contract.json`, the emulator's list of what the hotel needs.
+
+**What a migration has done is seen by the tables and columns it makes.** The emulator reads that out of the text by patterns, some of them odd, and
+the same ones are used here: what they find in each of the 305 was compared.
+
+**The database is copied first**, unless there is nothing to do or nothing in it. `mariadb-dump` does that, and the hotel does not open without a copy unless
+`db.migrations.backup.enabled` is off. One that fails is not tried again by itself: MariaDB cannot undo what was done to a table, so somebody has to
+put the copy back or set it right, and then say `--migrations=repair`. The other arguments are in the documentation of `main.rs`.
+
+| | The emulator | Here |
+|---|---|---|
+| The folder for copies | is below where it is started | is beside `config.ini` |
+| A chest whose text cannot be read | is empty from then on, and the text is gone | is empty as well, and its text is left for somebody to look at |
+
+Both were run over the same six databases, and what they had in them afterwards was compared as `mariadb-dump` writes it, with the histories: a new one, the hotel in
+`Old_setup/export.sql`, one with old chests, ranks and boxes in it as they were before the three in code, the same without what Polaris added to
+Arcturus, one without a history that had lost tables and a column, and one whose history had lost lines, before and after `--migrations=reconcile`.
+Nothing was different but the moments that are written down. Each could then be opened by the other. A copy was put back, and was the same as before.
+No real hotel has been brought up to date with it yet.
+
+### The hotel's own migrations
+
+The rest is about [`persistence`](../crates/persistence/src/lib.rs), which runs migrations of this project's own with a history of its own. The hotel has none yet:
+they are for the tables in [`DATABASE.md`](DATABASE.md).
 
 Versions are timestamps, `V20261224160000__description.sql`, as the reference implementation's are.
 Sequential numbering is the obvious scheme and the wrong one for a project with branches — two
 people both write migration 279, both are right, and one has to rename theirs and everything that
 referred to it.
 
-**Flyway's fingerprints are not reinterpreted.** This crate's are its own, and it cannot reproduce
-Flyway's for the migrations Flyway applied. Reimplementing that algorithm from documentation was
-rejected: it could not be verified against a real Flyway-migrated database from here, and a wrong
-guess means either re-running migrations on a live hotel or refusing to start a healthy one. An
-existing history is instead *adopted* — its versions are taken as applied, with no fingerprint
+**Its fingerprints are its own**, and not Flyway's. That one is known by now, and `upgrade/` uses it for the emulator's migrations; for new
+ones there is no reason to. An existing history is *adopted* — its versions are taken as applied, with no fingerprint
 recorded, because recording one that was never checked would be a lie shaped like a guarantee.
 Migrations applied from here on carry one.
 
@@ -1962,8 +1999,7 @@ sends reaches it. Three tests hold this: that a prepared statement refuses a sec
 a value shaped like `x'); DROP TABLE mottos; --` is stored rather than run, and that the migration
 connection does take a whole file.
 
-**Out-of-order migrations are refused**, matching the reference implementation, which leaves
-Flyway's `outOfOrder` unset. With timestamped versions this does happen — two branches, the older
+**Out-of-order migrations are refused**, other than the emulator's, which are run whenever they are missing. With timestamped versions this does happen — two branches, the older
 merging second — and the migration has to be renamed. That is a nuisance; running it after a later
 one has already run means running it in an order no database will ever see again.
 
@@ -3450,7 +3486,6 @@ and were told the same, but for the order within one packet, and this:
 | Skipping what one is shown, doing something in a window and being done with it, for how often one person sets something off in a second | are all counted together, so that one button is two of five and the last of several is lost | are counted by themselves |
 | Somebody who comes in again by another connection while their view is shown around | stands still, and their client does not say why | has their view back |
 | Words on a label that the hotel does not want to read | are shown to everybody | are left out, as in a window |
-| Labels, once the rights of anybody have changed | are told to everybody again | are told again to whoever may look into boxes now and could not, or the other way round |
 | What there is in a room, once a window or a trigger that waits for one is put down, set or taken away | is told again in any case | is told again if it is something else |
 
 The box that switches the dimmer came later, and was compared with what the emulator's class writes for it.
@@ -3598,6 +3633,9 @@ rooms that are only made up on both sides. The document that describes the reque
 | A request over the web with signs in its address that make no sense | is refused before it is counted | is counted |
 | A room that cannot be opened for a program | is as if the key were wrong | is an error of the hotel's, and not held against whoever asks |
 | The settings for programs | are read with every request | are read when the hotel starts, but for how many boxes somebody can have |
+
+What a variable is changed by from the window of the emulator's client (3978), what people have who are not there, and who made a pet or a bot came with `a78e959`. There is no recording of
+these: the cases of the emulator's own tests were carried over instead (`WiredObjectVariableWritesTest` and `PermanentUserVariablesTest`).
 
 ## Guild badges
 

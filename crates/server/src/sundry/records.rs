@@ -60,7 +60,7 @@ pub trait SundryRecords {
     /// # Errors
     ///
     /// [`StoreError`] when the database cannot say.
-    fn has_claimed(&self, user: i32, name: &str) -> Result<bool, StoreError>;
+    fn has_claimed(&self, user: i32, name: &str, now: i64) -> Result<bool, StoreError>;
 
     /// Gives it to somebody and writes that down, or neither. `is_known` says whether there is such furniture.
     ///

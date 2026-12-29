@@ -40,6 +40,8 @@ A feature usually touches both `game` and `server`:
 Read the matching section before working on a subject; do not load the whole file (1500+ lines):
 - `docs/ARCHITECTURE.md`: ownership, threads, wire contracts, and per subject the deliberate
   differences from the emulator and what is "Not here yet".
+- `database/emulator/`: the emulator's migrations, copied as they are and run when the hotel opens. Never edit one: its sum is in the
+  history of every hotel. New ones of the emulator are put beside them, with its `contract.json`.
 - `docs/DATABASE.md`: the hotel's own future tables and their rules. **The server does not use them yet.**
 - `docs/HANDOVER.md`: where the last piece of work stopped.
 - `docs/LESSONS.md`: what went wrong before and how to avoid it. Short; read it before starting on a feature.

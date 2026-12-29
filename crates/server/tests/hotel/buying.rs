@@ -279,6 +279,27 @@ async fn furniture_of_a_group_is_for_who_is_in_it() {
 }
 
 #[tokio::test]
+async fn whoever_buys_a_forum_is_told_that_the_group_has_it() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        tables.catalogue[7] = called(8, "guild_forum", Sort::Floor, Make::Guild);
+        with(tables, 1, |one| one.guilds = vec![4]);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 8, "4", 1).await;
+    let told = one.until(NOTICE).await;
+    let mut told = PacketReader::new(&told);
+    assert_eq!(told.read_string().unwrap(), "forums.delivered");
+    assert_eq!(told.read_i32().unwrap(), 2);
+    let mut words = Vec::new();
+    for _ in 0..4 {
+        words.push(told.read_string().unwrap().into_owned());
+    }
+    assert_eq!(words, ["GROUPID", "4", "GROUPNAME", "group 4"]);
+}
+
+#[tokio::test]
 async fn somebody_has_to_wait_before_they_buy_more() {
     let house = House {
         shop: ShopCare {

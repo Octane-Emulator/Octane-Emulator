@@ -527,7 +527,7 @@ fn hand_over(
             }
             let first = furnish(work, (order, owner), *article, state)?;
             if let Some(mark) = guild {
-                mark_as_of(work, first, *mark)?;
+                receipt.forums.extend(mark_as_of(work, first, *mark)?);
             }
             if *is_pair {
                 let second = furnish(work, (order, owner), *article, state)?;
@@ -625,16 +625,27 @@ fn may_have(work: &mut Work<'_>, user: i32, mark: GuildMark) -> Result<bool, Sto
     }))
 }
 
-/// Makes a copy one of a group, which may get a forum with it.
-fn mark_as_of(work: &mut Work<'_>, item: i32, mark: GuildMark) -> Result<(), StoreError> {
+/// Makes a copy one of a group, which may get a forum with it. Gives back which group that is, and what it is called.
+fn mark_as_of(
+    work: &mut Work<'_>,
+    item: i32,
+    mark: GuildMark,
+) -> Result<Option<(i32, String)>, StoreError> {
     work.exec_drop(
         "UPDATE items SET guild_id = ? WHERE id = ?",
         (mark.guild, item),
     )?;
-    if mark.forum != ForumWay::None {
+    if mark.forum == ForumWay::None {
+        return Ok(None);
+    }
+    let without = work.exec_first(
+        "SELECT id, name FROM guilds WHERE id = ? AND forum <> '1' FOR UPDATE",
+        (mark.guild,),
+    )?;
+    if without.is_some() {
         work.exec_drop("UPDATE guilds SET forum = '1' WHERE id = ?", (mark.guild,))?;
     }
-    Ok(())
+    Ok(without)
 }
 
 /// The state a new copy begins in: in the first colour it comes in, if it comes in any and nothing is said of it.

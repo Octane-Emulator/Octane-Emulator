@@ -58,7 +58,7 @@ impl SundryRecords for Memory {
         Ok(found.map_or(0, |with| with.count))
     }
 
-    fn has_claimed(&self, user: i32, name: &str) -> Result<bool, StoreError> {
+    fn has_claimed(&self, user: i32, name: &str, _now: i64) -> Result<bool, StoreError> {
         let sundry = &self.tables()?.sundry;
         let is_had = sundry.had.contains(&(user, name.to_owned()));
         Ok(is_had || !sundry.free.contains_key(name))

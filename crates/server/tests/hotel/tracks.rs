@@ -266,7 +266,7 @@ async fn a_track_that_is_over_is_only_shown_to_those_who_can_still_take_somethin
 }
 
 #[tokio::test]
-async fn whoever_cannot_be_given_a_prize_can_take_it_later() {
+async fn a_prize_that_cannot_be_given_waits_for_them() {
     let world = World::with(|tables| {
         rooms(tables);
         let mut walks = track("walks");
@@ -280,12 +280,11 @@ async fn whoever_cannot_be_given_a_prize_can_take_it_later() {
     })
     .await;
     let mut one = world.log_in(1).await;
-    for _ in 0..2 {
-        assert_eq!(claim(&mut one, "walks", "much").await, 7);
-        assert_eq!(claim(&mut one, "walks", "gone").await, 7);
-        one.breathe().await;
+    for prize in ["much", "gone", "none"] {
+        assert_eq!(claim(&mut one, "walks", prize).await, 0);
+        assert_eq!(claim(&mut one, "walks", prize).await, 6);
     }
-    assert_eq!(claim(&mut one, "walks", "none").await, 0);
+    world.keeps(|tables| tables.unpaid.len(), 3).await;
 }
 
 /// What came of a change: whether it was made, and what was wrong.

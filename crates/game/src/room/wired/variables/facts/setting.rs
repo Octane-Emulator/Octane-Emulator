@@ -1,5 +1,6 @@
 //! Changing what is so of somebody, or of some furniture, by changing the number of it.
 
+use super::RIGHTS;
 use super::furniture::{colour_with, ways};
 use super::room::scored_by;
 use crate::floor::{Direction, Position};
@@ -26,8 +27,6 @@ pub(super) const HABBICON: &str = "@habbicon";
 const LAST_HABBICON: i32 = 1_000_000;
 /// How many pulses the clients show one for: six seconds.
 const HABBICON_LASTS: u64 = 120;
-/// Whether they have rights in the room.
-const RIGHTS: &str = "@has_rights";
 /// The column and the row somebody or something is in.
 const COLUMN: &str = "@position_x";
 const ROW: &str = "@position_y";

@@ -11,8 +11,8 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::{Hotel, Message, Moment, achievements};
 use crate::friend::packet as friend_packet;
-use crate::purse::{Booking, Currency};
-use crate::quest::{Completion, Pursuit, Quest, Rewards, packet};
+use crate::purse::{Booking, Currency, Name};
+use crate::quest::{Completion, Pursuit, Quest, Rewards, name_of_pay, packet};
 use crate::session::QuestRequest;
 use crate::store::StoreError;
 
@@ -274,8 +274,10 @@ impl Hotel {
         let doubles =
             quest.currency == Currency::DUCKETS && guest.account.is_in_club(now.seconds());
         let reward = quest.reward.saturating_mul(if doubles { 2 } else { 1 });
-        let pay = (reward > 0 && quest.currency.exists())
-            .then(|| Booking::grant(user, quest.currency, reward, "quests.reward"));
+        let pay = (reward > 0 && quest.currency.exists()).then(|| Booking {
+            name: Name::Only(name_of_pay(user, quest.id, now.seconds())),
+            ..Booking::grant(user, quest.currency, reward, "quests.reward")
+        });
         let completion = Completion {
             user,
             quest: quest.id,

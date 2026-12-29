@@ -46,6 +46,8 @@ const ENGRAVED_DATE: &str = "d-M-yyyy";
 /// The page of what somebody has looked up.
 const LOOKED_UP: [i32; 2] = [-1, -12_345_678];
 const A_DAY: i64 = 86_400;
+/// The window that says a group has got its forum.
+const HAS_FORUM: &str = "forums.delivered";
 
 /// Something that has become of what somebody buys.
 #[derive(Debug)]
@@ -784,6 +786,10 @@ impl Hotel {
                     notice::bought(self.counter(now), offer)
                 }),
         );
+        for (guild, name) in &receipt.forums {
+            let about = [("GROUPID", &*guild.to_string()), ("GROUPNAME", name)];
+            packets.push(notice::notice(HAS_FORUM, &about));
+        }
         if order.bubble > 0 {
             packets.push(notice::bubble(order.bubble));
         }

@@ -64,17 +64,17 @@ fn whoever_comes_in_is_told_of_the_labels_they_may_read() {
     let mut stage = room();
     let (visit, ear, heard) = heard_by(&mut stage, false);
     assert_eq!(heard, [format!("labels: 10:for all/{BLUE}/0/false")]);
-    // With other rights they are told again, and only then.
+    // Whenever it is said what they may do they are told again, even if that is what they might already.
     let pass = WiredPass {
         may_look: true,
         ..WiredPass::default()
     };
     let both = format!("labels: 10:for all/{BLUE}/0/false 11:for a few/{BLUE}/1/false");
-    for heard in [std::slice::from_ref(&both), &[]] {
+    for _ in 0..2 {
         stage
             .room
             .apply(Command::Entitle(visit, Rights::Given, pass));
-        assert_eq!(of_labels(&ear), heard);
+        assert_eq!(of_labels(&ear), std::slice::from_ref(&both));
     }
     stage.room.apply(Command::Leave(visit));
     let (_, _, heard) = heard_by(&mut stage, true);

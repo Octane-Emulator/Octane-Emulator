@@ -13,6 +13,8 @@ pub(super) mod marks;
 mod reading;
 mod survey;
 
+pub(super) use by_hand::nothing;
+
 use std::sync::Arc;
 
 use super::{Keeper, Place, Values, VariableEntry};

@@ -230,6 +230,8 @@ pub enum Subject {
     Achievements,
     /// The reward tracks.
     Tracks,
+    /// The campaigns, with the quests and the reward tracks that belong to them.
+    Campaigns,
     /// The polls there are.
     Polls,
     /// The quests there are.
@@ -301,6 +303,8 @@ pub enum Lesson {
     Achievements(Achievements, Vec<StoredLevel>),
     /// The reward tracks.
     Tracks(Vec<Track>),
+    /// The quests there are and the reward tracks.
+    Campaigns(Quests, Vec<Track>),
     /// The polls there are.
     Polls(Polls),
     /// The quests there are.
@@ -353,6 +357,9 @@ impl Subject {
                 Lesson::Achievements(achievements, store.talents()?)
             }
             Self::Tracks => Lesson::Tracks(store.tracks()?),
+            Self::Campaigns => {
+                Lesson::Campaigns(store.quests()?.into_iter().collect(), store.tracks()?)
+            }
             Self::Polls => Lesson::Polls(store.polls()?),
             Self::Quests => Lesson::Quests(store.quests()?.into_iter().collect()),
             Self::Tasks => Lesson::Tasks(store.tasks()?.into_iter().collect()),

@@ -9,14 +9,18 @@ use polaris_persistence::{Database, DatabaseConfig};
 use polaris_server::store::MySqlStore;
 
 /// The tables as the emulator's migrations leave them.
-const SCHEMA: &str = include_str!("schema.sql");
+pub(crate) const SCHEMA: &str = include_str!("schema.sql");
 
 /// Those of a hotel that has been running for years, which has to keep working too. What it has more
 /// than the others is not looked at.
-const OLD_SCHEMA: &str = include_str!("../../../../Old_setup/export.sql");
+pub(crate) const OLD_SCHEMA: &str = include_str!("../../../../Old_setup/export.sql");
 
 /// Those of [`SCHEMA`] that the old hotel has not had yet. The server does without them.
-const NOT_THERE_YET: [&str; 1] = ["wired_chest_notifications"];
+const NOT_THERE_YET: [&str; 3] = [
+    "campaign_schedule",
+    "users_pending_rewards",
+    "wired_chest_notifications",
+];
 
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -97,13 +101,17 @@ impl Fixture {
         })
     }
 
-    /// Another way to the same database, for a hotel of its own.
-    pub(crate) fn another_store(&self) -> MySqlStore {
-        let config = DatabaseConfig {
+    /// Where it is.
+    pub(crate) fn access(&self) -> DatabaseConfig {
+        DatabaseConfig {
             database: self.name.clone(),
             ..self.server.clone()
-        };
-        MySqlStore::new(Database::connect(&config).expect("our database"))
+        }
+    }
+
+    /// Another way to the same database, for a hotel of its own.
+    pub(crate) fn another_store(&self) -> MySqlStore {
+        MySqlStore::new(Database::connect(&self.access()).expect("our database"))
     }
 
     /// Runs statements, separated by semicolons at the end of a line.
@@ -126,6 +134,15 @@ impl Fixture {
             conn.query_drop(statement)
                 .unwrap_or_else(|error| panic!("{error}\nin {statement}"));
         }
+    }
+
+    /// Whether this structure of the database has this column of this table.
+    pub(crate) fn has_column(&self, table: &str, column: &str) -> bool {
+        let count = self.ask(&format!(
+            "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() \
+                 AND table_name = '{table}' AND column_name = '{column}'"
+        ));
+        count == "1"
     }
 
     /// The first column of the first row, as text.
@@ -163,13 +180,7 @@ impl Fixture {
 
     fn conn<'k>(&self, kept: &'k Kept) -> MutexGuard<'k, Option<mysql::Conn>> {
         let mut kept = kept.lock().unwrap();
-        kept.get_or_insert_with(|| {
-            Database::migration_conn(&DatabaseConfig {
-                database: self.name.clone(),
-                ..self.server.clone()
-            })
-            .expect("a connection")
-        });
+        kept.get_or_insert_with(|| Database::migration_conn(&self.access()).expect("a connection"));
         kept
     }
 }

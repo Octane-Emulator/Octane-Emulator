@@ -20,6 +20,7 @@ use crate::session::Session;
 use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
 use crate::talent::Talents;
+use crate::track::Track;
 
 /// Whoever holds this may close any room.
 const CLOSES_ROOMS: &str = "acc_unload_any_room";
@@ -336,6 +337,18 @@ impl Hotel {
         }
     }
 
+    /// There are other tracks from now on. Gives back what is said of that.
+    fn tracks_read(&mut self, tracks: Vec<Track>, now: Moment) -> String {
+        self.learn_tracks(tracks, now);
+        let count = self.tracks.running(now.seconds()).count();
+        self.texts
+            .say(
+                "commands.succes.cmd_update_reward_tracks",
+                "Reward tracks reloaded (%count% active).",
+            )
+            .replace("%count%", &count.to_string())
+    }
+
     /// Goes by something that has been read again from now on, and gives back what is said of that, if anything is.
     #[expect(
         clippy::too_many_lines,
@@ -393,15 +406,10 @@ impl Hotel {
                 self.texts
                     .say("commands.succes.cmd_update_achievements.updated", "")
             }
-            Lesson::Tracks(tracks) => {
-                self.learn_tracks(tracks, now);
-                let count = self.tracks.running(now.seconds()).count();
-                self.texts
-                    .say(
-                        "commands.succes.cmd_update_reward_tracks",
-                        "Reward tracks reloaded (%count% active).",
-                    )
-                    .replace("%count%", &count.to_string())
+            Lesson::Tracks(tracks) => self.tracks_read(tracks, now),
+            Lesson::Campaigns(quests, tracks) => {
+                self.quests = Arc::new(quests);
+                self.tracks_read(tracks, now)
             }
             Lesson::Polls(polls) => self.learn_polls(polls),
             Lesson::GuildParts(parts) => {

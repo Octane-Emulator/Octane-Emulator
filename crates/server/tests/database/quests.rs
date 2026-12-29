@@ -118,3 +118,25 @@ fn it_is_kept_how_far_somebody_is_and_what_they_got() {
     assert_eq!(hotel.ask(count), "2");
     assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 7"), "105");
 }
+
+#[test]
+fn a_campaign_starts_and_stops_its_quests() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    if !hotel.has_column("campaign_schedule", "code") {
+        return;
+    }
+    hotel.run(QUESTS);
+    hotel.run(
+        "UPDATE quests SET campaign_code = 'chat_3', starts_at = 5 WHERE id = 1; \
+         INSERT INTO campaign_schedule (code, enabled, starts_at, ends_at) VALUES \
+             ('Chat', 1, 3, 9), ('A day', 0, 0, 0);",
+    );
+    let quests = hotel.store.quests().unwrap();
+    let times = quests
+        .iter()
+        .map(|quest| (quest.id, quest.starts_at, quest.ends_at));
+    // The first belongs to a season, of which there is a quest for each day.
+    assert_eq!(times.collect::<Vec<_>>(), [(2, 3, 9), (1, 5, 9)]);
+}

@@ -57,6 +57,9 @@ fn know_boxes(command: &mut WiredCommand, known: &impl Fn(ItemId) -> ItemId) {
             ToolWish::Inspect { sort, number } if *sort == ToolWish::A_PIECE => {
                 *number = known(ItemId::new(*number)).get();
             }
+            ToolWish::Change(change) if change.sort == ToolWish::A_PIECE => {
+                change.number = known(ItemId::new(change.number)).get();
+            }
             ToolWish::Set(Some(wish)) if wish.sort == ToolWish::KEPT_BY_PIECES => {
                 wish.target = known(ItemId::new(wish.target)).get();
             }

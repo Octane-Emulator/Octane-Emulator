@@ -159,8 +159,8 @@ pub use variables::commons::{Loan, Needs, SharedNews, Told};
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
 pub use variables::{
-    ByHand, CellQuery, Face, Held, HolderQuery, Keeper, PieceWish, SetNumber, TableEntry, ToolWish,
-    Upkeep, VariableEntry, WebCall, WebRoom, WebSort, WebVariable,
+    ByHand, CellQuery, Change, Face, Held, HolderQuery, Keeper, PieceWish, SetNumber, TableEntry,
+    ToolWish, Upkeep, VariableEntry, WebCall, WebRoom, WebSort, WebVariable,
 };
 use variables::{Faces, Overviews, Strides, Values};
 use windows::Windows;

@@ -59,6 +59,7 @@ impl Hunt {
             user,
             pay: (amount > 0).then(pay),
             goods: badge.into_iter().chain(furniture).collect(),
+            owed: None,
         }
     }
 }

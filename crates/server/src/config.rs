@@ -13,6 +13,8 @@ use std::time::Duration;
 
 use polaris_persistence::{DatabaseConfig, Isolation, PoolSizes, Slowness, Tls};
 
+use crate::upgrade::Backup;
+
 /// What the settings that are only for reaching the database begin with.
 const DATABASE: &str = "db.";
 
@@ -35,6 +37,15 @@ pub enum ConfigError {
         /// What it says.
         value: String,
     },
+}
+
+/// Whether the hotel brings its database up to date when it opens, and whether that is copied first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Upgrades {
+    /// Whether it does so by itself.
+    pub on_startup: bool,
+    /// How a copy is made, if one is.
+    pub backup: Option<Backup>,
 }
 
 /// What the file says.
@@ -156,6 +167,52 @@ impl Config {
                 longest: size("db.slow_query.max_sql_length", 1024)?.clamp(128, 8192),
             }),
             ..otherwise
+        })
+    }
+
+    /// How the database is brought up to date.
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigError::Number`] when the copies to keep or the seconds to wait are none, or not as many as can be.
+    pub fn upgrades(
+        &self,
+        environment: impl Fn(&str) -> Option<String>,
+    ) -> Result<Upgrades, ConfigError> {
+        let within = |name: &str, default: u64, most: u64| {
+            let Some(value) = self.0.get(name) else {
+                return Ok(default);
+            };
+            match number(name, value)? {
+                number if (1..=most).contains(&number) => Ok(number),
+                _ => Err(ConfigError::Number {
+                    name: name.to_owned(),
+                    value: value.clone(),
+                }),
+            }
+        };
+        let (_, on_startup) = self.find(
+            environment,
+            "DB_MIGRATE_ON_STARTUP",
+            "db.migrate.on_startup",
+        );
+        let keep = within("db.migrations.backup.keep", 7, 1_000)?;
+        let patience = within("db.migrations.backup.timeout_seconds", 900, 86_400)?;
+        let said = |name| {
+            let said = self.0.get(name).map(|value| value.trim());
+            said.filter(|value| !value.is_empty())
+        };
+        let usual = Backup::default();
+        let backup = Backup {
+            folder: said("db.migrations.backup.directory").map_or(usual.folder, PathBuf::from),
+            keep: usize::try_from(keep).unwrap_or(usual.keep),
+            patience: Duration::from_secs(patience),
+            program: said("db.migrations.backup.executable").map_or(usual.program, str::to_owned),
+        };
+        let is_copied = self.0.get("db.migrations.backup.enabled");
+        Ok(Upgrades {
+            on_startup: is_on(on_startup.as_ref()),
+            backup: is_on(is_copied).then_some(backup),
         })
     }
 
@@ -298,8 +355,10 @@ fn unescape(signs: &mut Peekable<Chars<'_>>, ends: impl Fn(char) -> bool) -> Str
 mod tests {
     use std::collections::{BTreeSet, HashMap};
     use std::path::Path;
+    use std::time::Duration;
 
     use super::{Config, ConfigError, tls};
+    use crate::upgrade::Backup;
     use crate::{House, Settings};
     use polaris_persistence::Tls;
 
@@ -452,6 +511,33 @@ mod tests {
     }
 
     /// Reads the names out of the source, so that a setting that is added there is missed here.
+    #[test]
+    fn a_database_is_brought_up_to_date_and_copied_unless_the_file_says_otherwise() {
+        let nobody = |_: &str| None;
+        let usual = Config::default().upgrades(nobody).unwrap();
+        assert!(usual.on_startup);
+        assert_eq!(usual.backup, Some(Backup::default()));
+        let text = "db.migrate.on_startup=0\ndb.migrations.backup.directory= /copies \n\
+                    db.migrations.backup.keep=2\ndb.migrations.backup.timeout_seconds=60\n\
+                    db.migrations.backup.executable=/bin/dump\n";
+        let config = Config::parse(text);
+        let other = config.upgrades(nobody).unwrap();
+        assert!(!other.on_startup);
+        let backup = Backup {
+            folder: "/copies".into(),
+            keep: 2,
+            patience: Duration::from_secs(60),
+            program: "/bin/dump".to_owned(),
+        };
+        assert_eq!(other.backup, Some(backup));
+        let on = |name: &str| (name == "DB_MIGRATE_ON_STARTUP").then(|| "true".to_owned());
+        assert!(config.upgrades(on).unwrap().on_startup);
+        let none = Config::parse("db.migrations.backup.enabled=false");
+        assert_eq!(none.upgrades(nobody).unwrap().backup, None);
+        let error = Config::parse("db.migrations.backup.keep=0").upgrades(nobody);
+        assert!(error.is_err());
+    }
+
     #[test]
     fn the_example_has_every_setting_there_is_and_no_other() {
         let sources = [

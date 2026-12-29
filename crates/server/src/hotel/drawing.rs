@@ -6,7 +6,7 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::{Hotel, Moment};
 use crate::command::packet::alert;
-use crate::room::drawing::{self, Flaw};
+use crate::room::drawing;
 use crate::room::packet;
 use crate::session::DrawingRequest;
 use crate::store::StoreError;
@@ -60,31 +60,33 @@ impl Hotel {
         if !rank.holds(DRAWS) {
             return self.tell(id, alert(&self.texts.say("floorplan.permission", "")));
         }
-        let open = guest.stay().and_then(|stay| self.open.get(&stay.room));
-        let is_theirs = open.is_some_and(|open| open.record.owner_id == guest.account.id);
-        if open.is_none() || !(is_theirs || rank.holds(OWNS_ALL)) {
+        let Some(open) = guest.stay().and_then(|stay| self.open.get(&stay.room)) else {
             return;
+        };
+        if open.record.owner_id != guest.account.id && !rank.holds(OWNS_ALL) {
+            let why = self.texts.say("floorplan.permission", "");
+            return self.tell(id, drawing::refused(&why));
         }
         if guest.drew_at.is_some_and(|at| now.seconds() - at < RESTS) {
-            let wait = "Please wait a few seconds before saving again.";
-            return self.tell(id, drawing::refused(wait));
+            let wait = self.texts.say(
+                "floorplan.save.cooldown",
+                "Please wait a few seconds before saving again.",
+            );
+            return self.tell(id, drawing::refused(&wait));
         }
         match drawing::check(drawn, self.house.drawing) {
             Ok(drawn) => self.act(id, |visit| Command::Redraw(visit, Box::new(drawn))),
-            Err(Flaw::Wrong(why)) => self.tell(id, drawing::refused(&why)),
-            Err(Flaw::Unreadable) => {
-                tracing::warn!(
-                    user = guest.account.id,
-                    "sends no floor plan that can be read"
-                );
-            }
+            Err(why) => self.tell(id, drawing::refused(&why)),
         }
     }
 
     /// Something is in the way of a plan.
     pub(super) fn hindered(&self, visit: VisitId, why: Hindrance) {
         if let Some(visit) = self.visits.get(&visit) {
-            self.tell(visit.id, drawing::refused(&drawing::hindrance(why)));
+            self.tell(
+                visit.id,
+                drawing::refused(&drawing::hindrance(why, &self.texts)),
+            );
         }
     }
 

@@ -1,6 +1,7 @@
 //! What effects do with the variables that are there by themselves.
 
 use super::setting::{HABBICON, HAND, WIRED_EFFECT};
+use super::{MOVES_FREELY, RIGHTS};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Holder, Operand, Operation, Subject};
 use crate::room::Room;
@@ -8,12 +9,6 @@ use crate::room::visitor::Client;
 use crate::room::wired::stack::Scene;
 use crate::room::wired::variables::Keeper;
 use crate::room::wired::variables::reading::Target;
-
-/// Whether somebody has rights in the room.
-const RIGHTS: &str = "@has_rights";
-
-/// Whether furniture lets others through.
-const MOVES_FREELY: &str = "@can_move_freely";
 
 impl<C: Client> Room<C> {
     /// Gives something to people that is there by itself, such as something to hold, or lets furniture move

@@ -3,6 +3,7 @@
 //! The emulator's database says it in words, which staff type into a form. What cannot be read there is a prize nobody can
 //! be given.
 
+pub mod owed;
 pub(crate) mod table;
 
 use std::hash::{BuildHasher, RandomState};
@@ -14,6 +15,7 @@ use crate::furniture::{Catalogue, Sort};
 use crate::pet::Fauna;
 use crate::purse::{Booking, Currency, Name};
 use crate::shop::Good;
+use owed::Owed;
 
 /// How many copies of a piece of furniture somebody gets at most.
 const MOST_COPIES: i32 = 10;
@@ -295,6 +297,20 @@ impl Reward {
     }
 }
 
+impl Reward {
+    /// The same for something that waits for them when they cannot have it now, whatever the reason.
+    #[must_use]
+    pub fn promise(&self, user: i32, name: String, known: (&Catalogue, &Fauna)) -> Present {
+        let owed = Owed::new(name.clone(), self);
+        Present {
+            owed,
+            ..self
+                .present(user, name, known)
+                .unwrap_or_else(|| Present::nothing(user))
+        }
+    }
+}
+
 /// What somebody is about to be given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Present {
@@ -304,6 +320,8 @@ pub struct Present {
     pub pay: Option<Booking>,
     /// What else they get.
     pub goods: Vec<Good>,
+    /// What waits for them when they cannot be given it, if anything does.
+    pub owed: Option<Owed>,
 }
 
 impl Present {
@@ -314,7 +332,14 @@ impl Present {
             user,
             pay: None,
             goods: Vec::new(),
+            owed: None,
         }
+    }
+
+    /// Whether there was to be something in it that the hotel does not have.
+    #[must_use]
+    pub fn is_missing(&self) -> bool {
+        self.owed.is_some() && self.pay.is_none() && self.goods.is_empty()
     }
 }
 

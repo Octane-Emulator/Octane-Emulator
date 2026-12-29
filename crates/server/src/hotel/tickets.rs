@@ -100,7 +100,10 @@ fn complete(
             thread,
             post,
         } => {
-            let Some(found) = store.thread(thread)?.filter(|found| found.guild == guild) else {
+            let Some(found) = store
+                .thread(thread, i64::MAX)?
+                .filter(|found| found.guild == guild)
+            else {
                 return Ok(None);
             };
             ticket.reported = found.opener;

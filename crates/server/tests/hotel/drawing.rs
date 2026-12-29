@@ -73,7 +73,10 @@ async fn a_room_gets_a_plan_of_its_own_and_everybody_comes_back() {
 
     // It is not theirs.
     save(&mut two, "000\r000\r010", true).await;
-    assert!(!two.so_far().await.contains(&NOTICE));
+    refusal(&mut two).await;
+    save(&mut one, "000\r00", true).await;
+    let why = refusal(&mut one).await;
+    assert!(why.contains("invalid.floor.plan"), "{why}");
     for map in ["000\r000\r0x0", "000\r000\r010"] {
         save(&mut one, map, false).await;
         let why = refusal(&mut one).await;

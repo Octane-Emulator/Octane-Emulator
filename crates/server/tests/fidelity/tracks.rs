@@ -53,6 +53,7 @@ fn track(id: &str, theme: &str, order: i32, (starts_at, ends_at): (i64, i64)) ->
         order,
         starts_at,
         ends_at,
+        campaign: None,
         has_premium: true,
         premium: Premium {
             boost: 2.25,
