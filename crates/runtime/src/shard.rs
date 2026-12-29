@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use tracing::{debug, error, info, warn};
 
-use crate::{CatchUp, Next, Room, RoomId, Tick, schedule};
+use crate::{CatchUp, Load, Next, Room, RoomId, Tick, schedule};
 
 /// The largest number of workers a pool will start.
 pub const MAX_WORKERS: usize = 64;
@@ -104,6 +104,8 @@ enum Message<R: Room> {
     Remove(RoomId),
     /// Hand a command to a room.
     Command(RoomId, R::Command),
+    /// Say how each room is doing.
+    Survey(Sender<Vec<Pulse>>),
     /// Finish the current cycle and stop.
     Shutdown,
 }
@@ -112,7 +114,24 @@ enum Message<R: Room> {
 struct Hosted<R> {
     room: R,
     cycles: u64,
+    /// How long its last cycle took.
+    took: Duration,
     last_slow_report: Option<Instant>,
+}
+
+/// How a room is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pulse {
+    /// Which room.
+    pub room: RoomId,
+    /// The worker that owns it.
+    pub worker: usize,
+    /// How many cycles it has run.
+    pub cycles: u64,
+    /// How long the last of them took.
+    pub took: Duration,
+    /// How much there is in it.
+    pub load: Load,
 }
 
 /// A set of worker threads, each owning the rooms whose ids map to it.
@@ -215,6 +234,20 @@ impl<R: Room> ShardPool<R> {
         self.post(room, Message::Command(room, command))
     }
 
+    /// Asks how every room is doing. Each worker answers for the rooms it owns, once it gets to it, and there are no more
+    /// answers when all of them have.
+    ///
+    /// Whoever asks waits for them, which is not for a thread that has something better to do.
+    #[must_use]
+    pub fn survey(&self) -> Receiver<Vec<Pulse>> {
+        let (sender, answers) = channel();
+        for worker in &self.senders {
+            // One that has stopped has no rooms any more.
+            drop(worker.send(Message::Survey(sender.clone())));
+        }
+        answers
+    }
+
     fn post(&self, room: RoomId, message: Message<R>) -> Result<(), SendError> {
         let index = self.worker_of(room);
         let sender = self
@@ -276,6 +309,17 @@ fn run_worker<R: Room>(index: usize, inbox: &Receiver<Message<R>>, config: Shard
         let wait = until.saturating_duration_since(Instant::now());
         match inbox.recv_timeout(wait) {
             Ok(Message::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
+            Ok(Message::Survey(answer)) => {
+                let pulses = rooms.iter().map(|(&room, hosted)| Pulse {
+                    room,
+                    worker: index,
+                    cycles: hosted.cycles,
+                    took: hosted.took,
+                    load: hosted.room.load(),
+                });
+                // Whoever asked may have given up.
+                drop(answer.send(pulses.collect()));
+            }
             Ok(message) => {
                 let touched = apply_message(&mut rooms, message, began);
                 note_due(&rooms, &mut early, touched);
@@ -345,6 +389,7 @@ fn apply_message<R: Room>(
                 Hosted {
                     room: *room,
                     cycles: 0,
+                    took: Duration::ZERO,
                     last_slow_report: None,
                 },
             );
@@ -366,8 +411,8 @@ fn apply_message<R: Room>(
             }
             Some(id)
         }
-        // Handled by the loop, which stops rather than calling this.
-        Message::Shutdown => None,
+        // Handled by the loop itself.
+        Message::Survey(_) | Message::Shutdown => None,
     }
 }
 
@@ -415,6 +460,7 @@ fn run_due_cycles<R: Room>(
         }
 
         let took = started.elapsed();
+        hosted.took = took;
         if took > config.slow_cycle && should_report(hosted, started, config.slow_report_interval) {
             warn!(worker, room = %id, took_ms = took.as_millis(), "slow room cycle");
         }

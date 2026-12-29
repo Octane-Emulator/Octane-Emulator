@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2708 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2714 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -29,7 +29,7 @@ There are 2708 tests. Those named `fidelity` hold the Rust to what the emulator'
 |---|---|---|---|
 | ✅ | Protocol | frames, reading and writing packets | |
 | ✅ | Runtime | rooms spread over workers, a cycle every half second | |
-| 🟡 | Network | WebSocket, limits, keepalive | TLS and the client's own encryption |
+| ✅ | Network | WebSocket, limits, keepalive, TLS, the client's own encryption, `/api/emustats` | |
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | 🟡 | Sessions | logging in with a ticket, limits for each visitor | taking up a session after a lost connection |
 | ✅ | Database access | the pool, the migrations, both structures there are | |

@@ -36,6 +36,7 @@ pub mod proxy;
 pub mod rate_limit;
 pub mod server;
 pub mod stream;
+pub mod traffic;
 pub mod web;
 
 mod socket;
@@ -50,5 +51,6 @@ pub use proxy::Proxies;
 pub use rate_limit::{GlobalLimit, RateLimitConfig, RateLimiter, UnixSeconds, Verdict};
 pub use server::{MAX_WEBSOCKET_MESSAGE, Ping, Sealing, ServerConfig, serve};
 pub use stream::{Packets, Received};
+pub use traffic::{Carried, Traffic};
 pub use web::{Answers, Web, WebReply, WebRequest};
 pub use wire::{Certificate, CertificateError};

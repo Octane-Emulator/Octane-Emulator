@@ -23,7 +23,7 @@ use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
-pub use self::desk::Desk;
+pub use self::desk::{Desk, Errands, Failure};
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
@@ -56,6 +56,8 @@ use crate::front::records::FrontRecords;
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
+use polaris_persistence::PoolUse;
+
 use crate::goal::records::GoalRecords;
 use crate::guide::records::GuideRecords;
 use crate::guild::forum::records::ForumRecords;
@@ -212,6 +214,9 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn rules(&self) -> Result<Box<House>, StoreError>;
+
+    /// How busy the connections to the database are. This does not wait for it.
+    fn connections(&self) -> PoolUse;
 
     /// Finds whose ticket this is and lets nobody use it again.
     ///

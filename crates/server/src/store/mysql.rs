@@ -10,7 +10,7 @@ use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::room::profile::Gender;
 use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
-use polaris_persistence::{Database, Prepared};
+use polaris_persistence::{Database, PoolUse, Prepared};
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
@@ -142,6 +142,10 @@ impl MySqlStore {
 }
 
 impl Store for MySqlStore {
+    fn connections(&self) -> PoolUse {
+        self.database.in_use()
+    }
+
     fn rules(&self) -> Result<Box<House>, StoreError> {
         let read = self.file.as_deref().map(|file| Config::read(file, true));
         let config = read.transpose().unwrap_or_else(|error| {

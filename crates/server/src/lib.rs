@@ -59,6 +59,7 @@ pub mod front;
 pub mod furniture;
 pub mod gamedata;
 pub mod games;
+pub mod gauges;
 pub mod goal;
 pub mod guide;
 pub mod guild;

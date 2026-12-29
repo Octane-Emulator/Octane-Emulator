@@ -13,6 +13,7 @@ use polaris_game::{
     Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
     TableEntry, VariableEntry,
 };
+use polaris_persistence::PoolUse;
 use polaris_server::House;
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::achievement::{Achievement, Advance, Due, Step};
@@ -670,6 +671,15 @@ impl Memory {
 }
 
 impl Store for Memory {
+    fn connections(&self) -> PoolUse {
+        PoolUse {
+            active: 1,
+            open: 10,
+            waiting: 0,
+            maximum: 50,
+        }
+    }
+
     fn rules(&self) -> Result<Box<House>, StoreError> {
         Ok(Box::new(self.tables()?.rules.clone()))
     }

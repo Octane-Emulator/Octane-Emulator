@@ -24,6 +24,7 @@ polaris-photo = { workspace = true }
 mysql = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sysinfo = { workspace = true }
 flate2 = { workspace = true }
 gif = { workspace = true }
 png = { workspace = true }

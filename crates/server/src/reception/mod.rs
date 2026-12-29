@@ -39,6 +39,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use polaris_net::{Answers, Origins, WebReply, WebRequest};
 use polaris_session::Ticket;
 
+use crate::gauges::Figures;
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
 use crate::pages::{reply, wrong};
@@ -74,6 +75,10 @@ pub enum Enquiry {
     MaySpend(i32, SyncSender<Option<bool>>),
     /// Who somebody is, as far as it matters for what they may pick for their profile, if they are in.
     Chooses(i32, SyncSender<Option<Chooser>>),
+    /// Whether somebody may see how the hotel is doing, and if they may, whether they find anybody.
+    Watches(i32, SyncSender<Option<bool>>),
+    /// How it is doing.
+    Figures(SyncSender<Box<Figures>>),
     /// Somebody has other badges, and may have paid for that.
     Decorated(i32, Option<Box<(Booking, Booked)>>),
     /// Somebody has another name, and has to come in again with it.

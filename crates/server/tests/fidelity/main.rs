@@ -31,6 +31,7 @@ mod facings;
 mod finery;
 mod friends;
 mod gates;
+mod gauges;
 mod gestures;
 mod gifts;
 mod guides;

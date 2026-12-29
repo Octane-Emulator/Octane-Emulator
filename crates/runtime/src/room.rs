@@ -83,6 +83,20 @@ pub trait Room: Send + 'static {
     /// only one who knows it has been empty long enough, and the shard is the only one who can let go
     /// of it.
     fn tick(&mut self, tick: Tick) -> Next;
+
+    /// How much there is in the room, for whoever wants to know how the hotel is doing.
+    fn load(&self) -> Load {
+        Load::default()
+    }
+}
+
+/// How much there is in a room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Load {
+    /// How many pieces of furniture.
+    pub items: usize,
+    /// How many squares its floor measures, with those nobody can stand on.
+    pub squares: usize,
 }
 
 /// What a room wants after a cycle.

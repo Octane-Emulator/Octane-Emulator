@@ -13,6 +13,8 @@
 //! packet does. The reference implementation keeps the same rule with a separate execution group
 //! for anything blocking.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use mysql::prelude::{AsStatement, FromRow, Queryable};
@@ -101,6 +103,39 @@ pub enum DatabaseError {
 #[derive(Debug, Clone)]
 pub struct Database {
     pool: Pool,
+    uses: Arc<Uses>,
+}
+
+/// Who has connections of the pool, which the driver does not tell.
+#[derive(Debug)]
+struct Uses {
+    sizes: PoolSizes,
+    waiting: AtomicUsize,
+    lent: AtomicUsize,
+    most: AtomicUsize,
+}
+
+/// How busy the pool is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PoolUse {
+    /// How many connections are being used.
+    pub active: usize,
+    /// How many there are. The pool makes them as they are needed and keeps them.
+    pub open: usize,
+    /// How many are waited for.
+    pub waiting: usize,
+    /// How many there may be.
+    pub maximum: usize,
+}
+
+/// A connection that is out of the pool, for as long as this lives.
+#[derive(Debug)]
+struct Loan(Arc<Uses>);
+
+impl Drop for Loan {
+    fn drop(&mut self) {
+        self.0.lent.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Database {
@@ -142,6 +177,12 @@ impl Database {
 
         Ok(Self {
             pool: Pool::new(opts)?,
+            uses: Arc::new(Uses {
+                sizes: config.pool,
+                waiting: AtomicUsize::new(0),
+                lent: AtomicUsize::new(0),
+                most: AtomicUsize::new(0),
+            }),
         })
     }
 
@@ -184,7 +225,31 @@ impl Database {
     ///
     /// [`DatabaseError::Driver`] if no connection could be had.
     pub fn conn(&self) -> Result<Prepared<PooledConn>, DatabaseError> {
-        Ok(Prepared(self.pool.get_conn()?))
+        self.uses.waiting.fetch_add(1, Ordering::Relaxed);
+        let conn = self.pool.get_conn();
+        self.uses.waiting.fetch_sub(1, Ordering::Relaxed);
+        let conn = conn?;
+        let lent = self.uses.lent.fetch_add(1, Ordering::Relaxed);
+        let loan = Loan(Arc::clone(&self.uses));
+        self.uses
+            .most
+            .fetch_max(lent.saturating_add(1), Ordering::Relaxed);
+        Ok(Prepared {
+            conn,
+            _loan: Some(loan),
+        })
+    }
+
+    /// How busy the pool is.
+    #[must_use]
+    pub fn in_use(&self) -> PoolUse {
+        let PoolSizes { idle, maximum } = self.uses.sizes;
+        PoolUse {
+            active: self.uses.lent.load(Ordering::Relaxed),
+            open: self.uses.most.load(Ordering::Relaxed).max(idle),
+            waiting: self.uses.waiting.load(Ordering::Relaxed),
+            maximum,
+        }
     }
 }
 
@@ -210,7 +275,11 @@ impl Database {
 /// the type does not let them write. Migrations, which must send whole files, use
 /// [`Database::migration_conn`] instead, and nothing a client sends reaches it.
 #[derive(Debug)]
-pub struct Prepared<C>(C);
+pub struct Prepared<C> {
+    conn: C,
+    /// Not read: that it lasts as long as the connection is what counts.
+    _loan: Option<Loan>,
+}
 
 impl<C: Queryable> Prepared<C> {
     /// Runs a statement and reads its rows.
@@ -224,7 +293,7 @@ impl<C: Queryable> Prepared<C> {
         S: AsStatement,
         P: Into<Params>,
     {
-        self.0.exec(statement, params)
+        self.conn.exec(statement, params)
     }
 
     /// Runs a statement and reads its first row, if it has one.
@@ -242,7 +311,7 @@ impl<C: Queryable> Prepared<C> {
         S: AsStatement,
         P: Into<Params>,
     {
-        self.0.exec_first(statement, params)
+        self.conn.exec_first(statement, params)
     }
 
     /// Runs a statement and throws its rows away.
@@ -255,7 +324,7 @@ impl<C: Queryable> Prepared<C> {
         S: AsStatement,
         P: Into<Params>,
     {
-        self.0.exec_drop(statement, params)
+        self.conn.exec_drop(statement, params)
     }
 
     /// Runs one statement once per set of values, preparing it once.
@@ -269,7 +338,7 @@ impl<C: Queryable> Prepared<C> {
         P: Into<Params>,
         I: IntoIterator<Item = P>,
     {
-        self.0.exec_batch(statement, params)
+        self.conn.exec_batch(statement, params)
     }
 
     /// Runs a statement and turns each row into something else.
@@ -289,7 +358,7 @@ impl<C: Queryable> Prepared<C> {
         P: Into<Params>,
         F: FnMut(T) -> U,
     {
-        self.0.exec_map(statement, params, f)
+        self.conn.exec_map(statement, params, f)
     }
 
     /// Runs a statement and folds its rows, without holding them all at once.
@@ -310,7 +379,7 @@ impl<C: Queryable> Prepared<C> {
         P: Into<Params>,
         F: FnMut(U, T) -> U,
     {
-        self.0.exec_fold(statement, params, init, f)
+        self.conn.exec_fold(statement, params, init, f)
     }
 
     /// Runs a statement and hands back its rows to be read as they come.
@@ -327,7 +396,7 @@ impl<C: Queryable> Prepared<C> {
         S: AsStatement,
         P: Into<Params>,
     {
-        self.0.exec_iter(statement, params)
+        self.conn.exec_iter(statement, params)
     }
 }
 
@@ -341,7 +410,10 @@ impl Prepared<PooledConn> {
         &mut self,
         options: TxOpts,
     ) -> Result<Prepared<Transaction<'_>>, DatabaseError> {
-        Ok(Prepared(self.0.start_transaction(options)?))
+        Ok(Prepared {
+            conn: self.conn.start_transaction(options)?,
+            _loan: None,
+        })
     }
 }
 
@@ -352,7 +424,7 @@ impl Prepared<Transaction<'_>> {
     ///
     /// [`DatabaseError::Driver`] if the commit fails.
     pub fn commit(self) -> Result<(), DatabaseError> {
-        Ok(self.0.commit()?)
+        Ok(self.conn.commit()?)
     }
 
     /// Undoes what the transaction did.
@@ -363,6 +435,6 @@ impl Prepared<Transaction<'_>> {
     ///
     /// [`DatabaseError::Driver`] if the rollback fails.
     pub fn rollback(self) -> Result<(), DatabaseError> {
-        Ok(self.0.rollback()?)
+        Ok(self.conn.rollback()?)
     }
 }

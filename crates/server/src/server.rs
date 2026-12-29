@@ -7,14 +7,15 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread::Builder;
 
 use polaris_net::{
-    Answers, Certificate, KeepaliveConfig, Origins, Ping, Proxies, Sealing, ServerConfig, Web,
-    serve,
+    Answers, Certificate, KeepaliveConfig, Origins, Ping, Proxies, Sealing, ServerConfig, Traffic,
+    Web, serve,
 };
 use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
 use crate::emblem::page::Emblems;
+use crate::gauges::page::Gauges;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::knowledge::Knowledge;
@@ -131,6 +132,7 @@ pub async fn run(
         reception,
         origins,
         profiles,
+        traffic: Arc::clone(&config.traffic),
     };
     let web = tokio::task::spawn_blocking(move || front.open());
     let web = web.await.map_err(|_| StoreError::Panicked)?;
@@ -180,6 +182,7 @@ struct Front {
     reception: ReceptionCare,
     origins: Origins,
     profiles: (AlbumCare, ProfileCare),
+    traffic: Arc<Traffic>,
 }
 
 impl Front {
@@ -201,12 +204,15 @@ impl Front {
         let (store, hotel) = (Arc::clone(&self.store), self.hotel.clone());
         let likenesses = Likenesses::new(store, hotel, guard.clone(), self.profiles);
         likenesses.tidy();
+        let (store, hotel) = (Arc::clone(&self.store), self.hotel.clone());
+        let gauges = Gauges::new(store, hotel, guard.clone(), self.traffic);
         let emblems = Emblems::new(self.store, self.hotel, guard);
         let pages: Vec<Box<dyn Page>> = vec![
             Box::new(website),
             Box::new(emblems),
             Box::new(standings),
             Box::new(likenesses),
+            Box::new(gauges),
         ];
         let pages: Arc<dyn Answers> = Arc::new(Pages::new(pages, Arc::new(reception)));
         match Whisper::new(Arc::clone(&pages), whisper) {

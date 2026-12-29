@@ -136,6 +136,7 @@ use crate::craft::Workshop;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
 use crate::furniture::drawing::Studio;
+use crate::gauges::Waits;
 use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
 use crate::house::House;
@@ -733,6 +734,8 @@ pub struct Hotel {
     owning: permissions::Owning,
     /// Everybody who trades.
     trades: Vec<Trade>,
+    /// How long packets have waited since somebody last asked.
+    waits: Waits,
     /// When everybody is next given what for.
     paydays: Vec<Payday>,
     /// When it closes by itself, if somebody has said that it is to.
@@ -818,6 +821,7 @@ impl Hotel {
             counts_time_at: achievements::next_count(Instant::now()),
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
+            waits: Waits::default(),
             paydays: paydays(&house.money.payouts, Instant::now()),
             office: Office::new(&house, Instant::now()),
             translator: Translator::new(house.translation.clone()),
@@ -1065,7 +1069,15 @@ impl Hotel {
                 source,
                 outbound,
             } => self.opened(id, source, outbound),
-            ConnectionEvent::Packet { id, header, body } => self.packet(id, header, &body, now),
+            ConnectionEvent::Packet {
+                id,
+                header,
+                body,
+                at,
+            } => {
+                self.waits.note(at.elapsed());
+                self.packet(id, header, &body, now);
+            }
             ConnectionEvent::Latency { id, round_trip } => {
                 if let Some(session) = self.sessions.get_mut(&id) {
                     session.latency = Some(Latency::after(session.latency, round_trip));

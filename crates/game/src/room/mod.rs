@@ -95,7 +95,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_protocol::{Packet, WriteError};
-use polaris_runtime::{Next, RoomId, Tick};
+use polaris_runtime::{Load, Next, RoomId, Tick};
 use tracing::error;
 
 pub use adorning::{Adorning, Objection};
@@ -902,6 +902,18 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
     fn due(&self) -> Option<Duration> {
         self.due_in_cycle()
+    }
+
+    fn load(&self) -> Load {
+        let things = &self.ground.arrangement;
+        let (width, length) = (self.ground.layout.width(), self.ground.layout.length());
+        Load {
+            items: things
+                .floor_items()
+                .len()
+                .saturating_add(things.wall_items().len()),
+            squares: usize::from(width).saturating_mul(usize::from(length)),
+        }
     }
 
     #[expect(

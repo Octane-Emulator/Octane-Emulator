@@ -406,11 +406,15 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             GlobalLimit::Enforced
         };
         match self.limiter.admit(packet.header, unix_now(), exemption) {
-            Verdict::Accept => self.tell(ConnectionEvent::Packet {
-                id: self.id,
-                header: packet.header,
-                body: packet.body,
-            }),
+            Verdict::Accept => {
+                self.config.traffic.came(packet.body.len());
+                self.tell(ConnectionEvent::Packet {
+                    id: self.id,
+                    header: packet.header,
+                    body: packet.body,
+                    at: Instant::now(),
+                })
+            }
             Verdict::Drop => Ok(()),
             Verdict::Close => Err(CloseReason::RateLimited),
         }
@@ -423,7 +427,9 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
     }
 
     async fn write(&mut self, packet: Packet) -> Result<(), CloseReason> {
-        self.write_bytes(Bytes::from_owner(packet)).await
+        let bytes = Bytes::from_owner(packet);
+        self.config.traffic.went(bytes.len());
+        self.write_bytes(bytes).await
     }
 
     /// Seals something, if everything is, and writes it.

@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Pictures that people put on their profiles (`crates/server/src/likeness/`, `crates/photo/src/strip.rs`), with `:profileimage` and their removal in the staff's window.
+The page about how the hotel is doing (`crates/server/src/gauges/`).
+
+Before that pictures that people put on their profiles (`crates/server/src/likeness/`, `crates/photo/src/strip.rs`), with `:profileimage` and their removal in the staff's window.
 
 Before that badges that people draw (`crates/server/src/emblem/`) and who has the most of all (`crates/server/src/standing/`). `reception/guard.rs` tells other pages who asks.
 
@@ -212,6 +214,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `gauges.txt`: `POLARIS_GAUGES_GOLDEN`, for `-p polaris-server --test fidelity gauges -- --ignored`.
 - `likeness.txt`: `POLARIS_LIKENESS_GOLDEN`, for `-p polaris-server --test fidelity likeness -- --ignored`.
 - `emblems.txt`: `POLARIS_EMBLEMS_GOLDEN`, for `-p polaris-server --test fidelity emblem -- --ignored`.
 - `website.txt`: `POLARIS_WEBSITE_GOLDEN`, for `-p polaris-server --test fidelity website -- --ignored`.

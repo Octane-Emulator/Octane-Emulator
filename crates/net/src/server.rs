@@ -18,6 +18,7 @@ use crate::origin::Origins;
 use crate::proxy::Proxies;
 use crate::rate_limit::RateLimitConfig;
 use crate::socket;
+use crate::traffic::Traffic;
 use crate::web::Web;
 use crate::wire::Certificate;
 
@@ -82,6 +83,8 @@ pub struct ServerConfig {
     pub web: Option<Web>,
     /// How long a web page may keep a connection for what it asks next.
     pub web_patience: Duration,
+    /// Where it is counted what goes over the connections.
+    pub traffic: Arc<Traffic>,
 }
 
 impl Default for ServerConfig {
@@ -99,6 +102,7 @@ impl Default for ServerConfig {
             patience: Duration::from_secs(10),
             web: None,
             web_patience: Duration::from_secs(30),
+            traffic: Arc::default(),
         }
     }
 }

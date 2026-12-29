@@ -9,7 +9,7 @@
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use polaris_protocol::{Header, Packet};
 use tokio::sync::{Notify, mpsc};
@@ -103,6 +103,8 @@ pub enum ConnectionEvent {
         header: Header,
         /// Its body, without the length prefix or the header.
         body: Vec<u8>,
+        /// When it was handed over.
+        at: Instant,
     },
     /// A ping was answered, measuring the round trip to this client.
     Latency {

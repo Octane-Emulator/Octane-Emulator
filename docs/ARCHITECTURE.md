@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1544 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1549 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -298,7 +298,24 @@ The hotel's key follows from `nitro.secure.master_key`, and is the same as the e
 `golden/whisper.txt` has 300 secrets, 60 keys of pages, 3,000 requests whole and broken, and what became of some 270 questions for files, all from the emulator's own handlers. Two more recordings
 with other chances agreed as well.
 
-Not here yet: the emulator's page about how the hotel is doing.
+### How the hotel is doing
+
+`/api/emustats` ([`gauges`](../crates/server/src/gauges/mod.rs)) tells whoever holds `acc_emustats` who is in, which rooms are open and what they take, how busy the connections to the database and to clients
+are, and whether anything is wrong. The hotel says what it knows and has its rooms asked; the page waits for their answers, on a thread that may. What was found out is good for a second.
+Who hides is left out, and where somebody is who does not want to be followed is not said, except to those with `acc_can_stalk`. A hotel whose database has no `acc_emustats` shows it to nobody.
+
+Every name is there that the emulator has, so that the client's window works. What some of them hold is something else, as there is no Java here:
+
+| | The emulator | Here |
+|---|---|---|
+| Memory | what Java has set aside, uses and may use | what the whole program uses, and what the machine has |
+| Threads | those of Java | those of the program, which only Linux tells; 0 elsewhere |
+| `persistence`, `persistenceOperations` | what is written down | all that the database is asked from the hotel's thread, reading as well |
+| `scheduler` | the threads for everything | the threads the rooms are on, and how many cycles those that are open have run |
+| What Java throws away, holding clients up when it is too busy, no longer asking outside when that fails | counted | 0, as nothing here does it |
+| Wired: `wired`, `wiredTopRooms`, `tickables`, delays | counted | empty, and belongs to wired |
+
+`golden/gauges.txt` has 60 judgements of how it is doing, 80 series of waits, 40 lists of who may be seen, and the whole page name by name.
 
 ## Where the settings come from
 
@@ -1278,7 +1295,6 @@ preference is taken. All agree.
 | Preferences | most are written down when somebody leaves | are written down at once |
 | A preference that nothing was changed by | is not always written | is |
 
-Not here yet: uploading pictures, which is done over HTTP; one that is there already is shown.
 
 ### Taking another name
 

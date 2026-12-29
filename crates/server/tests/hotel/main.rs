@@ -64,6 +64,7 @@ mod front_memory;
 mod furniture;
 mod games;
 mod gates;
+mod gauges;
 mod gestures;
 mod gifts;
 mod guide_memory;
