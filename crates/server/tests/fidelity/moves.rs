@@ -131,6 +131,12 @@
 //! - `> arrive`: somebody else comes in, who has the number `2`. `1826` and `1454` is what they are told of all furniture and
 //!   of all people that look otherwise than they are.
 //!
+//! `tests/golden/wired_habbicons.txt` is of rooms where boxes go by the habbicons people show, wait for them, and have
+//! people show some or none. It has the lines of the one about facts, and besides them:
+//!
+//! - `> show`: somebody shows a habbicon of theirs, by its number. One cycle follows;
+//! - `* 9410`: the habbicon somebody shows from now on, or `0`.
+//!
 //! `tests/golden/wired_watched.txt` is of boxes that write something down, or look first whether everything there is to move
 //! can go where it is to. It has the lines of the one about facts, and what the monitor of the room has of it:
 //!
@@ -183,9 +189,9 @@ use octane_game::room::pet::{Lodging, Needs, Pet, Words};
 use octane_game::room::profile::{Gender, GroupRole, Profile};
 use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
-    Face, Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, MonitorRules, MonitorWish, Pace,
-    Pocket, Position, Presence, Rights, Room, Rules, Settings, SharedNews, Sway, TableEntry, Told,
-    Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
+    Face, Gesture, Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, MonitorRules, MonitorWish,
+    Pace, Pocket, Position, Presence, Rights, Room, Rules, Settings, SharedNews, Sway, TableEntry,
+    Told, Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
 };
 use octane_protocol::{Packet, PacketReader};
 use octane_runtime::{Room as _, RoomId, Tick};
@@ -215,6 +221,7 @@ const TOOLS: &str = include_str!("../golden/wired_tools.txt");
 const VISTAS: &str = include_str!("../golden/wired_vistas.txt");
 const WATCHED: &str = include_str!("../golden/wired_watched.txt");
 const SHOTS: &str = include_str!("../golden/wired_shots.txt");
+const HABBICONS: &str = include_str!("../golden/wired_habbicons.txt");
 
 /// The numbers of the boxes in a room. Which light they show is of no matter where things come and go.
 const BOXES: std::ops::RangeInclusive<i32> = 500..=600;
@@ -422,7 +429,7 @@ impl Heard {
                 }
             }
             1167 => self.note_numbers::<2>(header, &mut body),
-            1474 => self.note_numbers::<1>(header, &mut body),
+            1474 | 9410 => self.note_numbers::<1>(header, &mut body),
             3207 => self.note_roll(&mut body),
             1453 => self.note_states(&mut body),
             181 => self.note_colour(&mut body),
@@ -1544,6 +1551,14 @@ impl Stage {
                 }
                 self.at_once_and_after()
             }
+            ["show", who, habbicon] => {
+                let who = visit(who.parse().unwrap());
+                self.apply(Command::Gesture(
+                    who,
+                    Gesture::HoldUp(habbicon.parse().unwrap()),
+                ));
+                self.at_once_and_after()
+            }
             ["tool", who, header, words @ ..] => self.use_tools(who, header, words),
             ["pick", id] => {
                 let id = ItemId::new(id.parse().unwrap());
@@ -1899,6 +1914,11 @@ fn wired_has_things_look_the_same() {
 #[test]
 fn wired_goes_by_what_is_thrown_and_by_colours_the_same_way() {
     assert!(replay(SHOTS, Subject::Facts) > 300);
+}
+
+#[test]
+fn wired_goes_by_the_habbicons_people_show_the_same_way() {
+    assert!(replay(HABBICONS, Subject::Facts) > 100);
 }
 
 #[test]

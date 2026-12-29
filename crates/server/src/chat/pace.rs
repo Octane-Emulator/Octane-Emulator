@@ -260,6 +260,33 @@ mod tests {
     }
 
     #[test]
+    fn a_habbicon_is_a_line_only_where_lines_are_counted_out() {
+        let dropping = FloodRules {
+            on_flood: OnFlood::Drop,
+            ..RULES
+        };
+        let now = Instant::now();
+        let mut pace = Pace::default();
+        let mut shows = |millis| pace.may_hold_up(&dropping, false, millis);
+        assert_eq!([600, 700, 1199].map(&mut shows), [true, true, false]);
+        assert_eq!([1200, 1201].map(&mut shows), [true, false], "one is back");
+        // What they say and what they show comes out of the same.
+        let said = pace.count(&dropping, 0, Rights::None, now, 1202);
+        assert_eq!(said, Verdict::Dropped);
+        let said = pace.count(&dropping, 0, Rights::None, now, 1800);
+        assert_eq!(said, Verdict::Said);
+        assert!(!pace.may_hold_up(&dropping, false, 1801));
+
+        assert!(pace.may_hold_up(&dropping, true, 1801));
+        let strict = FloodRules {
+            counts_with_rights: true,
+            ..dropping
+        };
+        assert!(!pace.may_hold_up(&strict, true, 1801));
+        assert!(pace.may_hold_up(&RULES, false, 1801));
+    }
+
+    #[test]
     fn a_pause_is_only_asked_for_where_the_hotel_does() {
         let now = Instant::now();
         let later = |millis| now + Duration::from_millis(millis);

@@ -12,9 +12,9 @@ const STAY_AWAY: Option<u16> = Some(1000);
 const COME_BACK: Option<u16> = Some(1001);
 
 /// Logged in, home room, effects, clothing, the effect worn, how new they are, permissions, open, ping, notices, achievement points, games.
-const WELCOME: [u16; 21] = [
-    2491, 2875, 340, 1450, 3473, 3738, 411, 4050, 2033, 3928, 3284, 9477, 1968, 793, 2833, 1452,
-    325, 151, 222, 2893, 954,
+const WELCOME: [u16; 22] = [
+    2491, 2875, 340, 1450, 9465, 3473, 3738, 411, 4050, 2033, 3928, 3284, 9477, 1968, 793, 2833,
+    1452, 325, 151, 222, 2893, 954,
 ];
 
 /// The hotel is closed, and when it is likely to open.
@@ -37,7 +37,7 @@ async fn a_ticket_lets_its_owner_in() {
     .await;
     let mut client = world.connect().await;
     client.offer("ticket").await;
-    assert_eq!(client.hear(21).await, WELCOME);
+    assert_eq!(client.hear(22).await, WELCOME);
 
     client.say(357, |_| {}).await;
     assert_eq!(number(&client.until(2725).await), 7);
@@ -242,7 +242,7 @@ async fn only_staff_get_in_while_the_hotel_is_being_worked_on() {
 
     let mut staff = world.connect().await;
     staff.offer("staff").await;
-    assert_eq!(staff.hear(21).await, WELCOME);
+    assert_eq!(staff.hear(22).await, WELCOME);
 }
 
 #[tokio::test]

@@ -272,6 +272,19 @@ mod tests {
     }
 
     #[test]
+    fn a_habbicon_is_over_a_head_until_its_time_is_up() {
+        let mut bearing = Bearing::default();
+        assert_eq!(bearing.habbicon(0), 0);
+        bearing.show_habbicon(1, 61, 129).unwrap();
+        assert_eq!([9, 128, 129].map(|now| bearing.habbicon(now)), [61, 61, 0]);
+
+        bearing.show_habbicon(1, 62, 240).unwrap();
+        assert_eq!(bearing.habbicon(239), 62, "the next begins anew");
+        bearing.show_habbicon(1, 0, 359).unwrap();
+        assert_eq!(bearing.habbicon(239), 0);
+    }
+
+    #[test]
     fn taking_something_else_starts_the_time_again() {
         let mut bearing = Bearing::default();
         bearing.hold(1, 5).unwrap();

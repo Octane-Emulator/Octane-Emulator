@@ -1,13 +1,15 @@
 //! Stacks that have others go off through antennas.
 
 use octane_game::furniture::wired::{
-    Aspects, Beat, Check, Deed, FurniSource, Listening, Looks, Message, Quantifier, Selector,
-    Setup, Signal, Snapshot, Sorts, Sought, Trigger, UserSource,
+    Aspects, Beat, Check, Deed, FurniSource, Holder, Listening, Looks, Message, Moments,
+    Quantifier, Selector, Setup, Signal, Snapshot, Sorts, Sought, Trigger, UserSource, Variable,
+    VariableWatch,
 };
-use octane_game::{Command, ItemId, VisitId};
+use octane_game::{Command, Gesture, ItemId, VisitId};
 use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter};
+use super::facts::{becomes, fact};
 use super::{FURNITURE, LAMP, Stage, effect, news, picked, piece, says, tells, toggles, wants};
 
 /// Another lamp.
@@ -80,6 +82,34 @@ fn a_signal_has_what_listens_go_off() {
     stage.ticks(1, &ear);
     stage.say(visit, "go");
     assert!(news(&ear)[0].contains("5=0"));
+}
+
+#[test]
+fn a_signal_is_heard_after_all_else_that_a_stack_has_brought_about() {
+    let varies = |name: &str| {
+        Setup::Trigger(Trigger::Varied(VariableWatch {
+            variable: Some(Variable::BuiltIn(name.to_owned())),
+            holder: Holder::User,
+            moments: Moments::ALL,
+            ..VariableWatch::default()
+        }))
+    };
+    let mut stage = stage(&[
+        &[
+            varies("@habbicon"),
+            sends(&[NORTH]),
+            becomes(fact(Holder::User, "@handitem_id"), 5),
+        ],
+        &[hears(NORTH), effect(tells("signal"))],
+        &[varies("@handitem_id"), effect(tells("held"))],
+    ]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    stage
+        .room
+        .apply(Command::Gesture(visit, Gesture::HoldUp(61)));
+    let mut told = news(&ear);
+    told.retain(|line| line.contains("whispers"));
+    assert_eq!(told, ["0 whispers held", "0 whispers signal"]);
 }
 
 #[test]

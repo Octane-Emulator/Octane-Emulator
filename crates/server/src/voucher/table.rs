@@ -6,7 +6,7 @@ use octane_persistence::Prepared;
 use super::{Redeemed, Redemption, Validity, Voucher};
 use crate::pet::Fauna;
 use crate::purse::Verdict;
-use crate::purse::table::book_within;
+use crate::purse::table::{book_within, hold};
 use crate::shop::Outcome;
 use crate::shop::till::buy_within;
 use crate::store::{Columns, StoreError};
@@ -78,6 +78,8 @@ fn redeem_within(
         "SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
         (voucher.id,),
     )?;
+    // Before anything else is looked at, for what they get goes by what they have.
+    hold(work, *user)?;
     let times: Option<(i64, i64)> = work.exec_first(HANDED_IN, (user, voucher.id))?;
     let (times, by_them) = times.unwrap_or_default();
     match voucher.validity(times, by_them) {

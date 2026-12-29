@@ -16,27 +16,28 @@ pub(crate) struct Habbicons {
     pub(crate) icons: Vec<Found>,
     /// The collections they are in.
     pub(crate) collections: Vec<Collection>,
-    /// How people stand with them, whether that is news to them, and when they last used them.
-    pub(crate) kept: BTreeMap<(i32, i32), (Standing, bool, i64)>,
+    /// How people stand with them, and whether that is news to them, by their number and that of the habbicon.
+    pub(crate) had: BTreeMap<(i32, i32), (Standing, bool)>,
+    /// Which were used by whom, the first one first.
+    pub(crate) used: Vec<(i32, i32)>,
 }
 
 impl Tables {
     pub(crate) fn album_of(&self, user: i32) -> Album {
-        let kept = &self.habbicons.kept;
         let icons = self.habbicons.icons.iter().map(|found| {
-            let kept = kept.get(&(user, found.icon.id));
+            let had = self.habbicons.had.get(&(user, found.icon.id));
             Found {
-                kept: kept.map(|kept| kept.0),
-                is_unseen: kept.is_some_and(|kept| kept.1),
+                kept: had.map(|had| had.0),
+                is_unseen: had.is_some_and(|had| had.1),
                 ..found.clone()
             }
         });
-        let held = kept
-            .iter()
-            .filter(|((who, _), kept)| *who == user && kept.2 > 0);
-        let mut held: Vec<_> = held.map(|((_, icon), kept)| (kept.2, *icon)).collect();
-        held.sort_unstable();
-        let recent = held.into_iter().rev().map(|(_, icon)| icon).collect();
+        let mut recent = Vec::new();
+        for &(who, icon) in self.habbicons.used.iter().rev() {
+            if who == user && !recent.contains(&icon) && recent.len() < 10 {
+                recent.push(icon);
+            }
+        }
         Album::assemble(icons.collect(), self.habbicons.collections.clone(), recent)
     }
 
@@ -56,9 +57,19 @@ impl Tables {
     }
 
     fn keep(&mut self, user: i32, icon: i32, standing: Standing, is_new: bool) {
-        let nothing = (standing, false, 0);
-        let kept = self.habbicons.kept.entry((user, icon)).or_insert(nothing);
-        (kept.0, kept.1) = (standing, kept.1 || is_new);
+        let had = self.habbicons.had.entry((user, icon));
+        let had = had.or_insert((standing, false));
+        *had = (standing, had.1 || is_new);
+    }
+
+    pub(crate) fn use_habbicon(&mut self, user: i32, icon: i32) -> Option<Album> {
+        let standing = self.album_of(user).icon(icon)?.standing;
+        if !standing.is_owned() {
+            return None;
+        }
+        self.keep(user, icon, standing, false);
+        self.habbicons.used.push((user, icon));
+        Some(self.album_of(user))
     }
 
     pub(crate) fn give_habbicon(
@@ -89,7 +100,7 @@ impl HabbiconRecords for Memory {
             Ok(plan) => plan,
             Err(refusal) => return Ok(Err(refusal)),
         };
-        let bookings = plan.price.bookings(user);
+        let bookings = plan.price.bookings(user, "habbicon");
         let lines = match self.book(&bookings)? {
             Verdict::Done(lines) => lines,
             Verdict::Refused(at) if bookings[at].currency == Currency::CREDITS => {
@@ -110,25 +121,14 @@ impl HabbiconRecords for Memory {
         Ok(self.tables()?.give_habbicon(user, id, false))
     }
 
-    fn use_icon(&self, user: i32, id: i32, millis: i64) -> Result<Option<Album>, StoreError> {
-        let mut tables = self.tables()?;
-        let before = tables.album_of(user);
-        let standing = before.icon(id).map(|icon| icon.standing);
-        let Some(standing) = standing.filter(|standing| standing.is_owned()) else {
-            return Ok(None);
-        };
-        tables.keep(user, id, standing, false);
-        let last = tables.habbicons.kept.values().map(|kept| kept.2).max();
-        if let Some(kept) = tables.habbicons.kept.get_mut(&(user, id)) {
-            kept.2 = millis.max(last.unwrap_or_default() + 1);
-        }
-        Ok(Some(tables.album_of(user)))
+    fn use_icon(&self, user: i32, id: i32, _: i64) -> Result<Option<Album>, StoreError> {
+        Ok(self.tables()?.use_habbicon(user, id))
     }
 
     fn have_seen_icons(&self, user: i32, ids: &[i32]) -> Result<(), StoreError> {
-        for ((who, icon), kept) in &mut self.tables()?.habbicons.kept {
+        for ((who, icon), had) in &mut self.tables()?.habbicons.had {
             if *who == user && (ids.is_empty() || ids.contains(icon)) {
-                kept.1 = false;
+                had.1 = false;
             }
         }
         Ok(())

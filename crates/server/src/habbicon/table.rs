@@ -6,7 +6,7 @@ use octane_persistence::Prepared;
 
 use super::records::HabbiconRecords;
 use super::{Album, Change, Collection, Deed, Found, Icon, Plan, Price, Refusal, Standing};
-use crate::purse::table::book_within;
+use crate::purse::table::{book_within, hold};
 use crate::purse::{Currency, Verdict};
 use crate::store::{Columns, MySqlStore, StoreError};
 
@@ -77,13 +77,6 @@ pub(crate) fn album<C: Queryable>(conn: &mut Prepared<C>, user: i32) -> Result<A
     Ok(Album::assemble(icons, collections, recent))
 }
 
-/// Has whatever else is done with what somebody has wait for this. Whether there is such a user.
-fn hold(work: &mut Work<'_>, user: i32) -> Result<bool, StoreError> {
-    let who: Option<i32> =
-        work.exec_first("SELECT id FROM users WHERE id = ? FOR UPDATE", (user,))?;
-    Ok(who.is_some())
-}
-
 fn keep(
     work: &mut Work<'_>,
     user: i32,
@@ -105,8 +98,14 @@ fn carry_out(
     before: &Album,
     plan: &Plan,
 ) -> Result<Result<Change, Refusal>, StoreError> {
-    let bookings = plan.price.bookings(user);
     let mut change = Change::default();
+    let bookings = if plan.price.is_nothing() {
+        Vec::new()
+    } else {
+        let unique: Option<String> = work.exec_first("SELECT UUID()", ())?;
+        let name = format!("habbicon:{user}:{}", unique.unwrap_or_default());
+        plan.price.bookings(user, &name)
+    };
     match book_within(work, &bookings)? {
         Verdict::Done(lines) => {
             let paid = bookings.iter().zip(lines);
@@ -154,6 +153,15 @@ pub(crate) fn give_within(
         Ok(plan) => carry_out(work, user, &before, &plan),
         Err(refusal) => Ok(Err(refusal)),
     }
+}
+
+/// Why nobody can sell somebody one, if they cannot.
+pub(crate) fn unsaleable(
+    work: &mut Work<'_>,
+    user: i32,
+    id: i32,
+) -> Result<Option<Refusal>, StoreError> {
+    Ok(album(work, user)?.gift(id, true).err())
 }
 
 impl HabbiconRecords for MySqlStore {

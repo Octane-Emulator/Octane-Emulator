@@ -15,7 +15,7 @@ use super::purchase::{
 use crate::chat::shorten;
 use crate::furniture::StoredItem;
 use crate::pet::Fauna;
-use crate::purse::table::book_within;
+use crate::purse::table::{book_within, hold};
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::store::StoreError;
 use crate::wired::api::{Enough, boxes};
@@ -90,11 +90,7 @@ pub(crate) fn buy_within(
     fauna: &Fauna,
 ) -> Result<Outcome, StoreError> {
     // Whatever else is done with their money waits for this.
-    let who: Option<i32> = work.exec_first(
-        "SELECT id FROM users WHERE id = ? FOR UPDATE",
-        (order.user,),
-    )?;
-    if who.is_none() {
+    if !hold(work, order.user)? {
         return Ok(Outcome::Refused(Refusal::Impossible));
     }
     if let Some(refusal) = refusal(work, order)? {
@@ -271,11 +267,7 @@ fn give_within(
     fauna: &Fauna,
 ) -> Result<Outcome, StoreError> {
     let impossible = Ok(Outcome::Refused(Refusal::Impossible));
-    let who: Option<i32> = work.exec_first(
-        "SELECT id FROM users WHERE id = ? FOR UPDATE",
-        (order.user,),
-    )?;
-    if who.is_none() {
+    if !hold(work, order.user)? {
         return impossible;
     }
     if let Some(refusal) = refusal(work, order)? {
@@ -452,6 +444,13 @@ fn refusal(work: &mut Work<'_>, order: &Order) -> Result<Option<Refusal>, StoreE
                 )?;
                 if lasts.is_some_and(|lasts| lasts <= 0) {
                     return Ok(Some(Refusal::HasEffect));
+                }
+            }
+            Good::Habbicon { id, is_sold: true } => {
+                match habbicon::table::unsaleable(work, order.user, *id)? {
+                    Some(habbicon::Refusal::Already) => return Ok(Some(Refusal::HasHabbicon)),
+                    Some(_) => return Ok(Some(Refusal::Impossible)),
+                    None => {}
                 }
             }
             _ => {}

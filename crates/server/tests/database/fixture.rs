@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
-use octane_persistence::{Database, DatabaseConfig};
+use octane_persistence::{Database, DatabaseConfig, Isolation};
 use octane_server::store::MySqlStore;
 
 /// The tables as the emulator's migrations leave them.
@@ -111,7 +111,16 @@ impl Fixture {
 
     /// Another way to the same database, for a hotel of its own.
     pub(crate) fn another_store(&self) -> MySqlStore {
-        MySqlStore::new(Database::connect(&self.access()).expect("our database"))
+        self.store_that_sees(Isolation::default())
+    }
+
+    /// The same for a hotel whose transactions see this much of others.
+    pub(crate) fn store_that_sees(&self, isolation: Isolation) -> MySqlStore {
+        let config = DatabaseConfig {
+            isolation,
+            ..self.access()
+        };
+        MySqlStore::new(Database::connect(&config).expect("our database"))
     }
 
     /// Runs statements, separated by semicolons at the end of a line.

@@ -81,6 +81,7 @@ mod guild_memory;
 mod guilds;
 mod habbicon_memory;
 mod habbicons;
+mod habbicons_golden;
 mod habits;
 mod handout_memory;
 mod handouts;

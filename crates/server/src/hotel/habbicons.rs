@@ -1,11 +1,12 @@
 //! What comes of habbicons.
 
-use octane_game::{Command, Gesture, Goal, Rights};
+use octane_game::{Command, Gesture, Rights};
 use octane_net::ConnectionId;
 
 use super::chat::NEVER_FLOODS;
 use super::entrance::key;
 use super::{Hotel, Moment};
+use crate::command::packet::alert;
 use crate::habbicon::{Album, Change, Deed, HIGHEST, Refusal, packet};
 use crate::purse::Currency;
 use crate::session::HabbiconRequest;
@@ -23,7 +24,7 @@ impl Hotel {
         let Some(guest) = self.guest(id) else {
             return;
         };
-        let user = guest.account.id;
+        let (user, is_locked) = (guest.account.id, guest.account.is_safety_locked);
         match request {
             HabbiconRequest::HoldUp(icon) => self.hold_up(id, icon, now),
             HabbiconRequest::Shop => self.ask_album(id, user, |hotel, id, album| {
@@ -39,7 +40,8 @@ impl Hotel {
                 }
             }),
             HabbiconRequest::Do(deed, what) => {
-                if deed.is_locked_away() && self.is_locked(id) {
+                if deed.is_locked_away() && is_locked {
+                    self.tell(id, alert(&self.lock_text()));
                     return self.tell(id, notice::not_bought(Refusal::Failed as i32));
                 }
                 self.ask_then(
@@ -162,10 +164,13 @@ impl Hotel {
         self.ask_then(
             key(user),
             move |store| store.use_icon(user, icon, millis),
-            move |hotel, album, now| match album {
+            move |hotel, album, _| match album {
                 Ok(Some(album)) => {
-                    hotel.act(id, |visit| Command::Gesture(visit, Gesture::HoldUp(icon)));
-                    hotel.strive(user, Goal::UseHabbicon, now);
+                    // They may have gone somewhere else meanwhile.
+                    let there = hotel.guest(id).and_then(|guest| guest.stay());
+                    if there.is_some_and(|there| there.visit == stay.visit) {
+                        hotel.act(id, |visit| Command::Gesture(visit, Gesture::HoldUp(icon)));
+                    }
                     hotel.tell(id, packet::own(&album));
                 }
                 Ok(None) => {}

@@ -21,8 +21,8 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 ## The name
 
 This was polaris-rs, and is Octane-Emulator. The crates are `octane-*` and the program is `octane`. The variables that begin with `OCTANE_` are heard by their old
-names as well. `/tmp/polaris-refit` in a test is what a recording has in it. `repository` in `Cargo.toml` still has the old address: change it once the
-repository itself has been renamed on GitHub.
+names as well. `/tmp/polaris-refit` in a test is what a recording has in it. The repository itself is still `Octane-Emulator/polaris-rs` on
+GitHub, and `repository` in `Cargo.toml` says so.
 
 ## Done last
 
@@ -56,6 +56,8 @@ What was built on, and has to be used by whatever comes next:
 - `Hotel::strive(user, goal, now)` and `Entry::Strove` are for what the emulator tells `QuestProgressEvents`; `Hotel::achieve(user, name, step)` and `Entry::Feat` for
   `AchievementManager.progressAchievement`. Tasks and tracks hear of the same goals.
 - `prize/` gives somebody what they have earned, in the transaction of whoever calls it.
+- Whatever gives somebody a habbicon gives a `Good::Habbicon`, or asks for `HabbiconRecords::give_icon` and tells them by `Hotel::publish_icons`.
+- `hold` in `purse/table.rs` locks somebody before anything of theirs is read. What gives somebody something they can have only once begins with it.
 - An order of RCON goes into `rcon/order.rs` (and `Order::KEYS`) and `hotel/rcon/`. Another page for the website goes into `pages.rs`.
 - Games are in `room/games/`; a room is woken between its cycles by `room/timetable.rs`.
 - In a test of the hotel, `settle_in` goes to a room and reads all that is said of it. Whoever listens for the next few packets after that needs it, and not `go_to`.
@@ -141,6 +143,9 @@ network, so trading and giving away need not.
 
 An effect goes off once for the same `Errand`, which says where and when it all began. What comes from another room brings its own
 along.
+
+What an effect has wired hear waits until the stack is done, and signals until all else is (`see_to` in `room/wired/mod.rs`). If time had the stack go off, or the effect has waited, both are heard at once (`is_prompt`). Which
+events are meant is for `Cause::is_put_off` to say.
 
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
@@ -263,7 +268,7 @@ What the emulator changed up to `a78e959` is here.
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
 The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `OCTANE_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
-`shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel.#[ignore]` off `forums.rs`, `drawing.rs` and `rcon.rs`.
+`shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel.
 
 ## Next, as proposed
 

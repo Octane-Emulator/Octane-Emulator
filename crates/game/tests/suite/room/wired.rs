@@ -30,6 +30,7 @@ mod facts;
 mod finding;
 mod games;
 mod gauges;
+mod habbicons;
 mod labels;
 mod links;
 mod looks;
