@@ -238,7 +238,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The colour behind the room on a photo, which is black unless something says otherwise.
-    fn toned(&self) -> [u8; 3] {
+    pub(super) fn toned(&self) -> [u8; 3] {
         let items = self.ground.arrangement.floor_items();
         let toners =
             items.filter(|item| item.item.definition.kind.shown == Shown::Details(Details::Toner));
@@ -247,7 +247,7 @@ impl<C: Client> Room<C> {
     }
 
     /// What is not to be seen, if anything is on that hides it.
-    fn unseen(&self) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+    pub(super) fn unseen(&self) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
         let is_on = self.rules(Rule::Unseen);
         let items = self.ground.arrangement.floor_items();
         let hidden = items.filter(|item| is_on && item.item.definition.is_invisible);

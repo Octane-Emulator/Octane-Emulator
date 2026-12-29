@@ -225,6 +225,15 @@ pub fn score(room: &RoomRecord, standing: Standing) -> Result<Packet, WriteError
     estate::packet::score(room.score, standing.may_like())
 }
 
+/// The same for whoever is nobody here.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn score_of(room: &RoomRecord, may_like: bool) -> Result<Packet, WriteError> {
+    estate::packet::score(room.score, may_like)
+}
+
 /// Which room this is, and whether it is theirs.
 ///
 /// # Errors

@@ -40,8 +40,7 @@ async fn come(world: &World, user: i32, room: i32) -> Client {
     let mut client = world.log_in(user).await;
     client.say(3150, |_| {}).await;
     client.until(994).await;
-    client.go_to(room).await;
-    client.so_far().await;
+    client.settle_in(room).await;
     client
 }
 

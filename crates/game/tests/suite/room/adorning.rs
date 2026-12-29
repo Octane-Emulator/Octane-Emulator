@@ -3,14 +3,14 @@
 use polaris_game::furniture::placing::Limits;
 use polaris_game::furniture::{FloorItem, Item, ItemId};
 use polaris_game::{
-    Adorning, Arrangement, Command, Direction, Entry, Goal, Objection, Position, Rights, Room,
-    Settings, VisitId,
+    Adorning, Arrangement, Command, Direction, Entry, Goal, Objection, Order, Position, Rights,
+    Room, Settings, VisitId,
 };
 
 use polaris_runtime::Room as _;
 
 use super::building::{enter, item};
-use super::stage::{Ear, Pages, at, furnished, settle};
+use super::stage::{Ear, Pages, at, furnished, settle, tick};
 
 const THING: ItemId = ItemId::new(5);
 const DATE: &str = "3-4-2026";
@@ -103,6 +103,42 @@ fn the_colour_behind_a_room_is_for_those_with_rights() {
             "heights have changed"
         ]
     );
+}
+
+#[test]
+fn whoever_sits_there_enchanted_has_the_colour_behind_a_room_run_through_all_there_are() {
+    let (mut room, pages) = room("background_toner", "0");
+    let (one, ear) = enter(&mut room, 1, Rights::Given);
+    room.apply(Command::Order(one, Order::Wear(1337)));
+    room.apply(Command::Use(one, THING));
+    assert_eq!(kept(&pages)[0], "1:126:126:126", "they stand");
+    room.apply(Command::Order(one, Order::Sit));
+    ear.take();
+    room.apply(Command::Use(one, THING));
+    let changes = |ear: &Ear| {
+        let told = ear.take();
+        told.iter().filter(|told| *told == "moved 5").count()
+    };
+    assert_eq!(changes(&ear), 1);
+    for _ in 0..500 {
+        tick(&mut room);
+        assert_eq!(changes(&ear), 1);
+    }
+    // It goes on without them.
+    room.apply(Command::Leave(one));
+    let (one, ear) = enter(&mut room, 1, Rights::Given);
+    ear.take();
+    for _ in 0..500 {
+        tick(&mut room);
+        assert_eq!(changes(&ear), 1);
+    }
+    tick(&mut room);
+    assert_eq!(changes(&ear), 0, "it is over");
+    // Nothing of it was written down.
+    assert!(kept(&pages).iter().all(|told| told.starts_with("photos: ")));
+    room.apply(Command::PickUp(one, THING));
+    let taken = format!("{:?}", pages.take_all());
+    assert!(taken.contains("1:232:126:126"), "{taken}");
 }
 
 #[test]

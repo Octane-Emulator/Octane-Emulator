@@ -64,6 +64,10 @@ impl Hotel {
             }
         };
 
+        if ticket.as_str().starts_with(crate::livecam::PREFIX) {
+            self.let_watch(id, ticket.as_str(), now);
+            return;
+        }
         session.stage = Stage::Checking;
         session.ticket = Some(ticket.clone());
         let caller = session.caller.clone();
@@ -331,7 +335,7 @@ impl Hotel {
         let caller = session.caller.clone();
         let user = match &session.stage {
             Stage::In(guest) => guest.account.id,
-            Stage::Greeting | Stage::Checking | Stage::Over => return,
+            Stage::Greeting | Stage::Checking | Stage::Watching | Stage::Over => return,
         };
 
         self.desk.ask(

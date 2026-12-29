@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 922 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 925 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1587 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1605 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -329,8 +329,20 @@ to the settings the server asks for, and to what it takes without them.
 | Letters outside ASCII | Latin-1 | UTF-8 |
 | Connections | 25 to 100 in its example | 10 to 50 unless the file says so |
 
-Not here yet: TLS to the database, `db.params`, `wired_emulator_settings`, and the settings of what is not
-here itself.
+The settings of wired are in a table of their own, `wired_emulator_settings`. One that is not there is looked for among the others.
+
+**The way to the database** is encrypted as `db.ssl.mode` says: never (`disable`), whoever is there (`trust`), or only if its certificate is good
+(`verify-ca`, `verify-full`). `auto` takes `disable` on this machine and `verify-full` to any other. Of `db.params`, which is meant for Java's driver, only `sslMode`, `useSSL` and
+`serverSslCert` are looked at, and they go first.
+
+**A transaction** sees what others have done by then, `READ COMMITTED`, unless `db.pool.transaction_isolation` says otherwise. It is no matter of taste: MariaDB 11.6 and later refuses to lock a row that somebody else has changed since it was
+read, and several of the hotel's transactions read first and lock afterwards. A connection keeps the statements it knows from one use to the next, and somebody who waits for one gives up after `db.pool.connection_timeout_ms`.
+
+**A statement that takes a quarter of a second or more** is reported, as the emulator does it: how long it took, whether it went well, how busy the pool is, and the statement without the values in it, with a number to tell it by
+([`slow.rs`](../crates/persistence/src/slow.rs)). `db.slow_query.*` says from when on and how much of it. What is left of a statement was compared with the emulator's own in 4000 cases (`slow.txt`). With a number outside of
+what is allowed the emulator does not open; here the nearest one is taken.
+
+Not here yet: closing connections that are idle or old (`db.pool.idle_timeout_ms`, `db.pool.max_lifetime_ms`), and saying who keeps one for too long (`db.pool.leak_detection_ms`), which the driver used here has no room for. One that the server has closed is noticed when it is taken.
 
 ## The program
 
@@ -339,9 +351,9 @@ Only then does it mark everybody as offline, so that starting it a second time d
 hotel that is open already.
 
 Where somebody is watching it shows a console: what it is doing, what is wrong and what to do about that, and
-a few commands. It never closes by itself while there is something to read. Where nobody is, because its input
-or output is no terminal, it only reports, and ends with an error when it cannot go on. The emulator has a
-console of its own with other commands, which are not here yet.
+the emulator's commands `info`, `rconcommands`, `thankyou` and `stop`. It never closes by itself while there is something to read. Where nobody is, because its input
+or output is no terminal, it only reports, and ends with an error when it cannot go on. Two of the emulator's are not here: `interactions`,
+which lists the names of its classes, and `test`, which does nothing.
 
 ## The hotel
 
@@ -599,7 +611,7 @@ looked for in small letters: a database whose `users` table tells those from cap
 | A new heading | the client is told after the database has it, on its own thread | the same, but others may be told of the heading as number 0 in between |
 | A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
 
-Not here yet: what the friend bar shows them doing beside achievements and quests.
+The friend bar shows them what the emulator tells it: achievements, quests and events. It knows of games as well, but nothing in the emulator tells of them.
 
 ## What friends write to each other
 
@@ -626,7 +638,7 @@ mutes does so for what is written to friends, and not for what is said in a room
 | Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
 | A line in the log | is written some time later, with others | at once |
 
-Not here yet: pictures of a collection (type 4), which are refused as if nobody had any.
+Pictures of a collection (type 4) are the habbicons, which have a section of their own.
 
 ## Money
 
@@ -703,8 +715,7 @@ once. What is in the offer is made into a list of [`Good`](../crates/server/src/
 somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
-Not here yet: clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused.
+Not here yet: boxes that belong to somebody's web API, which come with wired and are refused.
 
 ### Changing the shop from within it
 
@@ -843,8 +854,7 @@ number negated for the client, until it is put down.
 | What is in a gift, and its box | are saved one by one, so both or neither may be left | change hands in one transaction |
 | A gift whose number of things cannot be read | fails when it is opened, and is stuck after that | is not opened, and can be picked up |
 
-Not here yet: what `gifts` cannot hold because it is not in the hotel at all, which is
-furniture of a guild.
+Furniture of a guild cannot be given, which is the same in the emulator.
 
 ## Deals
 
@@ -1082,7 +1092,7 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; and `stress*`, which is for
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; and `stress*`, which is for
 measuring. They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ### The same over HTTP
@@ -1094,7 +1104,7 @@ ask is `*`, a group (`economy:*`) or one order. The orders are those of RCON and
 | | The emulator | Here |
 |---|---|---|
 | `::1` in `cms.api.allowed`, as it is unless somebody says otherwise | is no address anybody has: Java writes it in full | is this machine |
-| `GET /api/cms/commands` | names `givewiredreward` and `livecamticket` too | names what the hotel does |
+| `GET /api/cms/commands` | names `givewiredreward` too | names what the hotel does |
 | Something else than a text for the name of an order | ends the connection | is no name |
 | A page in a browser that may read the hotel's answers (`ws.whitelist`) | may not read these | may, if it can sign |
 | What a key may do in a second (`rate_limit.*`), once it is changed | holds for who has not asked for ten minutes | holds at once |
@@ -1189,8 +1199,7 @@ where only members may, and then cannot.
 | Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: being asked by wired; reporting what is written in a forum; sending a profile again when somebody shows another group; wired that asks who
-is in a group; and what plugins may do about any of it.
+Not here yet: being asked by wired, wired that asks who is in a group, and what plugins may do about any of it.
 
 ## Achievements
 
@@ -1278,8 +1287,8 @@ somebody's own, and wardrobes. All agree.
 | A figure with blanks around it that is longer than there is room for | worn, and not kept by the database | none |
 | Two looks at one place of a wardrobe, as an old database may have | whichever comes last | the one that was written last |
 
-Not here yet: `items.figuredata.path` as an address on the web, and finding it by the client's own configuration
-(`furni.editor.renderer.config.path`), which `items.furnidata.path` can; without the file sold clothing has to be somebody's own, which the hotel says as it starts.
+`items.figuredata.path` says where the client's `FigureData.json` is, as a file or as an address on the web. Without it the hotel looks beside what the client knows of
+furniture, wherever that is. Without the file sold clothing has to be somebody's own, which the hotel says as it starts. One on the web is fetched while the hotel opens.
 
 #### Making clothes over
 
@@ -1795,6 +1804,23 @@ What clients are told, what the furniture says, who took it, what is done with w
 
 Nobody has looked at a photo in a real client yet.
 
+### The livecam
+
+Whoever is on the hotel's website can watch a room without being in the hotel ([`livecam`](../crates/server/src/livecam/mod.rs), [`hotel/livecam.rs`](../crates/server/src/hotel/livecam.rs)). The website asks for a ticket with
+`livecamticket`, and a client that logs in with it is let in as nobody: it is told which room is on (10325), may go to that one, and is shown what a guest would see. All see the same room. `hotel.livecam.rotate.seconds` later it is the turn of the
+next one in the table `livecam_rooms` that anybody may go into. A room with a doorbell or a password is off within a second, and one that nobody is in is opened and kept open as long as it is watched. Everything else a viewer asks is ignored; whoever
+asks more than 300 things in a turn is cut off.
+
+What happens in the room goes to them as it does to everybody in it, but what is said is put into made-up words of about the same length, the same ones each time, and what is whispered or said in a tent is left out
+([`room/filming.rs`](../crates/game/src/room/filming.rs)). The room does it, so that the words themselves never leave it. Nobody in the room is told that it is watched.
+
+The words, the lines that are said with them and what is on are compared with the emulator's own in 1850 cases (`livecam.txt`). Whose turn it is, tickets and what a viewer is shown are checked by tests of our own only.
+
+| | The emulator | Here |
+|---|---|---|
+| A room that is looked up for it | holds up everybody who watches until it is loaded | is looked up aside. The one before stays on until then |
+| How long a made-up word is, for a word with marks that are no letters by themselves, as in Hindi | counts the letters | counts those marks as well |
+
 ## Looking after the hotel
 
 Whoever is bothered calls for help, and moderators see to it. [`moderation/`](../crates/server/src/moderation/mod.rs)
@@ -1832,8 +1858,7 @@ and what was said is marked as evidence only when it really is in the log.
 | How somebody stands in a hotel without steps | an empty packet | nothing is sent |
 | A second call while the first is being written down | makes two | is ignored |
 
-Not here yet: the calls that the background toner, notes, badge
-displays and furniture put where there is no floor make by themselves.
+The background toner, notes, badge displays and furniture put where there is no floor make such calls by themselves, when a client asks for what it never would.
 
 ## The staff's own window
 
@@ -2306,15 +2331,25 @@ Where this differs from the emulator, on purpose:
 | A plant that has just been taken away | shows in an inventory how far it was, until its owner logs in again | is as it will be once it is put down |
 | A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
+| `clothing_on_walk` that holds no clothes, such as the `0` an older database has everywhere | is put behind everybody's figure as `.0` | does nothing |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
+
+**Furniture can dress people.** Whoever goes to a piece and stops there wears what its `clothing_on_walk` says, in place of what they had of the same sort, unless they
+have come back to the square they were on just before. It is kept, unless they have a kit for football on: then it is what they wear once that is off.
+
+Not every step onto something is told to wired. Toys, trampolines and trees are nothing to those who cannot use them, and nests, fields for games, mannequins and eggs never
+are, as in the emulator.
+
+The background toner has a joke of the emulator's: whoever sits on the floor wearing effect 1337 and uses it has the colour behind the room run through all there are, twice a
+second, for a little over eight minutes.
 
 **The effects somebody has** are in `effect/closet.rs` of `server`. They are told of them as they come in, wear one from room to
 room, and take it off again. One that lasts for a while begins when it is first worn, and goes on whether it is worn or
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -2649,7 +2684,7 @@ tested, not compared, as the emulator draws them from numbers nobody can set.
 | Seeds, compost and young ones | are made before the database has them | are there once it has |
 | What it costs to have a pet retire, if that fails | is paid back afterwards | is never taken |
 
-Not here yet: swimming; and toys that only pets can walk on.
+Pets that can swim do, and toys are walked on by those who play with them.
 
 ## Wired
 

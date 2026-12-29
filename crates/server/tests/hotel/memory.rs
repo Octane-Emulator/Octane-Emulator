@@ -287,6 +287,8 @@ pub(crate) struct Tables {
     pub(crate) mentions: Vec<(i32, polaris_server::mention::Mention)>,
     pub(crate) lobby: crate::front_memory::Lobby,
     pub(crate) calendars: crate::calendar_memory::Calendars,
+    /// The rooms the livecam shows.
+    pub(crate) filmed: Vec<i32>,
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
     pub(crate) wall: crate::likeness_memory::Wall,

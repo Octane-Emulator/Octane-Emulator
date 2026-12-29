@@ -8,6 +8,7 @@ use polaris_server::club::Membership;
 use polaris_server::guild::badge::{Part, PartKind};
 use polaris_server::guild::painter::PainterCare;
 use polaris_server::guild::{Guild, GuildCare, Openness, Tie};
+use polaris_server::profile::Portrait;
 use polaris_server::purse::{Currency, Purse};
 
 use crate::memory::Tables;
@@ -34,6 +35,7 @@ const LIST_CHANGED: u16 = 2445;
 const FOUNDED: u16 = 2808;
 const GONE: u16 = 3129;
 const SHOWN: u16 = 3403;
+const PORTRAIT: u16 = 3898;
 const CREDITS: u16 = 3475;
 const MANAGED: u16 = 3965;
 const REFUSED: u16 = 3988;
@@ -389,7 +391,14 @@ async fn a_group_is_changed_by_its_owner_and_everybody_hears() {
 
 #[tokio::test]
 async fn somebody_shows_a_group_with_their_name() {
-    let world = World::open(house(), with_guild).await;
+    let world = World::open(house(), |tables| {
+        with_guild(tables);
+        tables.portraits.push(Portrait {
+            id: 7,
+            ..Portrait::default()
+        });
+    })
+    .await;
     let [mut member, mut other] = enter(&world, [7, 1]).await;
     ask(&mut member, 3549, &[3]).await;
     assert_eq!(number(&other.until(BADGES).await), 1);
@@ -401,11 +410,14 @@ async fn somebody_shows_a_group_with_their_name() {
     guest.go_to(1).await;
     assert_eq!(number(&guest.until(BADGES).await), 1);
 
+    // They see themselves with it at once.
+    assert_eq!(number(&member.until(PORTRAIT).await), 7);
     ask(&mut member, 367, &[]).await;
     assert_eq!(number(&member.until(LISTED).await), 1);
     ask(&mut member, 1820, &[3]).await;
     let shown = other.until(SHOWN).await;
     assert_eq!(shown.get(4..12), Some([0, 0, 0, 0, 0, 0, 0, 3].as_slice()));
+    assert_eq!(number(&member.until(PORTRAIT).await), 7);
     world.keeps(|tables| tables.worn[&7], 0).await;
 }
 

@@ -1,6 +1,10 @@
 //! What people may look like, held to the emulator's own classes.
 
 use polaris_game::room::profile::Gender;
+use std::io::{Read as _, Write as _};
+use std::net::TcpListener;
+use std::sync::Arc;
+
 use polaris_server::looks::figures::Figures;
 use polaris_server::looks::pattern::{Pattern, Wearer};
 use polaris_server::looks::{Look, LooksCare, is_figure, is_kept, not_theirs, packet};
@@ -36,7 +40,7 @@ fn looks(written: &str) -> Vec<Look> {
     looks.collect()
 }
 
-fn figures(data: &str) -> Figures {
+fn figures(data: &str) -> Arc<Figures> {
     let file = std::env::temp_dir().join(format!("polaris-figures-{}.json", std::process::id()));
     std::fs::write(&file, data).unwrap();
     let figures = Figures::open(&LooksCare {
@@ -53,7 +57,7 @@ fn people_look_as_they_may_in_the_emulator() {
     let path = std::env::var("POLARIS_LOOKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/looks.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
-    let mut known = Figures::default();
+    let mut known = Arc::<Figures>::default();
     let mut compared = 0;
     for whole in golden.lines() {
         let line: Vec<&str> = whole.split('\t').collect();
@@ -129,4 +133,48 @@ fn clothes_are_made_over_as_in_the_emulator() {
         }
     }
     assert_eq!(compared, 4800);
+}
+
+/// The address of a website that has this file and no other.
+fn website(name: &'static str, data: &'static str) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut asked = [0; 1024];
+            let length = stream.read(&mut asked).unwrap();
+            let asked = String::from_utf8_lossy(&asked[..length]).into_owned();
+            let answer = if asked.starts_with(&format!("GET {name} ")) {
+                format!("200 OK\r\nContent-Length: {}\r\n\r\n{data}", data.len())
+            } else {
+                "404 Not Found\r\nContent-Length: 0\r\n\r\n".to_owned()
+            };
+            let _ = stream.write_all(format!("HTTP/1.1 {answer}").as_bytes());
+        }
+    });
+    address
+}
+
+#[test]
+fn what_figures_are_made_of_can_be_on_the_web() {
+    let data = r#"{"setTypes":[{"type":"hr","sets":[{"id":100},{"id":101,"sellable":true}]}]}"#;
+    let address = website("/client/FigureData.json", data);
+    let said = LooksCare {
+        figures: format!("{address}/client/FigureData.json"),
+        ..LooksCare::default()
+    };
+    // Or it is not said, but beside what the client knows of furniture.
+    let beside = LooksCare {
+        furniture: format!("{address}/client/FurnitureData.json?v=1"),
+        ..LooksCare::default()
+    };
+    for care in [said, beside] {
+        let figures = Figures::open(&care);
+        assert!(figures.is_free(100) && !figures.is_free(101), "{care:?}");
+    }
+    let nowhere = LooksCare {
+        figures: format!("{address}/nowhere.json"),
+        ..LooksCare::default()
+    };
+    assert!(!Figures::open(&nowhere).is_free(100));
 }

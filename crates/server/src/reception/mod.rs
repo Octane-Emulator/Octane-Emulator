@@ -39,6 +39,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use polaris_net::{Answers, Origins, WebReply, WebRequest};
 use polaris_session::Ticket;
 
+use crate::command::Statistics;
 use crate::gauges::Figures;
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
@@ -65,6 +66,8 @@ const PATIENCE: Duration = Duration::from_secs(5);
 pub enum Enquiry {
     /// Whether it is closed for maintenance, and what goes with that.
     Maintenance(SyncSender<Maintenance>),
+    /// How the hotel is doing.
+    HowItIs(SyncSender<Statistics>),
     /// Whether somebody is in.
     IsIn(i32, SyncSender<bool>),
     /// Who came in with this ticket and is still in. It is told once.

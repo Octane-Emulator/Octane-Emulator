@@ -110,6 +110,7 @@ impl Hotel {
         }
         let Some(guest) = session.who().filter(|_| care.waits_for > 0) else {
             self.check_out(id, now);
+            self.forget_viewer(id);
             if is_closed {
                 self.sessions.remove(&id);
             } else if let Some(session) = self.sessions.get_mut(&id) {

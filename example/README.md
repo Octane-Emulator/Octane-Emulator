@@ -42,6 +42,7 @@ before has most of its settings in that table, so change them there.
 | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | `db.hostname`, `db.port` |
 | `POLARIS_DB_NAME` | `db.database` |
 | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | `db.username`, `db.password` |
+| `POLARIS_DB_SSL_MODE`, `POLARIS_DB_PARAMS` | `db.ssl.mode`, `db.params` |
 | `POLARIS_BIND`, as in `0.0.0.0:2096` | `ws.host` and `ws.port`, those in the table too |
 | `RUST_LOG`, as in `debug` | how much is reported, which is `info` |
 
@@ -49,6 +50,8 @@ before has most of its settings in that table, so change them there.
 
 - **`the hotel cannot listen on`**: another hotel is open at that address, most likely in another window.
 - **`Could not connect to address`**: the host or port is wrong, or it is not running.
+- **`invalid peer certificate`**: a database on another machine has to prove who it is. Set `db.ssl.mode` to `trust`, or to `disable` on a
+  network of your own.
 - **`Access denied for user`**: the user or password is wrong, or that user may not use this database.
 - **The page cannot log in**, and its console speaks of CORS: the address of the page, as in `192.168.0.9`, has to be
   in `ws.whitelist`. Look in `emulator_settings` first.

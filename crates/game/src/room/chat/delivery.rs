@@ -172,6 +172,8 @@ impl<C: Client> Room<C> {
         }
         if let Some(tent) = tent {
             self.tell_of_tent(speaker, &line, tent);
+        } else {
+            self.show_outside(&spoken.line);
         }
         if let Voice::Whisper(to) = line.voice {
             self.repeat_whisper(speaker, to, line);

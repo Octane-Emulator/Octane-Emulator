@@ -33,6 +33,8 @@ pub enum Order {
         /// What, with the colon in front.
         line: String,
     },
+    /// Let somebody who is on the website watch the livecam.
+    Film(i32),
     /// Tell somebody something.
     Alert {
         /// Whom.
@@ -745,7 +747,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 65] = [
+    pub const KEYS: [&'static str; 66] = [
         "alertuser",
         "banuser",
         "changeroomowner",
@@ -791,6 +793,7 @@ impl Order {
         "imagealertuser",
         "imagehotelalert",
         "modifysubscription",
+        "livecamticket",
         "modticket",
         "muteuser",
         "progressachievement",
@@ -841,6 +844,11 @@ impl Order {
             }
             "epicpopup" => popup(data, care),
             "talkuser" => say(data),
+            "livecamticket" => {
+                let user = data.number("user_id", 0);
+                data.insist(user > 0, "user_id", "invalid user");
+                data.verdict().map(|()| Self::Film(user))
+            }
             "executecommand" => type_line(data, care),
             "givecredits" => pay(data, Sort::Credits, false, care),
             "givepixels" => pay(data, Sort::Pixels, false, care),

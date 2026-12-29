@@ -122,8 +122,7 @@ async fn somebody_is_in_a_guild_at_once() {
     })
     .await;
     let mut two = world.log_in(2).await;
-    two.go_to(1).await;
-    two.so_far().await;
+    two.settle_in(1).await;
     let give = |user: i32, runs_it: bool| {
         let data = json!({"user_id": user, "group_id": 3, "admin": runs_it});
         world.order("givegroupmembership", data)

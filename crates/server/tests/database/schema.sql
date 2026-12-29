@@ -2253,6 +2253,13 @@ CREATE TABLE `polls` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `livecam_rooms` (
+  `room_id` int(11) NOT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`room_id`),
+  KEY `livecam_rooms_order` (`enabled`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE `wheel_prizes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `type` varchar(16) NOT NULL DEFAULT 'nothing',
@@ -2702,6 +2709,13 @@ CREATE TABLE `furnidata_edit_log` (
   KEY `idx_classname` (`classname`),
   KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `wired_emulator_settings` (
+  `key` varchar(191) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `comment` mediumtext NOT NULL,
+  PRIMARY KEY (`key`)
+);
 
 CREATE TABLE `wired_chest_items` (
   `id` int(11) NOT NULL,

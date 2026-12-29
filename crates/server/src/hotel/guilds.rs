@@ -10,6 +10,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment, buying, invitations};
+use crate::friend::Whom;
 use crate::guild::affairs::{
     self, Change, Changed, Declined, Deleted, Joined, LetIn, Look, Page, Ranked, Removed, Setback,
 };
@@ -156,6 +157,7 @@ impl Hotel {
             GuildRequest::ShowNoMore(guild) => {
                 if self.is_in_guild(id, guild) {
                     self.show_no_guild(user, true);
+                    self.show_portrait(id, Whom::User(user));
                 }
             }
             GuildRequest::Furniture { item, guild } => self.look_at_guild_of(id, item, guild),
@@ -402,7 +404,12 @@ impl Hotel {
             News::Removed(removed) => self.guild_left(id, &removed, now),
             News::Unblocked(guild) => self.tell(id, packet::list_changed(guild)),
             News::Ranked(ranked) => self.guild_ranked(id, &ranked, now),
-            News::Shown(guild) => self.show_guild(id, guild.shown()),
+            News::Shown(guild) => {
+                self.show_guild(id, guild.shown());
+                if let Some(user) = self.guest(id).map(|guest| guest.account.id) {
+                    self.show_portrait(id, Whom::User(user));
+                }
+            }
             News::Deleted(deleted) => self.guild_deleted(deleted, now),
             News::BeforeRemoval(user, count) => self.tell(id, packet::to_remove(user, count)),
             News::Furniture(item, guild, is_in) => {

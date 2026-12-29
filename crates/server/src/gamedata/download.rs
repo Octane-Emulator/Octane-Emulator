@@ -69,7 +69,7 @@ pub fn is_fetched(path: &Path) -> bool {
 
 impl Downloads {
     /// The file with what is at an address. It is fetched first if it was not yet, and again later on if it is old.
-    pub(super) fn find(&self, address: &str) -> Source {
+    pub(crate) fn find(&self, address: &str) -> Source {
         let address = crate::soundboard::trim(address);
         let file = place_of(address);
         if !file.exists() {

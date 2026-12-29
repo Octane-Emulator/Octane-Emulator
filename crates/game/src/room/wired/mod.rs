@@ -810,6 +810,13 @@ impl<C: Client> Room<C> {
         });
         let places: Vec<_> = places.collect();
         for (who, from, to) in places {
+            if let Who::Visitor(visit) = who
+                && to != from
+                && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            {
+                let [_, last] = visitor.trail;
+                visitor.trail = [last, Some(from)];
+            }
             let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
             if to == from {
                 if let Some(gate) = turned_away {
@@ -847,11 +854,15 @@ impl<C: Client> Room<C> {
                 && item
                     .and_then(|item| self.teleporter_of(item))
                     .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
+            let is_unheard = |item| {
+                let item = self.ground.arrangement.item(item);
+                item.is_some_and(|item| !item.definition.kind.noticed.begins)
+            };
             // Nor of what leaves them alone, and never of getting out of a trap.
             let is_silent = is_silent
                 || item.is_some_and(|item| match cause {
                     Cause::WalkedOff => self.is_trap(item),
-                    _ => self.is_harmless(who, item),
+                    _ => is_unheard(item) || self.is_harmless(who, item),
                 });
             if let Some(item) = item.filter(|_| !is_silent) {
                 self.happen(Event::new(cause, Some(who)).with(item));

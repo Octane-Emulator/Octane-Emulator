@@ -15,6 +15,7 @@ use super::chore::Handling;
 use super::colouring::Reach;
 use super::curios::Endowment;
 use super::dimming::Dimming;
+use super::filming::Filming;
 use super::gesture::Gesture;
 use super::group::Keys;
 use super::guise::Shape;
@@ -413,4 +414,6 @@ pub enum Command<C> {
     KnowSpecies(Arc<[Arc<Species>]>),
     /// The furniture that has changed, by its number in the catalogue. Everybody is told how high everything is now.
     Redefine(Arc<HashMap<i32, Arc<Definition>>>),
+    /// Something about being filmed.
+    Film(Filming),
 }

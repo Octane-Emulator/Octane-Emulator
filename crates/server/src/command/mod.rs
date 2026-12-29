@@ -19,7 +19,7 @@ pub(crate) mod table;
 mod typed;
 mod vocabulary;
 
-pub use about::{Statistics, about};
+pub use about::{Statistics, about, credits, for_the_house};
 pub use closing::Closing;
 pub use coordinates::Words;
 pub use instruction::{Instruction, Verb};

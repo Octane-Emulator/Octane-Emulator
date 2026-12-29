@@ -13,7 +13,7 @@ use super::visitor::{Client, VisitId};
 use super::wired::Who;
 use crate::floor::{Direction, Position};
 use crate::furniture::details::{Details, Values};
-use crate::furniture::{FloorItem, Goods, ItemId, Shown, Tread};
+use crate::furniture::{Conduct, FloorItem, Goods, ItemId, Nature, PetFixture, Shown, Tread};
 
 /// The state of a trap that catches nobody, and of equipment that nobody is on.
 const AT_REST: &str = "0";
@@ -65,6 +65,29 @@ impl<C: Client> Room<C> {
         if self.is_let_to_others(who, item) {
             return true;
         }
+        let use_for = |id: i32, fixture| match who {
+            Who::Pet(pet) => {
+                let mut pets = self.companions.iter();
+                pets.find(|c| c.pet.id == pet)
+                    .is_some_and(|c| c.pet.species.has_use_for(fixture, id))
+            }
+            _ => false,
+        };
+        match item.definition.kind.nature {
+            // Only a pet that can swim is in the water, though others wade through it.
+            Nature::Water if item.definition.kind.has_heights => {}
+            Nature::Water if self.is_afraid_of_water(who) => return true,
+            Nature::ForPets(PetFixture::Tree) if !matches!(who, Who::Pet(_)) => return true,
+            Nature::ForPets(fixture @ (PetFixture::Toy | PetFixture::Trampoline))
+                if !use_for(item.definition.id, fixture) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+        if matches!(item.definition.kind.conduct, Conduct::Explode) {
+            return true;
+        }
         match item.definition.kind.tread {
             Tread::Trap => item.state == AT_REST || !matches!(who, Who::Visitor(_)),
             Tread::Exercise => {
@@ -76,6 +99,14 @@ impl<C: Client> Room<C> {
             }
             _ => false,
         }
+    }
+
+    /// Whether somebody is a pet that cannot swim.
+    fn is_afraid_of_water(&self, who: Who) -> bool {
+        let Who::Pet(id) = who else { return false };
+        let mut pets = self.companions.iter();
+        pets.find(|c| c.pet.id == id)
+            .is_some_and(|c| !c.pet.species.swims)
     }
 
     /// Somebody is caught in a trap, and had some effect until now.

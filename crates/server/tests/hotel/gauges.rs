@@ -44,8 +44,7 @@ fn people(page: &Value) -> Vec<(i64, i64)> {
 #[tokio::test]
 async fn those_who_may_see_how_the_hotel_is_doing() {
     let (world, [_seven, _eight, mut nine], pass) = hotel(|_| {}).await;
-    nine.go_to(2).await;
-    nine.so_far().await;
+    nine.settle_in(2).await;
     world.people_in(2, 1).await;
 
     assert_eq!(ask(&world, "", "GET").await.status, 401);
@@ -111,8 +110,7 @@ async fn who_hides_is_left_out_of_how_the_hotel_is_doing() {
         });
     };
     let (world, [_seven, _eight, mut nine], pass) = hotel(shy).await;
-    nine.go_to(2).await;
-    nine.so_far().await;
+    nine.settle_in(2).await;
     world.people_in(2, 1).await;
     let page = ask(&world, &pass, "GET").await.body;
     assert_eq!(people(&page), [(7, 0), (9, 0)]);
@@ -123,8 +121,7 @@ async fn who_hides_is_left_out_of_how_the_hotel_is_doing() {
         with(tables, 7, |account| grant(account, "acc_can_stalk"));
     })
     .await;
-    nine.go_to(2).await;
-    nine.so_far().await;
+    nine.settle_in(2).await;
     world.people_in(2, 1).await;
     let page = ask(&world, &pass, "GET").await.body;
     assert_eq!(people(&page), [(7, 0), (8, 0), (9, 2)]);

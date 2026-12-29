@@ -97,7 +97,7 @@ pub(super) struct Games {
     /// What goes along with whoever walks into it.
     dribbles: BTreeMap<ItemId, Dribble>,
     /// What those looked like before who wear the clothes of a team.
-    kits: BTreeMap<VisitId, String>,
+    pub(super) kits: BTreeMap<VisitId, String>,
     tag: TagGames,
     /// Counts up, to tell what has been planned for a clock or a ball from what was before.
     serial: u64,

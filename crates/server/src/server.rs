@@ -2,9 +2,10 @@
 
 use std::io::ErrorKind;
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Sender, channel, sync_channel};
+use std::sync::{Arc, OnceLock};
 use std::thread::Builder;
+use std::time::Duration;
 
 use polaris_net::{
     Answers, Certificate, KeepaliveConfig, Origins, Ping, Proxies, Sealing, ServerConfig, Traffic,
@@ -14,6 +15,7 @@ use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
+use crate::command::Statistics;
 use crate::emblem::page::Emblems;
 use crate::gauges::page::Gauges;
 use crate::hotel::{Hotel, Message, OpenError};
@@ -25,7 +27,7 @@ use crate::pages::{Page, Pages};
 use crate::profile::ProfileCare;
 use crate::rcon::RconCare;
 use crate::rcon::listen::listen;
-use crate::reception::{Reception, ReceptionCare};
+use crate::reception::{Enquiry, Reception, ReceptionCare};
 use crate::session::{ENTRY_BURST, PONG, packet};
 use crate::standing::Standings;
 use crate::store::{Store, StoreError};
@@ -56,11 +58,32 @@ pub struct Doors {
     pub web: TcpListener,
     /// To its own website, if it does.
     pub rcon: Option<TcpListener>,
+    /// To whoever is at its own window.
+    pub window: Window,
+}
+
+/// Where the hotel can be asked how it is, from when it opens.
+#[derive(Debug, Clone, Default)]
+pub struct Window(Arc<OnceLock<Sender<Message>>>);
+
+impl Window {
+    /// How it is. `None` if it is not open, or too busy to say.
+    #[must_use]
+    pub fn ask(&self) -> Option<Statistics> {
+        let (answer, answers) = sync_channel(1);
+        let hotel = self.0.get()?;
+        hotel.send(Message::Asked(Enquiry::HowItIs(answer))).ok()?;
+        answers.recv_timeout(Duration::from_secs(2)).ok()
+    }
 }
 
 impl From<TcpListener> for Doors {
     fn from(web: TcpListener) -> Self {
-        Self { web, rcon: None }
+        Self {
+            web,
+            rcon: None,
+            window: Window::default(),
+        }
     }
 }
 
@@ -122,6 +145,8 @@ pub async fn run(
     );
 
     let (inbox, messages) = channel();
+    // A window is of one hotel.
+    let _ = doors.window.0.set(inbox.clone());
     let hotel = Hotel::open(house, knowledge, &store, inbox.clone())?;
     let at_a_time = reception.at_a_time;
     let front = Front {

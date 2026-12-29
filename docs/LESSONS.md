@@ -158,3 +158,12 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   the emulator reads against those in `example/config.ini` showed them.
 - **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
   linked in one order is gone through in another. Look at which map is read, not at which one is filled.
+- **"There is no such thing" has to be looked up as well.** These documents said that the emulator has no livecam. It has a whole one, that is only switched off; the list of its settings showed it. The same list showed a second table of settings,
+  `wired_emulator_settings`, that nobody had read.
+- **A class that nobody calls is not to be ported.** Some of the emulator's settings are read by code that has been replaced. See who uses it before writing any.
+- **A test has to wait for what a clerk writes down or looks up**, by asking for the very line it is after: `wait_for`, not the first line there is. A client that has just logged in has no belongings yet either. Two tests failed one time in ten for
+  that, and only when the machine was busy; `stress.sh`-like runs of one test, many at once, show it within a minute.
+- **How a connection is set up is part of the port as well.** The emulator's pool sets what a transaction sees of others, and says why: newer versions of MariaDB refuse a locking read otherwise. None of its queries shows that. It would have come
+  up here as an error now and then, in a full hotel, on one kind of server. The settings of the pool showed it.
+- **A test that throws away "all there is so far" has to know that it is there already.** Entering a room is answered twice, by the room and a moment later by the hotel. On a busy machine the second part came among the next things a test
+  listened for. `settle_in` waits for the last of it; `go_to` with `so_far` after it does not.

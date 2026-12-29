@@ -13,7 +13,7 @@ use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
 use polaris_server::returning::ReturnCare;
-use polaris_server::{Doors, House, RunError, run, sample};
+use polaris_server::{Doors, House, RunError, Window, run, sample};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -95,6 +95,7 @@ impl World {
         let doors = Doors {
             web: listener,
             rcon: Some(rcon),
+            window: Window::default(),
         };
         let (shutdown, asked) = oneshot::channel();
         let server = tokio::spawn(run(doors, house, store.clone(), async {
@@ -428,6 +429,14 @@ impl Client {
         self.until(1840).await;
         self.say(2300, |_| {}).await;
         self.until(687).await;
+    }
+
+    /// Goes to a room and reads all that comes with that, what the hotel says of it as well. That comes a moment after what
+    /// the room says, so that whoever only asks for what there is so far may find it among the next things.
+    pub(crate) async fn settle_in(&mut self, room: i32) {
+        self.go_to(room).await;
+        self.until(2671).await;
+        self.so_far().await;
     }
 
     pub(crate) async fn walk(&mut self, x: i32, y: i32) {

@@ -56,6 +56,7 @@ use crate::front::records::FrontRecords;
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
+use crate::livecam::records::LivecamRecords;
 use polaris_persistence::PoolUse;
 
 use crate::goal::records::GoalRecords;
@@ -180,6 +181,7 @@ pub trait Store:
     + MentionRecords
     + FrontRecords
     + CalendarRecords
+    + LivecamRecords
     + SundryRecords
     + WebsiteRecords
     + EmblemRecords

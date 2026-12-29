@@ -10,6 +10,7 @@ use super::packet as room_packet;
 use super::profile::{Gender, Introduction};
 use super::promising::PromiseWish;
 use super::visitor::{Client, VisitId};
+use crate::floor::Position;
 use crate::furniture::details::{
     self, Details, Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed,
 };
@@ -71,6 +72,8 @@ pub enum Objection {
     NotTheirToner,
     /// What they want to put back is no dice, but is called this, which their client knows.
     IsNoDice(ItemId, Box<str>),
+    /// There is no such square to put this on, which their client knows.
+    NoSuchSquare(ItemId, Position),
     /// Neither of the two owns what they want to lock.
     OwnerIsMissing,
     /// They may not put up pictures.
@@ -172,6 +175,7 @@ impl<C: Client> Room<C> {
             Details::Toner if !has_rights => {
                 self.object(visit, Objection::NotTheirToner);
             }
+            Details::Toner if self.is_enchanted(visit) => self.run_through_colours(id),
             Details::Toner => {
                 let state = Toner::read(&item.state).switched().state();
                 self.adorn_with(id, state);

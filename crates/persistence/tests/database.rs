@@ -13,14 +13,17 @@
 )]
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use mysql::TxOpts;
 use mysql::prelude::Queryable;
-use polaris_persistence::database::{Database, DatabaseConfig};
+use polaris_persistence::database::{Database, DatabaseConfig, Isolation, PoolSizes, Tls};
 use polaris_persistence::history::History;
 use polaris_persistence::plan::OutOfOrder;
-use polaris_persistence::{MigrateError, Migration, migrate};
+use polaris_persistence::{MigrateError, Migration, Slowness, migrate};
 
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -386,4 +389,147 @@ fn the_migration_connection_takes_a_whole_file() {
 
     conn.query_drop("SELECT 1; SELECT 2")
         .expect("a migration connection takes a whole file");
+}
+
+/// Whether what goes over a connection is encrypted, as the server says.
+fn is_encrypted(config: &DatabaseConfig) -> Result<bool, polaris_persistence::DatabaseError> {
+    let database = Database::connect(config)?;
+    let (_, cipher): (String, String) = database
+        .conn()?
+        .exec_first("SHOW STATUS LIKE 'Ssl_cipher'", ())?
+        .unwrap();
+    Ok(!cipher.is_empty())
+}
+
+#[test]
+fn a_connection_can_be_encrypted_and_a_stranger_is_not_believed() {
+    let Some(server) = server() else { return };
+    let with = |tls| DatabaseConfig {
+        tls,
+        pool: PoolSizes {
+            idle: 0,
+            maximum: 1,
+        },
+        ..server.clone()
+    };
+    assert!(!is_encrypted(&with(Tls::Off)).unwrap());
+    match is_encrypted(&with(Tls::Trust)) {
+        Ok(is_encrypted) => assert!(is_encrypted),
+        // Some servers of tests have nothing to encrypt with.
+        Err(error) => assert!(error.to_string().contains("tls"), "{error}"),
+    }
+    // It made its certificate itself.
+    is_encrypted(&with(Tls::KnownIssuer)).unwrap_err();
+    is_encrypted(&with(Tls::KnownHost)).unwrap_err();
+}
+
+#[test]
+fn a_row_can_be_read_and_then_be_locked_though_somebody_has_changed_it() {
+    let Some(fixture) = Fixture::new() else {
+        return;
+    };
+    fixture
+        .conn()
+        .query_drop(
+            "CREATE TABLE purse (id INT PRIMARY KEY, coins INT); INSERT INTO purse VALUES (1, 5)",
+        )
+        .unwrap();
+    let seen = |isolation| {
+        let config = DatabaseConfig {
+            isolation,
+            ..fixture.config.clone()
+        };
+        let database = Database::connect(&config).unwrap();
+        let mut one = database.conn().unwrap();
+        let mut one = one.transaction(TxOpts::default()).unwrap();
+        let coins = "SELECT coins FROM purse WHERE id = 1";
+        one.exec_first::<i32, _, _>(coins, ()).unwrap();
+        let mut other = database.conn().unwrap();
+        other
+            .exec_drop("UPDATE purse SET coins = coins + 1", ())
+            .unwrap();
+        one.exec_first::<i32, _, _>(format!("{coins} FOR UPDATE"), ())
+    };
+    assert_eq!(seen(Isolation::Committed).unwrap(), Some(6));
+    // With this one a server may refuse it, as newer ones do; others say what there is.
+    if let Ok(coins) = seen(Isolation::Repeatable) {
+        assert_eq!(coins, Some(7));
+    }
+}
+
+#[test]
+fn nobody_waits_for_ever_for_a_connection() {
+    let Some(server) = server() else { return };
+    let database = Database::connect(&DatabaseConfig {
+        pool: PoolSizes {
+            idle: 0,
+            maximum: 1,
+        },
+        waits: Duration::from_millis(50),
+        ..server
+    })
+    .unwrap();
+    let taken = database.conn().unwrap();
+    database.conn().unwrap_err();
+    drop(taken);
+    database.conn().unwrap();
+}
+
+/// Everything that is written to the log.
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn what_the_database_takes_long_over_is_reported_without_anybodys_values() {
+    let Some(fixture) = Fixture::new() else {
+        return;
+    };
+    fixture
+        .conn()
+        .query_drop("CREATE TABLE naps (length INT)")
+        .unwrap();
+    let log = Log::default();
+    let to = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_writer(move || to.clone())
+        .finish();
+    let slowness = Slowness {
+        from: Duration::from_millis(100),
+        ..Slowness::default()
+    };
+    tracing::subscriber::with_default(subscriber, || {
+        for slowness in [Some(slowness), None] {
+            let config = DatabaseConfig {
+                slowness,
+                ..fixture.config.clone()
+            };
+            let database = Database::connect(&config).unwrap();
+            let mut conn = database.conn().unwrap();
+            conn.exec_drop("SELECT 'quick'", ()).unwrap();
+            conn.exec_drop("SELECT  SLEEP(0.15), 'secret'", ()).unwrap();
+            let mut all = conn.transaction(TxOpts::default()).unwrap();
+            all.exec_batch("INSERT INTO naps VALUES (SLEEP(?))", [(0.06,), (0.06,)])
+                .unwrap();
+        }
+    });
+    let told = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let told: Vec<&str> = told.lines().collect();
+    let [one, batch] = told[..] else {
+        panic!("not these two: {told:?}");
+    };
+    assert!(one.contains("database.slow_query"), "{one}");
+    assert!(one.contains("SELECT SLEEP(?), ?"), "{one}");
+    let what = "BATCH size=? first=INSERT INTO naps VALUES (SLEEP(?))";
+    assert!(batch.contains(what), "{batch}");
 }

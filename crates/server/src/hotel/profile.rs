@@ -72,7 +72,7 @@ impl Hotel {
         })
     }
 
-    fn show_portrait(&self, id: ConnectionId, whom: Whom) {
+    pub(super) fn show_portrait(&self, id: ConnectionId, whom: Whom) {
         let Some(viewer) = self.guest(id).map(|guest| guest.account.id) else {
             return;
         };

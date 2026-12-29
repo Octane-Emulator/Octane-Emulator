@@ -16,14 +16,21 @@ const ALERTS_STAFF: &str = "cmd_staffalert";
 
 impl Hotel {
     pub(super) fn tell_about(&self, by: &Typist, now: Moment) {
-        let statistics = self.house.shows_statistics.then(|| Statistics {
+        let statistics = self.house.shows_statistics.then(|| self.statistics(now));
+        self.put_before(by.id, &about(statistics.as_ref()));
+    }
+
+    /// How the hotel is doing.
+    pub(in crate::hotel) fn statistics(&self, now: Moment) -> Statistics {
+        Statistics {
             people: self.connections.len(),
             rooms: self.open.len(),
+            pages: self.shop.pages(),
+            offers: self.shop.len(),
             furniture: self.catalogue.len(),
             open_for: now.instant.saturating_duration_since(self.opened_at),
             processors: std::thread::available_parallelism().map_or(1, usize::from),
-        });
-        self.put_before(by.id, &about(statistics.as_ref()));
+        }
     }
 
     /// What the client offers whoever types a colon: the first word for each command of a rank, and what it does.

@@ -12,6 +12,7 @@
 //! - [`database`] is the pool the hotel reads through, and the separate connection migrations use.
 //! - [`history`] is what the database says has been done to it.
 //! - [`runner`] does what [`plan`](mod@plan) decided.
+//! - [`slow`] says which statements took long.
 //!
 //! # Compatibility with an existing hotel
 //!
@@ -34,12 +35,16 @@ pub mod history;
 pub mod migration;
 pub mod plan;
 pub mod runner;
+pub mod slow;
 pub mod version;
 
 pub use checksum::Checksum;
-pub use database::{Database, DatabaseConfig, DatabaseError, PoolSizes, PoolUse, Prepared};
+pub use database::{
+    Database, DatabaseConfig, DatabaseError, Isolation, PoolSizes, PoolUse, Prepared, Tls,
+};
 pub use history::{History, HistoryError, Unfinished};
 pub use migration::{Migration, NameError};
 pub use plan::{Applied, OutOfOrder, Plan, PlanError, plan};
 pub use runner::{MigrateError, Report, migrate};
+pub use slow::Slowness;
 pub use version::{Version, VersionError};

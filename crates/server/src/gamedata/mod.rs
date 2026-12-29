@@ -9,7 +9,7 @@ mod lookup;
 pub mod names;
 pub mod packet;
 pub mod reader;
-mod source;
+pub(crate) mod source;
 mod spot;
 pub mod tree;
 mod watch;

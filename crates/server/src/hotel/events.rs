@@ -255,6 +255,7 @@ impl Hotel {
 
     fn tell_inside(&self, room: i32, packet: &Result<Packet, WriteError>) {
         self.tell_each(self.people_in(room), packet);
+        self.show_viewers(room, packet);
     }
 
     /// Somebody changes what is said of an event.

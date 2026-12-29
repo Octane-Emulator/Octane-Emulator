@@ -48,6 +48,7 @@ mod curios;
 mod dimming;
 mod feat;
 mod fence;
+pub mod filming;
 mod furnishing;
 mod games;
 mod gate;
@@ -110,6 +111,7 @@ pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
 pub use feat::{Feat, FeatRules, Step};
+pub use filming::{Filming, Lens};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
 pub use gesture::{Gesture, Stage};
 pub use goal::Goal;
@@ -334,6 +336,8 @@ pub struct Room<C> {
     /// cannot take somebody new for somebody who has left.
     next_unit: i32,
     empty_cycles: u32,
+    /// Whether it is filmed, and who watches.
+    film: filming::Film,
     ledger: Box<dyn Ledger>,
     chance: Chance,
 }
@@ -398,6 +402,7 @@ impl<C: Client> Room<C> {
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
+            film: filming::Film::default(),
         };
         room.settle_water();
         room.open_gates(games::Sport::Banzai);
@@ -416,6 +421,7 @@ impl<C: Client> Room<C> {
             .with_status(Status::FlatControl, arrival.rights.level().to_string());
         unit.set_pace(arrival.pace);
         let mut visitor = Visitor {
+            trail: [None, None],
             visit: arrival.visit,
             profile: arrival.profile,
             rights: arrival.rights,
@@ -886,6 +892,7 @@ impl<C: Client> Room<C> {
         for visitor in &self.visitors {
             visitor.client.send(packet);
         }
+        self.show_outside(packet);
     }
 
     /// A packet, if it could be put together. One that could not is a fault of ours, and is
@@ -1073,6 +1080,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
             Command::Redefine(changed) => self.redefine(&changed),
+            Command::Film(what) => self.film(what),
         }
         self.follow_up();
     }
@@ -1121,7 +1129,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         }
         self.declare();
 
-        if !self.visitors.is_empty() {
+        if !self.visitors.is_empty() || self.film.is_on() {
             return Next::Run;
         }
         self.empty_cycles = self.empty_cycles.saturating_add(cycles);

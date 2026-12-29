@@ -90,7 +90,7 @@ impl Species {
     const DRAGON: i32 = 12;
 
     /// Whether it has a use for a piece of furniture: one of this kind, with this number.
-    pub(super) fn has_use_for(&self, fixture: PetFixture, definition: i32) -> bool {
+    pub(in crate::room) fn has_use_for(&self, fixture: PetFixture, definition: i32) -> bool {
         let which = match fixture {
             PetFixture::Nest => &self.uses.nests,
             PetFixture::Food => &self.uses.food,

@@ -183,6 +183,11 @@ impl Bearing {
         (self.held_for > hold_for?).then(|| self.hold(unit, 0))
     }
 
+    /// How it dances, if it does.
+    pub(super) fn dances(self, unit: i32) -> Option<Result<Packet, WriteError>> {
+        (self.dance > 0).then(|| packet::dance(unit, self.dance))
+    }
+
     /// What somebody who comes in later has to be told.
     pub(super) fn describe(self, unit: i32) -> impl Iterator<Item = Result<Packet, WriteError>> {
         let told = |number: i32, tell: fn(i32, i32) -> Result<Packet, WriteError>| {

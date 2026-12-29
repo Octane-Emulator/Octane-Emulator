@@ -89,8 +89,10 @@ const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
 const ACHIEVEMENTS: Header = Header::new(219);
 const ROOM_DATA: Header = Header::new(2230);
-const ROOM_FLOOR: Header = Header::new(2300);
-const LOAD_ROOM: Header = Header::new(2312);
+/// A client asks what is in the room it has put up.
+pub const ROOM_FLOOR: Header = Header::new(2300);
+/// A client asks to go to a room.
+pub const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
 /// What an old client that is no web page asks for a key with, and gives its half of one with. It is shown out, as it
@@ -112,7 +114,7 @@ const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 const BOTS: Header = Header::new(3848);
 const IGNORED_USERS: Header = Header::new(3878);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
-const FIRST_FLOOR: Header = Header::new(3898);
+pub const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
 const CLICK: Header = Header::new(6002);
 const MOVE_BOT: Header = Header::new(9498);
