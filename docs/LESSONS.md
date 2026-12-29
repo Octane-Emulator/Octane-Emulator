@@ -237,3 +237,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   all of its migrations, and what the first of them says holds for the rest.
 - **What the tests go over has to be held against what it stands for.** `schema.sql` was to be what the emulator's migrations leave, and in five columns it was not. Now a test makes that database and compares the two.
 - **A build folder grows without an end.** After some days it was 56 GB, and the compiler gave up with an error that says nothing of a disk but in its last line. `cargo clean` and `CARGO_INCREMENTAL=0` for the large suites.
+- **A check on a class in the Java counts for what is made from that class too.** `InteractionTeleport.class.isAssignableFrom` takes in the tile for the
+  club, and a list of names here had left it out, so it was sold alone and led nowhere. Look up who extends a class before writing its names down.

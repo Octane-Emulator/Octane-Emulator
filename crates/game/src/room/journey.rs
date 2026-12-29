@@ -554,7 +554,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Somebody has two teleporters lead to each other, which have to be theirs.
+    /// Somebody has two teleporters lead to each other, which have to be theirs. What is only there for as long as the
+    /// room is open leads nowhere.
     pub(super) fn relink(&mut self, visit: VisitId, one: ItemId, other: ItemId) {
         let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
             return;
@@ -565,7 +566,7 @@ impl<C: Client> Room<C> {
                 let is_one = teleporter(item).is_some_and(|which| {
                     !matches!(which, Teleporter::Arrow | Teleporter::Linker) && !which.is_hopper()
                 });
-                is_one && item.item.owner.id == user && !self.is_in_use(id)
+                is_one && item.item.owner.id == user && !id.is_passing() && !self.is_in_use(id)
             })
         };
         if one != other && may_link(one) && may_link(other) {
