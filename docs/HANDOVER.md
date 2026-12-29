@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Pictures of the badges of groups for a website (`guild/painter.rs`), how many packets a client may send, and reports of dice that are none and badges that somebody does not have.
+Furniture that dresses whoever walks onto it, steps wired does not hear of, encrypted connections to the database, the settings of wired from their own table, the emulator's console commands, and figure data from the web.
+
+Before that pictures of the badges of groups for a website (`guild/painter.rs`), how many packets a client may send, and reports of dice that are none and badges that somebody does not have.
 
 Before that clothes that are made over by the client's pattern, and clothing that is unlocked as it is bought (`looks/pattern.rs`, `shop/till.rs`).
 

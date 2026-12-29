@@ -667,3 +667,26 @@ async fn people_have_booths_of_theirs_lead_to_each_other() {
         })
         .await;
 }
+
+#[tokio::test]
+async fn whoever_puts_something_where_no_square_is_is_found_out() {
+    let mut house = World::house();
+    house.watch.reports_forgery = true;
+    let world = World::open(house, boxes([sample::stored(5, 1)])).await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    put_down(&mut one, 5, 900, 901).await;
+    world.wait_for(|tables| !tables.calls.is_empty()).await;
+    world.change(|tables| {
+        assert_eq!(
+            tables.calls[0].text,
+            "User [user-1] tried to place a furni with itemId [5] at a tile which is not existing in room [1], \
+             tile: [900,901]"
+        );
+    });
+    // It is still theirs to put down.
+    tokio::time::sleep(Duration::from_millis(510)).await;
+    put_down(&mut one, 5, 2, 2).await;
+    let place = world.stored(5, 1).await.place;
+    assert_eq!((place.x, place.y), (2, 2));
+}

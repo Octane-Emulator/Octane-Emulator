@@ -127,4 +127,4 @@ pub mod wired;
 pub use hotel::Hotel;
 pub use house::{House, Settings};
 pub use knowledge::Knowledge;
-pub use server::{Doors, RunError, run};
+pub use server::{Doors, RunError, Window, run};

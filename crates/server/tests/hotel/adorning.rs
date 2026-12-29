@@ -244,3 +244,27 @@ async fn a_kit_is_worn_in_the_room_and_only_what_is_somebodys_own_is_kept() {
     one.ask_for_room(2, "").await;
     assert_eq!(sees_themselves(&mut one).await, "hd-180-1");
 }
+
+#[tokio::test]
+async fn clothes_from_furniture_are_kept() {
+    let world = World::with(|tables| {
+        furnished("default", "")(tables);
+        let towel = tables
+            .catalogue
+            .iter_mut()
+            .find(|article| article.behaviour == "default");
+        let definition = Arc::make_mut(&mut towel.unwrap().definition);
+        definition.service.clothes = "hd-99-1.ca-7-62".to_owned();
+        definition.allows_walking = true;
+    })
+    .await;
+    let mut one = inside(&world, 1).await;
+    one.walk(2, 2).await;
+    let worn = sees_themselves(&mut one).await;
+    assert!(
+        worn.ends_with(".hd-99-1.ca-7-62") || worn == ".hd-99-1.ca-7-62",
+        "{worn}"
+    );
+    let kept = world.book(1).await;
+    assert!(kept.contains(&format!("1 wears {worn}")), "{kept:?}");
+}

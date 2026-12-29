@@ -777,7 +777,7 @@ impl Hotel {
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             decorated: insignia::Decorated::default(),
-            figures: Arc::new(Figures::open(&house.looks)),
+            figures: Figures::open(&house.looks),
             archive: refit::Archive::open(knowledge.gamedata, &house, &inbox)?,
             studio: Studio::open(house.drawings.clone())?,
             painter: Painter::open(&house.camera.painter, &knowledge.guild_parts)?,

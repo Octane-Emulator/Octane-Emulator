@@ -48,7 +48,7 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
              allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
-             interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
+             clothing_on_walk, interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
          FROM items_base",
         (),
     )?;
@@ -478,6 +478,7 @@ fn article(
     let height: f64 = row.get("stack_height")?;
     let heights: String = row.get_or("multiheight", String::new())?;
     let details: String = row.get_or("customparams", String::new())?;
+    let clothes: String = row.get_or("clothing_on_walk", String::new())?;
     let hands_out: String = row.get_or("vending_ids", String::new())?;
     let (effect_on_men, effect_on_women) =
         (row.get("effect_id_male")?, row.get("effect_id_female")?);
@@ -523,6 +524,10 @@ fn article(
             kind: Kind::of(&behaviour, &public_name, &name),
             service: Service {
                 hands_out: Service::hands_out(&hands_out),
+                // Older databases have a 0 for none.
+                clothes: Some(clothes)
+                    .filter(|clothes| clothes.contains('-'))
+                    .unwrap_or_default(),
                 effect_on_men,
                 effect_on_women,
                 shuffle: Shuffle::parse(&details),

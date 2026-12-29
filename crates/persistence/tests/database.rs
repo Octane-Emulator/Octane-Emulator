@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
-use polaris_persistence::database::{Database, DatabaseConfig};
+use polaris_persistence::database::{Database, DatabaseConfig, PoolSizes, Tls};
 use polaris_persistence::history::History;
 use polaris_persistence::plan::OutOfOrder;
 use polaris_persistence::{MigrateError, Migration, migrate};
@@ -386,4 +386,36 @@ fn the_migration_connection_takes_a_whole_file() {
 
     conn.query_drop("SELECT 1; SELECT 2")
         .expect("a migration connection takes a whole file");
+}
+
+/// Whether what goes over a connection is encrypted, as the server says.
+fn is_encrypted(config: &DatabaseConfig) -> Result<bool, polaris_persistence::DatabaseError> {
+    let database = Database::connect(config)?;
+    let (_, cipher): (String, String) = database
+        .conn()?
+        .exec_first("SHOW STATUS LIKE 'Ssl_cipher'", ())?
+        .unwrap();
+    Ok(!cipher.is_empty())
+}
+
+#[test]
+fn a_connection_can_be_encrypted_and_a_stranger_is_not_believed() {
+    let Some(server) = server() else { return };
+    let with = |tls| DatabaseConfig {
+        tls,
+        pool: PoolSizes {
+            idle: 0,
+            maximum: 1,
+        },
+        ..server.clone()
+    };
+    assert!(!is_encrypted(&with(Tls::Off)).unwrap());
+    match is_encrypted(&with(Tls::Trust)) {
+        Ok(is_encrypted) => assert!(is_encrypted),
+        // Some servers of tests have nothing to encrypt with.
+        Err(error) => assert!(error.to_string().contains("tls"), "{error}"),
+    }
+    // It made its certificate itself.
+    is_encrypted(&with(Tls::KnownIssuer)).unwrap_err();
+    is_encrypted(&with(Tls::KnownHost)).unwrap_err();
 }

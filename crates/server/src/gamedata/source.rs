@@ -85,29 +85,52 @@ impl Source {
 /// setting says.
 #[must_use]
 pub fn find(care: &GamedataCare, downloads: &Downloads) -> Source {
-    if !care.renderer.is_empty() {
-        let assets = (!care.assets.is_empty()).then(|| tidy(&care.assets));
-        let found = as_the_client(&tidy(&care.renderer), assets.as_deref());
-        let is_told = found.status == Status::UnresolvedPlaceholder;
-        if is_told || found.found().is_some() {
-            return found;
+    let care = Places {
+        renderer: &care.renderer,
+        assets: &care.assets,
+        path: &care.path,
+    };
+    care.look(downloads)
+}
+
+/// What the settings say of where it is.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Places<'a> {
+    /// The settings of the client.
+    pub(crate) renderer: &'a str,
+    /// The folder of its assets.
+    pub(crate) assets: &'a str,
+    /// The hotel's own setting.
+    pub(crate) path: &'a str,
+}
+
+impl Places<'_> {
+    /// Looks in each of them.
+    pub(crate) fn look(self, downloads: &Downloads) -> Source {
+        if !self.renderer.is_empty() {
+            let assets = (!self.assets.is_empty()).then(|| tidy(self.assets));
+            let found = as_the_client(&tidy(self.renderer), assets.as_deref());
+            let is_told = found.status == Status::UnresolvedPlaceholder;
+            if is_told || found.found().is_some() {
+                return found;
+            }
         }
+        let beside = (!self.assets.is_empty()).then(|| in_assets(&tidy(self.assets)));
+        if let Some(found) = beside.as_ref().filter(|found| found.found().is_some()) {
+            return found.clone();
+        }
+        if !self.path.is_empty() {
+            return if is_address(self.path) {
+                downloads.find(self.path)
+            } else {
+                where_told(self.path)
+            };
+        }
+        beside.unwrap_or_else(|| {
+            let why = "No furnidata source config found";
+            Source::new(None, false, Status::ConfigMissing, why)
+        })
     }
-    let beside = (!care.assets.is_empty()).then(|| in_assets(&tidy(&care.assets)));
-    if let Some(found) = beside.as_ref().filter(|found| found.found().is_some()) {
-        return found.clone();
-    }
-    if !care.path.is_empty() {
-        return if is_address(&care.path) {
-            downloads.find(&care.path)
-        } else {
-            where_told(&care.path)
-        };
-    }
-    beside.unwrap_or_else(|| {
-        let why = "No furnidata source config found";
-        Source::new(None, false, Status::ConfigMissing, why)
-    })
 }
 
 /// A path as the emulator writes it: with one stroke between two names, and none at the end.
@@ -118,7 +141,7 @@ fn tidy(path: &str) -> PathBuf {
 }
 
 /// Whether something is an address on the web.
-pub(super) fn is_address(text: &str) -> bool {
+pub(crate) fn is_address(text: &str) -> bool {
     let text = crate::soundboard::trim(text).to_lowercase();
     text.starts_with("http://") || text.starts_with("https://")
 }

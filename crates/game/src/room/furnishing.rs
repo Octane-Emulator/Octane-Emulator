@@ -6,6 +6,7 @@ use std::sync::Arc;
 use polaris_protocol::{Packet, WriteError};
 use tracing::error;
 
+use super::adorning::Objection;
 use super::command::{Placement, Purpose};
 use super::curios::LOADED;
 use super::goal::Goal;
@@ -67,6 +68,12 @@ impl<C: Client> Room<C> {
     pub(super) fn place(&mut self, visit: VisitId, item: &Item, at: Placement) {
         let placed = match (self.visitor(visit), at) {
             (None, _) => Err(None),
+            (Some(_), Placement::Floor(position, _))
+                if self.ground.layout.tile(position).is_none() =>
+            {
+                self.object(visit, Objection::NoSuchSquare(item.id, position));
+                Err(None)
+            }
             (Some(_), Placement::Floor(position, rotation)) => self
                 .place_on_floor(visit, item, position, rotation)
                 .map_err(Some),

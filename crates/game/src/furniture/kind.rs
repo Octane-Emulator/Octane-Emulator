@@ -734,6 +734,8 @@ impl Yields {
 /// What wired notices of people who are on furniture, apart from their walking onto it and off it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Noticed {
+    /// Whether anybody ever walks onto it, as far as wired knows.
+    pub begins: bool,
     /// Whether people have walked off it once it is moved from under them.
     pub ends_when_moved: bool,
     /// Whether everybody who takes a step on it, or is moved on it, has walked onto it once more.
@@ -754,6 +756,7 @@ const PLAIN: Kind = Kind {
     extra: 1,
     yields: Yields::ALL,
     noticed: Noticed {
+        begins: true,
         ends_when_moved: true,
         begins_again: false,
     },
@@ -1002,6 +1005,7 @@ impl Kind {
                 to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
             },
             noticed: Noticed {
+                begins: !goes_unnoticed(behaviour),
                 ends_when_moved: SLIPS_AWAY.binary_search(&behaviour).is_err(),
                 begins_again: matches!(
                     behaviour,
@@ -1016,6 +1020,21 @@ impl Kind {
             ..kind
         }
     }
+}
+
+/// Whether furniture with some behaviour never says that somebody has walked onto it.
+fn goes_unnoticed(behaviour: &str) -> bool {
+    const FIELDS: [&str; 6] = [
+        "breeding_nest",
+        "bunnyrun_field",
+        "colorwheel",
+        "icetag_field",
+        "mannequin",
+        "rollerskate_field",
+    ];
+    FIELDS.contains(&behaviour)
+        || behaviour.starts_with("crackable")
+        || behaviour.starts_with("football_counter_")
 }
 
 /// The behaviours of furniture that can be moved from under people without anything noticing that they are off

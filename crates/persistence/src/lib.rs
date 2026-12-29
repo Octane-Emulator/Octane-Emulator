@@ -37,7 +37,7 @@ pub mod runner;
 pub mod version;
 
 pub use checksum::Checksum;
-pub use database::{Database, DatabaseConfig, DatabaseError, PoolSizes, PoolUse, Prepared};
+pub use database::{Database, DatabaseConfig, DatabaseError, PoolSizes, PoolUse, Prepared, Tls};
 pub use history::{History, HistoryError, Unfinished};
 pub use migration::{Migration, NameError};
 pub use plan::{Applied, OutOfOrder, Plan, PlanError, plan};

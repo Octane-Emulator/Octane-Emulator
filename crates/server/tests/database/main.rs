@@ -1113,10 +1113,31 @@ fn what_commands_change_is_written_down() {
 #[test]
 fn the_settings_are_read_by_name() {
     let Some(hotel) = Fixture::new() else { return };
-    hotel.run("INSERT INTO emulator_settings (`key`, `value`) VALUES ('a', '1'), ('b', '');\n");
+    hotel.run(
+        "INSERT INTO emulator_settings (`key`, `value`) VALUES \
+         ('a', '1'), ('b', ''), ('wired.x', '1'), ('hotel.wired.y', '1');\n",
+    );
+    hotel.run(
+        "INSERT INTO wired_emulator_settings (`key`, `value`, `comment`) VALUES \
+         ('a', '2', ''), ('c', '2', ''), ('wired.x', '2', ''), ('hotel.wired.z', '2', '');\n",
+    );
     let settings = hotel.store.settings().unwrap();
-    assert_eq!(settings.len(), 2);
-    assert_eq!(settings.get("a").map(String::as_str), Some("1"));
+    let mut settings: Vec<(&str, &str)> = settings
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    settings.sort_unstable();
+    let right = [
+        ("a", "1"),
+        ("b", ""),
+        ("hotel.wired.y", "1"),
+        ("hotel.wired.z", "2"),
+        ("wired.x", "2"),
+    ];
+    assert_eq!(settings, right, "those of wired are apart, and only those");
+    // A hotel need not have that table.
+    hotel.run("DROP TABLE wired_emulator_settings;\n");
+    assert_eq!(hotel.store.settings().unwrap().len(), 4);
 }
 
 /// A database that is not up to date says what is missing.

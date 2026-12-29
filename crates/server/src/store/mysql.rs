@@ -86,6 +86,10 @@ pub struct MySqlStore {
     file: Option<PathBuf>,
 }
 
+fn is_of_wired(name: &str) -> bool {
+    name.starts_with("wired.") || name.starts_with("hotel.wired.")
+}
+
 impl MySqlStore {
     /// Answers from this database.
     #[must_use]
@@ -123,11 +127,18 @@ impl MySqlStore {
     ///
     /// [`StoreError`] when the database cannot say.
     pub fn settings(&self) -> Result<HashMap<String, String>, StoreError> {
-        let rows: Vec<(String, String)> = self
-            .database
-            .conn()?
-            .exec("SELECT `key`, `value` FROM emulator_settings", ())?;
-        Ok(rows.into_iter().collect())
+        let mut conn = self.database.conn()?;
+        let rows: Vec<(String, String)> =
+            conn.exec("SELECT `key`, `value` FROM emulator_settings", ())?;
+        let mut settings: HashMap<String, String> = rows.into_iter().collect();
+        // Those of wired have a table of their own, which a hotel may do without.
+        let wired: Result<Vec<(String, String)>, _> =
+            conn.exec("SELECT `key`, `value` FROM wired_emulator_settings", ());
+        match wired {
+            Ok(rows) => settings.extend(rows.into_iter().filter(|(name, _)| is_of_wired(name))),
+            Err(error) => tracing::warn!(%error, "there are no settings of wired apart"),
+        }
+        Ok(settings)
     }
 
     /// Notes that nobody is in, which is so when the hotel opens, whatever it said when it was last

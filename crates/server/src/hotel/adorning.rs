@@ -126,7 +126,8 @@ impl Hotel {
             return;
         };
         let before = std::mem::replace(&mut guest.account.figure, figure.clone());
-        guest.own_figure = (!is_own).then_some(before);
+        // Something else that is put on over the clothes of a team does not make those theirs.
+        guest.own_figure = guest.own_figure.take().or(Some(before)).filter(|_| !is_own);
         let (user, gender) = (guest.account.id, guest.account.gender);
         self.tell(id, looks_like(&figure, gender));
         if is_own {
@@ -137,12 +138,8 @@ impl Hotel {
         }
     }
 
-    /// Something was not done with a piece of furniture, and somebody hears why.
-    pub(super) fn objected(&self, visit: VisitId, why: Objection, now: Moment) {
-        let Some(visit) = self.visits.get(&visit) else {
-            return;
-        };
-        let (id, room) = (visit.id, visit.room);
+    /// Somebody asks for something that their client does not.
+    fn objected_to_forgery(&self, id: ConnectionId, room: i32, why: &Objection, now: Moment) {
         match why {
             Objection::NotTheirToner => {
                 let Some(open) = self.open.get(&room) else {
@@ -154,10 +151,35 @@ impl Hotel {
                 ];
                 self.report_forgery(id, "scripter.warning.item.bgtoner.permission", &about, now);
             }
+            Objection::NoSuchSquare(item, at) => {
+                let name = self.guest(id).map_or("", |guest| &guest.account.name);
+                let text = format!(
+                    "User [{name}] tried to place a furni with itemId [{}] at a tile which is not existing in \
+                     room [{room}], tile: [{},{}]",
+                    item.get(),
+                    at.x,
+                    at.y
+                );
+                self.report_words(id, text, now);
+            }
             Objection::IsNoDice(item, name) => {
                 let item = item.get().to_string();
-                let about = [("%id%", item.as_str()), ("%itemname%", &name)];
+                let about = [("%id%", item.as_str()), ("%itemname%", name)];
                 self.report_forgery(id, "scripter.warning.packet.closedice", &about, now);
+            }
+            _ => {}
+        }
+    }
+
+    /// Something was not done with a piece of furniture, and somebody hears why.
+    pub(super) fn objected(&self, visit: VisitId, why: &Objection, now: Moment) {
+        let Some(visit) = self.visits.get(&visit) else {
+            return;
+        };
+        let (id, room) = (visit.id, visit.room);
+        match why {
+            Objection::NotTheirToner | Objection::NoSuchSquare(..) | Objection::IsNoDice(..) => {
+                self.objected_to_forgery(id, room, why, now);
             }
             Objection::PetsPlayAlready => self.tell(
                 id,
@@ -225,7 +247,7 @@ impl Hotel {
             ),
             Objection::GivesNothing => self.tell(id, collectible_packet::box_answer(false)),
             Objection::NoEmeralds(item, is_worth_any) => {
-                self.tell(id, collectible_packet::not_redeemed(item, is_worth_any));
+                self.tell(id, collectible_packet::not_redeemed(*item, *is_worth_any));
             }
             Objection::IsNoAdvert => self.notify(
                 id,

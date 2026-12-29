@@ -13,6 +13,8 @@
 //! packet does. The reference implementation keeps the same rule with a separate execution group
 //! for anything blocking.
 
+use std::borrow::Cow;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -20,7 +22,7 @@ use std::time::Duration;
 use mysql::prelude::{AsStatement, FromRow, Queryable};
 use mysql::{
     Binary, Conn, OptsBuilder, Params, Pool, PoolConstraints, PoolOpts, PooledConn, QueryResult,
-    Transaction, TxOpts,
+    SslOpts, Transaction, TxOpts,
 };
 
 /// How many connections the pool holds.
@@ -39,6 +41,20 @@ impl Default for PoolSizes {
             maximum: 50,
         }
     }
+}
+
+/// Whether what goes to the database and back is encrypted, and how sure one is of who is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tls {
+    /// Anybody on the way can read it.
+    #[default]
+    Off,
+    /// It is encrypted, for whoever is there.
+    Trust,
+    /// Whoever is there has a certificate of somebody who is trusted.
+    KnownIssuer,
+    /// That certificate is for this host.
+    KnownHost,
 }
 
 /// Where the database is and how to talk to it.
@@ -65,6 +81,26 @@ pub struct DatabaseConfig {
     pub socket_timeout: Duration,
     /// How many prepared statements to keep per connection.
     pub statement_cache: usize,
+    /// Whether it is encrypted.
+    pub tls: Tls,
+    /// A file with the certificates that are trusted, beside those everybody trusts.
+    pub trusts: Option<PathBuf>,
+}
+
+impl DatabaseConfig {
+    fn ssl(&self) -> Option<SslOpts> {
+        let certificates = self.trusts.clone().map(Cow::Owned);
+        let opts = SslOpts::default().with_root_cert_path(certificates);
+        match self.tls {
+            Tls::Off => None,
+            Tls::Trust => Some(
+                opts.with_danger_accept_invalid_certs(true)
+                    .with_danger_skip_domain_validation(true),
+            ),
+            Tls::KnownIssuer => Some(opts.with_danger_skip_domain_validation(true)),
+            Tls::KnownHost => Some(opts),
+        }
+    }
 }
 
 impl Default for DatabaseConfig {
@@ -79,6 +115,8 @@ impl Default for DatabaseConfig {
             connect_timeout: Duration::from_secs(10),
             socket_timeout: Duration::from_secs(30),
             statement_cache: 500,
+            tls: Tls::Off,
+            trusts: None,
         }
     }
 }
@@ -169,6 +207,7 @@ impl Database {
             .user(Some(config.user.clone()))
             .pass(Some(config.password.clone()))
             .db_name(Some(config.database.clone()))
+            .ssl_opts(config.ssl())
             .tcp_connect_timeout(Some(config.connect_timeout))
             .read_timeout(Some(config.socket_timeout))
             .write_timeout(Some(config.socket_timeout))
@@ -208,6 +247,7 @@ impl Database {
             .user(Some(config.user.clone()))
             .pass(Some(config.password.clone()))
             .db_name(Some(config.database.clone()))
+            .ssl_opts(config.ssl())
             .tcp_connect_timeout(Some(config.connect_timeout))
             // A migration may legitimately take far longer than a query the game makes.
             .read_timeout(None)

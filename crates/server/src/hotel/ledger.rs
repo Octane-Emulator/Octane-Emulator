@@ -77,7 +77,7 @@ impl Hotel {
                 }
             }
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
-            Entry::Objected(visit, why) => self.objected(visit, why, now),
+            Entry::Objected(visit, why) => self.objected(visit, &why, now),
             Entry::RanOut(item, owner) => self.ran_out(item, owner, now),
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);

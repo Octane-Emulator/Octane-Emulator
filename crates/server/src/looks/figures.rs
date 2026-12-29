@@ -3,12 +3,14 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::thread;
 use std::time::SystemTime;
 
 use serde_json::Value;
 
 use super::LooksCare;
+use crate::gamedata::download::Downloads;
 
 /// How large that data may be.
 const LARGEST: u64 = 64 << 20;
@@ -32,32 +34,43 @@ struct Read {
 /// The data of figures. It is read again once it has changed, by whoever asks, so the hotel's thread must not.
 #[derive(Debug, Default)]
 pub struct Figures {
-    path: Option<PathBuf>,
+    care: Option<LooksCare>,
+    /// Found by whoever is the first to ask.
+    path: OnceLock<Option<PathBuf>>,
     read: Mutex<Read>,
 }
 
 impl Figures {
     /// Finds it, if the hotel looks at what people wear.
     #[must_use]
-    pub fn open(care: &LooksCare) -> Self {
+    pub fn open(care: &LooksCare) -> Arc<Self> {
         if !care.checks_sold && !care.checks_club {
-            return Self::default();
+            return Arc::default();
         }
-        let path = care.find_figures();
-        if path.is_none() {
-            tracing::warn!(
-                "there is no FigureData.json, so clothing that some furniture holds has to be somebody's own even where \
-                 the client offers it to everybody; items.figuredata.path says where it is, as a file"
-            );
+        let figures = Arc::new(Self {
+            care: Some(care.clone()),
+            ..Self::default()
+        });
+        if care.is_on_the_web() {
+            // The hotel opens meanwhile. Whoever wants something from it before that waits.
+            let figures = Arc::clone(&figures);
+            thread::spawn(move || figures.prepare());
+        } else {
+            figures.prepare();
         }
-        let figures = Self {
-            path,
-            read: Mutex::default(),
-        };
-        figures.ask(|parts| {
+        figures
+    }
+
+    fn prepare(&self) {
+        let known = self.ask(|parts| {
             tracing::info!(free = parts.free.len(), "the parts of figures are known");
         });
-        figures
+        if known.is_none() {
+            tracing::warn!(
+                "there is no FigureData.json, so clothing that some furniture holds has to be somebody's own even where \
+                 the client offers it to everybody; items.figuredata.path says where it is"
+            );
+        }
     }
 
     /// Whether everybody may wear this set.
@@ -73,7 +86,11 @@ impl Figures {
     }
 
     fn ask<T>(&self, what: impl FnOnce(&Parts) -> T) -> Option<T> {
-        let path = self.path.as_deref()?;
+        let care = self.care.as_ref()?;
+        let path = self
+            .path
+            .get_or_init(|| care.find_figures(&Downloads::default()))
+            .as_deref()?;
         let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
         let file = fs::metadata(path).and_then(|file| Ok((file.modified()?, file.len())));
         if let Ok(file) = file

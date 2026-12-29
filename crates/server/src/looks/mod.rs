@@ -11,6 +11,8 @@ use std::sync::Arc;
 
 use polaris_game::room::profile::Gender;
 
+use crate::gamedata::download::Downloads;
+use crate::gamedata::source::{Places, is_address};
 use crate::house::Settings;
 use pattern::Pattern;
 
@@ -113,6 +115,8 @@ pub struct LooksCare {
     pub checks_club: bool,
     /// Where the client's `FigureData.json` is, if that is said.
     pub figures: String,
+    /// The settings of the client, which say where its data is.
+    pub renderer: String,
     /// Where the client's data is.
     pub assets: String,
     /// Where the client's data of furniture is, beside which that of figures may be.
@@ -128,6 +132,7 @@ impl Default for LooksCare {
             checks_sold: true,
             checks_club: false,
             figures: String::new(),
+            renderer: String::new(),
             assets: String::new(),
             furniture: String::new(),
             tailor: None,
@@ -143,6 +148,7 @@ impl LooksCare {
             checks_sold: settings.flag("hotel.users.clothingvalidation.soldsets", true),
             checks_club: settings.flag("hotel.users.clothingvalidation.clubsets", false),
             figures: settings.text("items.figuredata.path", ""),
+            renderer: settings.text("furni.editor.renderer.config.path", ""),
             assets: settings.text("furni.editor.asset.base.path", ""),
             furniture: settings.text("items.furnidata.path", ""),
             tailor: Tailor::read(settings),
@@ -157,33 +163,61 @@ impl LooksCare {
             .is_some_and(|tailor| tailor.when.contains(&when))
     }
 
-    /// Where the client's data of figures is, if it can be found.
+    /// Where the client's data of figures is, if it can be found. If it is on the web it is fetched first.
     #[must_use]
-    pub fn find_figures(&self) -> Option<PathBuf> {
+    pub fn find_figures(&self, downloads: &Downloads) -> Option<PathBuf> {
         let said = self.figures.trim();
+        if is_address(said) {
+            return downloads.find(said).found().map(PathBuf::from);
+        }
         if !said.is_empty() {
             return Some(PathBuf::from(said)).filter(|file| file.is_file());
         }
-        let assets = PathBuf::from(&self.assets);
-        let furniture = [assets.join("furnidata"), assets.join("FurnitureData.json")]
-            .into_iter()
-            .filter(|_| !self.assets.is_empty())
-            .chain((!self.furniture.is_empty()).then(|| PathBuf::from(&self.furniture)))
-            .find(|place| place.exists())?;
-        let beside = furniture.parent().map(PathBuf::from);
-        let folders = [furniture.is_dir().then_some(furniture), beside];
-        let names = [
-            "FigureData.json",
-            "FigureData.jsonc",
-            "figuredata.json",
-            "figuredata.jsonc",
-        ];
-        let files = folders
-            .into_iter()
-            .flatten()
-            .flat_map(|folder| names.map(|name| folder.join(name)));
-        files.into_iter().find(|file| file.is_file())
+        let places = Places {
+            renderer: &self.renderer,
+            assets: &self.assets,
+            path: &self.furniture,
+        };
+        let beside = places.look(downloads).path.and_then(|furniture| {
+            let folder = furniture.parent().map(PathBuf::from);
+            [furniture.is_dir().then_some(furniture), folder]
+                .into_iter()
+                .flatten()
+                .flat_map(|folder| FILES.map(|name| folder.join(name)))
+                .find(|file| file.is_file())
+        });
+        beside.or_else(|| {
+            let address = beside_address(&self.furniture)?;
+            downloads.find(&address).found().map(PathBuf::from)
+        })
     }
+
+    /// Whether anything has to be fetched for it.
+    #[must_use]
+    pub fn is_on_the_web(&self) -> bool {
+        is_address(&self.figures) || (self.figures.trim().is_empty() && is_address(&self.furniture))
+    }
+}
+
+/// What the client's data of figures may be called.
+const FILES: [&str; 4] = [
+    "FigureData.json",
+    "FigureData.jsonc",
+    "figuredata.json",
+    "figuredata.jsonc",
+];
+
+/// The address of the data of figures that is beside this one.
+fn beside_address(address: &str) -> Option<String> {
+    let address = address.trim();
+    if !is_address(address) {
+        return None;
+    }
+    let path = address.split(['?', '#']).next()?;
+    let (scheme, rest) = path.split_once("://")?;
+    let folder = rest.rsplit_once('/').map_or(rest, |(folder, _)| folder);
+    let [name, ..] = FILES;
+    Some(format!("{scheme}://{folder}/{name}"))
 }
 
 /// A look somebody keeps.

@@ -22,6 +22,10 @@ pub struct Statistics {
     pub people: usize,
     /// How many rooms are open.
     pub rooms: usize,
+    /// How many pages the shop has.
+    pub pages: usize,
+    /// How many offers are on them.
+    pub offers: usize,
     /// How many kinds of furniture there are.
     pub furniture: usize,
     /// How long it has been open.
@@ -60,6 +64,30 @@ pub fn about(statistics: Option<&Statistics>) -> String {
         text.push('\r');
     }
     text
+}
+
+/// The same for whoever is at the hotel's own window, a line each.
+#[must_use]
+pub fn for_the_house(statistics: &Statistics) -> Vec<String> {
+    vec![
+        "Hotel Statistics".to_owned(),
+        format!("- Users: {}", statistics.people),
+        format!("- Rooms: {}", statistics.rooms),
+        format!(
+            "- Shop:  {} pages and {} items.",
+            statistics.pages, statistics.offers
+        ),
+        format!("- Furni: {} items.", statistics.furniture),
+        "Server Statistics".to_owned(),
+        format!("- Uptime: {}!", span(statistics.open_for)),
+        format!("- CPU Cores: {}", statistics.processors),
+    ]
+}
+
+/// Whom it is all owed to, for there as well.
+#[must_use]
+pub const fn credits() -> [&'static str; 7] {
+    CREDITS
 }
 
 /// A stretch of time in words.

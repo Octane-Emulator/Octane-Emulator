@@ -19,6 +19,7 @@ INSERT INTO items (id, user_id, room_id, item_id, extra_data) VALUES (700, 7, 5,
 fn what_is_in_things_that_break_is_read_with_them() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(EGGS);
+    hotel.run("UPDATE items_base SET clothing_on_walk = 'ca-7-62' WHERE id = 92");
     let catalogue = hotel.store.catalogue().unwrap();
     let cracks = |id: i32| {
         let article = catalogue.iter().find(|a| a.definition.id == id).unwrap();
@@ -31,6 +32,11 @@ fn what_is_in_things_that_break_is_read_with_them() {
     assert_eq!(egg.prizes, [(92, 3), (93, 1)]);
     assert_eq!(cracks(91).unwrap().membership, Some((Membership::Club, 31)));
     assert_eq!(cracks(92), None);
+    let clothes = catalogue
+        .iter()
+        .map(|a| a.definition.service.clothes.as_str());
+    let clothes: Vec<&str> = clothes.filter(|clothes| !clothes.is_empty()).collect();
+    assert_eq!(clothes, ["ca-7-62"]);
 }
 
 #[test]

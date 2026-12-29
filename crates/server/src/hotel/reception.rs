@@ -17,6 +17,9 @@ impl Hotel {
             Enquiry::Maintenance(answer) => {
                 answer.try_send(self.office.maintenance.clone()).ok();
             }
+            Enquiry::HowItIs(answer) => {
+                answer.try_send(self.statistics(now)).ok();
+            }
             Enquiry::IsIn(user, answer) => {
                 answer.try_send(self.connections.contains_key(&user)).ok();
             }

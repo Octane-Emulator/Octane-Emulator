@@ -420,3 +420,57 @@ fn a_gate_with_no_way_out_keeps_whoever_is_in_it_and_shuts() {
         "gate 1 opensgate 1 shuts"
     );
 }
+
+/// The figures somebody has had put on by the room, and whether each is theirs to keep.
+fn put_on(pages: &Pages) -> Vec<(String, bool)> {
+    let entries = pages.take_all().into_iter();
+    let figures = entries.filter_map(|entry| match entry {
+        Entry::Kitted(_, outfit) => Some((outfit.figure, outfit.is_own)),
+        _ => None,
+    });
+    figures.collect()
+}
+
+#[test]
+fn whoever_walks_right_up_to_some_furniture_has_clothes_from_it() {
+    let clothes = Service {
+        clothes: "hd-99-1.ca-7-62".to_owned(),
+        ..Service::default()
+    };
+    let mut towel = thing("default", 1, clothes);
+    Arc::make_mut(&mut towel.item.definition).allows_walking = true;
+    let (mut room, pages, visit, ear) = room_with([towel]);
+    walk_to(&mut room, visit, &ear, at(2, 1));
+
+    walk_to(&mut room, visit, &ear, at(4, 1));
+    assert_eq!(put_on(&pages), [], "they only walk over it");
+    walk_to(&mut room, visit, &ear, at(4, 2));
+    walk_to(&mut room, visit, &ear, PLACE);
+    let worn = put_on(&pages);
+    let [(figure, true)] = worn.as_slice() else {
+        panic!("they have it on once: {worn:?}");
+    };
+    assert!(figure.ends_with(".hd-99-1.ca-7-62"), "{figure}");
+    assert_eq!(figure.matches("hd-").count(), 1, "{figure}");
+
+    walk_to(&mut room, visit, &ear, at(2, 1));
+    walk_to(&mut room, visit, &ear, PLACE);
+    assert_eq!(put_on(&pages), [], "they have only stepped back onto it");
+}
+
+#[test]
+fn nothing_comes_of_somebody_who_walks_over_a_toy_for_pets() {
+    for (kind, feels_it) in [("pet_toy", false), ("fireworks", false), ("default", true)] {
+        let mut toy = thing(kind, 1, has_effect(12));
+        Arc::make_mut(&mut toy.item.definition).allows_walking = true;
+        let (mut room, _, visit, ear) = room_with([toy]);
+        room.apply(Command::Walk(visit, PLACE));
+        let heard = (0..6).flat_map(|_| {
+            tick(&mut room);
+            ear.take()
+        });
+        let heard: Vec<String> = heard.collect();
+        let has_effect = heard.iter().any(|line| line.contains("wears"));
+        assert_eq!(has_effect, feels_it, "{kind}: {heard:?}");
+    }
+}

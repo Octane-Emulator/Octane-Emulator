@@ -592,6 +592,12 @@ impl Unit {
         self.announcement_due
     }
 
+    /// Whether the unit has sat or lain down where there is nothing to do that on.
+    pub(crate) fn rests_by_choice(&self) -> bool {
+        self.status(Status::Sit) == Some(SITTING_ON_THE_FLOOR)
+            || self.status(Status::Lay) == Some(LYING_ON_THE_FLOOR)
+    }
+
     /// Has the unit sit down on the floor, facing along the room's walls. One that lies on something does both.
     pub fn sit_down(&mut self) {
         let lying = self.statuses.get(&Status::Lay).cloned();

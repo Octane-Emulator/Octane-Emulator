@@ -238,7 +238,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The colour behind the room on a photo, which is black unless something says otherwise.
-    fn toned(&self) -> [u8; 3] {
+    pub(super) fn toned(&self) -> [u8; 3] {
         let items = self.ground.arrangement.floor_items();
         let toners =
             items.filter(|item| item.item.definition.kind.shown == Shown::Details(Details::Toner));

@@ -119,6 +119,8 @@ pub(super) struct Visitor<C> {
     pub(super) ration: Ration,
     /// The teleporter they came in by, if they did.
     pub(super) by: Option<ItemId>,
+    /// The last two squares they walked off, the latest last.
+    pub(super) trail: [Option<Position>; 2],
     /// They are on their way through a teleporter, and walk nowhere.
     pub(super) is_travelling: bool,
     /// What they build with.

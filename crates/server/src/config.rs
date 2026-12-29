@@ -10,7 +10,7 @@ use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
 
-use polaris_persistence::{DatabaseConfig, PoolSizes};
+use polaris_persistence::{DatabaseConfig, PoolSizes, Tls};
 
 /// What the settings that are only for reaching the database begin with.
 const DATABASE: &str = "db.";
@@ -125,8 +125,13 @@ impl Config {
                 .get(name)
                 .map_or(Ok(default), |value| number(name, value))
         };
+        let host = text("POLARIS_DB_HOST", "db.hostname", &otherwise.host);
+        let mode = text("POLARIS_DB_SSL_MODE", "db.ssl.mode", "auto");
+        let params = text("POLARIS_DB_PARAMS", "db.params", "");
         Ok(DatabaseConfig {
-            host: text("POLARIS_DB_HOST", "db.hostname", &otherwise.host),
+            tls: tls(&mode, &host, &params),
+            trusts: param(&params, &["sslrootcert", "serversslcert"]).map(PathBuf::from),
+            host,
             port,
             user: text("POLARIS_DB_USER", "db.username", "polaris"),
             password: text("POLARIS_DB_PASSWORD", "db.password", ""),
@@ -160,6 +165,53 @@ impl Config {
             None => (name, self.0.get(name).cloned()),
         }
     }
+}
+
+/// Whether the connection is encrypted. What the driver of Java is told in `params` goes first; nobody else is on a
+/// connection that does not leave the machine.
+fn tls(mode: &str, host: &str, params: &str) -> Tls {
+    let known = |mode: &str| match mode.trim().to_lowercase().as_str() {
+        "disable" => Some(Tls::Off),
+        "trust" => Some(Tls::Trust),
+        "verify-ca" => Some(Tls::KnownIssuer),
+        "verify-full" => Some(Tls::KnownHost),
+        _ => None,
+    };
+    if let Some(mode) = param(params, &["sslmode"]) {
+        // It takes the names of another driver as well, and whatever it does not know for no.
+        return match mode.trim().to_lowercase().replace('_', "-").as_str() {
+            "required" | "require" => Tls::Trust,
+            "verify-identity" | "true" | "1" => Tls::KnownHost,
+            mode => known(mode).unwrap_or(Tls::Off),
+        };
+    }
+    if let Some(is_on) = param(params, &["usessl"]) {
+        let is_on = is_on.eq_ignore_ascii_case("true") || is_on == "1";
+        return if is_on { Tls::KnownHost } else { Tls::Off };
+    }
+    known(mode).unwrap_or_else(|| {
+        if is_this_machine(host) {
+            Tls::Off
+        } else {
+            Tls::KnownHost
+        }
+    })
+}
+
+fn is_this_machine(host: &str) -> bool {
+    let host = host.trim().to_lowercase();
+    let names = ["", "localhost", "::1", "[::1]", "0:0:0:0:0:0:0:1"];
+    names.contains(&host.as_str()) || host.starts_with("127.")
+}
+
+/// What `?a=b&c=d` says about the first of these it has.
+fn param<'a>(params: &'a str, names: &[&str]) -> Option<&'a str> {
+    params
+        .trim_start_matches('?')
+        .split('&')
+        .filter_map(|param| param.split_once('='))
+        .find(|(name, _)| names.contains(&name.trim().to_lowercase().as_str()))
+        .map(|(_, value)| value)
 }
 
 fn number<T: std::str::FromStr>(name: &str, value: &str) -> Result<T, ConfigError> {
@@ -211,8 +263,9 @@ mod tests {
     use std::collections::{BTreeSet, HashMap};
     use std::path::Path;
 
-    use super::{Config, ConfigError};
+    use super::{Config, ConfigError, tls};
     use crate::{House, Settings};
+    use polaris_persistence::Tls;
 
     const EXAMPLE: &str = include_str!("../../../example/config.ini");
 
@@ -272,6 +325,38 @@ mod tests {
             !format!("{config:?}").contains("a=b"),
             "a password is not shown"
         );
+    }
+
+    #[test]
+    fn a_connection_is_encrypted_as_soon_as_it_leaves_the_machine() {
+        for (mode, host, params, right) in [
+            ("auto", "127.0.0.1", "", Tls::Off),
+            ("auto", "LocalHost", "", Tls::Off),
+            ("auto", "db.example.org", "", Tls::KnownHost),
+            ("whatever", "10.0.0.1", "", Tls::KnownHost),
+            (" Disable ", "10.0.0.1", "", Tls::Off),
+            ("trust", "127.0.0.1", "", Tls::Trust),
+            ("verify-ca", "10.0.0.1", "", Tls::KnownIssuer),
+            (
+                "disable",
+                "10.0.0.1",
+                "?a=b&sslMode=verify-full",
+                Tls::KnownHost,
+            ),
+            ("verify-full", "10.0.0.1", "?useSSL=false", Tls::Off),
+            (
+                "disable",
+                "10.0.0.1",
+                "?sslMode=VERIFY_CA",
+                Tls::KnownIssuer,
+            ),
+        ] {
+            assert_eq!(tls(mode, host, params), right, "{mode} {host} {params}");
+        }
+        let file = "db.hostname=there\ndb.params=?serverSslCert=/a/b.pem&x=y";
+        let database = Config::parse(file).database(|_| None).unwrap();
+        assert_eq!(database.tls, Tls::KnownHost);
+        assert_eq!(database.trusts.as_deref(), Some(Path::new("/a/b.pem")));
     }
 
     #[test]

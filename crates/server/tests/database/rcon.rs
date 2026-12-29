@@ -11,7 +11,7 @@ use polaris_server::house::Settings;
 use polaris_server::rcon::bounty::BountyRecords as _;
 use polaris_server::rcon::order::{Respects, Update};
 use polaris_server::rcon::records::RconRecords as _;
-use polaris_server::{Doors, House, run};
+use polaris_server::{Doors, House, Window, run};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -54,6 +54,7 @@ impl Open {
         let doors = Doors {
             web,
             rcon: Some(rcon),
+            window: Window::default(),
         };
         let store = Arc::new(hotel.another_store());
         let (shutdown, asked) = oneshot::channel();

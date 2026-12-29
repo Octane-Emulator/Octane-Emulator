@@ -13,7 +13,7 @@ use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
 use polaris_server::returning::ReturnCare;
-use polaris_server::{Doors, House, RunError, run, sample};
+use polaris_server::{Doors, House, RunError, Window, run, sample};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -95,6 +95,7 @@ impl World {
         let doors = Doors {
             web: listener,
             rcon: Some(rcon),
+            window: Window::default(),
         };
         let (shutdown, asked) = oneshot::channel();
         let server = tokio::spawn(run(doors, house, store.clone(), async {

@@ -416,6 +416,7 @@ impl<C: Client> Room<C> {
             .with_status(Status::FlatControl, arrival.rights.level().to_string());
         unit.set_pace(arrival.pace);
         let mut visitor = Visitor {
+            trail: [None, None],
             visit: arrival.visit,
             profile: arrival.profile,
             rights: arrival.rights,

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use polaris_persistence::{Database, DatabaseError};
 use polaris_server::config::{Config, ConfigError};
 use polaris_server::store::{MySqlStore, StoreError};
-use polaris_server::{Doors, House, RunError, Settings, run};
+use polaris_server::{Doors, House, RunError, Settings, Window, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
@@ -58,7 +58,8 @@ impl Trouble {
             Self::Database {
                 file: Some(file), ..
             } => format!(
-                "Is the database running, and are the db. settings in {} right?",
+                "Is the database running, and are the db. settings in {} right? One on another machine needs a \
+                 certificate, unless db.ssl.mode is disable.",
                 file.display()
             ),
             Self::Store(_) => {
@@ -90,6 +91,11 @@ pub(crate) struct Ready {
 }
 
 impl Ready {
+    /// Where it can be asked how it is.
+    pub(crate) fn window(&self) -> Window {
+        self.doors.window.clone()
+    }
+
     /// Reads the settings, reaches the database and takes the address.
     pub(crate) async fn make() -> Result<Self, Trouble> {
         let (house, store, bind, database, file) = spawn_blocking(prepare)
@@ -100,6 +106,7 @@ impl Ready {
         let doors = Doors {
             web,
             rcon: Some(rcon),
+            window: Window::default(),
         };
 
         // Only now, as a hotel that is open at this address has people in it.

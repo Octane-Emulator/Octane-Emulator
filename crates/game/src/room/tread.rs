@@ -1,6 +1,7 @@
 //! What comes of stepping onto furniture and off it: plates go down, pools have people swim.
 
 use super::goal::Goal;
+use super::ledger::{Entry, Outfit};
 use super::visitor::Client;
 use super::wired::{Cause, Event, Who};
 use super::{Room, packet};
@@ -104,6 +105,7 @@ impl<C: Client> Room<C> {
         }
         if let Some(entered) = entered {
             self.step_on(who, entered);
+            self.put_clothes_on(who, entered);
             self.step_onto_teleporter(who, entered);
             self.leave_through(who, entered);
         }
@@ -120,7 +122,7 @@ impl<C: Client> Room<C> {
         };
         let tread = definition.kind.tread;
         let is_machine = matches!(definition.kind.conduct, Conduct::Vend(..));
-        let is_water = definition.kind.nature == Nature::Water;
+        let is_water = definition.kind.nature == Nature::Water && !definition.kind.has_heights;
         let gender = self.gender_of(who);
         let effect = gender.map_or(0, |gender| definition.service.effect_on(gender));
         if effect > 0 && !is_machine && self.effect_of(who) != effect {
@@ -151,6 +153,39 @@ impl<C: Client> Room<C> {
         self.play_on(who, id);
     }
 
+    /// Whoever walks right up to some furniture has a part of their figure from it, and keeps that.
+    fn put_clothes_on(&mut self, who: Who, id: ItemId) {
+        let Who::Visitor(visit) = who else { return };
+        if self.is_harmless(who, id) {
+            return;
+        }
+        let Some((item, visitor)) = self
+            .ground
+            .arrangement
+            .floor_item(id)
+            .zip(self.visitor(visit))
+        else {
+            return;
+        };
+        let definition = &item.item.definition;
+        let goal = visitor.unit.goal();
+        let [before, _] = visitor.trail;
+        if definition.service.clothes.is_empty()
+            || !definition.kind.noticed.begins
+            || goal != item.position
+            || before == Some(goal)
+        {
+            return;
+        }
+        let outfit = Outfit {
+            figure: dressed_in(&visitor.profile.figure, &definition.service.clothes),
+            is_own: !self.games.kits.contains_key(&visit),
+            is_worn: true,
+        };
+        self.try_on(visit, &outfit);
+        self.ledger.enter(Entry::Kitted(visit, outfit));
+    }
+
     /// Somebody wears the effect of something for as long as they are on it, and it is down.
     fn dress_up(&mut self, who: Who, id: ItemId, effect: i32) {
         if self.gender_of(who).is_some() {
@@ -165,7 +200,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let tread = item.definition.kind.tread;
-        if item.definition.kind.nature == Nature::Water {
+        if item.definition.kind.nature == Nature::Water && !item.definition.kind.has_heights {
             self.swim(who, false);
         }
         match tread {
@@ -325,4 +360,13 @@ impl<C: Client> Room<C> {
         self.save(id);
         self.show_state(id);
     }
+}
+
+/// A figure with these parts instead of its own of the same kinds.
+fn dressed_in(figure: &str, clothes: &str) -> String {
+    let kind = |part: &str| part.split('-').next().unwrap_or_default().to_owned();
+    let new: Vec<String> = clothes.split('.').map(kind).collect();
+    let kept = figure.split('.').filter(|part| !new.contains(&kind(part)));
+    let kept: Vec<&str> = kept.collect();
+    format!("{}.{clothes}", kept.join("."))
 }

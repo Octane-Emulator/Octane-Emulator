@@ -16,10 +16,6 @@
 //! Whoever runs the room puts their pets down there, and others do where the room allows it. Theirs go
 //! home with them. Somebody with rights moves any pet about and takes it out; it then goes back to its
 //! owner.
-//!
-//! # What waits
-//!
-//! They do not swim yet, and nothing but a nest is for them alone to walk on.
 
 pub mod packet;
 

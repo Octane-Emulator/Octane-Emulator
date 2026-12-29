@@ -2703,6 +2703,13 @@ CREATE TABLE `furnidata_edit_log` (
   KEY `idx_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `wired_emulator_settings` (
+  `key` varchar(191) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `comment` mediumtext NOT NULL,
+  PRIMARY KEY (`key`)
+);
+
 CREATE TABLE `wired_chest_items` (
   `id` int(11) NOT NULL,
   `chest_id` int(11) NOT NULL,
