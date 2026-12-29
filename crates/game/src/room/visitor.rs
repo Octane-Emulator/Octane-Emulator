@@ -7,6 +7,7 @@ use polaris_protocol::Packet;
 use super::bearing::Bearing;
 use super::building::Tools;
 use super::chat::{Ears, Glance, Presence};
+use super::gestures::Doings;
 use super::ground::Ground;
 use super::group::Keys;
 use super::idle::Idleness;
@@ -18,7 +19,6 @@ use super::rights::Rights;
 use super::wired::{Ration, Understanding, WiredPass};
 use crate::floor::Position;
 use crate::furniture::ItemId;
-use crate::furniture::wired::Action;
 use crate::walking::{Status, Unit};
 
 /// One visit to one room.
@@ -103,8 +103,8 @@ pub(super) struct Visitor<C> {
     pub(super) keys: Keys,
     /// What they may do with wired, and it with them.
     pub(super) wired: WiredPass,
-    /// What they did last that wired remembers for a while, and the pulse that was in.
-    pub(super) lately: Option<(Action, u64)>,
+    /// What they have done that wired remembers for a while.
+    pub(super) doings: Doings,
     /// The pulse from which they may give things another colour again.
     pub(super) colours_at: u64,
     /// What their client understands of it.

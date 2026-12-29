@@ -21,9 +21,6 @@ use crate::walking::{Status, Unit};
 /// How many selectors may look for one stack, with those in the other stacks they ask.
 const MOST_ASKED: u32 = 1_000;
 
-/// How many pulses somebody is still found for something they have done.
-const REMEMBERED_FOR: u64 = 100;
-
 /// How far apart the top of one thing and the bottom of another may be if the one stands on the other.
 const GAP: f64 = 0.000_1;
 
@@ -39,14 +36,16 @@ pub(super) struct Search {
 }
 
 /// Whoever somebody is and what they do, for selectors that go by it.
-struct Person<'a> {
-    who: Who,
+pub(super) struct Person<'a> {
+    pub(super) who: Who,
     unit: &'a Unit,
-    name: &'a str,
+    pub(super) name: &'a str,
     bearing: Bearing,
     is_asleep: bool,
     /// What they have done just now.
     lately: Option<Action>,
+    /// What everybody can still see that they have done.
+    shown: Option<Action>,
 }
 
 impl<C: Client> Room<C> {
@@ -122,7 +121,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Everybody in the room, bots and pets included, in the order they came.
-    fn persons(&self) -> Vec<Person<'_>> {
+    pub(super) fn persons(&self) -> Vec<Person<'_>> {
         let now = self.wired.now();
         let visitors = self.visitors.iter().map(|visitor| Person {
             who: Who::Visitor(visitor.visit),
@@ -130,10 +129,8 @@ impl<C: Client> Room<C> {
             name: &visitor.profile.name,
             bearing: visitor.bearing,
             is_asleep: visitor.idleness.is_asleep(),
-            lately: visitor
-                .lately
-                .filter(|&(_, at)| now <= at + REMEMBERED_FOR)
-                .map(|(action, _)| action),
+            lately: visitor.doings.lately(now),
+            shown: visitor.doings.shown(now),
         });
         let bots = self.residents.iter().map(|resident| Person {
             who: Who::Bot(resident.bot.id),
@@ -142,6 +139,7 @@ impl<C: Client> Room<C> {
             bearing: resident.bearing,
             is_asleep: false,
             lately: None,
+            shown: None,
         });
         let pets = self.companions.iter().map(|companion| Person {
             who: Who::Pet(companion.pet.id),
@@ -150,6 +148,7 @@ impl<C: Client> Room<C> {
             bearing: Bearing::default(),
             is_asleep: false,
             lately: None,
+            shown: None,
         });
         let mut everybody: Vec<Person<'_>> = visitors.chain(bots).chain(pets).collect();
         everybody.sort_by_key(|person| person.unit.id());
@@ -263,7 +262,9 @@ impl<C: Client> Room<C> {
                 let plays_in = self.side_of(visit).map(TeamColour::number);
                 plays_in.is_some_and(|number| team.is_none_or(|team| i32::from(team) == number))
             }),
-            Sought::Doing(action) => whoever(&|person| person.does(*action)),
+            Sought::Doing(action) => {
+                whoever(&|person| person.does(*action) || scene.event.is_of(person.who, *action))
+            }
             Sought::Named(names) => {
                 let names: BTreeSet<&str> = names.split('\t').filter(|n| !n.is_empty()).collect();
                 whoever(&|person| names.contains(person.name.to_lowercase().as_str()))
@@ -498,26 +499,36 @@ impl Elsewhere {
 }
 
 impl Person<'_> {
-    /// Whether they do something, or have just done so.
+    /// Whether they do something, or have done so a moment ago.
     fn does(&self, action: Action) -> bool {
+        self.is_at(action)
+            || (action == Action::Wave && self.unit.status(Status::Wave).is_some())
+            || self.lately.is_some_and(|lately| action.is_done_by(lately))
+    }
+
+    /// Whether they do something, or everybody can still see that they have.
+    pub(super) fn is_seen_to(&self, action: Action) -> bool {
+        self.is_at(action) || self.shown.is_some_and(|shown| action.is_done_by(shown))
+    }
+
+    /// Whether they are doing something right now that lasts.
+    fn is_at(&self, action: Action) -> bool {
         let is_in = |status| self.unit.status(status).is_some();
         let is_down = is_in(Status::Sit) || is_in(Status::Lay);
-        let does = match action {
+        match action {
             Action::Sit => is_in(Status::Sit),
             Action::Lie => is_in(Status::Lay),
             Action::Stand => !is_down,
             Action::Asleep => self.is_asleep,
             Action::Awake => !self.is_asleep,
-            Action::Wave => is_in(Status::Wave),
             Action::Sign(None) => is_in(Status::Sign),
             Action::Sign(Some(sign)) => {
                 self.unit.status(Status::Sign) == Some(sign.to_string().as_str())
             }
             Action::Dance(None) => self.bearing.is_dancing(),
             Action::Dance(Some(dance)) => self.bearing.dancing() == i32::from(dance),
-            Action::Kiss | Action::Laugh | Action::Respect => false,
-        };
-        does || self.lately == Some(action)
+            Action::Wave | Action::Kiss | Action::Laugh | Action::Respect => false,
+        }
     }
 }
 

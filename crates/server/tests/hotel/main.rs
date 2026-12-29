@@ -74,6 +74,7 @@ mod notes;
 mod papers;
 mod parcels;
 mod people;
+mod persons;
 mod pets;
 mod plants;
 mod polls;

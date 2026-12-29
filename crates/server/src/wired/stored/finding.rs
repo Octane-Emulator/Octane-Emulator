@@ -8,6 +8,13 @@ use polaris_game::furniture::wired::{
 
 use super::{Source, Text, numbers};
 
+/// The number the client has for waving, which the boxes that wait for people to do something or ask what they do are about
+/// where that cannot be made out.
+pub(super) const WAVING: i32 = 0;
+
+/// And that for sitting, which one that finds them is.
+const SITTING: i32 = 6;
+
 /// What the actions go by since they have the numbers the client has for them.
 const ACTION_NUMBERS: i32 = 2;
 
@@ -75,7 +82,7 @@ impl Source<'_> {
             SelectorKind::PeopleSignalled => Sought::PeopleSignalled,
             SelectorKind::Sorts => Sought::Sorts(Sorts::of(number(text.entity_type))),
             SelectorKind::Players => Sought::Players(Sought::team(number(text.team_type))),
-            SelectorKind::Doing => Sought::Doing(action(text)),
+            SelectorKind::Doing => Sought::Doing(action(text, SITTING)),
             SelectorKind::Named => {
                 Sought::Named(Sought::names(text.names.as_deref().unwrap_or_default()))
             }
@@ -203,8 +210,8 @@ fn surroundings(text: &Text) -> Surroundings {
     }
 }
 
-/// What people are found for. The actions have had other numbers once.
-fn action(text: &Text) -> Action {
+/// What people do, or something usual if it is nothing there is. The actions have had other numbers once.
+pub(super) fn action(text: &Text, usual: i32) -> Action {
     let number = text.selected_action.unwrap_or_default();
     let number = if text.action_ids.unwrap_or_default() >= ACTION_NUMBERS {
         number
@@ -216,6 +223,11 @@ fn action(text: &Text) -> Action {
             11 => 3,
             _ => 0,
         }
+    };
+    let number = if Action::is_known(number) {
+        number
+    } else {
+        usual
     };
     let chosen = |is_chosen: Option<bool>, which: Option<u8>, first: u8| {
         is_chosen
@@ -326,7 +338,7 @@ impl Text {
         }
     }
 
-    fn of_action(action: Action) -> Self {
+    pub(super) fn of_action(action: Action) -> Self {
         let (sign, dance) = match action {
             Action::Sign(sign) => (sign, None),
             Action::Dance(dance) => (None, dance),

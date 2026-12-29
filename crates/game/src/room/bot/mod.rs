@@ -84,7 +84,7 @@ pub struct Bot {
     pub trade: Trade,
     /// What it dances, by the client's number. Zero is nothing.
     pub dance: i32,
-    /// The effect it wears, by the client's number. Zero is none.
+    /// The effect that is its own, by the client's number. Zero is none. In a room it may be wearing another for a while.
     pub effect: i32,
     /// The speech bubble it talks in, by its number.
     pub bubble: i32,

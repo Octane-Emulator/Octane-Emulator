@@ -1,0 +1,1980 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/sights.rs.
+room 0 5
+person 0 M 149 1 1 - 4 2 1 -1 0 0	È vero	altro	1
+person 1 M 0 2 1 5,6 5 6 0 -1 1 0	x		0
+bot 2 Robbie 3 1 0
+bot 3 prova 1 6 2
+pet 4 Fido 6 2
+wear 0 5
+ask 0 4 13 3 wf_cnd_motto_contains {"text":"xx","userSource":200,"quantifier":0}
+= 0
+wear 1 33
+do 0 0 11 1 wf_act_remove_tag {"tag":"altro","delay":0,"userSource":201}
+ask 0 6 13 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":false,"danceId":3,"userSource":201,"quantifier":0}
+= 0
+do 1 7 11 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 7 12 2 wf_cnd_habbo_has_rank {"rank":8,"comparison":2,"userSource":200,"quantifier":0}
+= 0
+ask 0 4 10 5 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":"Robbie"}
+= 1
+do 1 0 12 7 wf_act_add_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+* 1255 0 2	altro	Arcturus Emulator
+* 1255 1 1	Arcturus Emulator
+do 1 5 13 2 wf_act_give_effect {"effectId":5,"priority":1,"effectType":0,"userSource":200,"delay":0}
+* 1167 4 5 0
+do 1 1 13 3 wf_act_remove_tag {"tag":"vip","delay":0,"userSource":201}
+ask 1 1 12 2 wf_cnd_not_habbo_has_rank {"rank":1,"comparison":0,"userSource":200,"quantifier":1}
+= 0
+room 1 0
+person 0 M 50 1 1 6 2 6 3 -1 0 0	CIAO		0
+person 1 F 300 1 1 - 5 6 0 0 1 1	È vero	VIP	1
+bot 2 Robbie 4 3 0
+bot 3 prova 6 5 0
+pet 4 Fido 5 3
+ask 1 2 10 3 wf_cnd_user_level {"level":20,"comparison":3,"userSource":201,"quantifier":1}
+= 0
+do 0 1 10 6 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 4 12 5 wf_cnd_habbo_has_rank {"rank":1,"comparison":1,"userSource":0,"quantifier":1}
+= 1
+ask 0 8 13 2 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+do 1 3 10 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+wear 1 8
+ask 0 6 12 3 wf_cnd_user_in_range {"comparison":1,"radius":"2","userSource":200,"quantifier":1}
+= 0
+wear 1 33
+ask 1 3 11 7 wf_cnd_triggerer_match {"entityType":1,"avatarMode":1,"matchUserSource":200,"compareUserSource":201,"quantifier":1,"username":"ROBBIE"}
+= 0
+do 1 4 10 1 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":200}
+* 1255 0 1	due parole
+* 1255 1 2	VIP	due parole
+ask 0 4 13 1 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":0,"userSource":200,"quantifier":0}
+= 0
+do 1 0 12 5 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":0,"delay":0}
+room 2 5
+person 0 F 29999 1 1 5 5 5 0 -1 0 0	x	altro	1
+person 1 M 49 7 1 - 6 5 0 0 0 0	x	Arcturus Emulator	1
+bot 2 Robbie 3 4 2
+bot 3 prova 2 4 2
+pet 4 Fido 2 5
+ask 0 1 13 3 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":true,"danceId":3,"userSource":0,"quantifier":1}
+= 1
+ask 0 8 12 3 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":201,"quantifier":1}
+= 1
+do 1 7 11 7 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 1 9 12 2 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 1
+wear 0 8
+ask 0 8 13 3 wf_cnd_user_level {"level":2,"comparison":1,"format":2,"userSource":200,"quantifier":0}
+= 0
+ask 1 0 10 7 wf_cnd_user_in_range {"comparison":2,"radius":"10","userSource":200,"quantifier":0}
+= 0
+do 0 3 13 3 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 102 0
+do 1 8 11 3 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":200}
+* 1255 1 2	Arcturus Emulator	due parole
+* 1255 0 2	altro	due parole
+ask 1 9 10 3 wf_cnd_motto_contains {"text":"è v","userSource":200,"quantifier":1}
+= 0
+ask 0 2 11 7 wf_cnd_user_in_range {"comparison":1,"radius":"4.25","userSource":200,"quantifier":0}
+= 0
+room 3 5
+person 0 F 300 2 1 - 3 6 0 4 0 0			1
+person 1 M 0 1 1 - 6 3 0 -1 0 1		due parole;due parole	2
+bot 2 Robbie 3 6 2
+bot 3 prova 2 5 2
+pet 4 Fido 6 6
+do 0 0 13 3 wf_act_give_effect {"effectId":13,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 4 13 0
+* 1167 0 13 0
+* 1167 1 13 0
+do 1 9 11 2 wf_act_give_effect {"effectId":13,"priority":2,"effectType":1,"userSource":0,"delay":0}
+* 1167 1 13 0
+do 0 6 10 6 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 0 0 10 1 wf_act_give_effect {"effectId":5,"priority":2,"effectType":1,"userSource":201,"delay":0}
+wear 0 8
+ask 1 5 13 3 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 1
+ask 0 3 13 5 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":6,"userSource":200,"quantifier":1}
+= 1
+do 1 3 11 7 wf_act_give_effect {"effectId":6,"priority":0,"effectType":0,"userSource":0,"delay":0}
+ask 1 7 12 1 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[9,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+do 1 6 11 5 wf_act_give_effect {"effectId":5,"priority":0,"effectType":0,"userSource":200,"delay":0}
+* 1167 0 5 0
+* 1167 2 5 0
+* 1167 3 5 0
+ask 0 4 10 1 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":11,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":false,"danceId":2,"userSource":201,"quantifier":0}
+= 0
+room 4 5
+person 0 F 300 7 1 - 4 1 1 -1 0 0	È vero	vip;VIP	2
+person 1 M 30000 2 1 5 6 2 0 -1 1 0	x	VIP;altro	2
+bot 2 Robbie 6 3 0
+bot 3 prova 5 3 2
+pet 4 Fido 4 2
+ask 0 6 10 1 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":5,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":false,"danceId":2,"userSource":200,"quantifier":0}
+= 0
+do 0 7 10 5 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":200}
+* 1255 0 0
+* 1255 1 1	altro
+do 1 3 11 7 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":0,"delay":0}
+* 1167 1 0 0
+ask 0 8 10 7 wf_cnd_user_level {"level":2,"comparison":3,"format":2,"userSource":200,"quantifier":1}
+= 0
+do 1 7 13 7 wf_act_add_tag {"tag":"","delay":0,"userSource":200}
+wear 0 5
+ask 0 7 11 7 wf_cnd_motto_contains {"text":"a","userSource":200,"quantifier":0}
+= 0
+wear 0 8
+do 0 8 13 6 wf_act_give_effect {"effectId":6,"priority":0,"effectType":0,"userSource":200,"delay":0}
+* 1167 2 6 0
+* 1167 4 6 0
+* 1167 3 6 0
+do 1 4 11 6 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+do 1 1 11 2 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 1 6 12 5 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+= 0
+room 5 0
+person 0 F 149 2 1 - 4 6 0 -1 0 0	Ciao a tutti	altro	1
+person 1 M 149 7 1 5 3 6 1 -1 0 0		;due parole	2
+bot 2 Robbie 6 1 0
+bot 3 prova 1 4 2
+pet 4 Fido 3 5
+ask 1 2 13 1 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":0}
+= 0
+wear 1 8
+do 1 3 11 5 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 7 13 7 wf_act_give_effect {"effectId":5,"priority":1,"effectType":1,"userSource":0,"delay":0}
+ask 1 1 11 5 wf_cnd_user_level {"level":3,"comparison":1,"format":2,"userSource":0,"quantifier":0}
+= 0
+ask 0 1 13 7 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":0,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"Altra"}
+= 1
+ask 0 0 13 7 wf_cnd_has_tag {"tag":"vip","userSource":200,"quantifier":1}
+= 0
+ask 0 2 11 2 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 1 8 10 1 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":200,"quantifier":1}
+= 1
+ask 0 3 10 2 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":0}
+= 0
+do 0 6 13 2 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":0,"delay":0}
+* 1167 0 0 0
+room 6 5
+person 0 M 0 1 1 5 3 3 3 4 0 0	È vero		0
+person 1 M 29999 1 1 5 5 6 0 -1 0 0	È vero	Arcturus Emulator	1
+bot 2 Robbie 4 4 0
+bot 3 prova 6 6 0
+pet 4 Fido 5 3
+ask 1 1 13 6 wf_cnd_has_tag {"tag":"VIP","userSource":0,"quantifier":1}
+= 0
+ask 1 7 10 7 wf_cnd_not_habbo_has_rights {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 1 3 10 2 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 0 6 11 5 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":5,"userSource":0,"quantifier":1}
+= 1
+ask 1 6 13 7 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":true,"danceId":1,"userSource":200,"quantifier":0}
+= 0
+do 1 7 12 6 wf_act_give_effect {"effectId":0,"priority":0,"effectType":1,"userSource":0,"delay":0}
+* 1167 1 0 0
+ask 0 4 11 6 wf_cnd_motto_contains {"text":"","userSource":201,"quantifier":0}
+= 1
+ask 0 4 10 3 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[200],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 2 11 1 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 0
+do 0 8 11 1 wf_act_add_tag {"tag":"VIP","delay":0,"userSource":200}
+* 1255 0 1	VIP
+* 1255 1 2	Arcturus Emulator	VIP
+room 7 5
+person 0 F 29999 7 1 - 3 6 0 -1 1 0	Ciao a tutti	altro;altro	2
+person 1 M 30000 7 1 6 1 1 3 -1 0 0	x		1
+bot 2 Robbie 1 1 2
+bot 3 prova 4 4 2
+pet 4 Fido 3 2
+do 0 1 10 2 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[-4,1],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 4 12 7 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":0,"userSource":0,"quantifier":1}
+= 0
+ask 0 0 12 3 wf_cnd_user_level {"level":3,"comparison":3,"userSource":0,"quantifier":0}
+= 0
+ask 0 4 13 7 wf_cnd_user_has_effect {"itemIds":[],"itemIds2":[],"intParams":[5,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 1 4 10 2 wf_act_add_tag {"tag":"vip","delay":0,"userSource":201}
+ask 1 5 13 2 wf_cnd_user_level {"level":4,"comparison":3,"userSource":200,"quantifier":0}
+= 0
+wear 1 33
+ask 0 2 10 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":true,"danceId":1,"userSource":200,"quantifier":0}
+= 1
+do 1 2 11 7 wf_act_give_effect {"effectId":0,"priority":0,"effectType":0,"userSource":200,"delay":0}
+* 1167 4 0 0
+* 1167 3 0 0
+* 1167 1 0 0
+* 1167 0 0 0
+* 1167 2 0 0
+do 1 5 12 7 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+ask 1 1 11 7 wf_cnd_user_in_range {"comparison":0,"radius":"1","userSource":201,"quantifier":0}
+= 1
+room 8 5
+person 0 M 49 7 1 5,6 4 3 0 0 0 0			0
+person 1 M 0 7 1 5,6 5 2 1 0 0 0		;	2
+bot 2 Robbie 5 6 2
+bot 3 prova 1 5 0
+pet 4 Fido 2 6
+ask 0 4 10 3 wf_cnd_user_in_range {"comparison":1,"radius":"2.82","userSource":200,"quantifier":1}
+= 0
+ask 1 1 10 2 wf_cnd_not_habbo_has_rank {"rank":7,"comparison":4,"userSource":200,"quantifier":1}
+= 0
+wear 0 33
+do 0 8 13 7 wf_act_give_effect {"effectId":0,"priority":1,"effectType":1,"userSource":201,"delay":0}
+do 0 0 11 7 wf_act_give_effect {"effectId":5,"priority":1,"effectType":0,"userSource":200,"delay":0}
+* 1167 2 5 0
+* 1167 3 5 0
+* 1167 1 5 0
+* 1167 0 5 0
+* 1167 4 5 0
+do 1 9 11 3 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+wear 0 33
+ask 0 0 12 5 wf_cnd_has_tag {"tag":"altro","userSource":201,"quantifier":0}
+= 1
+ask 0 5 13 2 wf_cnd_not_triggerer_match {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":201,"quantifier":1,"username":"ROBBIE"}
+= 1
+ask 1 3 11 1 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":6,"userSource":200,"quantifier":1}
+= 0
+do 1 4 13 6 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 1 5 10 2 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":11,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":false,"danceId":2,"userSource":200,"quantifier":0}
+= 0
+room 9 5
+person 0 M 0 2 1 5,6 3 4 0 0 0 1	È vero	Arcturus Emulator;due parole	2
+person 1 M 0 1 1 5,6 5 3 0 -1 0 0	Ciao a tutti		0
+bot 2 Robbie 1 5 0
+bot 3 prova 6 5 2
+pet 4 Fido 2 5
+ask 1 9 13 7 wf_cnd_has_tag {"tag":"","userSource":0,"quantifier":0}
+= 0
+do 0 2 12 3 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 7 11 7 wf_cnd_habbo_has_rank {"rank":8,"comparison":4,"userSource":200,"quantifier":1}
+= 1
+do 1 4 13 6 wf_act_add_tag {"tag":"altro","delay":0,"userSource":0}
+* 1255 1 1	altro
+do 1 3 12 1 wf_act_give_effect {"effectId":8,"priority":0,"effectType":0,"userSource":201,"delay":0}
+ask 0 2 11 7 wf_cnd_not_habbo_has_rank {"rank":1,"comparison":3,"userSource":0,"quantifier":0}
+= 1
+wear 0 8
+ask 0 4 12 3 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":3,"userSource":201,"quantifier":0}
+= 1
+ask 0 5 12 5 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":200,"quantifier":1}
+= 1
+ask 1 5 11 7 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":6,"userSource":0,"quantifier":1}
+= 0
+wear 0 5
+ask 0 8 11 5 wf_cnd_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"fido"}
+= 0
+room 10 0
+person 0 F 300 7 1 5,6 1 6 0 0 1 0			0
+person 1 M 30000 7 1 - 5 4 0 4 0 1		Arcturus Emulator;Arcturus Emulator	2
+bot 2 Robbie 1 1 2
+bot 3 prova 4 2 0
+pet 4 Fido 2 6
+ask 1 6 12 2 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":201,"compareUserSource":0,"quantifier":1,"username":"Altra"}
+= 1
+ask 0 9 13 2 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[9,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+= 0
+do 1 5 12 5 wf_act_give_effect {"effectId":8,"priority":1,"effectType":0,"userSource":200,"delay":0}
+* 1167 1 8 0
+* 1167 2 8 0
+* 1167 0 8 0
+* 1167 3 8 0
+do 0 9 12 3 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":201}
+ask 1 0 10 7 wf_cnd_has_tag {"tag":"Arcturus Emulator","userSource":200,"quantifier":0}
+= 0
+ask 0 3 13 7 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":201,"compareUserSource":101,"quantifier":0,"username":"ROBBIE"}
+= 0
+wear 1 5
+ask 0 7 12 2 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":1}
+= 0
+wear 0 33
+wear 1 5
+ask 1 3 10 7 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":1}
+= 1
+do 0 9 11 7 wf_act_give_effect {"effectId":6,"priority":2,"effectType":0,"userSource":0,"delay":0}
+* 1167 0 6 0
+do 1 3 12 7 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+room 11 5
+person 0 F 149 7 1 - 2 2 1 -1 0 0	x		0
+person 1 F 30000 7 1 - 5 5 0 0 0 0		due parole;	2
+bot 2 Robbie 4 6 0
+bot 3 prova 3 1 2
+pet 4 Fido 2 5
+ask 0 9 11 2 wf_cnd_user_level {"level":5,"comparison":1,"format":2,"userSource":200,"quantifier":0}
+= 0
+wear 0 0
+do 0 2 10 5 wf_act_give_effect {"effectId":0,"priority":0,"effectType":1,"userSource":0,"delay":0}
+* 1167 0 0 0
+do 0 6 11 7 wf_act_give_user_effect {"itemIds":[171],"itemIds2":[],"intParams":[-4,1],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+wear 0 0
+ask 0 5 10 2 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 1 7 13 2 wf_cnd_user_in_range {"comparison":2,"radius":"1.41","userSource":0,"quantifier":0}
+= 1
+ask 0 8 11 3 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":1}
+= 0
+do 1 8 13 1 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":0}
+ask 1 1 12 7 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+do 1 4 13 2 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[-4,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 6 13 2 wf_cnd_not_triggerer_match {"entityType":4,"avatarMode":1,"matchUserSource":201,"compareUserSource":0,"quantifier":1,"username":"ROBBIE"}
+= 1
+room 12 5
+person 0 F 149 1 1 6 2 2 0 -1 0 1	Ciao a tutti	due parole	1
+person 1 F 50 1 1 - 1 6 3 -1 0 0		due parole;altro	2
+bot 2 Robbie 3 6 2
+bot 3 prova 1 6 2
+pet 4 Fido 4 5
+do 0 1 13 7 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 8 0
+do 0 7 12 5 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+ask 1 1 12 1 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":200,"compareUserSource":101,"quantifier":0,"username":"Altra"}
+= 1
+do 0 9 10 7 wf_act_give_effect {"effectId":8,"priority":1,"effectType":1,"userSource":200,"delay":0}
+* 1167 2 8 0
+* 1167 1 8 0
+* 1167 3 8 0
+* 1167 4 8 0
+ask 0 0 13 7 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":201,"compareUserSource":101,"quantifier":0,"username":"nessuno"}
+= 0
+ask 1 4 13 7 wf_cnd_user_not_in_range {"comparison":2,"radius":"4.25","userSource":0,"quantifier":0}
+= 0
+do 1 5 13 2 wf_act_remove_tag {"tag":"vip","delay":0,"userSource":200}
+ask 0 2 13 1 wf_cnd_not_triggerer_match {"entityType":2,"avatarMode":0,"matchUserSource":200,"compareUserSource":200,"quantifier":0,"username":"ROBBIE"}
+= 1
+wear 0 5
+do 1 6 10 6 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 1 6 11 6 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":0,"matchUserSource":200,"compareUserSource":0,"quantifier":1,"username":"prova"}
+= 1
+room 13 5
+person 0 F 49 1 1 6 4 6 1 -1 0 0	x	Arcturus Emulator	1
+person 1 F 49 2 1 6 6 3 0 4 0 0	x		0
+bot 2 Robbie 6 1 2
+bot 3 prova 5 3 2
+pet 4 Fido 1 3
+do 1 3 13 1 wf_act_add_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+* 1255 1 1	Arcturus Emulator
+ask 1 7 11 3 wf_cnd_triggerer_match {"entityType":3,"avatarMode":0,"matchUserSource":200,"compareUserSource":201,"quantifier":1,"username":"Prova"}
+= 0
+do 1 1 10 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+ask 1 5 12 3 wf_cnd_user_not_in_range {"comparison":1,"radius":"4.25","userSource":200,"quantifier":0}
+= 1
+wear 0 5
+ask 1 6 10 1 wf_cnd_not_triggerer_match {"entityType":7,"avatarMode":0,"matchUserSource":200,"compareUserSource":200,"quantifier":0,"username":"ROBBIE"}
+= 0
+ask 0 7 10 7 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 0 7 13 6 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 0
+wear 0 8
+ask 0 1 12 3 wf_cnd_not_user_has_effect {"itemIds":[171],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 5 13 1 wf_cnd_has_tag {"tag":"VIP","userSource":200,"quantifier":1}
+= 0
+wear 1 5
+ask 0 0 11 1 wf_cnd_not_habbo_has_rights {"badge":"","userSource":201,"quantifier":1}
+= 0
+room 14 0
+person 0 M 29999 2 1 6 3 5 3 -1 0 0	Ciao a tutti	due parole	1
+person 1 F 149 1 1 5 3 1 0 -1 0 1		vip;vip	2
+bot 2 Robbie 4 5 0
+bot 3 prova 3 6 2
+pet 4 Fido 6 2
+ask 1 9 11 7 wf_cnd_not_has_tag {"tag":"due parole","userSource":200,"quantifier":0}
+= 1
+do 0 2 10 3 wf_act_give_effect {"effectId":102,"priority":2,"effectType":1,"userSource":201,"delay":0}
+ask 0 1 10 1 wf_cnd_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 0
+do 0 8 10 6 wf_act_give_effect {"effectId":13,"priority":1,"effectType":1,"userSource":200,"delay":0}
+* 1167 2 13 0
+* 1167 4 13 0
+* 1167 3 13 0
+ask 1 9 13 2 wf_cnd_not_has_tag {"tag":"altro","userSource":200,"quantifier":1}
+= 1
+ask 0 8 11 3 wf_cnd_user_level {"level":5,"comparison":4,"userSource":0,"quantifier":1}
+= 0
+ask 0 1 12 7 wf_cnd_has_tag {"tag":"Arcturus Emulator","userSource":0,"quantifier":1}
+= 0
+ask 1 8 13 7 wf_cnd_habbo_has_rights {"badge":"","userSource":201,"quantifier":1}
+= 0
+ask 1 3 12 7 wf_cnd_motto_contains {"text":"","userSource":0,"quantifier":0}
+= 0
+ask 1 3 13 5 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":200,"compareUserSource":101,"quantifier":0,"username":"Prova"}
+= 1
+room 15 5
+person 0 F 300 1 1 5,6 4 6 0 4 0 0	È vero	Arcturus Emulator	1
+person 1 F 50 2 1 - 3 6 3 -1 0 0	x	VIP	1
+bot 2 Robbie 3 4 0
+bot 3 prova 6 3 2
+pet 4 Fido 3 5
+ask 0 7 11 2 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 0 4 13 7 wf_cnd_triggerer_match {"entityType":3,"avatarMode":0,"matchUserSource":200,"compareUserSource":201,"quantifier":1,"username":""}
+= 0
+ask 0 2 11 2 wf_cnd_not_habbo_has_rights {"badge":"","userSource":200,"quantifier":0}
+= 0
+wear 0 8
+ask 1 5 10 7 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 2 10 2 wf_cnd_triggerer_match {"entityType":1,"avatarMode":0,"matchUserSource":201,"compareUserSource":200,"quantifier":1,"username":"nessuno"}
+= 0
+do 0 3 11 6 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":201}
+ask 1 8 10 2 wf_cnd_habbo_has_rank {"rank":7,"comparison":2,"userSource":200,"quantifier":1}
+= 0
+do 1 2 13 3 wf_act_add_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+* 1255 1 2	VIP	Arcturus Emulator
+ask 1 0 13 7 wf_cnd_user_in_range {"comparison":2,"radius":"2.83","userSource":200,"quantifier":1}
+= 1
+ask 1 1 12 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":7,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":true,"danceId":3,"userSource":0,"quantifier":0}
+= 0
+room 16 0
+person 0 M 300 7 1 6 3 4 1 -1 0 0	CIAO		0
+person 1 F 150 1 1 - 6 2 0 -1 0 0	Ciao a tutti	Arcturus Emulator	1
+bot 2 Robbie 3 5 2
+bot 3 prova 4 2 0
+pet 4 Fido 6 4
+ask 1 0 10 2 wf_cnd_user_has_effect {"itemIds":[],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+= 0
+do 0 2 10 2 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 1 13 2 wf_cnd_not_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 0
+ask 1 8 10 6 wf_cnd_user_in_range {"comparison":0,"radius":"3","userSource":0,"quantifier":0}
+= 0
+do 0 5 13 7 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":0}
+ask 1 1 10 2 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":6,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":false,"danceId":1,"userSource":201,"quantifier":1}
+= 1
+ask 1 3 10 3 wf_cnd_habbo_has_rank {"rank":6,"comparison":1,"userSource":201,"quantifier":1}
+= 0
+do 0 8 11 1 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 102 0
+ask 0 6 12 7 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":201,"compareUserSource":201,"quantifier":0,"username":"Prova"}
+= 0
+wear 1 0
+do 0 2 12 6 wf_act_add_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+room 17 0
+person 0 F 149 7 1 - 6 4 0 -1 0 0	È vero	due parole;altro	2
+person 1 M 0 2 1 6 4 2 0 -1 0 0	Ciao a tutti	;vip	2
+bot 2 Robbie 6 6 2
+bot 3 prova 6 4 0
+pet 4 Fido 2 5
+wear 1 5
+wear 1 0
+ask 1 8 12 2 wf_cnd_not_habbo_has_rights {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 0 2 13 2 wf_cnd_not_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[6,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+do 0 0 11 7 wf_act_give_effect {"effectId":8,"priority":1,"effectType":1,"userSource":200,"delay":0}
+* 1167 3 8 0
+* 1167 2 8 0
+* 1167 1 8 0
+* 1167 4 8 0
+* 1167 0 8 0
+ask 0 3 13 5 wf_cnd_habbo_has_rights {"badge":"","userSource":201,"quantifier":1}
+= 0
+do 1 4 12 3 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 1 9 10 2 wf_act_give_effect {"effectId":0,"priority":1,"effectType":1,"userSource":201,"delay":0}
+do 0 9 12 7 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 8 0
+* 1167 0 8 0
+do 0 9 11 6 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 1 4 10 6 wf_cnd_not_has_tag {"tag":"","userSource":201,"quantifier":0}
+= 0
+ask 1 4 13 5 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":6,"userSource":0,"quantifier":0}
+= 1
+room 18 5
+person 0 M 0 7 1 6 1 5 3 -1 0 0	Ciao a tutti		0
+person 1 F 149 2 1 6 5 6 1 4 0 0	È vero		0
+bot 2 Robbie 4 6 0
+bot 3 prova 2 6 0
+pet 4 Fido 4 6
+do 0 7 10 5 wf_act_give_effect {"effectId":13,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 1 13 0
+* 1167 0 13 0
+* 1167 3 13 0
+* 1167 2 13 0
+ask 1 5 12 2 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":201,"compareUserSource":200,"quantifier":0,"username":"Prova"}
+= 0
+ask 1 2 11 5 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[8,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 1 11 7 wf_cnd_habbo_has_rights {"badge":"","userSource":201,"quantifier":1}
+= 0
+do 0 4 11 7 wf_act_give_effect {"effectId":5,"priority":0,"effectType":1,"userSource":0,"delay":0}
+ask 1 3 11 5 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":0,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":201,"quantifier":1}
+= 1
+ask 1 7 11 1 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":1}
+= 1
+ask 1 3 12 3 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+ask 0 9 13 5 wf_cnd_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+wear 0 5
+do 0 9 12 3 wf_act_add_tag {"tag":"altro","delay":0,"userSource":0}
+* 1255 0 1	altro
+room 19 5
+person 0 M 29999 1 1 5 2 1 0 4 1 0			0
+person 1 M 150 1 1 5 6 2 0 4 0 0	Ciao a tutti	Arcturus Emulator	1
+bot 2 Robbie 3 4 2
+bot 3 prova 5 3 2
+pet 4 Fido 1 3
+ask 1 3 11 7 wf_cnd_user_not_in_range {"comparison":0,"radius":"100","userSource":200,"quantifier":0}
+= 0
+ask 0 8 13 1 wf_cnd_not_has_tag {"tag":"vip","userSource":200,"quantifier":0}
+= 1
+wear 0 8
+ask 0 4 10 7 wf_cnd_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 1 7 13 3 wf_cnd_not_has_tag {"tag":"","userSource":0,"quantifier":1}
+= 1
+ask 1 5 10 2 wf_cnd_not_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 0
+do 1 5 11 7 wf_act_add_tag {"tag":"altro","delay":0,"userSource":200}
+* 1255 0 1	altro
+* 1255 1 2	Arcturus Emulator	altro
+ask 0 7 10 7 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 0 12 6 wf_cnd_not_habbo_has_rank {"rank":7,"comparison":4,"userSource":200,"quantifier":1}
+= 0
+do 1 4 12 6 wf_act_add_tag {"tag":"vip","delay":0,"userSource":0}
+* 1255 1 3	Arcturus Emulator	altro	vip
+ask 0 8 10 1 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":true,"danceId":3,"userSource":201,"quantifier":1}
+= 1
+room 20 5
+person 0 M 29999 2 1 - 1 5 0 4 1 0	x	due parole	1
+person 1 M 50 2 1 - 6 2 0 4 0 0			1
+bot 2 Robbie 5 3 0
+bot 3 prova 5 4 2
+pet 4 Fido 4 1
+ask 1 7 11 2 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":6,"userSource":200,"quantifier":1}
+= 0
+do 0 9 12 3 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 1 9 13 7 wf_act_give_effect {"effectId":6,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 1 6 0
+* 1167 3 6 0
+* 1167 4 6 0
+* 1167 0 6 0
+* 1167 2 6 0
+do 1 0 12 2 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[6,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 5 0
+do 1 1 11 3 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":201}
+ask 0 9 11 1 wf_cnd_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+ask 1 2 12 1 wf_cnd_not_has_tag {"tag":"VIP","userSource":200,"quantifier":1}
+= 1
+do 0 0 11 6 wf_act_give_effect {"effectId":102,"priority":2,"effectType":0,"userSource":200,"delay":0}
+* 1167 3 102 0
+* 1167 4 102 0
+* 1167 2 102 0
+ask 0 3 10 6 wf_cnd_habbo_is_male {"badge":"","userSource":201,"quantifier":1}
+= 0
+wear 1 5
+do 0 7 10 2 wf_act_give_effect {"effectId":13,"priority":1,"effectType":0,"userSource":0,"delay":0}
+room 21 0
+person 0 M 300 1 1 - 2 6 0 -1 1 1			1
+person 1 M 49 1 1 6 3 2 0 -1 1 1	Ciao a tutti	altro;vip	2
+bot 2 Robbie 3 6 2
+bot 3 prova 2 6 0
+pet 4 Fido 2 4
+do 0 8 13 5 wf_act_give_effect {"effectId":102,"priority":2,"effectType":1,"userSource":0,"delay":0}
+wear 1 8
+ask 0 6 13 5 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":0,"userSource":200,"quantifier":0}
+= 0
+wear 0 5
+do 0 1 11 7 wf_act_add_tag {"tag":"Arcturus Emulator","delay":0,"userSource":0}
+* 1255 0 1	Arcturus Emulator
+ask 0 5 10 7 wf_cnd_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 4 13 3 wf_cnd_user_level {"level":3,"comparison":2,"format":2,"userSource":200,"quantifier":1}
+= 1
+do 1 6 12 7 wf_act_give_effect {"effectId":0,"priority":1,"effectType":1,"userSource":0,"delay":0}
+do 1 4 10 5 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[8,1],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 3 11 7 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 1
+do 1 0 13 5 wf_act_give_effect {"effectId":13,"priority":0,"effectType":1,"userSource":200,"delay":0}
+* 1167 3 13 0
+* 1167 2 13 0
+do 1 4 12 2 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[-4,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+room 22 5
+person 0 F 49 2 1 - 2 3 3 -1 0 0	CIAO	Arcturus Emulator;altro	2
+person 1 M 0 2 1 - 3 1 0 0 0 1	CIAO	vip;Arcturus Emulator	2
+bot 2 Robbie 5 5 2
+bot 3 prova 5 4 2
+pet 4 Fido 2 5
+ask 1 4 13 1 wf_cnd_user_not_in_range {"comparison":1,"radius":"0","userSource":201,"quantifier":1}
+= 0
+do 1 6 12 2 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+do 1 9 10 6 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 8 0
+ask 1 6 13 3 wf_cnd_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 1 3 13 7 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 0 2 13 7 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":6,"userSource":200,"quantifier":1}
+= 0
+ask 0 8 11 1 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[9,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 1 11 1 wf_cnd_user_in_range {"comparison":2,"radius":"2","userSource":200,"quantifier":1}
+= 1
+ask 0 2 10 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":1}
+= 1
+ask 0 0 12 2 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":7,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":true,"danceId":3,"userSource":200,"quantifier":1}
+= 0
+room 23 5
+person 0 F 0 2 1 5 5 3 0 -1 1 1	È vero		1
+person 1 M 149 1 1 5 3 6 0 4 1 1	CIAO		0
+bot 2 Robbie 1 4 0
+bot 3 prova 6 4 0
+pet 4 Fido 6 4
+do 0 9 10 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 1 3 12 5 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":false,"danceId":3,"userSource":0,"quantifier":0}
+= 0
+ask 0 2 13 7 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 1
+do 0 7 13 6 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 1 6 10 5 wf_act_give_effect {"effectId":0,"priority":0,"effectType":0,"userSource":201,"delay":0}
+ask 1 8 11 3 wf_cnd_not_triggerer_match {"entityType":2,"avatarMode":1,"matchUserSource":201,"compareUserSource":0,"quantifier":1,"username":"prova"}
+= 1
+ask 1 5 13 6 wf_cnd_has_tag {"tag":"VIP","userSource":201,"quantifier":1}
+= 0
+ask 1 1 10 5 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[9,0],"text":"","furniSources":[200],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 1
+wear 0 0
+ask 0 4 11 2 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 0
+ask 0 4 12 3 wf_cnd_habbo_is_female {"badge":"","userSource":201,"quantifier":0}
+= 1
+room 24 0
+person 0 M 30000 2 1 5,6 6 5 3 4 0 0	CIAO		0
+person 1 M 150 2 1 5,6 2 5 3 4 0 0	x	altro;altro	2
+bot 2 Robbie 3 5 2
+bot 3 prova 6 4 0
+pet 4 Fido 5 5
+ask 1 5 13 7 wf_cnd_user_level {"level":3,"comparison":5,"userSource":200,"quantifier":1}
+= 1
+ask 0 4 12 6 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":0,"userSource":201,"quantifier":0}
+= 0
+do 1 6 11 6 wf_act_give_effect {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+* 1167 1 13 0
+ask 0 3 12 3 wf_cnd_habbo_has_rank {"rank":8,"comparison":4,"userSource":0,"quantifier":0}
+= 1
+do 0 5 10 2 wf_act_give_effect {"effectId":8,"priority":0,"effectType":0,"userSource":201,"delay":0}
+ask 1 1 11 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":true,"danceId":2,"userSource":0,"quantifier":1}
+= 1
+ask 1 3 13 1 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":2,"userSource":200,"quantifier":0}
+= 1
+wear 1 8
+do 1 5 12 2 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[6,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 0 12 7 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":1}
+= 0
+do 0 5 11 3 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 8 0
+* 1167 0 8 0
+room 25 5
+person 0 F 300 2 1 5 2 1 1 -1 0 0	È vero		0
+person 1 M 150 2 1 5 5 1 0 -1 0 0	x		0
+bot 2 Robbie 4 6 0
+bot 3 prova 4 6 0
+pet 4 Fido 2 6
+do 0 4 10 5 wf_act_give_effect {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+* 1167 0 13 0
+ask 0 9 12 2 wf_cnd_not_has_tag {"tag":"altro","userSource":200,"quantifier":0}
+= 1
+ask 1 2 13 1 wf_cnd_habbo_is_female {"badge":"","userSource":201,"quantifier":1}
+= 0
+do 0 9 13 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+do 1 3 10 3 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":0,"delay":0}
+* 1167 1 0 0
+do 0 2 11 5 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+wear 0 5
+ask 0 5 10 1 wf_cnd_user_level {"level":20,"comparison":3,"format":2,"userSource":200,"quantifier":1}
+= 0
+ask 1 8 11 2 wf_cnd_not_triggerer_match {"entityType":2,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Altra"}
+= 1
+ask 1 9 10 7 wf_cnd_has_tag {"tag":"vip","userSource":200,"quantifier":0}
+= 0
+ask 1 0 12 3 wf_cnd_motto_contains {"text":"CIAO","userSource":201,"quantifier":0}
+= 1
+room 26 5
+person 0 M 50 7 1 - 3 5 0 -1 0 0		altro;altro	2
+person 1 F 300 7 1 5 5 1 3 -1 0 0	CIAO		0
+bot 2 Robbie 6 6 2
+bot 3 prova 1 6 2
+pet 4 Fido 4 5
+ask 0 5 11 1 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":1}
+= 0
+ask 0 8 12 2 wf_cnd_motto_contains {"text":"ciao","userSource":201,"quantifier":1}
+= 0
+do 0 9 10 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 1 12 6 wf_cnd_user_level {"level":2,"comparison":3,"format":2,"userSource":200,"quantifier":1}
+= 0
+ask 1 2 10 1 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":0}
+= 0
+do 1 9 12 3 wf_act_add_tag {"tag":"VIP","delay":0,"userSource":201}
+do 1 6 12 5 wf_act_give_user_effect {"itemIds":[171],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 0 12 7 wf_cnd_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":200,"compareUserSource":200,"quantifier":0,"username":"Altra"}
+= 0
+ask 1 3 11 6 wf_cnd_not_user_has_effect {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 1 5 13 5 wf_cnd_not_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 1
+room 27 5
+person 0 M 49 7 1 - 4 6 0 0 0 0	È vero		1
+person 1 F 50 7 1 5,6 4 4 0 4 0 1	Ciao a tutti	due parole	1
+bot 2 Robbie 1 5 0
+bot 3 prova 1 4 2
+pet 4 Fido 5 4
+ask 1 0 10 7 wf_cnd_triggerer_match {"entityType":4,"avatarMode":1,"matchUserSource":200,"compareUserSource":200,"quantifier":0,"username":"nessuno"}
+= 0
+ask 0 3 13 7 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":5,"userSource":200,"quantifier":1}
+= 0
+ask 1 6 12 6 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":4,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":false,"danceId":3,"userSource":200,"quantifier":0}
+= 0
+do 0 4 10 5 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 9 11 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 102 0
+* 1167 0 102 0
+ask 0 1 12 7 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":1}
+= 0
+ask 1 6 11 1 wf_cnd_not_habbo_has_rank {"rank":2,"comparison":2,"userSource":201,"quantifier":1}
+= 0
+do 0 7 13 3 wf_act_give_effect {"effectId":102,"priority":0,"effectType":1,"userSource":200,"delay":0}
+* 1167 4 102 0
+ask 0 9 12 6 wf_cnd_motto_contains {"text":"a","userSource":200,"quantifier":1}
+= 0
+do 1 0 11 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+room 28 0
+person 0 M 49 1 1 - 2 1 0 0 1 0	Ciao a tutti	;	2
+person 1 M 300 7 1 5 1 2 1 4 0 0	Ciao a tutti	altro;due parole	2
+bot 2 Robbie 5 3 0
+bot 3 prova 5 1 0
+pet 4 Fido 6 3
+wear 1 5
+do 1 8 12 2 wf_act_give_effect {"effectId":8,"priority":1,"effectType":0,"userSource":0,"delay":0}
+* 1167 1 8 0
+ask 0 0 11 6 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":200,"compareUserSource":101,"quantifier":0,"username":"Prova"}
+= 1
+ask 1 5 11 2 wf_cnd_user_level {"level":5,"comparison":5,"userSource":200,"quantifier":0}
+= 0
+do 0 1 10 1 wf_act_give_effect {"effectId":8,"priority":0,"effectType":1,"userSource":0,"delay":0}
+* 1167 0 8 0
+ask 0 0 13 6 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":200,"quantifier":1}
+= 0
+ask 0 9 10 6 wf_cnd_not_triggerer_match {"entityType":1,"avatarMode":0,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":""}
+= 1
+do 1 9 11 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 102 0
+ask 1 7 11 7 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":0,"quantifier":1}
+= 1
+do 1 9 13 1 wf_act_give_effect {"effectId":5,"priority":0,"effectType":1,"userSource":201,"delay":0}
+do 0 1 11 1 wf_act_give_effect {"effectId":0,"priority":0,"effectType":1,"userSource":201,"delay":0}
+room 29 5
+person 0 M 30000 1 1 5,6 4 3 0 0 0 0		altro;vip	2
+person 1 M 300 1 1 5,6 2 6 0 -1 0 0	Ciao a tutti	vip	1
+bot 2 Robbie 2 6 2
+bot 3 prova 3 6 2
+pet 4 Fido 4 1
+ask 1 7 12 6 wf_cnd_motto_contains {"text":"ciao","userSource":200,"quantifier":0}
+= 0
+do 0 7 11 6 wf_act_add_tag {"tag":"vip","delay":0,"userSource":200}
+do 0 2 11 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+* 1167 0 6 0
+ask 0 6 12 3 wf_cnd_triggerer_match {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= 1
+wear 0 33
+wear 1 33
+ask 1 0 11 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":false,"danceId":1,"userSource":200,"quantifier":1}
+= 1
+ask 0 9 10 1 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":1}
+= 1
+ask 0 3 12 7 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":0,"userSource":200,"quantifier":0}
+= 1
+do 1 5 12 7 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+* 1167 0 6 0
+do 1 8 12 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+do 1 9 11 3 wf_act_give_effect {"effectId":0,"priority":2,"effectType":0,"userSource":0,"delay":0}
+* 1167 1 0 0
+room 30 5
+person 0 F 150 2 1 - 3 5 1 4 0 0	Ciao a tutti		0
+person 1 F 300 2 1 - 2 3 3 0 0 0		vip;Arcturus Emulator	2
+bot 2 Robbie 1 4 2
+bot 3 prova 4 6 0
+pet 4 Fido 1 5
+wear 0 8
+ask 1 1 13 2 wf_cnd_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[9,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+ask 0 4 10 5 wf_cnd_triggerer_match {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":200,"quantifier":0,"username":""}
+= 1
+wear 0 33
+ask 1 6 11 2 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":0,"matchUserSource":200,"compareUserSource":201,"quantifier":0,"username":"prova"}
+= 1
+do 0 9 13 3 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 8 0
+do 1 1 11 5 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 7 10 1 wf_cnd_not_triggerer_match {"entityType":7,"avatarMode":1,"matchUserSource":201,"compareUserSource":101,"quantifier":0,"username":""}
+= 0
+ask 0 8 12 7 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":1}
+= 0
+ask 0 3 12 2 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 1 0 12 1 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":5,"userSource":0,"quantifier":1}
+= 0
+ask 1 2 12 6 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":false,"danceId":3,"userSource":201,"quantifier":1}
+= 0
+room 31 5
+person 0 F 50 2 1 - 1 1 3 4 0 0	x	;	2
+person 1 M 300 7 1 5 1 2 0 -1 0 0		due parole;VIP	2
+bot 2 Robbie 6 5 2
+bot 3 prova 6 1 2
+pet 4 Fido 4 3
+ask 0 8 12 6 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 1 1 11 2 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 1 7 10 6 wf_cnd_user_in_range {"comparison":1,"radius":"10","userSource":200,"quantifier":1}
+= 1
+do 0 9 12 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+wear 1 5
+do 1 8 10 5 wf_act_remove_tag {"tag":"vip","delay":0,"userSource":201}
+do 1 0 10 5 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[6,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 6 0
+* 1167 1 5 0
+ask 1 4 13 3 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+wear 0 8
+ask 0 2 13 7 wf_cnd_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[13,1],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 7 12 1 wf_cnd_user_has_effect {"itemIds":[171],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+do 0 0 12 6 wf_act_give_effect {"effectId":13,"priority":2,"effectType":1,"userSource":0,"delay":0}
+room 32 0
+person 0 F 50 7 1 5,6 6 3 0 0 0 0	CIAO		1
+person 1 F 50 7 1 5,6 4 5 3 0 0 0	x		0
+bot 2 Robbie 3 4 2
+bot 3 prova 6 6 0
+pet 4 Fido 5 2
+do 1 1 13 7 wf_act_give_effect {"effectId":102,"priority":2,"effectType":0,"userSource":201,"delay":0}
+do 0 5 13 5 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[8,1],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 4 11 1 wf_cnd_user_in_range {"comparison":0,"radius":"100","userSource":0,"quantifier":0}
+= 1
+do 0 1 10 3 wf_act_give_effect {"effectId":102,"priority":0,"effectType":1,"userSource":201,"delay":0}
+wear 0 33
+ask 0 7 12 1 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":1}
+= 0
+do 0 2 12 6 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 6 12 6 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":0}
+* 1255 1 1	due parole
+ask 1 7 10 6 wf_cnd_user_in_range {"comparison":1,"radius":"0","userSource":200,"quantifier":1}
+= 0
+wear 1 33
+do 1 4 13 7 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 8 0
+do 1 5 11 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+room 33 5
+person 0 F 49 2 1 5 1 2 0 4 1 0	È vero		0
+person 1 F 49 7 1 5 5 1 0 -1 1 0	È vero		0
+bot 2 Robbie 3 6 2
+bot 3 prova 6 1 2
+pet 4 Fido 5 6
+do 1 4 11 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+do 0 8 10 7 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 1 9 10 3 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[102,1],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 1 7 10 3 wf_cnd_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":201,"compareUserSource":201,"quantifier":1,"username":"nessuno"}
+= 0
+wear 1 0
+ask 1 5 12 2 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":6,"userSource":200,"quantifier":1}
+= 0
+wear 0 33
+ask 0 1 10 2 wf_cnd_not_has_tag {"tag":"vip","userSource":200,"quantifier":1}
+= 1
+wear 0 5
+wear 1 5
+wear 1 8
+ask 1 4 10 6 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":0}
+= 1
+wear 1 33
+do 0 0 11 3 wf_act_give_effect {"effectId":6,"priority":1,"effectType":0,"userSource":200,"delay":0}
+* 1167 0 6 0
+* 1167 1 6 0
+* 1167 4 6 0
+ask 0 7 13 2 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":5,"userSource":201,"quantifier":1}
+= 1
+ask 0 9 13 6 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":true,"danceId":3,"userSource":201,"quantifier":0}
+= 0
+room 34 5
+person 0 M 300 1 1 5 5 2 1 0 0 0	CIAO	;VIP	2
+person 1 M 300 1 1 - 6 2 0 4 1 0	CIAO	Arcturus Emulator;due parole	2
+bot 2 Robbie 5 1 0
+bot 3 prova 5 2 0
+pet 4 Fido 1 2
+do 0 6 10 2 wf_act_give_effect {"effectId":0,"priority":0,"effectType":0,"userSource":201,"delay":0}
+do 0 9 11 6 wf_act_give_effect {"effectId":5,"priority":1,"effectType":0,"userSource":0,"delay":0}
+* 1167 0 5 0
+do 1 1 13 5 wf_act_add_tag {"tag":"","delay":0,"userSource":200}
+do 0 8 11 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[5],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 0 8 10 7 wf_act_give_effect {"effectId":0,"priority":1,"effectType":1,"userSource":0,"delay":0}
+* 1167 0 0 0
+ask 0 5 12 3 wf_cnd_user_level {"level":5,"comparison":4,"userSource":201,"quantifier":0}
+= 1
+do 1 7 13 5 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[5,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 8 13 1 wf_cnd_not_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+do 1 6 13 7 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 3 11 2 wf_act_add_tag {"tag":"","delay":0,"userSource":200}
+room 35 5
+person 0 F 150 7 1 5 1 4 0 0 0 0	È vero	altro;VIP	2
+person 1 F 300 1 1 - 3 5 0 -1 0 1	Ciao a tutti	altro	1
+bot 2 Robbie 1 1 0
+bot 3 prova 1 6 2
+pet 4 Fido 3 2
+wear 0 5
+do 0 5 10 3 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+wear 1 0
+ask 1 3 11 6 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[9,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+wear 0 0
+ask 1 9 13 1 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":1}
+= 1
+ask 1 1 12 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":4,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":false,"danceId":2,"userSource":200,"quantifier":0}
+= 0
+do 1 2 10 2 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 0 2 13 1 wf_cnd_user_in_range {"comparison":0,"radius":"0","userSource":200,"quantifier":1}
+= 0
+ask 1 0 11 1 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":6,"userSource":200,"quantifier":1}
+= 0
+ask 0 5 11 3 wf_cnd_user_not_in_range {"comparison":0,"radius":"5","userSource":0,"quantifier":0}
+= 1
+do 0 7 11 7 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 102 0
+wear 1 8
+wear 0 33
+ask 0 3 12 7 wf_cnd_user_level {"level":5,"comparison":4,"userSource":201,"quantifier":0}
+= 1
+room 36 0
+person 0 M 150 2 1 - 5 6 3 -1 0 0	x	altro;vip	2
+person 1 M 150 2 1 5 5 6 0 -1 0 1	Ciao a tutti		0
+bot 2 Robbie 3 4 2
+bot 3 prova 2 1 0
+pet 4 Fido 3 2
+wear 0 8
+do 1 3 12 3 wf_act_give_user_effect {"itemIds":[171],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+ask 0 4 10 6 wf_cnd_not_has_tag {"tag":"vip","userSource":201,"quantifier":1}
+= 1
+ask 0 8 10 6 wf_cnd_habbo_is_female {"badge":"","userSource":201,"quantifier":1}
+= 0
+ask 0 0 10 5 wf_cnd_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":201,"compareUserSource":200,"quantifier":0,"username":""}
+= 1
+do 1 3 11 1 wf_act_give_effect {"effectId":13,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 1 13 0
+ask 1 2 12 3 wf_cnd_triggerer_match {"entityType":2,"avatarMode":0,"matchUserSource":200,"compareUserSource":0,"quantifier":0,"username":"Altra"}
+= 0
+do 1 1 13 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+* 1167 0 6 0
+ask 0 9 10 5 wf_cnd_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 0 4 11 3 wf_cnd_triggerer_match {"entityType":2,"avatarMode":1,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"Robbie"}
+= 0
+ask 1 2 10 7 wf_cnd_not_has_tag {"tag":"due parole","userSource":200,"quantifier":1}
+= 1
+room 37 5
+person 0 F 50 2 1 - 1 6 0 -1 0 0		;Arcturus Emulator	2
+person 1 M 150 2 1 5 3 1 0 -1 0 0	Ciao a tutti		0
+bot 2 Robbie 6 4 0
+bot 3 prova 2 6 2
+pet 4 Fido 3 1
+ask 1 3 13 7 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":0,"userSource":0,"quantifier":1}
+= 0
+ask 1 2 13 1 wf_cnd_not_has_tag {"tag":"Arcturus Emulator","userSource":200,"quantifier":0}
+= 1
+ask 1 9 10 5 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 1
+do 0 8 11 7 wf_act_give_effect {"effectId":5,"priority":1,"effectType":0,"userSource":200,"delay":0}
+* 1167 1 5 0
+* 1167 0 5 0
+* 1167 4 5 0
+* 1167 2 5 0
+* 1167 3 5 0
+do 1 4 13 7 wf_act_add_tag {"tag":"","delay":0,"userSource":0}
+ask 1 7 12 1 wf_cnd_not_user_has_effect {"itemIds":[171],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 3 12 6 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[200],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 2 12 3 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":200,"compareUserSource":200,"quantifier":0,"username":"fido"}
+= 1
+ask 0 5 11 2 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 0
+ask 0 4 11 5 wf_cnd_motto_contains {"text":"xx","userSource":200,"quantifier":0}
+= 0
+room 38 5
+person 0 M 30000 7 1 - 3 4 3 0 0 0	Ciao a tutti		0
+person 1 M 49 1 1 5,6 5 1 1 -1 0 0	È vero		0
+bot 2 Robbie 1 6 0
+bot 3 prova 5 6 2
+pet 4 Fido 3 4
+ask 1 9 10 6 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 1 0 10 5 wf_cnd_user_level {"level":20,"comparison":3,"format":2,"userSource":200,"quantifier":0}
+= 0
+wear 1 5
+ask 1 2 11 5 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":8,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":1,"userSource":201,"quantifier":1}
+= 1
+ask 0 0 11 1 wf_cnd_not_habbo_has_rank {"rank":2,"comparison":4,"userSource":0,"quantifier":1}
+= 0
+ask 1 2 12 5 wf_cnd_user_level {"level":1,"comparison":1,"format":2,"userSource":0,"quantifier":0}
+= 1
+ask 1 9 11 6 wf_cnd_not_has_tag {"tag":"Arcturus Emulator","userSource":201,"quantifier":0}
+= 0
+ask 0 5 10 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":11,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":2,"userSource":200,"quantifier":1}
+= 0
+ask 0 6 13 1 wf_cnd_has_tag {"tag":"Arcturus Emulator","userSource":200,"quantifier":0}
+= 0
+do 0 8 11 7 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 102 0
+do 0 9 13 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 102 0
+room 39 5
+person 0 M 300 2 1 5,6 4 1 1 -1 0 0	Ciao a tutti		0
+person 1 F 50 7 1 - 1 5 3 -1 0 0	È vero	vip	1
+bot 2 Robbie 3 2 2
+bot 3 prova 1 3 2
+pet 4 Fido 5 3
+ask 0 9 13 6 wf_cnd_habbo_is_male {"badge":"","userSource":201,"quantifier":1}
+= 0
+ask 0 9 11 5 wf_cnd_user_not_in_range {"comparison":2,"radius":"10","userSource":200,"quantifier":1}
+= 1
+do 1 2 11 3 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":201,"delay":0}
+wear 0 8
+ask 1 9 10 5 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":1}
+= 1
+ask 0 2 10 7 wf_cnd_not_habbo_has_rights {"badge":"","userSource":201,"quantifier":1}
+= 0
+do 0 7 11 7 wf_act_give_effect {"effectId":6,"priority":0,"effectType":1,"userSource":200,"delay":0}
+* 1167 2 6 0
+* 1167 3 6 0
+* 1167 1 6 0
+* 1167 4 6 0
+wear 0 8
+ask 1 2 12 3 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 0
+wear 1 0
+ask 1 7 10 7 wf_cnd_not_triggerer_match {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= 0
+ask 1 9 12 1 wf_cnd_user_level {"level":4,"comparison":5,"userSource":200,"quantifier":0}
+= 0
+ask 0 6 12 7 wf_cnd_user_level {"level":20,"comparison":3,"format":2,"userSource":0,"quantifier":1}
+= 0
+room 40 0
+person 0 F 0 1 1 6 3 6 0 0 0 0	È vero		0
+person 1 M 149 2 1 - 4 5 0 4 0 0	x	VIP;vip	2
+bot 2 Robbie 2 2 2
+bot 3 prova 2 4 2
+pet 4 Fido 2 4
+do 0 3 13 2 wf_act_give_effect {"effectId":5,"priority":2,"effectType":1,"userSource":0,"delay":0}
+* 1167 0 5 0
+ask 1 0 10 7 wf_cnd_not_triggerer_match {"entityType":7,"avatarMode":1,"matchUserSource":201,"compareUserSource":101,"quantifier":1,"username":"fido"}
+= 1
+ask 1 8 11 5 wf_cnd_not_triggerer_match {"entityType":4,"avatarMode":0,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"Robbie"}
+= 1
+ask 0 8 13 6 wf_cnd_user_level {"level":5,"comparison":1,"format":2,"userSource":0,"quantifier":0}
+= 0
+wear 1 33
+wear 1 0
+ask 0 7 12 6 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[9,0],"text":"","furniSources":[200],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+wear 0 0
+ask 1 8 10 7 wf_cnd_user_not_in_range {"comparison":2,"radius":"2","userSource":200,"quantifier":0}
+= 0
+ask 1 3 10 1 wf_cnd_user_level {"level":20,"comparison":2,"userSource":200,"quantifier":1}
+= 0
+do 1 1 11 7 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+* 1167 0 6 0
+ask 0 5 10 1 wf_cnd_user_level {"level":1,"comparison":3,"userSource":200,"quantifier":0}
+= 0
+ask 0 2 10 7 wf_cnd_has_tag {"tag":"vip","userSource":0,"quantifier":0}
+= 0
+room 41 5
+person 0 F 30000 1 1 - 4 3 0 0 0 0	Ciao a tutti	due parole;Arcturus Emulator	2
+person 1 M 300 1 1 5,6 4 3 0 4 0 1		Arcturus Emulator;	2
+bot 2 Robbie 5 1 0
+bot 3 prova 6 2 2
+pet 4 Fido 4 6
+ask 1 6 11 3 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":1}
+= 1
+ask 0 4 10 3 wf_cnd_user_level {"level":1,"comparison":3,"format":2,"userSource":0,"quantifier":1}
+= 0
+ask 1 5 10 2 wf_cnd_user_level {"level":2,"comparison":4,"userSource":0,"quantifier":1}
+= 0
+do 0 3 12 5 wf_act_give_effect {"effectId":0,"priority":2,"effectType":0,"userSource":0,"delay":0}
+* 1167 0 0 0
+ask 0 5 13 5 wf_cnd_not_habbo_has_rights {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 1 0 12 3 wf_cnd_not_has_tag {"tag":"altro","userSource":0,"quantifier":0}
+= 1
+ask 1 2 13 7 wf_cnd_not_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 3 13 7 wf_cnd_habbo_has_rank {"rank":2,"comparison":2,"userSource":201,"quantifier":0}
+= 1
+ask 0 3 10 1 wf_cnd_not_has_tag {"tag":"vip","userSource":200,"quantifier":1}
+= 1
+wear 1 8
+do 1 0 10 6 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+room 42 5
+person 0 M 150 2 1 6 6 5 0 -1 0 0		VIP	1
+person 1 F 49 1 1 - 2 4 0 -1 1 0	È vero	vip;VIP	2
+bot 2 Robbie 3 5 0
+bot 3 prova 6 2 2
+pet 4 Fido 4 2
+ask 1 7 11 7 wf_cnd_motto_contains {"text":"a","userSource":0,"quantifier":0}
+= 0
+do 0 8 11 3 wf_act_give_user_effect {"itemIds":[171],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+* 1167 0 6 0
+do 1 4 10 5 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":201}
+do 0 5 10 2 wf_act_give_effect {"effectId":0,"priority":1,"effectType":0,"userSource":0,"delay":0}
+ask 0 9 12 7 wf_cnd_habbo_has_rank {"rank":7,"comparison":4,"userSource":200,"quantifier":1}
+= 1
+do 1 2 13 1 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 1 6 10 5 wf_cnd_user_in_range {"comparison":2,"radius":"2.83","userSource":200,"quantifier":1}
+= 1
+do 0 1 11 2 wf_act_add_tag {"tag":"VIP","delay":0,"userSource":200}
+ask 1 3 11 5 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 0 9 11 6 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[8,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+room 43 0
+person 0 M 50 1 1 5 2 4 1 4 0 0	CIAO		0
+person 1 F 50 2 1 - 5 2 1 -1 0 0	Ciao a tutti	vip;vip	2
+bot 2 Robbie 1 2 0
+bot 3 prova 1 6 0
+pet 4 Fido 2 3
+do 1 0 10 6 wf_act_give_effect {"effectId":102,"priority":0,"effectType":1,"userSource":201,"delay":0}
+wear 0 5
+do 1 6 11 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 0 1 12 6 wf_act_give_effect {"effectId":8,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 3 8 0
+* 1167 2 8 0
+* 1167 4 8 0
+ask 0 2 11 5 wf_cnd_user_level {"level":5,"comparison":2,"userSource":200,"quantifier":1}
+= 0
+ask 1 7 12 7 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":1}
+= 1
+wear 0 5
+ask 0 8 13 5 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= 0
+wear 1 5
+do 0 3 12 6 wf_act_add_tag {"tag":"altro","delay":0,"userSource":0}
+* 1255 0 1	altro
+ask 1 1 13 5 wf_cnd_user_has_effect {"itemIds":[171],"itemIds2":[],"intParams":[9,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 1 6 12 5 wf_act_remove_tag {"tag":"altro","delay":0,"userSource":0}
+ask 0 5 13 2 wf_cnd_has_tag {"tag":"VIP","userSource":201,"quantifier":0}
+= 1
+room 44 0
+person 0 M 50 7 1 - 3 6 0 -1 1 0		due parole;altro	2
+person 1 M 300 1 1 - 1 1 0 -1 0 1	Ciao a tutti	VIP;	2
+bot 2 Robbie 4 3 2
+bot 3 prova 1 3 0
+pet 4 Fido 1 5
+ask 1 4 12 3 wf_cnd_user_level {"level":4,"comparison":4,"userSource":200,"quantifier":1}
+= 1
+ask 0 0 11 2 wf_cnd_user_in_range {"comparison":0,"radius":"1","userSource":200,"quantifier":1}
+= 0
+do 1 7 10 1 wf_act_add_tag {"tag":"altro","delay":0,"userSource":200}
+* 1255 1 2	VIP	altro
+ask 0 3 13 7 wf_cnd_has_tag {"tag":"VIP","userSource":0,"quantifier":1}
+= 0
+ask 1 6 11 5 wf_cnd_not_has_tag {"tag":"due parole","userSource":200,"quantifier":1}
+= 0
+do 0 2 13 7 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 7 13 6 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":3,"userSource":200,"quantifier":1}
+= 1
+ask 0 9 11 1 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":1,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":true,"danceId":2,"userSource":0,"quantifier":0}
+= 1
+do 1 3 12 7 wf_act_give_effect {"effectId":8,"priority":1,"effectType":1,"userSource":201,"delay":0}
+ask 0 7 12 7 wf_cnd_user_not_in_range {"comparison":2,"radius":"5","userSource":200,"quantifier":0}
+= 0
+room 45 5
+person 0 M 0 7 1 6 6 6 0 -1 0 0	x	Arcturus Emulator;VIP	2
+person 1 F 300 1 1 5 2 1 0 4 0 1	Ciao a tutti	;	2
+bot 2 Robbie 5 4 0
+bot 3 prova 6 3 2
+pet 4 Fido 2 5
+ask 0 7 13 5 wf_cnd_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":0,"compareUserSource":200,"quantifier":0,"username":"nessuno"}
+= 0
+do 1 9 10 1 wf_act_give_effect {"effectId":6,"priority":0,"effectType":0,"userSource":201,"delay":0}
+do 0 8 10 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+wear 1 0
+ask 1 8 11 2 wf_cnd_habbo_is_female {"badge":"","userSource":201,"quantifier":1}
+= 0
+ask 1 7 11 2 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[8,1],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 1
+do 0 2 13 7 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":201,"delay":0}
+ask 1 9 11 7 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 4 11 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":200,"quantifier":1}
+= 1
+ask 0 1 11 2 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":1}
+= 0
+ask 1 1 12 7 wf_cnd_user_level {"level":2,"comparison":1,"format":2,"userSource":0,"quantifier":0}
+= 0
+room 46 5
+person 0 F 300 1 1 6 6 5 1 0 0 0	È vero	Arcturus Emulator;due parole	2
+person 1 M 300 1 1 - 2 3 0 -1 1 1	Ciao a tutti	;	2
+bot 2 Robbie 4 5 2
+bot 3 prova 1 2 0
+pet 4 Fido 6 6
+ask 0 8 11 2 wf_cnd_not_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 1 3 12 7 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+* 1255 0 1	due parole
+ask 1 5 12 5 wf_cnd_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 9 12 1 wf_cnd_not_has_tag {"tag":"VIP","userSource":200,"quantifier":1}
+= 1
+wear 1 33
+do 1 0 11 7 wf_act_add_tag {"tag":"VIP","delay":0,"userSource":0}
+* 1255 1 1	VIP
+ask 1 3 13 3 wf_cnd_motto_contains {"text":"CIAO","userSource":0,"quantifier":1}
+= 1
+ask 0 2 11 7 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 1 7 10 7 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 0 6 11 7 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":true,"danceId":1,"userSource":0,"quantifier":0}
+= 0
+ask 0 3 11 5 wf_cnd_not_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+room 47 0
+person 0 M 150 1 1 6 1 5 0 0 0 0	x	due parole;altro	2
+person 1 M 300 7 1 6 3 2 0 4 0 1		altro;	2
+bot 2 Robbie 5 4 0
+bot 3 prova 6 2 2
+pet 4 Fido 5 6
+wear 1 33
+do 0 3 13 7 wf_act_give_effect {"effectId":102,"priority":2,"effectType":0,"userSource":0,"delay":0}
+ask 1 5 11 7 wf_cnd_has_tag {"tag":"","userSource":200,"quantifier":1}
+= 0
+do 0 6 11 1 wf_act_give_effect {"effectId":0,"priority":0,"effectType":0,"userSource":200,"delay":0}
+* 1167 0 0 0
+* 1167 1 0 0
+ask 1 9 11 1 wf_cnd_triggerer_match {"entityType":4,"avatarMode":1,"matchUserSource":0,"compareUserSource":201,"quantifier":1,"username":"prova"}
+= 0
+ask 1 4 11 5 wf_cnd_user_level {"level":1,"comparison":3,"format":2,"userSource":0,"quantifier":1}
+= 0
+ask 1 4 12 6 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":true,"danceId":2,"userSource":200,"quantifier":0}
+= 0
+ask 0 5 13 7 wf_cnd_not_user_has_effect {"itemIds":[],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 0
+wear 1 8
+wear 1 5
+do 1 2 13 7 wf_act_add_tag {"tag":"altro","delay":0,"userSource":200}
+ask 0 1 11 7 wf_cnd_has_tag {"tag":"VIP","userSource":200,"quantifier":1}
+= 0
+do 0 5 12 7 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":0}
+room 48 0
+person 0 F 150 2 1 5,6 3 6 1 -1 0 0	È vero		0
+person 1 F 30000 1 1 5 2 1 0 -1 0 0	CIAO	vip	1
+bot 2 Robbie 6 3 0
+bot 3 prova 5 6 2
+pet 4 Fido 6 3
+wear 0 33
+do 1 3 12 2 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":200}
+wear 1 33
+do 0 1 13 1 wf_act_add_tag {"tag":"Arcturus Emulator","delay":0,"userSource":0}
+* 1255 0 1	Arcturus Emulator
+wear 0 0
+wear 0 33
+do 1 5 12 3 wf_act_give_user_effect {"itemIds":[171],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 0 9 11 6 wf_cnd_not_has_tag {"tag":"vip","userSource":200,"quantifier":1}
+= 1
+ask 1 0 10 3 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":false,"danceId":3,"userSource":200,"quantifier":1}
+= 0
+wear 0 8
+ask 0 2 13 3 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":0,"compareUserSource":201,"quantifier":1,"username":"nessuno"}
+= 1
+wear 0 5
+do 1 6 13 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 6 0
+wear 1 0
+ask 1 0 11 3 wf_cnd_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+ask 0 2 11 7 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+wear 0 8
+ask 0 1 12 7 wf_cnd_has_tag {"tag":"altro","userSource":200,"quantifier":0}
+= 0
+room 49 5
+person 0 M 50 1 1 - 4 2 0 0 0 1	È vero		0
+person 1 M 0 7 1 5 2 5 3 -1 0 0	È vero	VIP	1
+bot 2 Robbie 6 4 0
+bot 3 prova 6 5 0
+pet 4 Fido 5 3
+do 0 8 10 1 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":201,"delay":0}
+ask 0 3 13 6 wf_cnd_user_in_range {"comparison":0,"radius":"3","userSource":0,"quantifier":0}
+= 0
+do 1 4 13 7 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 0 12 1 wf_cnd_not_has_tag {"tag":"vip","userSource":200,"quantifier":0}
+= 1
+do 1 6 12 5 wf_act_give_effect {"effectId":8,"priority":1,"effectType":1,"userSource":201,"delay":0}
+ask 0 5 11 7 wf_cnd_not_has_tag {"tag":"VIP","userSource":0,"quantifier":0}
+= 1
+ask 1 8 11 3 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":0,"signFilterEnabled":true,"signId":17,"danceFilterEnabled":true,"danceId":2,"userSource":200,"quantifier":0}
+= 1
+ask 0 2 12 6 wf_cnd_motto_contains {"text":"xx","userSource":200,"quantifier":0}
+= 0
+do 1 2 11 7 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 1 3 11 3 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":0}
+= 0
+room 50 5
+person 0 F 30000 2 1 5,6 1 2 0 4 0 1		due parole	1
+person 1 M 50 7 1 5,6 2 3 0 -1 0 0	È vero	VIP	1
+bot 2 Robbie 5 4 0
+bot 3 prova 3 3 2
+pet 4 Fido 3 1
+ask 0 1 11 7 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":0,"userSource":200,"quantifier":0}
+= 0
+ask 1 3 13 7 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":5,"userSource":0,"quantifier":0}
+= 0
+wear 1 8
+ask 1 5 10 1 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":5,"userSource":0,"quantifier":1}
+= 0
+do 1 7 10 6 wf_act_add_tag {"tag":"altro","delay":0,"userSource":0}
+* 1255 1 2	VIP	altro
+do 1 5 12 2 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[-4,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 6 13 5 wf_act_give_effect {"effectId":0,"priority":0,"effectType":1,"userSource":200,"delay":0}
+* 1167 3 0 0
+* 1167 0 0 0
+* 1167 2 0 0
+ask 0 0 10 5 wf_cnd_user_not_in_range {"comparison":0,"radius":"4.24","userSource":201,"quantifier":0}
+= 1
+ask 0 6 12 3 wf_cnd_user_not_in_range {"comparison":1,"radius":"4.25","userSource":201,"quantifier":1}
+= 0
+do 0 0 13 6 wf_act_give_effect {"effectId":102,"priority":0,"effectType":1,"userSource":0,"delay":0}
+ask 0 3 10 7 wf_cnd_not_triggerer_match {"entityType":2,"avatarMode":0,"matchUserSource":201,"compareUserSource":201,"quantifier":1,"username":"Robbie"}
+= 1
+room 51 0
+person 0 F 300 2 1 - 1 3 1 0 0 0	CIAO		0
+person 1 M 30000 1 1 - 2 2 0 -1 0 1	CIAO		0
+bot 2 Robbie 3 5 0
+bot 3 prova 4 6 2
+pet 4 Fido 1 6
+ask 0 2 10 2 wf_cnd_user_not_in_range {"comparison":2,"radius":"4.25","userSource":0,"quantifier":1}
+= 0
+ask 1 0 12 1 wf_cnd_user_level {"level":5,"comparison":0,"userSource":200,"quantifier":1}
+= 1
+ask 1 8 10 7 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 1
+wear 0 33
+do 1 0 10 6 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 8 11 5 wf_cnd_user_in_range {"comparison":1,"radius":"1","userSource":0,"quantifier":0}
+= 0
+wear 0 8
+wear 0 5
+ask 0 4 10 1 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":0,"quantifier":0}
+= 0
+do 0 5 11 5 wf_act_remove_tag {"tag":"","delay":0,"userSource":0}
+ask 0 1 11 7 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":6,"userSource":201,"quantifier":0}
+= 0
+ask 0 3 11 6 wf_cnd_user_not_in_range {"comparison":0,"radius":"5","userSource":200,"quantifier":0}
+= 1
+do 1 5 12 5 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[5],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 5 0
+* 1167 1 5 0
+room 52 0
+person 0 F 300 1 1 5,6 5 4 0 -1 0 0		;VIP	2
+person 1 M 300 2 1 5,6 6 5 0 -1 0 1	Ciao a tutti	altro	1
+bot 2 Robbie 1 6 0
+bot 3 prova 3 6 0
+pet 4 Fido 5 6
+ask 1 0 13 3 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+wear 0 0
+do 1 4 11 1 wf_act_give_effect {"effectId":102,"priority":0,"effectType":0,"userSource":200,"delay":0}
+ask 0 5 11 2 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 0
+do 0 2 12 5 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 8 0
+ask 1 3 13 7 wf_cnd_not_has_tag {"tag":"","userSource":200,"quantifier":0}
+= 1
+ask 0 3 11 7 wf_cnd_has_tag {"tag":"","userSource":200,"quantifier":1}
+= 0
+do 1 2 13 2 wf_act_add_tag {"tag":"altro","delay":0,"userSource":0}
+ask 0 7 13 6 wf_cnd_user_in_range {"comparison":0,"radius":"4.25","userSource":200,"quantifier":1}
+= 0
+ask 1 7 12 2 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":true,"danceId":2,"userSource":0,"quantifier":0}
+= 1
+ask 0 8 12 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":0,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+= 1
+room 53 5
+person 0 F 150 7 1 - 1 3 0 -1 1 0	x	due parole;due parole	2
+person 1 M 300 2 1 - 5 1 0 -1 0 1	Ciao a tutti		0
+bot 2 Robbie 5 6 0
+bot 3 prova 2 1 0
+pet 4 Fido 4 6
+do 1 2 12 6 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[5],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 1 11 1 wf_cnd_not_triggerer_match {"entityType":1,"avatarMode":0,"matchUserSource":200,"compareUserSource":101,"quantifier":0,"username":"Prova"}
+= 1
+ask 0 2 13 1 wf_cnd_not_has_tag {"tag":"vip","userSource":200,"quantifier":0}
+= 1
+wear 1 5
+do 0 6 13 3 wf_act_add_tag {"tag":"VIP","delay":0,"userSource":0}
+* 1255 0 3	due parole	due parole	VIP
+ask 0 1 12 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":true,"danceId":1,"userSource":0,"quantifier":0}
+= 1
+ask 0 2 10 5 wf_cnd_habbo_has_rank {"rank":1,"comparison":4,"userSource":0,"quantifier":1}
+= 1
+ask 1 7 10 7 wf_cnd_user_in_range {"comparison":2,"radius":"100","userSource":0,"quantifier":0}
+= 0
+ask 1 5 11 7 wf_cnd_not_has_tag {"tag":"","userSource":0,"quantifier":1}
+= 1
+do 1 3 11 5 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":201}
+do 1 8 11 7 wf_act_give_effect {"effectId":102,"priority":2,"effectType":0,"userSource":0,"delay":0}
+room 54 5
+person 0 M 0 2 1 5 2 2 0 -1 0 1	Ciao a tutti	;vip	2
+person 1 M 300 2 1 5 2 6 1 -1 0 0	È vero	Arcturus Emulator	1
+bot 2 Robbie 2 5 2
+bot 3 prova 5 6 0
+pet 4 Fido 5 5
+do 1 0 10 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 0 3 13 3 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 2 13 6 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 0 4 12 5 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+do 1 8 13 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 1 7 13 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 4 11 6 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+do 1 1 11 1 wf_act_give_effect {"effectId":102,"priority":1,"effectType":1,"userSource":200,"delay":0}
+do 0 1 10 7 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+wear 1 0
+ask 0 8 10 1 wf_cnd_motto_contains {"text":"CIAO","userSource":200,"quantifier":0}
+= 0
+room 55 0
+person 0 F 30000 1 1 5 4 4 0 -1 1 1	x	due parole;Arcturus Emulator	2
+person 1 M 300 2 1 5,6 5 3 0 -1 0 1			0
+bot 2 Robbie 1 2 0
+bot 3 prova 4 3 0
+pet 4 Fido 4 6
+do 0 2 10 7 wf_act_give_effect {"effectId":6,"priority":1,"effectType":0,"userSource":0,"delay":0}
+* 1167 0 6 0
+ask 0 0 12 1 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 0
+do 0 2 11 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[5],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 5 0
+ask 1 8 12 7 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 0
+wear 0 5
+do 0 4 11 7 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 5 0
+* 1167 0 5 0
+do 1 4 13 6 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 0 6 13 5 wf_act_give_effect {"effectId":6,"priority":0,"effectType":0,"userSource":201,"delay":0}
+ask 1 5 11 7 wf_cnd_triggerer_match {"entityType":5,"avatarMode":1,"matchUserSource":0,"compareUserSource":101,"quantifier":0,"username":"Robbie"}
+= 0
+ask 1 3 10 7 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":8,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":3,"userSource":0,"quantifier":0}
+= 0
+ask 1 7 11 5 wf_cnd_not_triggerer_match {"entityType":2,"avatarMode":1,"matchUserSource":201,"compareUserSource":101,"quantifier":0,"username":"Altra"}
+= 0
+room 56 5
+person 0 F 150 1 1 6 5 4 0 -1 1 0	È vero	VIP;	2
+person 1 M 150 2 1 5,6 5 4 0 0 1 1	CIAO	due parole;altro	2
+bot 2 Robbie 2 5 2
+bot 3 prova 4 3 0
+pet 4 Fido 2 2
+do 1 0 12 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[6],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 1 8 10 1 wf_cnd_user_performs_action {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":3,"userSource":200,"quantifier":1}
+= 1
+ask 0 3 13 1 wf_cnd_user_level {"level":2,"comparison":5,"userSource":200,"quantifier":1}
+= 1
+ask 0 5 10 1 wf_cnd_triggerer_match {"entityType":2,"avatarMode":1,"matchUserSource":200,"compareUserSource":200,"quantifier":1,"username":"nessuno"}
+= 0
+do 0 4 11 2 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 1 5 12 5 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 0
+ask 1 3 11 6 wf_cnd_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[5,1],"text":"","furniSources":[200],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+= 0
+do 1 6 11 2 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 9 12 6 wf_cnd_motto_contains {"text":"CIAO","userSource":201,"quantifier":0}
+= 1
+ask 0 7 12 6 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":5,"userSource":201,"quantifier":0}
+= 1
+room 57 5
+person 0 F 50 1 1 5,6 6 5 0 -1 0 0	CIAO	Arcturus Emulator;vip	2
+person 1 M 150 7 1 - 5 3 0 -1 0 1	x	due parole;Arcturus Emulator	2
+bot 2 Robbie 2 4 2
+bot 3 prova 3 3 2
+pet 4 Fido 3 4
+wear 1 8
+do 0 1 13 7 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":200}
+* 1255 0 1	Arcturus Emulator
+ask 0 5 12 5 wf_cnd_motto_contains {"text":"ciao","userSource":0,"quantifier":0}
+= 1
+ask 1 3 13 7 wf_cnd_user_has_effect {"itemIds":[],"itemIds2":[],"intParams":[5,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 0 2 10 5 wf_act_remove_tag {"tag":"altro","delay":0,"userSource":201}
+ask 1 1 11 1 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":0}
+= 0
+do 1 4 13 3 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[12],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+do 0 0 11 7 wf_act_add_tag {"tag":"vip","delay":0,"userSource":200}
+* 1255 0 2	Arcturus Emulator	vip
+* 1255 1 3	due parole	Arcturus Emulator	vip
+do 0 3 11 7 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 8 0
+ask 1 4 12 7 wf_cnd_motto_contains {"text":"","userSource":201,"quantifier":1}
+= 0
+ask 1 8 11 1 wf_cnd_user_level {"level":2,"comparison":3,"userSource":200,"quantifier":0}
+= 0
+room 58 5
+person 0 M 30000 2 1 6 5 2 3 -1 0 0			0
+person 1 F 150 7 1 5 2 3 0 0 0 0	x	;altro	2
+bot 2 Robbie 2 5 0
+bot 3 prova 6 4 2
+pet 4 Fido 6 3
+do 1 8 13 5 wf_act_give_effect {"effectId":102,"priority":0,"effectType":1,"userSource":0,"delay":0}
+* 1167 1 102 0
+do 1 6 10 7 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 6 0
+* 1167 1 6 0
+wear 0 8
+ask 1 8 10 5 wf_cnd_not_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 0
+ask 1 4 12 1 wf_cnd_not_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[9,1],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 9 13 6 wf_cnd_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 0
+do 0 6 13 1 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+do 0 0 11 3 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 1 0 0
+* 1167 4 0 0
+do 1 2 10 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 102 0
+ask 0 9 11 2 wf_cnd_has_tag {"tag":"Arcturus Emulator","userSource":200,"quantifier":1}
+= 0
+do 0 5 10 6 wf_act_give_effect {"effectId":13,"priority":0,"effectType":1,"userSource":0,"delay":0}
+room 59 0
+person 0 F 29999 2 1 - 3 4 0 0 0 0	CIAO	Arcturus Emulator;Arcturus Emulator	2
+person 1 M 150 7 1 5 2 4 0 0 1 1	Ciao a tutti		0
+bot 2 Robbie 3 4 0
+bot 3 prova 4 2 0
+pet 4 Fido 6 2
+do 0 1 12 7 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 8 0
+ask 1 5 12 5 wf_cnd_motto_contains {"text":"a","userSource":0,"quantifier":0}
+= 1
+do 0 9 10 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+ask 0 0 10 2 wf_cnd_not_user_has_effect {"itemIds":[],"itemIds2":[],"intParams":[8,0],"text":"","furniSources":[200],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 0 8 10 2 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 6 12 5 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":0,"matchUserSource":0,"compareUserSource":200,"quantifier":0,"username":"Robbie"}
+= 0
+ask 0 7 10 3 wf_cnd_triggerer_match {"entityType":5,"avatarMode":0,"matchUserSource":201,"compareUserSource":200,"quantifier":1,"username":"Robbie"}
+= 0
+ask 1 0 13 5 wf_cnd_has_tag {"tag":"due parole","userSource":201,"quantifier":1}
+= 0
+ask 1 2 11 6 wf_cnd_triggerer_match {"entityType":5,"avatarMode":1,"matchUserSource":200,"compareUserSource":200,"quantifier":0,"username":"Prova"}
+= 0
+do 1 2 10 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+room 60 0
+person 0 M 29999 1 1 - 2 3 0 0 0 0			0
+person 1 M 30000 2 1 5 6 1 0 4 0 0		due parole;altro	2
+bot 2 Robbie 5 1 2
+bot 3 prova 6 1 2
+pet 4 Fido 3 1
+ask 0 4 11 7 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":0,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"prova"}
+= 1
+do 1 4 13 5 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 8 0
+ask 0 9 12 5 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 1
+wear 1 33
+ask 1 5 11 5 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 6 10 7 wf_cnd_user_level {"level":3,"comparison":2,"userSource":0,"quantifier":1}
+= 0
+ask 0 0 12 2 wf_cnd_not_habbo_has_rank {"rank":7,"comparison":2,"userSource":0,"quantifier":1}
+= 1
+do 1 5 13 7 wf_act_give_effect {"effectId":5,"priority":1,"effectType":0,"userSource":0,"delay":0}
+* 1167 1 5 0
+ask 1 3 10 7 wf_cnd_triggerer_match {"entityType":5,"avatarMode":1,"matchUserSource":0,"compareUserSource":201,"quantifier":0,"username":"fido"}
+= 0
+ask 1 5 12 3 wf_cnd_user_not_in_range {"comparison":0,"radius":"4.25","userSource":200,"quantifier":1}
+= 1
+ask 0 4 12 7 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":0,"matchUserSource":201,"compareUserSource":101,"quantifier":1,"username":"nessuno"}
+= 1
+room 61 5
+person 0 F 150 7 1 - 4 5 0 -1 0 0	x		0
+person 1 F 0 2 1 5 6 3 1 -1 0 0	CIAO		0
+bot 2 Robbie 4 3 0
+bot 3 prova 1 2 2
+pet 4 Fido 1 2
+ask 1 6 12 3 wf_cnd_user_not_in_range {"comparison":2,"radius":"4.25","userSource":200,"quantifier":1}
+= 0
+wear 0 5
+ask 1 1 11 1 wf_cnd_not_habbo_has_rights {"badge":"","userSource":200,"quantifier":1}
+= 0
+ask 0 0 10 7 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":5,"userSource":0,"quantifier":1}
+= 1
+do 0 5 10 1 wf_act_give_effect {"effectId":0,"priority":0,"effectType":1,"userSource":200,"delay":0}
+* 1167 1 0 0
+ask 1 8 10 7 wf_cnd_not_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 0
+ask 0 4 11 3 wf_cnd_user_level {"level":2,"comparison":0,"userSource":200,"quantifier":1}
+= 1
+ask 0 6 10 7 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 1 2 13 7 wf_cnd_user_has_effect {"itemIds":[171],"itemIds2":[],"intParams":[13,1],"text":"","furniSources":[200],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 0 9 10 3 wf_act_give_effect {"effectId":0,"priority":1,"effectType":1,"userSource":0,"delay":0}
+do 1 9 12 7 wf_act_give_user_effect {"itemIds":[],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+room 62 5
+person 0 M 49 2 1 5 2 5 3 -1 0 0	Ciao a tutti	VIP;vip	2
+person 1 F 150 7 1 - 4 3 0 4 0 1	È vero	vip;Arcturus Emulator	2
+bot 2 Robbie 3 3 0
+bot 3 prova 4 3 0
+pet 4 Fido 3 4
+ask 0 4 13 3 wf_cnd_motto_contains {"text":"CIAO","userSource":200,"quantifier":0}
+= 0
+ask 1 0 12 1 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":0,"matchUserSource":200,"compareUserSource":200,"quantifier":1,"username":"nessuno"}
+= 0
+ask 0 2 10 7 wf_cnd_not_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[8,1],"text":"","furniSources":[200],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 1
+do 1 0 10 5 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":0}
+* 1255 1 3	vip	Arcturus Emulator	due parole
+ask 1 7 13 7 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":5,"userSource":201,"quantifier":1}
+= 0
+ask 0 5 10 7 wf_cnd_habbo_has_rank {"rank":2,"comparison":3,"userSource":0,"quantifier":1}
+= 1
+ask 1 1 10 3 wf_cnd_not_has_tag {"tag":"VIP","userSource":200,"quantifier":1}
+= 0
+ask 0 6 11 1 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 1
+do 0 5 11 2 wf_act_give_effect {"effectId":102,"priority":2,"effectType":0,"userSource":200,"delay":0}
+* 1167 4 102 0
+ask 1 1 13 7 wf_cnd_user_not_in_range {"comparison":2,"radius":"2","userSource":201,"quantifier":1}
+= 0
+room 63 0
+person 0 M 30000 1 1 5,6 1 2 0 -1 0 0	x		0
+person 1 M 30000 1 1 5 6 6 3 4 0 0		Arcturus Emulator;	2
+bot 2 Robbie 4 2 0
+bot 3 prova 1 4 0
+pet 4 Fido 3 2
+ask 1 9 12 5 wf_cnd_habbo_has_rank {"rank":1,"comparison":1,"userSource":0,"quantifier":0}
+= 1
+ask 0 5 13 1 wf_cnd_habbo_has_rights {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 0 3 13 5 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":0}
+= 1
+ask 1 4 12 3 wf_cnd_user_level {"level":5,"comparison":1,"format":2,"userSource":0,"quantifier":0}
+= 0
+do 0 6 13 5 wf_act_give_effect {"effectId":5,"priority":0,"effectType":0,"userSource":200,"delay":0}
+* 1167 2 5 0
+* 1167 3 5 0
+* 1167 0 5 0
+* 1167 1 5 0
+do 1 1 12 7 wf_act_give_effect {"effectId":0,"priority":2,"effectType":0,"userSource":0,"delay":0}
+* 1167 1 0 0
+ask 0 2 10 6 wf_cnd_triggerer_match {"entityType":2,"avatarMode":0,"matchUserSource":200,"compareUserSource":200,"quantifier":1,"username":"ROBBIE"}
+= 1
+ask 0 2 13 6 wf_cnd_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":200,"compareUserSource":200,"quantifier":1,"username":"prova"}
+= 0
+ask 1 8 10 1 wf_cnd_not_triggerer_match {"entityType":7,"avatarMode":0,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= 0
+ask 1 5 12 1 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":201,"compareUserSource":200,"quantifier":0,"username":"fido"}
+= 0
+room 64 0
+person 0 M 30000 2 1 - 2 3 0 -1 0 1	Ciao a tutti	Arcturus Emulator;vip	2
+person 1 M 150 1 1 5 3 6 0 -1 1 0	CIAO		0
+bot 2 Robbie 5 5 0
+bot 3 prova 3 3 2
+pet 4 Fido 4 5
+ask 0 2 11 7 wf_cnd_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+do 0 5 11 7 wf_act_give_effect {"effectId":6,"priority":0,"effectType":0,"userSource":201,"delay":0}
+wear 1 5
+do 0 4 10 3 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+* 1255 0 1	vip
+ask 0 2 10 5 wf_cnd_actor_in_group {"groupType":1,"selectedGroupId":6,"userSource":201,"quantifier":0}
+= 1
+ask 1 8 13 6 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":false,"danceId":1,"userSource":201,"quantifier":1}
+= 1
+ask 0 6 12 6 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 0
+do 1 4 12 7 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 3 13 1 wf_act_remove_tag {"tag":"altro","delay":0,"userSource":200}
+ask 1 3 10 5 wf_cnd_triggerer_match {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= 0
+do 1 8 11 1 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":0}
+room 65 5
+person 0 M 29999 2 1 6 3 3 1 -1 0 0	È vero	Arcturus Emulator;Arcturus Emulator	2
+person 1 M 150 1 1 - 3 1 0 4 0 0	x	due parole	1
+bot 2 Robbie 5 3 2
+bot 3 prova 3 4 2
+pet 4 Fido 6 3
+ask 0 8 10 5 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":0}
+= 0
+ask 1 3 11 7 wf_cnd_triggerer_match {"entityType":2,"avatarMode":0,"matchUserSource":201,"compareUserSource":0,"quantifier":1,"username":"fido"}
+= 0
+do 0 9 12 7 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 0 2 12 3 wf_cnd_not_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[200],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 5 12 3 wf_cnd_not_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[9,1],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+= 1
+ask 0 7 11 1 wf_cnd_user_has_effect {"itemIds":[173],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[200],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 1 3 12 5 wf_cnd_not_has_tag {"tag":"VIP","userSource":0,"quantifier":1}
+= 1
+ask 1 6 10 5 wf_cnd_user_not_in_range {"comparison":1,"radius":"5","userSource":200,"quantifier":0}
+= 1
+do 1 0 12 2 wf_act_give_effect {"effectId":5,"priority":1,"effectType":0,"userSource":201,"delay":0}
+ask 1 9 13 3 wf_cnd_not_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 0
+room 66 5
+person 0 F 50 7 1 5,6 5 3 0 4 1 1			0
+person 1 M 0 1 1 6 3 5 0 0 1 0	CIAO		0
+bot 2 Robbie 1 6 2
+bot 3 prova 6 3 2
+pet 4 Fido 5 3
+ask 1 2 12 5 wf_cnd_user_in_range {"comparison":2,"radius":"2.82","userSource":0,"quantifier":1}
+= 1
+ask 0 4 13 2 wf_cnd_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[13,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+do 1 9 11 7 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":200}
+* 1255 1 1	due parole
+* 1255 0 1	due parole
+ask 1 0 13 7 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":6,"userSource":201,"quantifier":1}
+= 1
+ask 0 0 12 7 wf_cnd_motto_contains {"text":"ciao","userSource":200,"quantifier":0}
+= 0
+ask 0 3 11 7 wf_cnd_not_user_has_effect {"itemIds":[174],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[200],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 1 7 10 7 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":201,"compareUserSource":201,"quantifier":0,"username":"prova"}
+= 0
+do 0 1 10 1 wf_act_add_tag {"tag":"due parole","delay":0,"userSource":0}
+ask 1 0 10 6 wf_cnd_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+ask 0 5 12 7 wf_cnd_not_user_has_effect {"itemIds":[101],"itemIds2":[],"intParams":[6,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 1
+room 67 0
+person 0 F 49 2 1 - 6 4 0 -1 0 1	CIAO		0
+person 1 F 49 1 1 5,6 5 5 1 -1 0 0	CIAO	;VIP	2
+bot 2 Robbie 4 6 0
+bot 3 prova 5 5 0
+pet 4 Fido 4 6
+ask 0 7 12 5 wf_cnd_user_not_in_range {"comparison":1,"radius":"4.25","userSource":0,"quantifier":1}
+= 1
+wear 1 8
+ask 0 8 10 1 wf_cnd_triggerer_match {"entityType":7,"avatarMode":0,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"Altra"}
+= 0
+ask 0 6 13 2 wf_cnd_habbo_is_female {"badge":"","userSource":201,"quantifier":1}
+= 0
+ask 1 1 12 6 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":6,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":200,"quantifier":1}
+= 1
+ask 1 5 10 7 wf_cnd_user_level {"level":4,"comparison":5,"userSource":201,"quantifier":1}
+= 0
+do 1 4 12 7 wf_act_give_user_effect {"itemIds":[173],"itemIds2":[],"intParams":[6,1],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 8 13 3 wf_act_give_effect {"effectId":8,"priority":1,"effectType":0,"userSource":200,"delay":0}
+* 1167 4 8 0
+* 1167 0 8 0
+* 1167 1 8 0
+ask 0 1 13 6 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":0,"userSource":200,"quantifier":1}
+= 0
+ask 1 6 12 5 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":0,"userSource":0,"quantifier":0}
+= 0
+do 0 2 13 7 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+room 68 0
+person 0 F 49 1 1 5 4 2 0 -1 0 1	Ciao a tutti	due parole	1
+person 1 M 50 2 1 5,6 1 5 0 -1 1 0		vip;due parole	2
+bot 2 Robbie 3 3 0
+bot 3 prova 4 2 2
+pet 4 Fido 5 5
+wear 0 5
+ask 0 5 11 7 wf_cnd_triggerer_match {"entityType":5,"avatarMode":1,"matchUserSource":200,"compareUserSource":201,"quantifier":1,"username":"ROBBIE"}
+= 0
+ask 0 9 11 1 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":5,"userSource":200,"quantifier":0}
+= 0
+ask 0 7 13 3 wf_cnd_user_not_in_range {"comparison":0,"radius":"0","userSource":201,"quantifier":0}
+= 1
+wear 1 5
+do 1 7 12 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[102],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 8 11 1 wf_act_add_tag {"tag":"vip","delay":0,"userSource":0}
+ask 0 3 10 6 wf_cnd_habbo_has_rank {"rank":8,"comparison":5,"userSource":201,"quantifier":1}
+= 0
+do 1 6 13 2 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":200}
+ask 0 8 13 2 wf_cnd_user_not_in_range {"comparison":0,"radius":"2.82","userSource":200,"quantifier":0}
+= 1
+do 1 4 11 1 wf_act_remove_tag {"tag":"VIP","delay":0,"userSource":200}
+* 1255 1 1	due parole
+ask 1 0 13 6 wf_cnd_not_triggerer_match {"entityType":3,"avatarMode":1,"matchUserSource":201,"compareUserSource":101,"quantifier":1,"username":"Altra"}
+= 1
+room 69 5
+person 0 F 30000 1 1 - 1 6 0 4 0 0	x		0
+person 1 M 150 7 1 5,6 3 2 0 0 0 1	Ciao a tutti	due parole	1
+bot 2 Robbie 3 1 0
+bot 3 prova 4 5 2
+pet 4 Fido 3 5
+do 0 8 13 7 wf_act_give_effect {"effectId":8,"priority":1,"effectType":0,"userSource":201,"delay":0}
+do 0 6 13 5 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+ask 0 0 12 3 wf_cnd_not_triggerer_match {"entityType":6,"avatarMode":1,"matchUserSource":200,"compareUserSource":0,"quantifier":0,"username":"fido"}
+= 1
+do 1 4 13 1 wf_act_give_user_effect {"itemIds":[171],"itemIds2":[],"intParams":[102,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 8 0
+do 1 5 13 2 wf_act_remove_tag {"tag":"vip","delay":0,"userSource":200}
+do 0 3 13 5 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+wear 1 8
+ask 0 1 10 3 wf_cnd_user_level {"level":5,"comparison":5,"userSource":200,"quantifier":0}
+= 0
+ask 1 8 11 1 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":200,"quantifier":1}
+= 1
+ask 1 5 11 7 wf_cnd_not_triggerer_match {"entityType":5,"avatarMode":1,"matchUserSource":0,"compareUserSource":101,"quantifier":1,"username":"prova"}
+= 1
+ask 1 7 11 5 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":1}
+= 1
+room 70 5
+person 0 M 150 2 1 6 5 2 0 -1 0 0	Ciao a tutti	due parole;Arcturus Emulator	2
+person 1 F 149 1 1 5 4 6 0 -1 1 1	CIAO		1
+bot 2 Robbie 4 2 2
+bot 3 prova 1 3 2
+pet 4 Fido 5 2
+do 0 1 11 1 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 5 0
+ask 0 2 12 2 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":true,"danceId":3,"userSource":200,"quantifier":1}
+= 1
+ask 0 0 13 1 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":true,"danceId":3,"userSource":201,"quantifier":1}
+= 1
+do 0 5 12 1 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 0 8 0
+* 1167 1 8 0
+do 1 4 12 5 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":200}
+* 1255 0 1	due parole
+ask 1 3 11 7 wf_cnd_user_in_range {"comparison":0,"radius":"1.42","userSource":201,"quantifier":0}
+= 1
+ask 1 7 12 7 wf_cnd_user_level {"level":2,"comparison":3,"format":2,"userSource":200,"quantifier":0}
+= 0
+do 0 6 10 1 wf_act_give_effect {"effectId":0,"priority":0,"effectType":1,"userSource":0,"delay":0}
+ask 1 0 12 6 wf_cnd_not_has_tag {"tag":"vip","userSource":0,"quantifier":0}
+= 1
+ask 1 5 11 7 wf_cnd_motto_contains {"text":"ciao","userSource":200,"quantifier":1}
+= 1
+room 71 0
+person 0 F 50 2 1 5 1 6 1 4 0 0	x	Arcturus Emulator	1
+person 1 F 149 1 1 6 3 5 1 4 0 0	CIAO	vip	1
+bot 2 Robbie 3 4 2
+bot 3 prova 2 6 2
+pet 4 Fido 5 6
+wear 1 5
+do 1 1 12 1 wf_act_give_effect {"effectId":0,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 0 0 0
+do 1 2 13 6 wf_act_remove_tag {"tag":"Arcturus Emulator","delay":0,"userSource":0}
+wear 1 0
+ask 0 5 13 6 wf_cnd_user_in_range {"comparison":2,"radius":"10","userSource":0,"quantifier":1}
+= 0
+wear 0 33
+ask 1 8 10 7 wf_cnd_motto_contains {"text":"ciao","userSource":0,"quantifier":1}
+= 1
+ask 0 6 10 1 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":0,"userSource":200,"quantifier":1}
+= 0
+ask 0 7 12 7 wf_cnd_user_level {"level":2,"comparison":5,"format":2,"userSource":201,"quantifier":1}
+= 0
+ask 0 0 11 7 wf_cnd_user_not_in_range {"comparison":0,"radius":"2.82","userSource":200,"quantifier":0}
+= 1
+ask 0 9 12 1 wf_cnd_not_in_group {"groupType":1,"selectedGroupId":5,"userSource":0,"quantifier":1}
+= 0
+ask 1 4 11 6 wf_cnd_user_level {"level":20,"comparison":4,"format":2,"userSource":200,"quantifier":1}
+= 0
+ask 1 5 12 6 wf_cnd_not_habbo_has_rank {"rank":8,"comparison":5,"userSource":200,"quantifier":0}
+= 0
+room 72 0
+person 0 M 300 7 1 - 5 1 0 -1 1 0	CIAO	vip;altro	2
+person 1 F 150 7 1 - 2 5 0 0 0 1	CIAO		0
+bot 2 Robbie 3 2 2
+bot 3 prova 5 2 0
+pet 4 Fido 4 6
+ask 1 6 10 1 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":4,"danceFilterEnabled":true,"danceId":3,"userSource":200,"quantifier":1}
+= 1
+do 1 3 13 5 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 5 0
+* 1167 0 5 0
+wear 1 8
+wear 1 5
+wear 1 0
+ask 0 8 10 1 wf_cnd_triggerer_match {"entityType":4,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":1,"username":"Prova"}
+= 0
+do 1 4 12 7 wf_act_add_tag {"tag":"vip","delay":0,"userSource":200}
+* 1255 1 1	vip
+ask 1 5 11 7 wf_cnd_not_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+= 0
+ask 1 2 13 2 wf_cnd_not_in_group {"groupType":0,"selectedGroupId":0,"userSource":200,"quantifier":0}
+= 0
+ask 0 0 10 2 wf_cnd_user_has_effect {"itemIds":[171],"itemIds2":[],"intParams":[13,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 0 2 12 7 wf_cnd_habbo_is_female {"badge":"","userSource":201,"quantifier":1}
+= 0
+ask 0 7 11 6 wf_cnd_not_habbo_has_rank {"rank":6,"comparison":3,"userSource":200,"quantifier":0}
+= 0
+ask 0 1 12 1 wf_cnd_habbo_is_female {"badge":"","userSource":0,"quantifier":1}
+= 0
+room 73 5
+person 0 M 150 7 1 6 5 3 0 0 0 1	Ciao a tutti		0
+person 1 M 300 2 1 5 2 2 0 -1 1 0	x	due parole;altro	2
+bot 2 Robbie 5 2 0
+bot 3 prova 3 6 2
+pet 4 Fido 4 5
+ask 0 1 13 5 wf_cnd_user_has_effect {"itemIds":[170],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[0],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+= 0
+ask 1 9 12 1 wf_cnd_habbo_is_female {"badge":"","userSource":200,"quantifier":1}
+= 0
+ask 0 7 11 6 wf_cnd_habbo_is_male {"badge":"","userSource":200,"quantifier":1}
+= 0
+ask 0 1 11 7 wf_cnd_habbo_is_male {"badge":"","userSource":0,"quantifier":1}
+= 1
+ask 1 2 12 5 wf_cnd_not_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[9,1],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+= 0
+do 0 7 10 2 wf_act_give_effect {"effectId":5,"priority":0,"effectType":1,"userSource":200,"delay":0}
+* 1167 4 5 0
+do 1 9 13 6 wf_act_give_user_effect {"itemIds":[101],"itemIds2":[],"intParams":[102,0],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+do 1 3 12 2 wf_act_give_user_effect {"itemIds":[170],"itemIds2":[],"intParams":[5,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+* 1167 1 5 0
+ask 0 9 11 1 wf_cnd_not_user_has_effect {"itemIds":[170,171],"itemIds2":[],"intParams":[9,1],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+= 1
+do 1 2 13 6 wf_act_give_effect {"effectId":8,"priority":0,"effectType":1,"userSource":201,"delay":0}
+room 74 5
+person 0 F 49 1 1 6 2 2 3 -1 0 0	CIAO	vip;	2
+person 1 M 150 7 1 6 2 3 0 4 0 1			0
+bot 2 Robbie 1 3 2
+bot 3 prova 1 4 0
+pet 4 Fido 3 6
+ask 0 6 12 6 wf_cnd_triggerer_match {"entityType":2,"avatarMode":1,"matchUserSource":0,"compareUserSource":201,"quantifier":1,"username":"ROBBIE"}
+= 0
+do 0 4 12 2 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[8],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 0 5 11 7 wf_cnd_actor_in_group {"groupType":0,"selectedGroupId":6,"userSource":200,"quantifier":0}
+= 0
+do 1 7 11 5 wf_act_give_user_effect_sandbox {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+ask 1 5 13 3 wf_cnd_user_in_range {"comparison":0,"radius":"4.25","userSource":200,"quantifier":1}
+= 0
+do 1 8 13 1 wf_act_give_user_effect {"itemIds":[174],"itemIds2":[],"intParams":[5,0],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+do 0 5 12 5 wf_act_give_effect {"effectId":8,"priority":2,"effectType":1,"userSource":200,"delay":0}
+* 1167 3 8 0
+* 1167 2 8 0
+* 1167 0 8 0
+* 1167 1 8 0
+ask 0 3 10 7 wf_cnd_user_not_in_range {"comparison":1,"radius":"1","userSource":200,"quantifier":1}
+= 1
+ask 1 6 11 7 wf_cnd_not_user_performs_action {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":17,"danceFilterEnabled":false,"danceId":3,"userSource":201,"quantifier":0}
+= 0
+do 1 9 10 6 wf_act_give_effect {"effectId":5,"priority":2,"effectType":1,"userSource":0,"delay":0}
+* 1167 1 5 0

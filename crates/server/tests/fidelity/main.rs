@@ -49,6 +49,7 @@ mod regime;
 mod rounds;
 mod screen;
 mod settings;
+mod sights;
 mod soundboard;
 mod talents;
 mod tasks;

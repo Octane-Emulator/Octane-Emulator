@@ -326,8 +326,9 @@ impl<C: Client> Room<C> {
         self.chest_put_down(placed.item.id);
         self.tell(crate::furniture::packet::floor_item_added(placed));
         self.tell_heights(&squares);
-        self.settle_people(&squares);
         self.ledger.enter(Entry::Changed(placed.into()));
+        self.settle_people(&squares);
+        let placed = self.as_it_is(placed.clone());
         self.heed(&placed.item);
     }
 }

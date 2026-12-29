@@ -16,6 +16,7 @@ mod feats;
 mod football;
 mod games;
 mod gates;
+mod gestures;
 mod goals;
 mod heavy;
 mod honours;

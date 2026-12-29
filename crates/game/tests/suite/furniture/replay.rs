@@ -252,6 +252,7 @@ fn profile(who: usize) -> Profile {
         groups: Vec::new(),
         achievement_score: 0,
         badge_rank: None,
+        tags: Vec::new(),
     }
 }
 

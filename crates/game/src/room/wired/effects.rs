@@ -165,6 +165,7 @@ impl<C: Client> Room<C> {
             Deed::Play(play) => self.play_along(scene, id, play),
             Deed::Look(look) => self.change_looks(scene, look),
             Deed::Tune(tuning) => self.tune(scene, id, tuning),
+            Deed::Style(style) => self.style(scene, style),
         }
         true
     }
@@ -224,6 +225,7 @@ impl<C: Client> Room<C> {
             return;
         }
         if let Some(state) = switched(item) {
+            self.voters.remove(&id);
             self.put_in_state(id, state, who, true);
             return;
         }

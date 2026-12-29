@@ -33,6 +33,7 @@ const LIVES: Header = Header::new(2324);
 const HAND_ITEM: Header = Header::new(1474);
 const HANDED: Header = Header::new(354);
 const BOT_SETTING: Header = Header::new(1618);
+const TAGS: Header = Header::new(1255);
 const ACTION: Header = Header::new(1631);
 const USER_STATUS: Header = Header::new(1640);
 const TYPING: Header = Header::new(1717);
@@ -752,6 +753,21 @@ pub fn handed(unit: i32, item: i32) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn action(unit: i32, action: i32) -> Result<Packet, WriteError> {
     numbers(ACTION, &[unit, action])
+}
+
+/// The tags somebody has.
+///
+/// # Errors
+///
+/// [`WriteError`] when one is too long to send.
+pub fn tags(unit: i32, tags: &[String]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(TAGS);
+    packet.write_i32(unit);
+    packet.write_i32(i32::try_from(tags.len()).unwrap_or(i32::MAX));
+    for tag in tags {
+        packet.write_string(tag)?;
+    }
+    Packet::seal(packet)
 }
 
 /// A unit is on another square without having walked there. The client is told the way it is told of

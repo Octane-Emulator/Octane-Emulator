@@ -6,10 +6,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::str::FromStr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::{FormLimits, GiftLimits, Lastings, TableLimits};
+use polaris_game::furniture::wired::{FormLimits, GiftLimits, Lastings, TableLimits, Wardrobe};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
@@ -926,6 +927,12 @@ fn wired_care(settings: &Settings) -> WiredCare {
         gauges: at_most_gauges(settings),
         looks: look_limits(settings),
         own_chests_only: settings.flag("wired.chests.own_chests_only", false),
+        wardrobe: Arc::new(Wardrobe {
+            offered: Wardrobe::listed(&settings.text("wired.user_effect.allowed", "")),
+            barred: Wardrobe::listed(&settings.text("wired.user_effect.sandbox_blocked", ""))
+                .into_iter()
+                .collect(),
+        }),
         anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
     }

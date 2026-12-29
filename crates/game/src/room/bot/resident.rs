@@ -64,12 +64,11 @@ impl Resident {
         }
     }
 
-    /// The bot as it is to be written down.
+    /// The bot as it is to be written down, with the effect that is its own whatever it has been given to wear since.
     pub(in crate::room) fn lodger(&self) -> Lodger {
         Lodger {
             bot: Bot {
                 dance: self.bearing.dancing(),
-                effect: self.bearing.effect(),
                 ..self.bot.clone()
             },
             position: self.unit.position(),

@@ -34,6 +34,7 @@ mod estate;
 mod forums;
 mod friends;
 mod furniture;
+mod gestures;
 mod gifts;
 mod guilds;
 mod handouts;
@@ -1142,6 +1143,7 @@ impl Hotel {
             Request::Did(names) => self.has_seen(id, &names),
             Request::Music(request) => self.with_music(id, request),
             Request::Effect(request) => self.with_effect(id, request, now),
+            Request::Gesture(request) => self.with_gesture(id, request),
             Request::Horse(horse, request) => self.with_horse(id, horse, request),
             Request::Screen(screen, request) => self.with_screen(id, screen, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),

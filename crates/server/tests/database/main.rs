@@ -100,8 +100,8 @@ INSERT INTO users (id, username, password, account_created, ip_register, ip_curr
 INSERT INTO users_settings (user_id, achievement_score, respects_received, daily_respect_points,
         daily_pet_respect_points, daily_respect_replenishes, can_trade, perk_trade, nux,
         guild_id, club_expire_timestamp, volume_system, volume_wired, hide_online, chat_color,
-        chat_font_size, block_alerts, ignore_bots, ignore_pets)
-    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4, '1', '1', '1');
+        chat_font_size, block_alerts, ignore_bots, ignore_pets, tags)
+    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4, '1', '1', '1', 'vip;due parole');
 INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, duration, active)
     VALUES (7, 'HABBO_CLUB', 500, 700, 1), (7, 'HABBO_CLUB', 500, 1500, 1),
         (7, 'HABBO_CLUB', 500, 5000, 0), (7, 'BUILDERS_CLUB', 500, 6000, 1),
@@ -1030,6 +1030,30 @@ fn what_is_typed_is_written_down() {
     hotel.store.log_command(&entry).unwrap();
     let cut = "é".repeat(256);
     assert_eq!(last(), format!("7 1234 SitCommand no {cut}"));
+}
+
+#[test]
+fn the_tags_somebody_has_are_kept_and_come_back() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    let known = || {
+        let login = hotel.store.redeem(&ticket("Ticket-7"), &caller(), NOW);
+        let Ok(Login::Known(account)) = login else {
+            panic!("they are not known");
+        };
+        hotel.run("UPDATE users SET auth_ticket = 'Ticket-7' WHERE id = 7");
+        account.tags
+    };
+    assert_eq!(known(), ["vip", "due parole"]);
+
+    let tags = || hotel.ask("SELECT tags FROM users_settings WHERE user_id = 7");
+    let all = ["one", "due parole", "è 🙂"].map(str::to_owned);
+    hotel.store.keep_tags(7, &all).unwrap();
+    assert_eq!(tags(), "one;due parole;è 🙂");
+    assert_eq!(known(), all);
+    hotel.store.keep_tags(7, &[]).unwrap();
+    assert_eq!(tags(), "");
+    assert_eq!(known().concat(), "");
 }
 
 #[test]

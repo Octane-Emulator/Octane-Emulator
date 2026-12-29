@@ -1142,6 +1142,10 @@ impl Store for MySqlStore {
         commands::log(&mut self.database.conn()?, entry)
     }
 
+    fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError> {
+        accounts::keep_tags(&mut self.database.conn()?, user, tags)
+    }
+
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
         accounts::block_alerts(&mut self.database.conn()?, user, are_blocked)
     }

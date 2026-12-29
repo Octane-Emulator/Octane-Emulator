@@ -422,7 +422,10 @@ async fn what_somebody_has_at_a_fixed_number_of_times_costs_that_much() {
     assert_eq!(text(&mut two, CREDITS).await, "120.0");
     assert_eq!(whispered(&mut two).await, "done");
     world
-        .keeps(|tables| log(tables)[0].4.clone(), "60, x2".to_owned())
+        .keeps(
+            |tables| log(tables).first().map(|line| line.4.clone()),
+            Some("60, x2".to_owned()),
+        )
         .await;
 }
 

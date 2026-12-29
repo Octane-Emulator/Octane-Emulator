@@ -32,6 +32,8 @@ pub struct Profile {
     pub achievement_score: i32,
     /// Their place on the leaderboard of badges, if they are on it.
     pub badge_rank: Option<i32>,
+    /// The tags they have.
+    pub tags: Vec<String>,
 }
 
 /// Which set of clothes a figure is drawn from.

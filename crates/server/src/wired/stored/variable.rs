@@ -298,6 +298,12 @@ impl Source<'_> {
         Some(self.sound_fields().unwrap_or_default())
     }
 
+    /// The same for a box where what is left out means something else than what nobody has set. One without any, or with some
+    /// of the wrong sort, is as if nobody had.
+    pub(super) fn fields_or<T: DeserializeOwned>(&self, fresh: T) -> T {
+        self.sound_fields().unwrap_or(fresh)
+    }
+
     /// The same, but nothing either if any of them is of the wrong sort.
     pub(super) fn sound_fields<T: DeserializeOwned>(&self) -> Option<T> {
         self.text.as_ref()?;

@@ -8,6 +8,7 @@ use super::variables::Varied;
 use super::variables::scopes::ScopeId;
 use super::wording::Glossary;
 use crate::furniture::ItemId;
+use crate::furniture::wired::Action;
 use crate::furniture::wired::contract::Outcome;
 use crate::room::bot::BotId;
 use crate::room::chat::Voice;
@@ -66,6 +67,8 @@ pub(in crate::room) enum Cause {
     Scored,
     /// A clock that counts up has come to another time.
     Ticked,
+    /// Somebody has done something that can be seen.
+    Acted,
 }
 
 /// Somebody in the room.
@@ -103,6 +106,8 @@ pub(in crate::room) struct Event {
     pub(super) outcome: Option<Outcome>,
     /// What has become of the score of their team, if somebody has scored.
     pub(super) points: Option<Points>,
+    /// What somebody has done, if that is what happened.
+    pub(super) acted: Option<Action>,
     /// The variables of the stack that did it, if those it sets off have them too.
     pub(super) scope: Option<ScopeId>,
     /// What stands for some names in the messages of those it sets off, if a stack did it.
@@ -126,6 +131,7 @@ impl Event {
             varied: None,
             outcome: None,
             points: None,
+            acted: None,
             scope: None,
             glossary: Glossary::default(),
             is_by_wired: false,
@@ -168,6 +174,19 @@ impl Event {
             points: Some(points),
             ..Self::new(Cause::Scored, Some(who))
         }
+    }
+
+    /// Somebody has done something that can be seen.
+    pub(in crate::room) fn acted(who: Who, action: Action) -> Self {
+        Self {
+            acted: Some(action),
+            ..Self::new(Cause::Acted, Some(who))
+        }
+    }
+
+    /// Whether it is that somebody has done this.
+    pub(super) fn is_of(&self, who: Who, action: Action) -> bool {
+        self.who == Some(who) && self.acted.is_some_and(|acted| action.is_done_by(acted))
     }
 
     /// A signal about somebody, or about nobody, has come to an antenna.

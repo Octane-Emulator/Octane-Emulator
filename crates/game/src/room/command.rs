@@ -15,6 +15,7 @@ use super::chore::Handling;
 use super::colouring::Reach;
 use super::curios::Endowment;
 use super::dimming::Dimming;
+use super::gestures::Gesture;
 use super::group::Keys;
 use super::journey::Lead;
 use super::letting::Lease;
@@ -303,6 +304,10 @@ pub enum Command<C> {
     Understand(VisitId, Understanding),
     /// Somebody is made to do something.
     Order(VisitId, Order),
+    /// Somebody does something by a button of their client.
+    Gesture(VisitId, Gesture),
+    /// Somebody wants to know the tags of whoever goes by this number in the room.
+    ShowTags(VisitId, i32),
     /// Somebody makes somebody else go somewhere: the first the second.
     Shove(VisitId, VisitId, Box<Shove>),
     /// Somebody wants to know what a square is like.

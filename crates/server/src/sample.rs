@@ -31,6 +31,7 @@ pub fn account(id: i32) -> Account {
         id,
         name: format!("user-{id}"),
         motto: String::new(),
+        tags: Vec::new(),
         figure: "hd-180-1".to_owned(),
         gender: Gender::Male,
         rank: Rank {

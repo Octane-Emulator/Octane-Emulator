@@ -179,6 +179,7 @@ impl<C: Client> Room<C> {
             }
             Details::Votes if has_rights => {
                 let state = Votes::read(&item.state).switched().state();
+                self.voters.remove(&id);
                 self.adorn_with(id, state);
             }
             Details::Values(values @ (Values::MuteArea | Values::HiddenArea))

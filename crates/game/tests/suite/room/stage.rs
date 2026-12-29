@@ -373,6 +373,12 @@ fn in_words(packet: &Packet) -> String {
             format!("{unit} {what} {}", body.read_i32().unwrap())
         }
         909 => format!("notice {}", body.read_i32().unwrap()),
+        1255 => {
+            let unit = body.read_i32().unwrap();
+            let tags = (0..body.read_i32().unwrap()).map(|_| body.read_string().unwrap());
+            let tags: Vec<String> = tags.map(std::borrow::Cow::into_owned).collect();
+            format!("{unit} has the tags {}", tags.join(";"))
+        }
         3801 => format!("told {}", body.read_string().unwrap()),
         3920 | 3753 | 382 | 770 | 2064 => of_adornments(packet.header().get(), &mut body),
         other => of_pets(other, &mut body),
@@ -847,6 +853,7 @@ fn profile(id: i32) -> Profile {
         groups: Vec::new(),
         achievement_score: 0,
         badge_rank: None,
+        tags: Vec::new(),
     }
 }
 

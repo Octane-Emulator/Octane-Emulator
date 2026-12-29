@@ -102,6 +102,14 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   rooms when they log in. It walked by the settings of those. Give each recording numbers of its own.
 - **Record the same room twice, and with several seeds.** The first eighty rooms with games agreed, and the next eighty showed three more differences. Go on until a
   fresh seed shows none.
+- **Read back what was written.** The emulator turns "at least level 1" into "more than 0" when it reads an old box, writes that, and reads it as "more
+  than 1" the next time. A recording that only sets boxes does not show it: write what was read, and read it again.
+- **A condition that is asked must not change anything.** Whoever may pass once is let by when the stack goes off, not when the condition is met, for
+  another condition beside it may not be. Give asking and doing two functions, and test the stack that ends up doing nothing.
+- **Write down what somebody has done before anything comes of it.** A chair was put down under somebody, who sat, and wired moved it for that. The room wrote
+  down the move, and after it where the chair had been put. Whatever wired hears of may change what one is holding a copy of: enter it first, and look again after.
+- **What must not be lost when a room goes belongs in its `Drop`.** A room is not always asked whether it wants to close: a command, housekeeping or the
+  end of the hotel just takes it away.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

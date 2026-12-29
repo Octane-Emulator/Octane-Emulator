@@ -60,6 +60,11 @@ fn level(score: i32) -> i32 {
 }
 
 impl<C> Visitor<C> {
+    /// The level they have got to by what they have achieved.
+    pub(in crate::room::wired) fn level(&self) -> i32 {
+        level(self.profile.achievement_score)
+    }
+
     /// Whether they may say nothing in this room. Nobody with rights in it is ever kept from it.
     const fn is_mute(&self, now: i32) -> bool {
         matches!(self.rights, Rights::None) && self.muted_until > now as i64
@@ -136,7 +141,7 @@ impl<C: Client> Room<C> {
                 let gender = gender.or_else(|| person.resident.map(|r| r.bot.gender));
                 Some(gender.map_or(-1, number_of))
             }
-            "@level" => Some(visitor.map_or(0, |v| level(v.profile.achievement_score))),
+            "@level" => Some(visitor.map_or(0, Visitor::level)),
             "@achievement_score" => visitor.map(|visitor| visitor.profile.achievement_score),
             "@is_hc" => is_so(&|visitor| visitor.keys.is_in_club),
             "@has_rights" => is_so(&|visitor| visitor.rights > Rights::None),

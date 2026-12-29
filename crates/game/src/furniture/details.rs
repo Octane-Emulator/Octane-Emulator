@@ -559,6 +559,24 @@ impl Votes {
         }
     }
 
+    /// Whether anybody can still vote.
+    pub(crate) const fn is_open(self) -> bool {
+        !self.is_over
+    }
+
+    /// Whether a sign is a vote, which those with a number are.
+    pub(crate) const fn is_vote(sign: u8) -> bool {
+        sign <= 10
+    }
+
+    /// The same with one more.
+    pub(crate) fn with(self, sign: u8) -> Self {
+        Self {
+            count: self.count.saturating_add(sign.into()),
+            ..self
+        }
+    }
+
     /// The same once it is closed, or a new one.
     pub(crate) const fn switched(self) -> Self {
         Self {

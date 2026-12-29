@@ -17,12 +17,14 @@ use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::look::Look;
 use super::path::{Detour, Heading, Turn};
+use super::person::PersonCheck;
 use super::place::PlaceCheck;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
-use super::selector::{Comparison, Filter, Selector, Sought};
+use super::selector::{Action, Comparison, Filter, Selector, Sought};
 use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
+use super::style::Style;
 use super::table::{Bookmark, Survey, Upkeep};
 use super::tuning::Tuning;
 use super::variable::{
@@ -131,6 +133,8 @@ pub enum Trigger {
         /// The time.
         time: ClockReading,
     },
+    /// Somebody does this.
+    Acts(Action),
 }
 
 /// What somebody has to say.
@@ -495,6 +499,8 @@ pub enum Deed {
     Look(Box<Look>),
     /// Something about the room is adjusted.
     Tune(Tuning),
+    /// People wear something, or get a tag.
+    Style(Box<Style>),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -878,6 +884,8 @@ pub enum Check {
     Timing(Timing),
     /// Something is so of furniture.
     Place(PlaceCheck),
+    /// Something is so of people, or they have not been let by before.
+    Person(Box<PersonCheck>),
 }
 
 /// Whether something has to be so for all or for any.
@@ -1238,6 +1246,7 @@ impl Setup {
                 | Check::Covered { picks, .. }
                 | Check::Stock(Stock { picks, .. }) => has(picks),
                 Check::Game(check) => check.picks().is_some_and(has),
+                Check::Person(check) => check.picks().is_some_and(has),
                 Check::Stored(stored) => stored.picks().any(has),
                 Check::Count { items, .. } => items.contains(&id),
                 Check::Has { what, .. } => has(&what.furni),
@@ -1303,6 +1312,11 @@ impl Setup {
                 | Check::Covered { picks, .. }
                 | Check::Stock(Stock { picks, .. }) => drop_from(picks),
                 Check::Game(check) => {
+                    if let Some(picks) = check.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
+                Check::Person(check) => {
                     if let Some(picks) = check.picks_mut() {
                         drop_from(picks);
                     }
@@ -1400,6 +1414,7 @@ impl Trigger {
                 picks: Picks::default(),
                 time: ClockReading::default(),
             },
+            TriggerKind::Acts => Self::Acts(Action::Wave),
         }
     }
 
@@ -1435,6 +1450,7 @@ impl Trigger {
             Self::Result { .. } => TriggerKind::Lost,
             Self::Scored { .. } => TriggerKind::Scored,
             Self::Ticked { .. } => TriggerKind::Ticked,
+            Self::Acts(_) => TriggerKind::Acts,
         }
     }
 }
@@ -1581,6 +1597,7 @@ impl Deed {
             EffectKind::Play(kind) => Self::Play(Play::fresh(kind)),
             EffectKind::Look(kind) => Self::Look(Box::new(Look::fresh(kind))),
             EffectKind::Tune(kind) => Self::Tune(Tuning::fresh(kind)),
+            EffectKind::Style(kind) => Self::Style(Box::new(Style::fresh(kind))),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1646,6 +1663,7 @@ impl Deed {
             Self::Play(play) => EffectKind::Play(play.kind()),
             Self::Look(look) => EffectKind::Look(look.kind()),
             Self::Tune(tuning) => EffectKind::Tune(tuning.kind()),
+            Self::Style(style) => EffectKind::Style(style.kind()),
         }
     }
 
@@ -1707,6 +1725,7 @@ impl Deed {
             Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
             Self::Play(play) => play.needs_somebody(),
             Self::Look(look) => look.needs_somebody(),
+            Self::Style(style) => style.needs_somebody(),
             _ => false,
         }
     }
@@ -1772,6 +1791,10 @@ impl Deed {
             Self::Look(look) => look.furni.items.contains(&id),
             Self::Tune(tuning) => {
                 let picks = tuning.picks();
+                picks.is_some_and(|picks| picks.items.contains(&id))
+            }
+            Self::Style(style) => {
+                let picks = style.picks();
                 picks.is_some_and(|picks| picks.items.contains(&id))
             }
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
@@ -1861,6 +1884,11 @@ impl Deed {
             Self::Look(look) => look.furni.items.retain(|item| *item != id),
             Self::Tune(tuning) => {
                 if let Some(picks) = tuning.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Style(style) => {
+                if let Some(picks) = style.picks_mut() {
                     picks.items.retain(|item| *item != id);
                 }
             }
@@ -1959,6 +1987,7 @@ impl Check {
             CheckKind::Game(kind) => Self::Game(GameCheck::fresh(kind)),
             CheckKind::Timing(kind) => Self::Timing(Timing::fresh(kind)),
             CheckKind::Place(kind) => Self::Place(PlaceCheck::fresh(kind)),
+            CheckKind::Person(kind) => Self::Person(Box::new(PersonCheck::fresh(kind))),
             CheckKind::Stands => Self::Stands {
                 picks,
                 users: UserSource::Trigger,
@@ -2014,6 +2043,7 @@ impl Check {
             Self::Game(check) => CheckKind::Game(check.kind()),
             Self::Timing(timing) => CheckKind::Timing(timing.kind()),
             Self::Place(check) => CheckKind::Place(check.kind()),
+            Self::Person(check) => CheckKind::Person(check.kind()),
             Self::Stands { .. } => CheckKind::Stands,
             Self::Occupied { .. } => CheckKind::Occupied,
             Self::Covered { .. } => CheckKind::Covered,

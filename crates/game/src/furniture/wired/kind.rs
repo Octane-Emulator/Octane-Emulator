@@ -6,11 +6,14 @@ use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
 use super::hours::TimingKind;
 use super::look::LookKind;
+use super::person::{Company, PersonKind};
 use super::place::PlaceCheckKind;
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
+use super::style::StyleKind;
 use super::tuning::TuningKind;
 use super::variable::Holder;
 use crate::furniture::chest::Keeps;
+use crate::room::profile::Gender;
 
 /// What a box does in a stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -123,6 +126,8 @@ pub enum TriggerKind {
     Scored,
     /// A clock comes to some time.
     Ticked,
+    /// Somebody waves, dances or does something else that can be seen.
+    Acts,
 }
 
 /// What an effect does.
@@ -224,6 +229,8 @@ pub enum EffectKind {
     Look(LookKind),
     /// Something about the room is adjusted.
     Tune(TuningKind),
+    /// People wear something, or get a tag.
+    Style(StyleKind),
 }
 
 /// What a condition looks at.
@@ -283,6 +290,8 @@ pub enum CheckKind {
     Timing(TimingKind),
     /// Where furniture is, and how.
     Place(PlaceCheckKind),
+    /// Something about people.
+    Person(PersonKind),
 }
 
 /// What an extra changes.
@@ -484,6 +493,23 @@ const ANY_PEOPLE: &[Lot] = &[Lot {
     allowed: SOME_PEOPLE,
     usual: UserSource::Trigger.number(),
 }];
+
+/// The people somebody is looked for among, and those who are looked for.
+const EITHER_PEOPLE: &[Lot] = &[
+    Lot {
+        allowed: SOME_PEOPLE,
+        usual: UserSource::Trigger.number(),
+    },
+    Lot {
+        allowed: &[
+            UserSource::Trigger.number(),
+            Company::NAMED,
+            UserSource::Selector.number(),
+            UserSource::Signal.number(),
+        ],
+        usual: Company::NAMED,
+    },
+];
 
 /// The sources bots may come from.
 const SOME_BOTS: &[i32] = &[
@@ -879,6 +905,7 @@ impl TriggerKind {
             Self::Won | Self::Lost => Traits::of(1_003, IDLE_PICKS),
             Self::Scored => Traits::of(10, IDLE_PICKS),
             Self::Ticked => Traits::of(15, PICKS),
+            Self::Acts => Traits::of(16, IDLE_PICKS),
         }
     }
 }
@@ -961,6 +988,7 @@ impl EffectKind {
                 .and(OWNERS)
                 .starting_with(&[0, 1, 0, -10, 0, 300]),
             Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
+            Self::Style(kind) => kind.traits(),
             Self::Play(play) => play.traits(),
             Self::Look(LookKind::Veil) => Traits::of(61, PICKS),
             Self::Look(LookKind::Glow) => Traits::of(62, PICKS),
@@ -1016,6 +1044,47 @@ impl PlayKind {
             Self::ShiftClock => Traits::of(38, PICKS).about(ONE_LOT),
             Self::RaiseHighScores => Traits::of(1_118, 0),
             Self::WipeHighScores => Traits::of(1, IDLE_PICKS),
+        }
+    }
+}
+
+impl StyleKind {
+    const fn traits(self) -> Traits {
+        match self {
+            // The client has one window for both.
+            Self::Tag | Self::TagLost => Traits::of(1_120, 0),
+            Self::Effect => Traits::of(52, 0),
+            Self::Outfit => Traits::of(83, PICKS)
+                .about(ONE_LOT)
+                .and_people()
+                .starting_with(&[0; 2]),
+            Self::AnyOutfit => Traits::of(84, PICKS).and_people().starting_with(&[0]),
+        }
+    }
+}
+
+impl PersonKind {
+    const fn traits(self, is_negated: bool) -> Traits {
+        let code = self.code(is_negated);
+        let about = match self {
+            Self::Gender(_) | Self::Entitled | Self::Motto | Self::Tagged => {
+                Traits::of(code, IDLE_PICKS)
+            }
+            Self::Member | Self::Does => Traits::of(code, IDLE_PICKS).and_people(),
+            Self::Among => Traits::of(code, IDLE_PICKS)
+                .and(EITHER_PEOPLE)
+                .starting_with(&[1]),
+            Self::Near => Traits::of(code, PICKS),
+            Self::Dressed => Traits::of(code, PICKS)
+                .about(ONE_LOT)
+                .and_people()
+                .starting_with(&[0; 2]),
+            Self::Ranked | Self::Level => Traits::of(code, 0),
+            Self::Rested | Self::First | Self::Daily => return Traits::of(code, 0),
+        };
+        Traits {
+            quantifier: 2,
+            ..about
         }
     }
 }
@@ -1082,7 +1151,11 @@ impl CheckKind {
     pub(super) const fn says_opposite(self) -> bool {
         !matches!(
             self,
-            Self::Fund(_) | Self::Stock | Self::Game(GameCheckKind::HighScore) | Self::Place(_)
+            Self::Fund(_)
+                | Self::Stock
+                | Self::Game(GameCheckKind::HighScore)
+                | Self::Place(_)
+                | Self::Person(PersonKind::Entitled | PersonKind::Ranked | PersonKind::Near)
         )
     }
 
@@ -1125,6 +1198,7 @@ impl CheckKind {
             (Self::Game(kind), is_negated) => kind.traits(is_negated).code,
             (Self::Timing(kind), _) => kind.traits().code,
             (Self::Place(kind), _) => kind.traits().code,
+            (Self::Person(kind), is_negated) => kind.code(is_negated),
         }
     }
 
@@ -1188,6 +1262,7 @@ impl CheckKind {
             Self::Game(kind) => kind.traits(is_negated),
             Self::Timing(kind) => kind.traits(),
             Self::Place(kind) => kind.traits(),
+            Self::Person(kind) => kind.traits(is_negated),
             Self::Survey => Traits {
                 quantifier: 3,
                 ..Traits::of(code, PICKS)
@@ -1426,6 +1501,7 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "game_team_lose" => TriggerKind::Lost,
         "score_achieved" => TriggerKind::Scored,
         "clock_counter" => TriggerKind::Ticked,
+        "user_performs_action" => TriggerKind::Acts,
         _ => return None,
     })
 }
@@ -1487,6 +1563,19 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "modify_array" => EffectKind::Tabulate,
         "send_message" => EffectKind::Message,
         "send_dataframe" => EffectKind::Frame,
+        "give_reward" => EffectKind::Raffle,
+        "give_currency" => EffectKind::Pay(Keeps::Coins),
+        "give_furni" => EffectKind::Pay(Keeps::Furniture),
+        "init_transaction" => EffectKind::Deal,
+        "cancel_transaction" => EffectKind::Rescind,
+        _ => return effect_of_an_area_named(name),
+    })
+}
+
+/// The same of those that are about one thing each: bots, gifts, games, how things look, what the room does and what people
+/// wear.
+fn effect_of_an_area_named(name: &str) -> Option<EffectKind> {
+    Some(match name {
         "bot_teleport" | "teleport_bots_to_furni" => EffectKind::Cue(ActKind::Teleport),
         "bot_move" => EffectKind::Cue(ActKind::Walk),
         "bot_talk" | "bot_talk_custom" => EffectKind::Cue(ActKind::Speak),
@@ -1504,11 +1593,6 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_points_type" => EffectKind::Grant(BoonKind::Points),
         "give_respect" => EffectKind::Grant(BoonKind::Respect),
         "give_experience" => EffectKind::Grant(BoonKind::Score),
-        "give_reward" => EffectKind::Raffle,
-        "give_currency" => EffectKind::Pay(Keeps::Coins),
-        "give_furni" => EffectKind::Pay(Keeps::Furniture),
-        "init_transaction" => EffectKind::Deal,
-        "cancel_transaction" => EffectKind::Rescind,
         "join_team" => EffectKind::Play(PlayKind::Enlist),
         "leave_team" => EffectKind::Play(PlayKind::Discharge { is_for_all: false }),
         "all_users_leave_team" => EffectKind::Play(PlayKind::Discharge { is_for_all: true }),
@@ -1527,6 +1611,11 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "roller_speed" => EffectKind::Tune(TuningKind::Rollers),
         "roll_dice" => EffectKind::Tune(TuningKind::Dice),
         "quick_bopper" => EffectKind::Tune(TuningKind::Music),
+        "add_tag" | "add_tag_perm" => EffectKind::Style(StyleKind::Tag),
+        "remove_tag" => EffectKind::Style(StyleKind::TagLost),
+        "give_effect" | "give_enable" => EffectKind::Style(StyleKind::Effect),
+        "give_user_effect" => EffectKind::Style(StyleKind::Outfit),
+        "give_user_effect_sandbox" => EffectKind::Style(StyleKind::AnyOutfit),
         _ => return None,
     })
 }
@@ -1613,6 +1702,41 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "not_furni_opacity_is" => (CheckKind::Place(PlaceCheckKind::Seen), true),
         "trg_frn_adjacent_state" => (CheckKind::Place(PlaceCheckKind::Beside), false),
         "user_on_furni_with_state" => (CheckKind::Place(PlaceCheckKind::Under), false),
+        _ => {
+            let (kind, is_negated) = person_named(name)?;
+            (CheckKind::Person(kind), is_negated)
+        }
+    })
+}
+
+/// What a condition of some name asks about people, and whether it wants the opposite.
+fn person_named(name: &str) -> Option<(PersonKind, bool)> {
+    Some(match name {
+        "habbo_is_male" => (PersonKind::Gender(Gender::Male), false),
+        "habbo_is_female" => (PersonKind::Gender(Gender::Female), false),
+        "habbo_has_rights" => (PersonKind::Entitled, false),
+        "not_habbo_has_rights" => (PersonKind::Entitled, true),
+        "habbo_has_rank" => (PersonKind::Ranked, false),
+        "not_habbo_has_rank" => (PersonKind::Ranked, true),
+        "actor_in_group" | "habbo_in_group" => (PersonKind::Member, false),
+        "not_in_group" | "not_habbo_in_group" => (PersonKind::Member, true),
+        "triggerer_match" | "trg_by_user" => (PersonKind::Among, false),
+        "not_triggerer_match" | "not_trg_by_user" => (PersonKind::Among, true),
+        "motto_contains" => (PersonKind::Motto, false),
+        "user_level" => (PersonKind::Level, false),
+        "user_performs_action" | "bot_is_dancing" | "habbo_is_dancing" => (PersonKind::Does, false),
+        "not_user_performs_action" | "not_bot_is_dancing" | "not_habbo_is_dancing" => {
+            (PersonKind::Does, true)
+        }
+        "user_in_range" => (PersonKind::Near, false),
+        "user_not_in_range" => (PersonKind::Near, true),
+        "user_cooldown" => (PersonKind::Rested, false),
+        "first_trg" => (PersonKind::First, false),
+        "daily_trg" => (PersonKind::Daily, false),
+        "has_tag" => (PersonKind::Tagged, false),
+        "not_has_tag" => (PersonKind::Tagged, true),
+        "user_has_effect" => (PersonKind::Dressed, false),
+        "not_user_has_effect" => (PersonKind::Dressed, true),
         _ => return None,
     })
 }

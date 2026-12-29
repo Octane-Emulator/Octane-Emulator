@@ -17,10 +17,12 @@ mod gauge;
 mod gift;
 mod link;
 mod look;
+mod person;
 mod place;
 mod pushing;
 mod shared;
 mod signal;
+mod style;
 mod table;
 mod variable;
 mod wording;
@@ -416,6 +418,8 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     || gift::has_own_text(kind)
                     || chest::has_own_text(kind)
                     || contract::has_own_text(kind)
+                    || person::has_own_text(kind)
+                    || style::has_own_text(kind)
                 {
                     link::common(text)
                 } else {
@@ -470,6 +474,8 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| game::write(setup));
     let own = own.or_else(|| place::write(setup));
     let own = own.or_else(|| look::write(setup));
+    let own = own.or_else(|| person::write(setup));
+    let own = own.or_else(|| style::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -706,6 +712,7 @@ impl Source<'_> {
             | TriggerKind::Lost
             | TriggerKind::Scored
             | TriggerKind::Ticked => self.game_trigger(kind),
+            TriggerKind::Acts => self.acting(),
         }
     }
 
@@ -744,6 +751,7 @@ impl Source<'_> {
                 (gift::old_delay(kind, self.old), LONGEST_DELAY)
             }
             EffectKind::Play(kind) => (game::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Style(kind) => (style::old_delay(kind, self.old), LONGEST_DELAY),
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -914,6 +922,7 @@ impl Source<'_> {
             EffectKind::Play(kind) => Deed::Play(self.game_play(kind)),
             EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind))),
             EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
+            EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind))),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -1146,6 +1155,7 @@ impl Source<'_> {
             CheckKind::Game(kind) => Check::Game(self.game_check(kind)),
             CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
             CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
+            CheckKind::Person(kind) => Check::Person(Box::new(self.person(kind))),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1617,7 +1627,8 @@ impl Text {
             | Trigger::Round { .. }
             | Trigger::Result { .. }
             | Trigger::Scored { .. }
-            | Trigger::Ticked { .. } => Self::default(),
+            | Trigger::Ticked { .. }
+            | Trigger::Acts(_) => Self::default(),
             Trigger::Signalled(listening) => Self::of_listening(listening),
         }
     }
@@ -1648,7 +1659,8 @@ impl Text {
             | Deed::Rescind(_)
             | Deed::Play(_)
             | Deed::Look(_)
-            | Deed::Tune(_) => Self::default(),
+            | Deed::Tune(_)
+            | Deed::Style(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1807,7 +1819,8 @@ impl Text {
             | Check::Stored(_)
             | Check::Game(_)
             | Check::Timing(_)
-            | Check::Place(_) => Self::default(),
+            | Check::Place(_)
+            | Check::Person(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),

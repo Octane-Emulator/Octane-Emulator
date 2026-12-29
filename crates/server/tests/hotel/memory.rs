@@ -2702,6 +2702,12 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError> {
+        let entry = format!("{user} has the tags {}", tags.join(";"));
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
         let entry = format!("{user} blocks alerts: {are_blocked}");
         self.tables()?.book.push(entry);
