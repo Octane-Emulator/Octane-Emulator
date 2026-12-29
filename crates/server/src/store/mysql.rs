@@ -884,6 +884,13 @@ impl Store for MySqlStore {
         furniture::put(&mut self.database.conn()?, room, record)
     }
 
+    fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError> {
+        Ok(self.database.conn()?.exec_drop(
+            "UPDATE items SET item_id = ? WHERE id = ? AND room_id = ?",
+            (article, item.get(), room),
+        )?)
+    }
+
     fn put_away(&self, item: &Item) -> Result<(), StoreError> {
         furniture::put_away(&mut self.database.conn()?, item)
     }

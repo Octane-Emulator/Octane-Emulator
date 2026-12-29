@@ -1,7 +1,9 @@
 //! What is in a room on loan from the builders' club, which clients have numbers of their own for.
 
+use std::sync::Arc;
+
 use polaris_game::Goal;
-use polaris_game::furniture::FloorItem;
+use polaris_game::furniture::{Definition, FloorItem, Hues};
 use polaris_game::{
     Arrangement, Command, Direction, Entry, Item, ItemId, Placement, Rights, Room, Settings,
     VisitId,
@@ -72,6 +74,36 @@ fn a_client_asks_for_it_by_a_number_of_its_own() {
     // A number that is nobody's is nothing, and not what the hotel has under it.
     room.apply(moved(SECOND));
     assert_eq!(pages.take_all(), []);
+}
+
+/// A chair in the colour of this number.
+fn chair(article: i32) -> Arc<Definition> {
+    let mut chair = item("lamp", ItemId::new(1), "0").definition;
+    let definition = Arc::make_mut(&mut chair);
+    definition.id = article;
+    definition.name = format!("chair*{article}");
+    chair
+}
+
+#[test]
+fn of_the_colours_a_piece_comes_in_the_nearest_counts_that_is_like_it_otherwise() {
+    let hues = Hues::default();
+    let red = chair(1);
+    let blue = chair(2);
+    let mut high = chair(3);
+    Arc::make_mut(&mut high).height += 1.0;
+    let colours = [(1, [255, 0, 0]), (2, [0, 0, 255]), (3, [0, 255, 0])];
+    hues.learn(colours.into(), [red.clone(), blue, high]);
+    assert_eq!(hues.of(&red), Some([255, 0, 0]));
+    let becomes = |wanted| hues.nearest(&red, wanted).map(|to| to.id);
+    assert_eq!(becomes([200, 0, 0]), None, "it is that");
+    assert_eq!(becomes([10, 0, 200]), Some(2));
+    assert_eq!(becomes([0, 255, 0]), None, "what is higher does not count");
+    assert_eq!(
+        becomes([9, 0, 9]),
+        None,
+        "of two as near it stays what it is"
+    );
 }
 
 #[test]

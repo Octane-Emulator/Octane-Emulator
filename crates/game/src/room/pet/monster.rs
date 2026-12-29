@@ -201,7 +201,7 @@ impl Pet {
     }
 
     /// How many seconds it is until a plant is grown.
-    pub(super) fn grows_for(&self, now: i64) -> i32 {
+    pub(in crate::room) fn grows_for(&self, now: i64) -> i32 {
         match self.plant() {
             Some(plant) if !plant.is_grown() => {
                 whole(GROWS_FOR.saturating_sub(now.saturating_sub(self.born)))

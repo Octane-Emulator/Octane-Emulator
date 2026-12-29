@@ -22,6 +22,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
 
+- colours of what is on loan (`furniture/hues.rs` in `game`, `mix_colours` in `hotel/refit.rs`), and loans by the client's numbers in everything a client asks of wired (`know_boxes` in `room/lending.rs`)
+- chests that give back what they hold when they are thrown away or used up, and the question before a box that remembers something is picked up
+- credits from wired that wait in the window for earnings (`Payment` in `chest/`)
+- rooms that are filled to measure them (`room/load/` in `game`, `stress/`, `hotel/stress.rs`), with `:test`, `:debugload` and `stress*` over RCON
+- what wired says of habbicons and monster plants
 - what the database takes long over (`slow.rs` in `persistence`), and what transactions see of each other
 - rooms shown on a website by the livecam (`livecam/`, `hotel/livecam.rs`, `room/filming.rs` in `game`)
 - furniture that dresses whoever walks onto it, encrypted connections to the database, the settings of wired from their own table, the emulator's console commands, and figure data from the web
@@ -248,8 +253,8 @@ Only `shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it t
 
 ## Next, as proposed
 
-1. What wired says of habbicons and monster plants (`@habbicon`, `@event.habbicon`), and the few things "Not here yet" names.
-2. What is left, as PORTING.md counts it.
+1. Trying it out with a real client. What was only read from the Java and tested has never met one.
+2. The few things "Not here yet" names, and what PORTING.md counts.
 
 ## Watch out for
 

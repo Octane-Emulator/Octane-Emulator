@@ -159,6 +159,7 @@ mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod stress;
 mod studio;
 mod studio_memory;
 mod sundry;

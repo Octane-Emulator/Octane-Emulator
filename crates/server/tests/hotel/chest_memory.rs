@@ -6,7 +6,8 @@ use polaris_game::ItemId;
 use polaris_server::chest::ledger::{Details, Line, Overview, Query, put_together};
 use polaris_server::chest::records::ChestRecords;
 use polaris_server::chest::{
-    Emptied, Emptying, Enlarging, Filling, Notice, Page, Settlement, StoredChest, StoredPiece,
+    Emptied, Emptying, Enlarging, Filling, Notice, Page, Payment, Settlement, StoredChest,
+    StoredPiece,
 };
 use polaris_server::purse::Verdict;
 use polaris_server::sample;
@@ -27,6 +28,8 @@ pub(crate) struct Chests {
     pub(crate) slow_to_settle: Duration,
     /// How often one was written down.
     pub(crate) times_kept: usize,
+    /// The chests that have been used up, and by whom.
+    pub(crate) released: Vec<(i32, ItemId)>,
 }
 
 impl Tables {
@@ -93,10 +96,20 @@ impl ChestRecords for Memory {
                 emptied.items.push(item);
             }
         }
-        if let Some(booking) = &emptying.booking {
-            match tables.book_money(std::slice::from_ref(booking)) {
-                Verdict::Done(lines) => emptied.line = lines.first().copied(),
-                Verdict::Refused(_) => return Ok(None),
+        match &emptying.payment {
+            None => {}
+            Some(Payment::AtOnce(booking)) => {
+                match tables.book_money(std::slice::from_ref(booking)) {
+                    Verdict::Done(lines) => emptied.line = lines.first().copied(),
+                    Verdict::Refused(_) => return Ok(None),
+                }
+            }
+            Some(Payment::InWindow(row, coins)) => {
+                tables
+                    .earnings
+                    .wired
+                    .push((emptying.user, row.key(), *coins));
+                emptied.waits = Some(*row);
             }
         }
         Ok(Some(emptied))
@@ -141,6 +154,16 @@ impl ChestRecords for Memory {
             chest.settings.clone_from(&page.settings);
         }
         Ok(verdict)
+    }
+
+    fn release_chests(
+        &self,
+        user: i32,
+        chests: &[ItemId],
+    ) -> Result<Vec<(i32, Emptied)>, StoreError> {
+        let released = chests.iter().map(|&chest| (user, chest));
+        self.tables()?.chests.released.extend(released);
+        Ok(Vec::new())
     }
 
     fn clear_lost_chests(&self) -> Result<(), StoreError> {

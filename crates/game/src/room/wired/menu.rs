@@ -48,10 +48,11 @@ enum Clicked {
 
 /// The number the client has for a piece in a menu.
 fn on_the_wire(id: ItemId, arrangement: &Arrangement) -> i32 {
+    let number = arrangement.known(id).shown();
     if arrangement.wall_item(id).is_some() {
-        id.get().wrapping_neg()
+        number.wrapping_neg()
     } else {
-        id.get()
+        number
     }
 }
 
@@ -138,6 +139,7 @@ impl<C: Client> Room<C> {
             }
             MenuOf::Piece(number) => {
                 let id = ItemId::new(number.checked_abs().unwrap_or_default());
+                let id = self.ground.arrangement.known(id);
                 let is_there = self.ground.arrangement.item(id).is_some()
                     && on_the_wire(id, &self.ground.arrangement) == number;
                 is_there.then_some(Clicked::Piece(id))

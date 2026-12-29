@@ -61,6 +61,24 @@ impl ItemId {
         self.id >= Self::FIRST_DOUBLE && self.id <= Self::LAST_DOUBLE
     }
 
+    /// The first and the last of the numbers of what a room is only filled with to see how much it can carry.
+    const FOR_LOAD: (i32, i32) = (i32::MAX - 21_000_000, i32::MAX - 1_000_000);
+
+    /// The so manieth of what a room is filled with to see how much it can carry. They count down.
+    pub(crate) const fn for_load(place: i32) -> Self {
+        let (first, last) = Self::FOR_LOAD;
+        let id = last.saturating_sub(place);
+        Self::new(if id < first { first } else { id })
+    }
+
+    /// Whether it is only there for as long as the room is open: a double, or what a room is filled with to see how much
+    /// it can carry. Nothing in the database has its number.
+    #[must_use]
+    pub const fn is_passing(self) -> bool {
+        let (first, last) = Self::FOR_LOAD;
+        self.is_double() || self.id >= first && self.id <= last
+    }
+
     /// The copy with this number, which clients call the same.
     #[must_use]
     pub const fn new(id: i32) -> Self {

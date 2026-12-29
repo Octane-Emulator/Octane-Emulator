@@ -81,7 +81,7 @@ fn write_side(
     write_known(packet, &side.known, overview)?;
     packet.write_i32(length(side.holders.len()));
     for (holder, belongings) in &side.holders {
-        packet.write_i32(*holder);
+        packet.write_i32(*side.loans.get(holder).unwrap_or(holder));
         write_belongings(packet, belongings);
     }
     Ok(())
@@ -132,7 +132,7 @@ pub(super) fn inspection(
     if let Some(boxes) = boxes {
         packet.write_i32(length(boxes.len()));
         for id in boxes {
-            packet.write_i32(id.get());
+            packet.write_i32(id.shown());
         }
     }
     Packet::seal(packet)
@@ -275,7 +275,7 @@ pub(super) fn piece(
     is_done: bool,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(PIECE);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     packet.write_string(name)?;
     packet.write_i32(number.unwrap_or_default());
     packet.write_bool(number.is_some());

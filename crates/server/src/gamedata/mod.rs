@@ -30,6 +30,7 @@ pub use writer::{Added, Guard, Reverted, Unwritten, Writer};
 
 pub(crate) use download::get;
 
+pub(crate) use self::reader::small;
 use self::reader::{Reading, without_colour};
 use crate::house::Settings;
 
@@ -45,6 +46,8 @@ pub struct Learned {
     pub ways: HashMap<String, i32>,
     /// Which clothing is in what.
     pub clothing: Vec<(String, String)>,
+    /// The colour of what has one, by its name in small letters.
+    pub colours: Arc<HashMap<String, [u8; 3]>>,
 }
 
 impl Learned {
@@ -61,6 +64,7 @@ impl From<Reading> for Learned {
             names: Arc::new(Names::new(&reading.entries)),
             ways: reading.ways,
             clothing: reading.clothing,
+            colours: Arc::new(reading.colours),
         }
     }
 }

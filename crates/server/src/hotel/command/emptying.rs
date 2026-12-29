@@ -1,14 +1,13 @@
 //! Whose belongings are to be done away with, and whether that is meant.
 
-use polaris_net::ConnectionId;
+use std::collections::HashSet;
 
-use polaris_game::Item;
+use polaris_game::{Item, ItemId};
+use polaris_net::ConnectionId;
 
 use super::{Hotel, Outcome, Typist};
 use crate::command::Typed;
 use crate::furniture::packet::{inventory, out_of_date};
-use crate::hotel::discarding::{category_of, is_chest};
-use crate::hotel::ledger::MOVABLES;
 
 /// Whoever holds this may do away with what others have.
 const EMPTIES_OTHERS: &str = "acc_empty_others";
@@ -91,16 +90,14 @@ impl Hotel {
             return Outcome::Done;
         };
         let catalogue = &self.catalogue;
-        let has_chests = |item: &&Item| is_chest(category_of(catalogue, item));
-        let chests: Vec<Item> = guest.furniture.look().filter(has_chests).cloned().collect();
+        let mut gone: Vec<Item> = guest.furniture.look().cloned().collect();
         // What they have is not known yet.
-        let Some(mut gone) = guest.furniture.clear() else {
+        let Some(cleared) = guest.furniture.clear() else {
             return Outcome::Failed;
         };
-        gone.retain(|item| !chests.iter().any(|chest| chest.id == *item));
-        for chest in chests {
-            guest.furniture.add(chest);
-        }
+        let cleared: HashSet<ItemId> = cleared.into_iter().collect();
+        gone.retain(|item| cleared.contains(&item.id));
+        let user = guest.account.id;
         let name = guest.account.name.clone();
         let left = guest.furniture.list();
         let left = left.map(|items| inventory(&items, catalogue));
@@ -108,10 +105,7 @@ impl Hotel {
         for packet in left.and_then(Result::ok).into_iter().flatten() {
             session.send(Ok(packet));
         }
-        self.desk
-            .note(MOVABLES, "that furniture is gone", move |store| {
-                store.delete_furniture(&gone)
-            });
+        self.do_away_with(user, gone);
         self.answer_about(
             by,
             "commands.succes.cmd_empty.cleared",

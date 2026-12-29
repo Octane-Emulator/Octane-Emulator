@@ -6,7 +6,7 @@
 use super::altar::Craft;
 use super::command::Command;
 use super::visitor::{Client, VisitId};
-use super::wired::WiredCommand;
+use super::wired::{ToolWish, WiredCommand};
 use super::{Rights, Room};
 use crate::furniture::ItemId;
 use crate::furniture::wired::Form;
@@ -23,6 +23,52 @@ fn know_picks(form: &mut Form, known: &impl Fn(ItemId) -> ItemId) {
     }
 }
 
+/// The same for what is asked about boxes, and in the creator tools.
+fn know_boxes(command: &mut WiredCommand, known: &impl Fn(ItemId) -> ItemId) {
+    match command {
+        WiredCommand::OpenBox(_, item)
+        | WiredCommand::WishForLink(_, item, _)
+        | WiredCommand::ShowContract(_, item)
+        | WiredCommand::ChangeKey(_, item, ..)
+        | WiredCommand::ApplySnapshot(_, item)
+        | WiredCommand::Choose(_, _, item)
+        | WiredCommand::AskWindow(_, item)
+        | WiredCommand::AnswerWindow(_, item, ..)
+        | WiredCommand::ShutWindow(_, item)
+        | WiredCommand::WriteLabel(_, item, _)
+        | WiredCommand::SetLabel(_, item, ..) => *item = known(*item),
+        WiredCommand::SetContract(_, draft) => draft.id = known(ItemId::new(draft.id)).get(),
+        WiredCommand::SetWindow(_, order, _) => order.item = known(order.item),
+        WiredCommand::SetBox(_, item, _, form) => {
+            *item = known(*item);
+            if let Some(form) = form {
+                know_picks(form, known);
+            }
+        }
+        WiredCommand::Consult(_, item, form, _) => {
+            *item = known(*item);
+            if let Some((_, form)) = form {
+                know_picks(form, known);
+            }
+        }
+        WiredCommand::Tool(_, wish) => match wish {
+            ToolWish::Piece(wish) => wish.item = known(wish.item),
+            ToolWish::ShowAgain(item) => *item = known(*item),
+            ToolWish::Inspect { sort, number } if *sort == ToolWish::A_PIECE => {
+                *number = known(ItemId::new(*number)).get();
+            }
+            ToolWish::Set(Some(wish)) if wish.sort == ToolWish::KEPT_BY_PIECES => {
+                wish.target = known(ItemId::new(wish.target)).get();
+            }
+            ToolWish::Keep(Some(wish)) if wish.sort == ToolWish::KEPT_BY_PIECES => {
+                wish.target = known(ItemId::new(wish.target)).get();
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+}
+
 /// Has what is asked go by the hotel's numbers.
 ///
 /// Whatever a client may name a piece of furniture in that is in its room has to be here.
@@ -36,6 +82,7 @@ fn know_items<C>(command: &mut Command<C>, known: &impl Fn(ItemId) -> ItemId) {
         | Command::Adorn(_, item, _)
         | Command::MoveOnWall(_, item, _)
         | Command::PickUp(_, item)
+        | Command::TryPickUp(_, item)
         | Command::GiveUp(_, item, _)
         | Command::Unwrap(_, item)
         | Command::Use(_, item)
@@ -59,8 +106,8 @@ fn know_items<C>(command: &mut Command<C>, known: &impl Fn(ItemId) -> ItemId) {
         | Command::Reveal(item, _)
         | Command::Unpack(item, _)
         | Command::LookInto(_, item, _)
-        | Command::Nest(_, item, _)
-        | Command::Wired(WiredCommand::OpenBox(_, item) | WiredCommand::WishForLink(_, item, _)) => {
+        | Command::Seek(_, item)
+        | Command::Nest(_, item, _) => {
             *item = known(*item);
         }
         Command::Relink(_, one, other) | Command::Link(_, one, other) => {
@@ -80,18 +127,7 @@ fn know_items<C>(command: &mut Command<C>, known: &impl Fn(ItemId) -> ItemId) {
                 }
             }
         }
-        Command::Wired(WiredCommand::SetBox(_, item, _, form)) => {
-            *item = known(*item);
-            if let Some(form) = form {
-                know_picks(form, known);
-            }
-        }
-        Command::Wired(WiredCommand::Consult(_, item, form, _)) => {
-            *item = known(*item);
-            if let Some((_, form)) = form {
-                know_picks(form, known);
-            }
-        }
+        Command::Wired(command) => know_boxes(command, known),
         _ => {}
     }
 }

@@ -13,13 +13,13 @@ a hotel to try things out in, and not one to open.
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
 | Requests of a client that are read | 719 | 719 | 100% |
-| `:commands` | 142 | 145 | 98% |
+| `:commands` | 145 | 145 | 100% |
 | Wired boxes | 330 | 330 | 100% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3583 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3621 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -38,10 +38,10 @@ There are 3583 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Walking | finding the way, sitting, lying | |
 | ✅ | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | |
 | ✅ | Chat | talking, shouting, whispering, the filters, bubbles, naming people | |
-| 🟡 | Commands | 142 of them | those that need what is not here yet |
+| ✅ | Commands | all 145 of them | |
 | ✅ | Bots | strolling, talking, serving, telling who has called, Frank, who shows people out | |
 | ✅ | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding, breeding, monster plants, retiring, swimming | |
-| 🟡 | Wired | all boxes and the creator tools, see below | variables about habbicons and monster plants |
+| ✅ | Wired | all boxes, all variables and the creator tools, see below | |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | ✅ | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens, the builders' club, changing the shop and furniture from within it | |
 | ✅ | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, as files for a website as well | |
@@ -127,8 +127,8 @@ All boxes are here, and so are the creator tools.
 
 ## What comes next
 
-1. What wired says of habbicons and monster plants
-2. What else there is
+1. Trying it out with a real client, which nobody has done for most of it
+2. Plugins, if the hotel wants any
 
 ## More
 

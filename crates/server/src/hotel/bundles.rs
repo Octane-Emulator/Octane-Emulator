@@ -163,6 +163,7 @@ impl Hotel {
             News::Listed { by, listed } => match listed {
                 Ok(Some((page, assortment))) => {
                     self.shop = Shop::new(assortment, &self.catalogue, &self.house.shop);
+                    self.mix_colours();
                     let text = self.texts.say(
                         "commands.succes.cmd_bundle",
                         "Roombundle succesfully created with page id %id%",

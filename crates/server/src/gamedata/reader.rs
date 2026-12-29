@@ -49,6 +49,8 @@ pub struct Reading {
     pub ways: HashMap<String, i32>,
     /// Which clothing is in what, each once.
     pub clothing: Vec<(String, String)>,
+    /// The colour of what stands or hangs and has one, by its name in small letters.
+    pub colours: HashMap<String, [u8; 3]>,
 }
 
 /// The name of a piece without its colour, written small. Nothing is no name.
@@ -58,7 +60,7 @@ pub(super) fn without_colour(classname: &str) -> Option<String> {
 }
 
 /// The name of a piece, written small. Nothing is no name.
-pub(super) fn small(classname: &str) -> Option<String> {
+pub(crate) fn small(classname: &str) -> Option<String> {
     let name = crate::soundboard::trim(classname).to_lowercase();
     (!name.is_empty()).then_some(name)
 }
@@ -210,6 +212,7 @@ fn all_of(file: &Fields, reading: &mut Reading) -> Result<(), Unreadable> {
                     note_way(piece, classname, &mut reading.ways);
                 }
                 note_clothing(piece, classname, &mut reading.clothing);
+                note_colour(piece, classname, &mut reading.colours);
             }
             let text = |name| given(name).map_or(Some(String::new()), Tree::text);
             reading.entries.push(Entry {
@@ -232,6 +235,43 @@ fn note_way(piece: &Fields, classname: &str, ways: &mut HashMap<String, i32>) {
     }
 }
 
+/// Of several of the same name the last counts, whether it has a colour or not.
+fn note_colour(piece: &Fields, classname: &str, colours: &mut HashMap<String, [u8; 3]>) {
+    let Some(name) = small(classname) else {
+        return;
+    };
+    match swatch(piece) {
+        Some(colour) => colours.insert(name, colour),
+        None => colours.remove(&name),
+    };
+}
+
+/// The colour the client shows for a piece: of those of its parts the last that is not white, or the first if all are.
+fn swatch(piece: &Fields) -> Option<[u8; 3]> {
+    const WHITE: [u8; 3] = [255; 3];
+    let parts = piece.get("partcolors")?.fields()?.get("color")?.list()?;
+    let mut swatch = None;
+    for part in parts {
+        // What is no text at all makes the emulator give up on the piece.
+        let part = part.text()?;
+        if let Some(colour) = colour_in(&part).filter(|&c| swatch.is_none() || c != WHITE) {
+            swatch = Some(colour);
+        }
+    }
+    swatch
+}
+
+/// A colour as it is written: six signs, with or without a `#`.
+fn colour_in(text: &str) -> Option<[u8; 3]> {
+    let text = crate::soundboard::trim(text);
+    let digits = text.strip_prefix('#').unwrap_or(text);
+    if digits.len() != 6 || !digits.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+        return None;
+    }
+    let [_, red, green, blue] = u32::from_str_radix(digits, 16).ok()?.to_be_bytes();
+    Some([red, green, blue])
+}
+
 fn note_clothing(piece: &Fields, classname: &str, clothing: &mut Vec<(String, String)>) {
     let plain = |name| piece.get(name).filter(|value| value.is_plain());
     if plain("specialtype").and_then(Tree::whole) != Some(CLOTHING) {
@@ -246,5 +286,29 @@ fn note_clothing(piece: &Fields, classname: &str, clothing: &mut Vec<(String, St
     let is_known = clothing.iter().any(|(known, _)| known == name);
     if !name.is_empty() && !name.contains('*') && !is_known {
         clothing.push((name.to_owned(), sets));
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_piece_has_the_colour_of_its_last_part_that_is_not_white() {
+        let colour = |parts: &str| {
+            let file = format!(
+                r#"{{"roomitemtypes":{{"furnitype":[{{"id":1,"classname":"Chair*2","partcolors":{parts}}}]}}}}"#
+            );
+            let mut reading = Reading::default();
+            all_of(&jsonc::read(&file).unwrap(), &mut reading).unwrap();
+            reading.colours.get("chair*2").copied()
+        };
+        let of = |colours: &str| colour(&format!(r#"{{"color":[{colours}]}}"#));
+        assert_eq!(of(r##""#ff0000","00FF10","#ffffff""##), Some([0, 255, 16]));
+        assert_eq!(of(r##""#ffffff","#ffffff""##), Some([255; 3]));
+        assert_eq!(of(r##""#fff","","0""##), None);
+        assert_eq!(of(r##""#ff0000",null"##), None);
+        assert_eq!((of(""), colour("null"), colour("[]")), (None, None, None));
     }
 }

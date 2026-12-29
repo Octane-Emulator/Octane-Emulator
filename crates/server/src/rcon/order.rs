@@ -2,6 +2,7 @@
 //!
 //! What is asked for is checked here as far as that can be done without knowing who is in the hotel.
 
+use polaris_game::Scenario;
 use serde_json::Value;
 
 use super::care::plain;
@@ -15,6 +16,7 @@ use crate::moderation::records::Reach;
 use crate::navigator::trim;
 use crate::purse::{Booking, Currency, Name};
 use crate::soundboard::folder::{is_blank, strip};
+use crate::stress::{Profile, StressLimits};
 
 /// The most signs in a longer text.
 const LONG: usize = 4096;
@@ -33,6 +35,12 @@ pub enum Order {
         /// What, with the colon in front.
         line: String,
     },
+    /// Fill a room, to see how it does.
+    Fill(Scenario),
+    /// Say how a room does that was filled.
+    TellOfFilled(i32),
+    /// Empty it again.
+    EmptyFilled(i32),
     /// Let somebody who is on the website watch the livecam.
     Film(i32),
     /// Tell somebody something.
@@ -745,6 +753,47 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
     Some(order)
 }
 
+/// Filling a room, or something about one that is filled.
+fn stress(key: &str, data: &mut Data<'_>, limits: &StressLimits) -> Result<Order, Reply> {
+    let room = data.positive("room_id", "invalid room");
+    if key != "stressstart" {
+        data.verdict()?;
+        return Ok(if key == "stressstop" {
+            Order::EmptyFilled(room)
+        } else {
+            Order::TellOfFilled(room)
+        });
+    }
+    let profile = data.text("profile", None);
+    let mut count = |name, fault| {
+        let count = data.number(name, 0);
+        data.insist(count >= 0, name, fault);
+        u32::try_from(count).unwrap_or_default()
+    };
+    let scenario = Scenario {
+        room,
+        bots: count("bots", "invalid bot count"),
+        items: count("items", "invalid item count"),
+        rollers: count("rollers", "invalid roller count"),
+        stacks: count("wired_stacks", "invalid wired stack count"),
+        events: count("wired_events_per_second", "invalid wired event rate"),
+        lines: count("chat_per_second", "invalid chat rate"),
+        seconds: count("duration_seconds", "invalid duration"),
+        item: i32::try_from(count("item_id", "invalid item id")).unwrap_or_default(),
+        seed: data.long("seed"),
+        movement: data.flag("movement"),
+    };
+    data.verdict()?;
+    let scenario = match profile.filter(|name| !is_blank(name)) {
+        None => scenario,
+        Some(name) => Profile::named(&name)
+            .ok_or_else(|| Reply::refused("profile must be small, medium, or large"))?
+            .fill(scenario),
+    };
+    limits.admit(&scenario).map_err(Reply::refused)?;
+    Ok(Order::Fill(scenario))
+}
+
 impl Order {
     /// Every name of something the hotel can be asked to do.
     pub const KEYS: [&'static str; 66] = [
@@ -816,6 +865,15 @@ impl Order {
         "updatewordfilter",
     ];
 
+    /// What it can be asked as well, where a hotel has it said that rooms may be [filled](crate::stress).
+    pub const STRESS_KEYS: [&'static str; 3] = ["stressstart", "stressstatus", "stressstop"];
+
+    /// All that this hotel can be asked.
+    pub fn keys(care: &RconCare) -> impl Iterator<Item = &'static str> {
+        let more = care.stress.map(|_| Self::STRESS_KEYS);
+        Self::KEYS.into_iter().chain(more.into_iter().flatten())
+    }
+
     /// What this is that is asked, with what comes with it.
     ///
     /// # Errors
@@ -823,7 +881,7 @@ impl Order {
     /// What to answer, if it is nothing the hotel can do.
     pub fn read(key: &str, data: &Value, care: &RconCare) -> Result<Self, Reply> {
         let key = plain(key);
-        if !Self::KEYS.contains(&key.as_str()) {
+        if !Self::keys(care).any(|known| known == key) {
             return Err(Reply::refused("unknown command"));
         }
         let fields = match data {
@@ -836,6 +894,13 @@ impl Order {
             return order;
         }
         let data = &mut data;
+        if let Some(limits) = care
+            .stress
+            .as_ref()
+            .filter(|_| Self::STRESS_KEYS.contains(&key.as_str()))
+        {
+            return stress(&key, data, limits);
+        }
         match key.as_str() {
             "imagehotelalert" => bubble(data, None),
             "imagealertuser" => {
@@ -868,11 +933,15 @@ impl Order {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
+    use polaris_game::Scenario;
     use serde_json::json;
 
     use super::{Order, picture};
+    use crate::house::Settings;
     use crate::rcon::{RconCare, Reply};
+    use crate::stress::{Profile, StressLimits};
 
     #[test]
     fn every_name_is_one_of_something() {
@@ -881,6 +950,51 @@ mod tests {
             let read = Order::read(key, &json!({}), &care);
             assert_ne!(read, Err(Reply::refused("unknown command")), "{key}");
         }
+    }
+
+    #[test]
+    fn rooms_are_only_filled_where_the_hotel_says_so() {
+        let mut care = RconCare::default();
+        let ask = |care: &RconCare, data| Order::read("stressstart", &data, care);
+        let unknown = Err(Reply::refused("unknown command"));
+        assert_eq!(ask(&care, json!({"room_id": 1, "bots": 1})), unknown);
+
+        let settings = [("stress.enabled".to_owned(), "1".to_owned())];
+        care.stress = StressLimits::read(&Settings::new(settings.into()));
+        let refused = |data| ask(&care, data).unwrap_err();
+        for (data, why) in [
+            (json!({"bots": -1}), "invalid bot count"),
+            (json!({}), "invalid room"),
+            (
+                json!({"room_id": 1, "wired_stacks": -1}),
+                "invalid wired stack count",
+            ),
+            (
+                json!({"room_id": 1, "profile": "huge"}),
+                "profile must be small, medium, or large",
+            ),
+            (
+                json!({"room_id": 1, "bots": 5001}),
+                "bots must be between 0 and 5000",
+            ),
+        ] {
+            assert_eq!(refused(data), Reply::refused(why));
+        }
+        let seed = i64::MIN;
+        let data = json!({
+            "room_id": 1, "profile": " Small ", "bots": 7, "seed": seed, "item_id": 3, "movement": true,
+        });
+        let wanted = Scenario {
+            room: 1,
+            item: 3,
+            seed,
+            movement: true,
+            ..Profile::Small.fill(Scenario::default())
+        };
+        assert_eq!(ask(&care, data), Ok(Order::Fill(wanted)));
+        let stop = Order::read("stress_stop", &json!({"room_id": 4}), &care);
+        assert_eq!(stop, Ok(Order::EmptyFilled(4)));
+        assert_eq!(Order::keys(&care).count(), 69);
     }
 
     #[test]

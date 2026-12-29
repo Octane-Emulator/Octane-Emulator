@@ -16,8 +16,9 @@ use polaris_game::ItemId;
 use polaris_game::furniture::Limited;
 use polaris_game::furniture::chest::{Keeps, Size};
 
+use crate::earnings::{Category, EarningsCare};
 use crate::furniture::StoredItem;
-use crate::purse::{Booked, Booking};
+use crate::purse::{Booked, Booking, Currency};
 
 /// What the hotel's settings say about chests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,8 +133,30 @@ pub struct Emptying {
     pub user: i32,
     /// What, and out of which chest.
     pub parts: Vec<Part>,
-    /// What is booked for the coins there are among it.
-    pub booking: Option<Booking>,
+    /// How the coins among it become theirs.
+    pub payment: Option<Payment>,
+}
+
+/// How coins out of a chest become somebody's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Payment {
+    /// They are booked, and in their purse at once.
+    AtOnce(Booking),
+    /// So many wait in this row of the window for what people have earned until they are collected.
+    InWindow(Category, i32),
+}
+
+impl Payment {
+    /// Coins that wired gives somebody. They wait in this row, if the hotel has it so.
+    #[must_use]
+    pub fn from_wired(user: i32, coins: i32, row: Category, care: &EarningsCare) -> Self {
+        if care.waits(row) {
+            Self::InWindow(row, coins)
+        } else {
+            let why = "economy.api.credits";
+            Self::AtOnce(Booking::grant(user, Currency::CREDITS, coins, why))
+        }
+    }
 }
 
 /// What comes out of one chest.
@@ -163,6 +186,8 @@ pub struct Emptied {
     pub items: Vec<StoredItem>,
     /// What the books say of the coins.
     pub line: Option<Booked>,
+    /// The row they wait in instead, if they do.
+    pub waits: Option<Category>,
 }
 
 /// A chest that somebody makes larger.

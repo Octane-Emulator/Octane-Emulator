@@ -50,4 +50,7 @@ pub use room::{
     TaskHeadway,
 };
 pub use room::{Appraisal, Construction, Fate, Finding, Material, Spare, Supplies};
+pub use room::{
+    Fitting, LoadCommand, LoadFigures, LoadPhase, LoadPiece, LoadTally, Scenario, Stress,
+};
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

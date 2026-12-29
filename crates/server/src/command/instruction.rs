@@ -146,6 +146,8 @@ pub enum Verb {
     Transform,
     Perm,
     Wired,
+    Test,
+    DebugLoad,
 }
 
 /// Something that can be typed, and who may.
@@ -193,7 +195,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 143] = [
+pub(super) static ALL: [Instruction; 145] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -840,4 +842,12 @@ pub(super) static ALL: [Instruction; 143] = [
         logged_as: "PermissionCommand",
     },
     anybody(Verb::Wired, None, "wired", "WiredCommand"),
+    Instruction {
+        verb: Verb::Test,
+        permission: Some("acc_debug"),
+        words_text: None,
+        words: "test",
+        logged_as: "TestCommand",
+    },
+    permitted!(DebugLoad, "cmd_debug_load", "debugload", "DebugLoadCommand"),
 ];

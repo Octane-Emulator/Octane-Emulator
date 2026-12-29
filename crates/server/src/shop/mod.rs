@@ -4,7 +4,7 @@
 //! offer is looked up in the furniture there is while it is read, so what is told of it later only
 //! has to be written.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 
 mod contents;
@@ -217,6 +217,8 @@ pub struct Shop {
     /// What the clubs offer.
     pub plans: Plans,
     deals: HashMap<i32, Deal>,
+    /// The furniture that builders can have one by one, on whichever page.
+    lent: HashSet<i32>,
 }
 
 /// The numbers of these in the order the emulator comes by them.
@@ -260,6 +262,8 @@ impl Shop {
             .into_iter()
             .partition(|offer| offer.name.contains(FOR_THE_CLUB));
         let normal = Shelves::new(pages, offers, None, catalogue, care);
+        let alone = |offer: &StoredOffer| crate::soundboard::trim(&offer.contents).parse().ok();
+        let on_loan = builders_offers.iter().filter_map(alone).collect();
         // An offer of theirs that names another means one of everybody's.
         let builders = (builders_pages, builders_offers);
         let builders = Shelves::new(builders.0, builders.1, Some(&normal), catalogue, care);
@@ -289,6 +293,7 @@ impl Shop {
             builders,
             club_offers,
             editions,
+            lent: on_loan,
             featured,
             wrapping: Wrapping {
                 paper: in_order(wrapping.paper),
@@ -332,6 +337,11 @@ impl Shop {
         numbers
             .into_iter()
             .filter_map(|number| self.deals.get(&number))
+    }
+
+    /// Whether builders can have this piece of furniture, and nothing else with it.
+    pub(crate) fn is_lent(&self, article: i32) -> bool {
+        self.lent.contains(&article)
     }
 
     const fn shelves(&self, wing: Wing) -> &Shelves {

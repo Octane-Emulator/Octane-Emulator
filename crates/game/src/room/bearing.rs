@@ -21,6 +21,8 @@ pub(super) struct Bearing {
     before: Option<Before>,
     /// What they wore when they began to sing.
     sang_in: i32,
+    /// The habbicon they hold up, and the pulse of wired from which it is gone again.
+    habbicon: Option<(i32, u64)>,
 }
 
 /// What somebody wore before the effect of those whose line has dropped.
@@ -69,6 +71,24 @@ impl Bearing {
 
     pub(super) const fn is_holding(self) -> bool {
         self.item != 0
+    }
+
+    /// The habbicon they hold up at this pulse of wired. Zero is none.
+    pub(super) fn habbicon(self, now: u64) -> i32 {
+        self.habbicon
+            .filter(|&(_, until)| now < until)
+            .map_or(0, |(icon, _)| icon)
+    }
+
+    /// Has them hold one up until then, or none if it is zero, and gives back what the room is told.
+    pub(super) fn show_habbicon(
+        &mut self,
+        unit: i32,
+        icon: i32,
+        until: u64,
+    ) -> Result<Packet, WriteError> {
+        self.habbicon = (icon > 0).then_some((icon, until));
+        packet::habbicon(unit, icon)
     }
 
     pub(super) fn is_swimming(self) -> bool {

@@ -18,7 +18,7 @@ use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Entrance, Fitted, Gear, ItemId, Jukebox,
     Layout, Loan, Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId,
-    WebCall, WiredCommand, WiredRules,
+    WiredRules,
 };
 use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Packet, WriteError};
@@ -160,7 +160,7 @@ pub(super) struct Openings {
     /// Who is to be let in, by the room.
     people: HashMap<i32, Vec<ConnectionId>>,
     /// What programs want there, and what is known of the room.
-    calls: HashMap<i32, (Box<RoomRecord>, Vec<WebCall>)>,
+    calls: HashMap<i32, (Box<RoomRecord>, Vec<Command<Occupant>>)>,
     /// How many times any room has been opened.
     count: u64,
     /// When it is looked whether somebody has come into which room, by the number it was opened under. Soonest first.
@@ -567,14 +567,14 @@ impl Hotel {
     }
 
     /// Opens a room for a program that wants something there, though nobody goes in. It [closes](Self::close_lonely) again.
-    pub(super) fn open_for(&mut self, record: RoomRecord, call: WebCall, now: Moment) {
+    pub(super) fn open_for(&mut self, record: RoomRecord, call: Command<Occupant>, now: Moment) {
         let room = record.id;
         if self.deleted.contains(&room) {
             return;
         }
         let open = self.open.get(&room);
         if open.is_some_and(|open| open.closing.is_none()) {
-            return self.tell_room(room, WiredCommand::Browse(call).into());
+            return self.tell_room(room, call);
         }
         let is_closing = open.is_some();
         let is_awaited = self.is_awaited(room) || self.livecam.waits_for(room).is_some();
@@ -688,7 +688,7 @@ impl Hotel {
                 is_open = self.open_room(&record, *interior, now);
             }
             for call in calls.into_iter().filter(|_| is_open) {
-                self.tell_room(room, WiredCommand::Browse(call).into());
+                self.tell_room(room, call);
             }
         }
         if !is_open {
@@ -948,6 +948,7 @@ impl Hotel {
                 && open.number == number
                 && open.crowd <= 0
                 && open.closing.is_none()
+                && !self.stress.hold(room)
             {
                 open.closing = Some(Closing::ForGood);
                 self.tell_room(room, Command::CloseUp);

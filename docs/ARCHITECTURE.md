@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1446 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1465 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1877 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1896 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -820,8 +820,17 @@ borrow where was read from the Java and tested.
 | How much somebody has on loan after a room was deleted | is told at once | is told when they ask or build next |
 | How somebody stands after their rank or the index of the shop | comes right behind it | comes once the database has answered |
 
-Not here yet: choosing the colours of a loan by wired, and what wired makes of who has something on loan, for which its owner is the club. Nobody has tried any
-of it in a real client.
+Wired knows that something is on loan (`@type` is 1, `@id` the number clients have, and its owner is the club), and may change the colour of a piece that has a sort of its own
+for each, such as `chair*3`. Which colour that is, is in the files of the client; `Hues` in `furniture/hues.rs` is shared by the hotel, which mixes it anew
+when the shop, the furniture or those files change, and all rooms. The piece becomes another one of the same family that the club lends too and that is
+like it in everything else. Only loans do.
+
+| | The emulator | Here |
+|---|---|---|
+| Which colours there are and what the club lends | is read again once a minute | is known as soon as the hotel has read it |
+| Whether two pieces work the same way | is whether the class of the emulator is the same | is whether the room makes the same of them |
+
+Nobody has tried any of it in a real client.
 
 ## Gifts
 
@@ -934,7 +943,8 @@ What looks odd and is the emulator's: a level that has no prizes makes the excha
 
 What is drawn and all packets are held to the emulator's own classes. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
-Not here yet: a chest of wired that is given gives back what it holds. Nobody has tried it in a real client.
+A chest that is given or used up, here or at a table for crafting, gives back what it holds to whoever gave it, once the box or what is made is theirs. The emulator does that before, so that
+the chest is empty even if nothing comes of it. Nobody has tried it in a real client.
 
 ## Collectibles
 
@@ -1083,8 +1093,8 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; and `stress*`, which is for
-measuring. They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
+`stressstart`, `stressstatus` and `stressstop` have a room filled to see how much it carries; see "Filling rooms to measure". They are unknown unless `stress.enabled` is on.
+Nobody has tried it with a real website.
 
 ### The same over HTTP
 
@@ -1443,7 +1453,7 @@ database come to the same, packet for packet.
 | A habbicon as a prize that cannot be written down | is lost, and the prize counts as taken | leaves the prize to be taken again |
 | What somebody types to a friend that has nothing but blanks around a number | the hotel takes any digits Unicode has | only plain digits are a number |
 
-Not here yet: that wired hears of one that is held up.
+Wired hears of one that is held up (`@habbicon`, `@event.habbicon`).
 
 ### The front of the hotel
 
@@ -1668,14 +1678,15 @@ a currency there is not is collected and gives nothing; a badge is given once ho
 | Sales the database is busy with | can be collected twice at once | are left out until it is done |
 | Whether there is something new after a change | is worked out on the spot | is asked of the database, and told after that |
 
-Not here yet: wired putting credits into a row, which comes with wired. Nobody has tried it in a real client.
+Credits that wired hands out of a chest or by a contract go into the row they belong to, if the window is on and has that row. Whoever gets them has the mark for something new,
+and nothing in their purse until they collect it. Nobody has tried it in a real client.
 
 ### What people throw away
 
 Furniture goes from an inventory by as many pieces as a client shows in one pile, up to a thousand, or not at all: a poster only with others of
 its picture, a group's furniture with that of the same group, a seed with those as rare. A limited or rented piece goes alone. `:empty` does away
-with all of it. Chests stay with whoever has them, since giving back what is in them is not here yet. The emulator has them go
-and gives that back.
+with all of it. A chest goes with others only if they are empty and have no name, and whoever throws it away has what was in it. If that cannot be given to them the chest
+stays, where the emulator deletes it and gives what was in it back at its next start.
 
 ## Quests
 
@@ -2096,7 +2107,7 @@ what is kept. All agree but for which square is named first when several are lef
 
 People pick up what is theirs in any room. Whoever has rights that are more than decorating as a member of the group may also pick up what is somebody else's, which goes back to them; but what is
 the owner's only the owner may, and staff who hold `acc_anyroomowner`, to whom it all becomes theirs. Several things can be picked up at once (10017), up to a hundred. A box of wired that has a variable
-for good is passed over then, as nobody is asked first. What the single way asks before that is not here yet, and belongs to wired.
+for good is passed over then, as nobody is asked first. Picked up alone, their client asks (3488), and what they answer comes with the request the second time.
 
 `furniture/` in `game` knows what a thing is, where it may stand and what stands where. It says nothing
 to anybody: `room/furnishing.rs` takes the requests, tells the clients, and enters in the room's
@@ -2553,8 +2564,27 @@ with a recording (`perms.txt`), with three differences:
 | reads somebody's values again when they are asked for and more than five minutes old | reads those of everybody in the hotel again every five minutes, and tells them when a website has changed one |
 | sends permissions in the order of its hash table, and those somebody has only themselves last | sends them all by name |
 
-`:test` and `:debugload` are for
-those who write the emulator and stay out.
+`:test` (with `debug.mode`) and `:debugload` (with `debug_load`) are for those who work on the server, and are off unless the settings say so.
+
+## Filling rooms to measure
+
+To see how much a room carries it can be filled with bots, furniture, rollers and stacks of wired that nobody owns and nothing writes down (`room/load/` in `game`,
+`stress/` and `hotel/stress.rs` in `server`). A program asks for it over RCON, says how much of everything, and hears what the room took for its cycles while it went on;
+`stress.*` in the settings says how much there may be. `:debugload` fills the room somebody is in with furniture and bots, and `:debugload clear` empties it.
+Where everything goes was recorded from Java's own way of shuffling, and is the same.
+
+| | The emulator | Here |
+|---|---|---|
+| A server that has too much to do already | refuses a run | begins it |
+| Filling a room | goes on in parts, between which others have their turn | is done in one go, within the room |
+| The numbers of what is put there | are negative, and the hotel's | are the room's own |
+| A run that is stopped once it has ended | leaves the rollers of the room standing still | does nothing |
+| What the squares are like after a run | is what it was before | is worked out again |
+| `:debugload` twice | gives the second the numbers of the first | gives it others |
+| A room that closes | leaves the run going | ends it |
+| How much memory there is | is what Java has set aside | is what the process has |
+
+As in the emulator, clients that are there are not told when the furniture of a run is gone.
 
 ## Bots
 
@@ -2825,7 +2855,7 @@ people there are and what time it is where the room is: boxes read all of it as 
 Nobody keeps these. `variables/facts/` works out what is so when it is asked, and changing one does what it says, so
 that a piece goes to the column it is given, or somebody has rights in the room. What they are called, and which can be
 given, asked for or changed, is in `built_in.rs` in `furniture/wired/variable/`. Those for things this hotel does not
-have yet, such as monster plants, are on the client's list, and nothing has them.
+have are on the client's list, and nothing has them.
 
 Two of those that can be changed go by what there is to choose from. Furniture that comes in several colours gets the one nearest to what is asked for,
 a hundred pieces in a second at most in one room. What a box has somebody wear can only be put on them and never reckoned with, and
@@ -3479,9 +3509,7 @@ not unless it says so. It has nothing to do with wired but for the window for it
 | `hotel.selfdonation.max.amount` | is good for any number | is good for 65,535 at most, for all of it is one transaction. Whoever may have more gets that many |
 | Which of several pieces with one drawing it is | is up to a hash map | is the one with the lowest number |
 
-Not here yet: what variables say of habbicons and of monster plants; and the colour of furniture that has a sort of its own for each
-(`chair*3`), which `furnidata` says and which wired changes for what is on loan from the builders' club.
-The window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
+Not here yet: names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
 
 ### What the creator tools do with variables
 

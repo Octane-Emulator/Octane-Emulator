@@ -3,6 +3,7 @@
 use super::named;
 use super::overview::number_of;
 use super::packet::{self, Holding, Page};
+use crate::furniture::ItemId;
 use crate::furniture::wired::Holder;
 use crate::room::Room;
 use crate::room::visitor::{Client, VisitId};
@@ -105,6 +106,15 @@ impl<C: Client> Room<C> {
         having
     }
 
+    /// The number the client knows it by that has a variable.
+    fn number_on_the_wire(&self, holding: &Holding) -> i32 {
+        if holding.sort == A_PIECE {
+            self.shown_number(Keeper::Piece(ItemId::new(holding.number)))
+        } else {
+            holding.number
+        }
+    }
+
     /// What something is called that has variables, or its number if it is called nothing.
     fn name_of_holder(&self, keeper: Keeper) -> String {
         let name = match keeper {
@@ -129,7 +139,8 @@ impl<C: Client> Room<C> {
             return;
         };
         let holders = self.holdings(name).into_iter();
-        let holders: Vec<(i32, i32)> = holders.map(|own| (own.number, own.value)).collect();
+        let holders = holders.map(|own| (self.number_on_the_wire(&own), own.value));
+        let holders: Vec<(i32, i32)> = holders.collect();
         self.tell_one(visit, packet::holders(self.id.get(), listed, &holders));
     }
 
@@ -147,7 +158,11 @@ impl<C: Client> Room<C> {
         let before = usize::try_from(before).unwrap_or(usize::MAX);
         let shown = all.iter().skip(before);
         let shown = shown.take(usize::try_from(size).unwrap_or(1));
-        let shown: Vec<Holding> = shown.cloned().collect();
+        let shown = shown.map(|holding| Holding {
+            number: self.number_on_the_wire(holding),
+            ..holding.clone()
+        });
+        let shown: Vec<Holding> = shown.collect();
         let page = Page {
             all: all.len(),
             number: page,

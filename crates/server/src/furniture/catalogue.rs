@@ -377,6 +377,18 @@ impl Catalogue {
         self.pieces.get(&id)
     }
 
+    /// The piece for the floor with the lowest number of those that are like this.
+    pub(crate) fn first_on_floor(
+        &self,
+        is_one: impl Fn(&Definition) -> bool,
+    ) -> Option<&Arc<Definition>> {
+        let pieces = self.pieces.iter().filter(|(_, piece)| {
+            piece.definition.mount == Mount::Floor && is_one(&piece.definition)
+        });
+        let first = pieces.min_by_key(|&(&id, _)| id);
+        first.map(|(_, piece)| &piece.definition)
+    }
+
     /// A piece, by what it is called, in whatever letters. Of several the first counts.
     #[must_use]
     pub fn called(&self, name: &str) -> Option<&Article> {

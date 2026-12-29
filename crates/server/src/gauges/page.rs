@@ -439,7 +439,7 @@ fn megabytes(bytes: u64) -> u64 {
 }
 
 /// How much of the memory that is, in hundredths.
-fn share(used: u64, there_is: u64) -> f64 {
+pub(crate) fn share(used: u64, there_is: u64) -> f64 {
     let pages = |bytes: u64| f64::from(u32::try_from(bytes >> 12).unwrap_or(u32::MAX));
     if there_is == 0 {
         return 0.0;

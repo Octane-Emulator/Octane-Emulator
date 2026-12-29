@@ -12,7 +12,7 @@ use crate::furniture::wired::contract::{
     Bargain, Clause, Contract, ContractKind, Dealing, Draft, Element, Good, Layout, Outcome,
     Proposal, Rescission, Times, Totals, Withdrawal, contents, drafted, edit,
 };
-use crate::furniture::wired::{Deed, Extra, FurniSource, Operand, Setup};
+use crate::furniture::wired::{Deed, Earnings, Extra, FurniSource, Operand, Setup};
 use crate::furniture::{ItemId, Mount};
 use crate::room::Room;
 use crate::room::chests::{ChestGift, Due, Invitation, Reason};
@@ -288,6 +288,11 @@ impl<C: Client> Room<C> {
             is_shown: is_reward && terms.contract.is_shown,
             about: format!("{}, x{times}", terms.id),
             why: Reason::Contract(terms.id),
+            earned_by: if is_reward {
+                terms.contract.earnings
+            } else {
+                Earnings::default()
+            },
             times,
             by: scene.event.who,
             is_quiet: scene.event.is_of_a_deal(),
@@ -482,7 +487,7 @@ impl<C: Client> Room<C> {
         if !self.visitor(visit).is_some_and(|v| may_set(v.wired)) {
             return;
         }
-        let id = ItemId::new(draft.id);
+        let id = self.ground.arrangement.known(ItemId::new(draft.id));
         let contract = self.contract(id);
         let Some(contract) = contract.filter(|c| c.kind != ContractKind::Bespoke) else {
             return;

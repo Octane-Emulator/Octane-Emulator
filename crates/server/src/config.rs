@@ -483,6 +483,7 @@ mod tests {
             include_str!("returning/mod.rs"),
             include_str!("habits.rs"),
             include_str!("wired/api/settings.rs"),
+            include_str!("stress/mod.rs"),
         ];
         let source: String = sources
             .iter()
@@ -503,6 +504,7 @@ mod tests {
             "list(",
             "permissions(",
             "settings.read(",
+            "most(",
         ];
         let known: BTreeSet<&str> = asks
             .iter()

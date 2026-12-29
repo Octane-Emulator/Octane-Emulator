@@ -311,6 +311,7 @@ impl Hotel {
         self.shop = Shop::new(stock.assortment, &self.catalogue, &self.house.shop);
         self.workshop = Workshop::new(stock.recipes, &self.catalogue);
         self.prizes = Prizes::new(stock.prizes, &self.catalogue);
+        self.mix_colours();
     }
 
     /// Something has been read again, as somebody wanted.

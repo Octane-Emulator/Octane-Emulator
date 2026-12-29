@@ -47,7 +47,13 @@ impl<C: Client> Room<C> {
         self
     }
 
-    fn install(&mut self, bot: Bot, position: Position, height: f64, facing: Direction) -> i32 {
+    pub(in crate::room) fn install(
+        &mut self,
+        bot: Bot,
+        position: Position,
+        height: f64,
+        facing: Direction,
+    ) -> i32 {
         let id = self.next_unit;
         self.next_unit = id.wrapping_add(1);
         self.ground.occupied.insert(position);
@@ -121,9 +127,9 @@ impl<C: Client> Room<C> {
 
     /// Takes a bot out of the room, for its owner.
     pub(in crate::room) fn take_bot(&mut self, visit: VisitId, id: BotId, licence: Licence) {
-        let Some(index) = self.residents.iter().position(|r| r.bot.id == id) else {
+        if self.resident(id).is_none() {
             return;
-        };
+        }
         let is_theirs = self.owns_bot(visit, id);
         let runs_the_room = self
             .visitor(visit)
@@ -136,6 +142,20 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        let Some(resident) = self.dismiss(id) else {
+            return;
+        };
+        let bot = Bot {
+            dance: 0,
+            ..resident.bot
+        };
+        self.ledger
+            .enter(Entry::Bot(BotEntry::MovedOut(Box::new(bot))));
+    }
+
+    /// There is a bot less in the room, and everybody sees that.
+    pub(in crate::room) fn dismiss(&mut self, id: BotId) -> Option<Resident> {
+        let index = self.residents.iter().position(|r| r.bot.id == id)?;
         let resident = self.residents.remove(index);
         self.leave_variables(self.keeper_of(Who::Bot(id)));
         let last_at = resident.unit.position();
@@ -149,12 +169,7 @@ impl<C: Client> Room<C> {
             self.lighten(item);
         }
         self.tell(packet::user_removed(resident.unit.id()));
-        let bot = Bot {
-            dance: 0,
-            ..resident.bot
-        };
-        self.ledger
-            .enter(Entry::Bot(BotEntry::MovedOut(Box::new(bot))));
+        Some(resident)
     }
 
     /// Sets a bot down somewhere else, or turns it.
@@ -274,7 +289,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Shows everybody what a bot looks like, whether they have seen it before or not.
-    fn show_bot(&self, id: BotId) {
+    pub(in crate::room) fn show_bot(&self, id: BotId) {
         if let Some(resident) = self.resident(id) {
             self.tell(packet::bots([(&resident.bot, &resident.unit)]));
         }

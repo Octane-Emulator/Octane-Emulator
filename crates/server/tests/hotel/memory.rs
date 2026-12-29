@@ -22,7 +22,8 @@ use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::camera::{Exposure, Purchase};
 use polaris_server::chat::{Bubble, Entry, Word};
-use polaris_server::chest::Emptied;
+use polaris_server::chest::records::ChestRecords as _;
+use polaris_server::chest::{Emptied, Emptying, Part as ChestPart, Payment as ChestPayment};
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Club, Joined, Joining, Limits, Membership};
@@ -1998,10 +1999,31 @@ impl Store for Memory {
         user: i32,
         items: &[ItemId],
     ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
-        let mut tables = self.tables()?;
-        if tables.takes_nothing {
+        if self.tables()?.takes_nothing {
             return Ok(None);
         }
+        let mut released = Vec::new();
+        for &item in items {
+            let held = self.tables()?.furniture.get(&item.get()).cloned();
+            let Some(chest) = held.and_then(|held| held.chest) else {
+                continue;
+            };
+            let payment = (chest.coins > 0).then(|| {
+                let booking = Booking::grant(user, Currency::CREDITS, chest.coins, "a.chest");
+                ChestPayment::AtOnce(booking)
+            });
+            let emptied = self.empty_chests(&Emptying {
+                user,
+                parts: vec![ChestPart {
+                    chest: item,
+                    items: chest.furniture.iter().map(|piece| piece.id).collect(),
+                    coins: chest.coins,
+                }],
+                payment,
+            })?;
+            released.extend(emptied.map(|emptied| (user, emptied)));
+        }
+        let mut tables = self.tables()?;
         for item in items {
             let held = tables.furniture.get(&item.get());
             if held.is_some_and(|held| held.owner == user && held.place.room == 0) {
@@ -2009,7 +2031,7 @@ impl Store for Memory {
                 tables.forget_link(*item);
             }
         }
-        Ok(Some(Vec::new()))
+        Ok(Some(released))
     }
 
     fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
@@ -2227,6 +2249,15 @@ impl Store for Memory {
             return Err(StoreError::Panicked);
         }
         self.items(|item| item.owner == user && item.place.room == 0)
+    }
+
+    fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let item = tables.furniture.get_mut(&item.get());
+        if let Some(item) = item.filter(|item| item.place.room == room) {
+            item.article = article;
+        }
+        Ok(())
     }
 
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError> {

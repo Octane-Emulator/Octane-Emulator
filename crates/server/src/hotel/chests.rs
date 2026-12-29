@@ -8,6 +8,7 @@ use std::sync::Arc;
 use polaris_game::furniture::chest::{
     self, Alert, Chest, Entry as Line, Keeps, Refusal, Settled, Stowed, Watch, sum_up,
 };
+use polaris_game::furniture::wired::Earnings;
 use polaris_game::furniture::wired::contract::{Outcome, Totals};
 use polaris_game::{
     ChestCall, ChestCommand, ChestDeed, ChestGift, ChestInsight, ChestQuestion, ChestShare,
@@ -22,8 +23,12 @@ use super::{Hotel, Message, Moment};
 use crate::account::packet::may_trade;
 use crate::chest::counter::{Aim, Counter, Offer, is_kept};
 use crate::chest::ledger::{self, Deed, Details, Overview, Query, write_goods};
-use crate::chest::{Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, packet, settings};
+use crate::chest::{
+    Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, Payment, packet, settings,
+};
 use crate::command::packet::alert;
+use crate::earnings::packet::news;
+use crate::earnings::{Category, EarningsCare};
 use crate::furniture::packet::{item_removed, items_are_new, out_of_date};
 use crate::purse::{Booking, Currency, Name, Verdict, Worth};
 use crate::session::ChestRequest;
@@ -139,6 +144,8 @@ struct Giving {
     about: String,
     /// What gives it.
     why: GiftReason,
+    /// What the coins among it are earned by.
+    earned_by: Earnings,
     /// How many times they get it.
     times: i32,
     /// It is on its way until this is gone.
@@ -163,6 +170,7 @@ impl Outing {
                 is_shown: gift.is_shown,
                 about: gift.about,
                 why: gift.why,
+                earned_by: gift.earned_by,
                 times: gift.times,
                 is_quiet: gift.is_quiet,
             }),
@@ -174,22 +182,33 @@ impl Outing {
         coins.fold(0, i32::saturating_add)
     }
 
-    /// The same for the database.
-    fn emptying(&self) -> Emptying {
+    /// The same for the database. What wired gives in coins waits in the window for that, where the hotel has it so.
+    fn emptying(&self, care: &EarningsCare) -> Emptying {
         let parts = self.parts.iter().map(|part| Part {
             chest: part.chest.id,
             items: part.furniture.iter().map(|stowed| stowed.id).collect(),
             coins: part.coins,
         });
         let coins = self.coins();
-        let booking = (coins > 0).then(|| match self.parts.first() {
-            Some(part) if self.gift.is_none() => taken_out(self.user, part.chest.id, coins),
-            _ => Booking::grant(self.user, Currency::CREDITS, coins, "economy.api.credits"),
-        });
+        let payment = match (&self.gift, self.parts.first()) {
+            _ if coins <= 0 => None,
+            (Some(giving), _) => {
+                let row = match giving.earned_by {
+                    Earnings::Games => Category::Games,
+                    Earnings::Agency => Category::Agency,
+                };
+                Some(Payment::from_wired(self.user, coins, row, care))
+            }
+            (None, Some(part)) => {
+                let booking = taken_out(self.user, part.chest.id, coins);
+                Some(Payment::AtOnce(booking))
+            }
+            (None, None) => None,
+        };
         Emptying {
             user: self.user,
             parts: parts.collect(),
-            booking,
+            payment,
         }
     }
 
@@ -564,7 +583,7 @@ impl Hotel {
     /// Somebody has got something out of chests in a hotel that closes. It is written down with all that comes of it.
     pub(super) fn chest_gave_last(&mut self, room: i32, user: i32, gift: ChestGift, now: Moment) {
         let outing = Outing::of_gift(user, room, gift);
-        let emptying = outing.emptying();
+        let emptying = outing.emptying(&self.house.earnings);
         let vouched = self.vouched_for(&outing, now);
         let movements: Vec<Movement> = outing.movements(self.next_batch(now)).collect();
         self.desk
@@ -594,7 +613,7 @@ impl Hotel {
     }
 
     fn empty_chests(&self, outing: Outing, now: Moment) {
-        let emptying = outing.emptying();
+        let emptying = outing.emptying(&self.house.earnings);
         let vouched = self.vouched_for(&outing, now);
         self.desk.ask(
             MOVABLES,
@@ -704,6 +723,12 @@ impl Hotel {
                 return;
             }
         };
+        if emptied.waits.is_some()
+            && let Some(guest) = self.guest_called(user)
+            && let Some(pocket) = guest.account.purse.shown_in()
+        {
+            pocket.settle_money(Currency::CREDITS.get(), coins, None);
+        }
         if outing.gift.is_some()
             && let Some(line) = &emptied.line
             && let Some(guest) = self.guest_called(user)
@@ -769,6 +794,9 @@ impl Hotel {
         coins: i32,
         now: Moment,
     ) {
+        if let Some(category) = emptied.waits {
+            self.tell_what_waits(user, category);
+        }
         if let Some(line) = &emptied.line {
             if let Some(guest) = self.guest_called(user) {
                 guest.account.purse.settle(Currency::CREDITS, line);
@@ -778,9 +806,39 @@ impl Hotel {
         self.hand_out_of_chest(user, emptied, now);
     }
 
+    /// Tells somebody that there are coins from wired for them in the window for what they have earned.
+    fn tell_what_waits(&self, user: i32, category: Category) {
+        if let Some(&id) = self.connections.get(&user) {
+            self.tell(id, news(category));
+        }
+    }
+
     /// A chest is gone, and whoever it belonged to has what was in it.
     pub(super) fn chest_released(&mut self, owner: i32, emptied: Emptied, now: Moment) {
         self.pay_out_of_chest(owner, emptied, 0, now);
+    }
+
+    /// Some of this may have been chests, and all of it is used up. What was in them goes back to whoever they belonged to.
+    pub(super) fn release_used_up(&self, user: i32, items: &[Item]) {
+        let chests = items.iter().filter(|item| item.chest.is_some());
+        let chests: Vec<ItemId> = chests.map(|item| item.id).collect();
+        if chests.is_empty() {
+            return;
+        }
+        self.ask_then(
+            MOVABLES,
+            move |store| store.release_chests(user, &chests),
+            |hotel, released, now| match released {
+                Ok(released) => {
+                    for (owner, emptied) in released {
+                        hotel.chest_released(owner, emptied, now);
+                    }
+                }
+                Err(error) => {
+                    tracing::error!(%error, "what was in chests is only given back once the hotel opens again");
+                }
+            },
+        );
     }
 
     fn hand_out_of_chest(&mut self, user: i32, emptied: Emptied, now: Moment) {

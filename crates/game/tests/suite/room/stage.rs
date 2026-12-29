@@ -423,6 +423,11 @@ fn bent(body: &mut PacketReader<'_>) -> String {
     format!("{} go along curve {shape} by {amount}", ids.join(","))
 }
 
+fn to_be_lost(body: &mut PacketReader<'_>) -> String {
+    let [wall, id] = [(); 2].map(|()| body.read_i32().unwrap());
+    format!("on a wall: {wall}, {id} would lose what it knows")
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -431,6 +436,7 @@ fn in_words(packet: &Packet) -> String {
     let mut body = PacketReader::new(frame.body);
     match packet.header().get() {
         122 => "hotel view".to_owned(),
+        3488 => to_be_lost(&mut body),
         69 => format!("menu of {}", body.read_i32().unwrap()),
         296 => format!("opens {}", body.read_i32().unwrap()),
         374 => {
@@ -503,11 +509,12 @@ fn in_words(packet: &Packet) -> String {
             format!("named {}", body.read_string().unwrap())
         }
         header @ (1036 | 1446 | 2704) => said(header, &mut body),
-        header @ (1167 | 1474 | 1631 | 2233) => {
+        header @ (1167 | 1474 | 1631 | 2233 | 9410) => {
             let what = match header {
                 1167 => "wears",
                 1474 => "holds",
                 1631 => "does",
+                9410 => "shows",
                 _ => "dances",
             };
             let unit = body.read_i32().unwrap();

@@ -54,6 +54,15 @@ impl BotId {
         self.0
     }
 
+    /// Whether it is only there to see how much a room can carry. Nothing in the database has its number.
+    #[must_use]
+    pub const fn is_passing(self) -> bool {
+        self.0 >= Self::FIRST_PASSING
+    }
+
+    /// The first of the numbers of those.
+    const FIRST_PASSING: i32 = i32::MAX - 10_000_000;
+
     /// The number the clients know it by once it is in a room: people and bots share one row of
     /// numbers there, and a bot's are below zero.
     #[must_use]

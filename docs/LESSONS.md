@@ -223,3 +223,6 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   up here as an error now and then, in a full hotel, on one kind of server. The settings of the pool showed it.
 - **A test that throws away "all there is so far" has to know that it is there already.** Entering a room is answered twice, by the room and a moment later by the hotel. On a busy machine the second part came among the next things a test
   listened for. `settle_in` waits for the last of it; `go_to` with `so_far` after it does not.
+- **"Not here yet" grows old.** Of a dozen such lines some had been done long ago, and others were small gaps that nobody had come back for. Go through them when a subject they wait for is finished.
+- **A piece on loan has two numbers, and an `ItemId` may hold only one of them.** What a box has picked is the hotel's number alone, so whether something is on loan is asked of the item that is found, not of the
+  number it was found by. Packets write `shown()`, and whatever a client names goes through `know_items`.

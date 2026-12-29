@@ -6,6 +6,7 @@
 //! only one thing is said: about the field whose name comes first in the alphabet.
 
 use std::collections::BTreeMap;
+use std::str::FromStr;
 
 use serde_json::{Map, Value};
 
@@ -36,9 +37,9 @@ fn written(text: &str) -> Option<f64> {
 }
 
 /// This as a whole number, if it is one.
-fn whole(number: f64) -> Option<i32> {
+fn whole<N: FromStr>(number: f64) -> Option<N> {
     // Writing it out is the one way that rounds nothing off.
-    let is_whole = number.is_finite() && number.fract() == 0.0 && number.abs() < 1e10;
+    let is_whole = number.is_finite() && number.fract() == 0.0 && number.abs() < 1e19;
     is_whole.then(|| format!("{number:.0}"))?.parse().ok()
 }
 
@@ -86,6 +87,17 @@ impl<'a> Data<'a> {
             value => number(value),
         });
         read.unwrap_or(otherwise)
+    }
+
+    /// A number that may be longer than others, or zero.
+    pub(super) fn long(&mut self, name: &str) -> i64 {
+        let read = self.read(name, |value| match value {
+            Value::Null => Some(0),
+            Value::Number(number) => number.as_i64().or_else(|| whole(number.as_f64()?)),
+            Value::String(text) => text.parse().ok().or_else(|| whole(written(text)?)),
+            _ => None,
+        });
+        read.unwrap_or_default()
     }
 
     /// A number, if there is one.

@@ -19,6 +19,8 @@ pub(super) struct Side<'a> {
     pub(super) known: Vec<Described<'a>>,
     /// By the number people, pets and bots are told apart by, or that of the piece.
     pub(super) holders: BTreeMap<i32, Belongings>,
+    /// The number clients have for a piece on loan, by the hotel's.
+    pub(super) loans: BTreeMap<i32, i32>,
 }
 
 /// All variables of a room, and what has them.
@@ -58,6 +60,14 @@ pub(super) const fn number_of(keeper: Keeper) -> i32 {
 }
 
 impl<C: Client> Room<C> {
+    /// The number a client knows something by in the creator tools.
+    pub(super) fn shown_number(&self, keeper: Keeper) -> i32 {
+        match keeper {
+            Keeper::Piece(id) => self.ground.arrangement.known(id).shown(),
+            keeper => number_of(keeper),
+        }
+    }
+
     /// Everybody who can have variables and is there, by what they keep them under.
     pub(super) fn everybody_here(&self) -> BTreeSet<Keeper> {
         let people = self.visitors.iter().map(|v| Who::Visitor(v.visit));
@@ -152,16 +162,26 @@ impl<C: Client> Room<C> {
     ) -> Side<'a> {
         let known = of(all, holder);
         let mut holders: BTreeMap<i32, Belongings> = BTreeMap::new();
+        let mut loans = BTreeMap::new();
         for variable in &known {
             if variable.is_pointer() || variable.table().is_some() {
                 continue;
             }
             for (keeper, held) in self.having((variable.id(), holder), everybody) {
-                let belongings = holders.entry(number_of(keeper)).or_default();
+                let number = number_of(keeper);
+                let shown = self.shown_number(keeper);
+                if shown != number {
+                    loans.insert(number, shown);
+                }
+                let belongings = holders.entry(number).or_default();
                 belongings.insert(variable.id(), held);
             }
         }
-        Side { known, holders }
+        Side {
+            known,
+            holders,
+            loans,
+        }
     }
 
     /// What a variable is for the room, which has all of its own from the beginning.

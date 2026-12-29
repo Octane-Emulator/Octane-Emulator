@@ -64,6 +64,13 @@ pub enum ToolWish {
     ShowAgain(ItemId),
 }
 
+impl ToolWish {
+    /// The number the client has for looking at a piece of furniture.
+    pub(crate) const A_PIECE: i32 = 0;
+    /// The number by which it is stored that furniture has a variable.
+    pub(crate) const KEPT_BY_PIECES: i32 = 1;
+}
+
 /// A number somebody types for a variable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetNumber {

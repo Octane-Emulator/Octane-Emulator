@@ -1,12 +1,16 @@
 //! What there is to know of what set a stack off.
 
-use crate::furniture::wired::Origins;
+use super::setting::HABBICON;
 use crate::furniture::wired::contract::Outcome;
-use crate::room::wired::event::Cause;
+use crate::furniture::wired::{Origins, Variable};
+use crate::room::wired::event::{Cause, Event};
 use crate::room::wired::stack::Scene;
 
 /// What stands for how something was said if nothing was.
 const UNSAID: i32 = -1;
+
+/// The habbicon that set a stack off.
+const HABBICON_SHOWN: &str = "@event.habbicon";
 
 /// The number of something about what set a stack off.
 pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
@@ -23,6 +27,9 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
     }
     if name.starts_with("@array.") {
         return event.varied.as_ref()?.table.as_ref()?.fact(name);
+    }
+    if name == HABBICON_SHOWN {
+        return habbicon_shown(event);
     }
     Some(match name {
         "@selector_furni_count" => count(furni),
@@ -42,6 +49,14 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
             .into(),
         _ => return None,
     })
+}
+
+/// The habbicon somebody holds up now, if it is that what set the stack off.
+fn habbicon_shown(event: &Event) -> Option<i64> {
+    let varied = event.varied.as_ref()?;
+    let is_habbicon = matches!(&varied.variable, Variable::BuiltIn(name) if name == HABBICON);
+    let icon = varied.numbers.1;
+    (is_habbicon && icon > 0).then_some(icon.into())
 }
 
 /// The number of something about what has come of a deal.
@@ -66,7 +81,7 @@ fn fact_of_change(name: &str, scene: &Scene) -> Option<i64> {
     let varied = varied.filter(|varied| varied.table.is_none())?;
     let (old, new) = varied.numbers;
     Some(match name {
-        "box_id" => scene.trigger.get().into(),
+        "box_id" => scene.trigger.shown().into(),
         "change_type" if varied.is_new() => CREATED,
         "change_type" if varied.is_lost() => DELETED,
         "change_type" => CHANGED,

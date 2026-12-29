@@ -224,6 +224,7 @@ impl Hotel {
                 return;
             }
         };
+        self.release_used_up(user, &spent);
         let items = self.catalogue.items(items, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
         if !recipe.achievement.is_empty() {

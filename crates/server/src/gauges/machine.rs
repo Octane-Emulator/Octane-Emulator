@@ -17,6 +17,19 @@ pub(super) struct Taken {
     pub(super) threads: usize,
 }
 
+/// How much memory the hotel uses and how much the machine has, in bytes. Neither where the machine does not tell.
+pub(crate) fn memory() -> (u64, u64) {
+    let Ok(hotel) = sysinfo::get_current_pid() else {
+        return (0, 0);
+    };
+    let mut system = System::new();
+    system.refresh_memory_specifics(MemoryRefreshKind::nothing().with_ram());
+    let what = ProcessRefreshKind::nothing().with_memory();
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&[hotel]), false, what);
+    let used = system.process(hotel).map_or(0, sysinfo::Process::memory);
+    (used, system.total_memory())
+}
+
 /// Looks at the machine.
 pub(super) struct Machine {
     system: System,

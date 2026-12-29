@@ -442,6 +442,27 @@ fn a_piece_is_asked_for_what_it_is_by_itself() {
 }
 
 #[test]
+fn what_is_on_loan_goes_by_the_number_of_the_client_in_the_tools() {
+    let loan = ItemId::on_loan(LAMP, 0);
+    let mut lamp = colourful(LAMP, at(3, 1));
+    lamp.item.id = loan;
+    let mut stage = Stage::around(vec![lamp], &[]);
+    let (owner, own) = stage.enter_owner();
+    news(&own);
+    let shown = loan.shown();
+    let ask = ToolWish::Piece(PieceWish {
+        item: ItemId::new(shown),
+        action: 1,
+        name: "@opacity".to_owned(),
+        number: 40,
+    });
+    wish(&mut stage, owner, ask);
+    let told = news(&own);
+    let answer = format!("piece: {shown} @opacity 40 true true");
+    assert!(told.contains(&answer), "{told:?}");
+}
+
+#[test]
 fn a_piece_that_comes_in_any_colour_is_given_one_in_the_tools() {
     let mut stage = Stage::around(vec![colourful(LAMP, at(3, 1))], &[]);
     let (owner, own) = stage.enter_owner();

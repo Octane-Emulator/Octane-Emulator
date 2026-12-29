@@ -6,13 +6,16 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
+use polaris_game::furniture::Hues;
 use polaris_net::ConnectionId;
 
 use super::housekeeping::later;
 use super::{Hotel, Message, Moment};
 use crate::clothing::Clothing;
 use crate::furniture::Article;
-use crate::gamedata::{self, Gamedata, Index, Learned, Lookup, Names, Usual, Watcher, look_up};
+use crate::gamedata::{
+    self, Gamedata, Index, Learned, Lookup, Names, Usual, Watcher, look_up, small,
+};
 use crate::house::House;
 use crate::knowledge::{Lesson, Subject, listed};
 use crate::refit::{
@@ -20,6 +23,7 @@ use crate::refit::{
     is_address, packet, revert, take_apart,
 };
 use crate::session::RefitRequest;
+use crate::shop::in_open_map_order;
 use crate::store::Store;
 
 /// The key at the desk for all of it, so that one change waits for the other.
@@ -44,6 +48,10 @@ pub(super) struct Archive {
     /// Whether people are told of furniture by those names.
     gives_names: bool,
     usual: Usual,
+    /// The colour of what has one, by its name in small letters.
+    colours: Arc<HashMap<String, [u8; 3]>>,
+    /// The same as rooms know it.
+    pub(super) hues: Hues,
     imports: Imports,
     /// When somebody last changed them.
     edited_at: HashMap<i32, Instant>,
@@ -74,6 +82,7 @@ impl Archive {
             source: known.source,
             downloads: known.downloads,
             names: known.learned.names,
+            colours: known.learned.colours,
             gives_names: care.gives_names,
             usual,
             _watcher: watcher,
@@ -108,11 +117,28 @@ impl Hotel {
         }
     }
 
+    /// Has the rooms know which furniture comes in which colours, and what of that can be had on loan.
+    pub(super) fn mix_colours(&self) {
+        let catalogue = &self.catalogue;
+        let articles = catalogue.articles();
+        let colours = articles.iter().filter_map(|piece| {
+            let colour = self.archive.colours.get(&small(&piece.name)?)?;
+            Some((piece.id, *colour))
+        });
+        // The emulator goes through all furniture in this order, and takes the first of two that are as near.
+        let all = in_open_map_order(articles.iter().map(|piece| piece.id));
+        let lent = all.into_iter().filter(|&id| self.shop.is_lent(id));
+        let lent = lent.filter_map(|id| articles.get(id).map(Arc::clone));
+        self.archive.hues.learn(colours.collect(), lent);
+    }
+
     /// The files say this from now on, which clients are told if anything is called otherwise.
     fn learn_gamedata(&mut self, learned: Learned, is_all_new: bool) {
         let renamed = learned.names.since(&self.archive.names);
         self.archive.names = learned.names;
         self.archive.usual.learn(learned.ways);
+        self.archive.colours = learned.colours;
+        self.mix_colours();
         if !is_all_new && renamed.is_empty() {
             return;
         }

@@ -262,6 +262,13 @@ impl Arrangement {
         }
     }
 
+    /// Has something on the floor be a copy of another piece, which is like the one it was.
+    pub(crate) fn become_another(&mut self, id: ItemId, piece: Arc<Definition>) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.definition = piece;
+        }
+    }
+
     fn all_mut(&mut self) -> impl Iterator<Item = &mut Item> {
         let floor = self.floor.values_mut().map(|item| &mut item.item);
         floor.chain(self.walls.values_mut().map(|item| &mut item.item))

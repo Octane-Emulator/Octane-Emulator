@@ -105,6 +105,7 @@ mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod stress;
 mod studio;
 mod sundry;
 mod talents;
@@ -732,6 +733,8 @@ pub struct Hotel {
     /// The livecam, and who watches it.
     livecam: livecam::Livecam,
     sundry: sundry::Sundry,
+    /// The rooms that programs have had filled.
+    stress: stress::StressRuns,
     ceremonies: habits::Ceremonies,
     raids: raid::Raids,
     /// Who has lines of chat translated.
@@ -907,6 +910,7 @@ impl Hotel {
             names: HashMap::new(),
             callers: mentions::Callers::default(),
             sundry: sundry::Sundry::default(),
+            stress: stress::StressRuns::default(),
             ceremonies: habits::Ceremonies::default(),
             raids: raid::Raids::default(),
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
@@ -953,6 +957,7 @@ impl Hotel {
     pub fn run(mut self, messages: &Receiver<Message>) {
         self.read_playlists();
         self.fill_in_badges();
+        self.mix_colours();
         loop {
             match self.next(messages) {
                 Next::Message(message) => self.handle(message, Moment::now()),
@@ -1293,7 +1298,7 @@ impl Hotel {
             Request::MoveOnWall(item, Some(to)) => {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
-            Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
+            Request::PickUp(item, is_meant) => self.pick_up(id, item, is_meant),
             Request::PickUpMany(items) => self.act(id, |visit| Command::PickUpMany(visit, items)),
             Request::Use(item, at) => self.touch(id, item, at),
             Request::Achievements => self.list_achievements(id),

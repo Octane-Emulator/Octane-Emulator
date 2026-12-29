@@ -314,12 +314,24 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// The same as [`pick_up`](Self::pick_up), but if it is a box that remembers what is in it for good, their client
+    /// first asks whether they want to lose that.
+    pub(super) fn try_pick_up(&mut self, visit: VisitId, id: ItemId) {
+        let keeps_values = self.wired.keeps_values(id);
+        if keeps_values && !id.is_passing() && self.taker(visit, id).is_some() {
+            let is_on_wall = self.ground.arrangement.wall_item(id).is_some();
+            self.tell_one(visit, packet::values_would_be_lost(id, is_on_wall));
+            return;
+        }
+        self.pick_up(visit, id);
+    }
+
     /// Takes something out of the room, for its owner.
     ///
     /// People take what is their own, wherever it is. Whoever has a say over others may take out what is theirs too,
     /// but only the owner of the room what is the owner's. To whom every room is, it becomes theirs.
     pub(super) fn pick_up(&mut self, visit: VisitId, id: ItemId) {
-        if id.is_double() {
+        if id.is_passing() {
             if self.may_dissolve(visit, id) && !self.is_going(id) {
                 self.do_away_with(id);
             }

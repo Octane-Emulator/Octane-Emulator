@@ -42,8 +42,8 @@ pub trait Ledger: Send + 'static {
     fn enter(&self, entry: Entry);
 }
 
-/// The ledger of a room. What is only a double of some furniture is not entered in it, for nobody outside of the room
-/// knows of that.
+/// The ledger of a room. What is only a double of some furniture, or there to see how much the room can carry, is not
+/// entered in it, for nobody outside of the room knows of that.
 #[derive(Debug)]
 pub(super) struct Register<L>(L);
 
@@ -88,7 +88,7 @@ impl Entry {
     fn without_doubles(self) -> Option<Self> {
         match self {
             Self::Cleared(mut items) => {
-                items.retain(|item| !item.id.is_double());
+                items.retain(|item| !item.id.is_passing());
                 (!items.is_empty()).then_some(Self::Cleared(items))
             }
             // Whoever is in one waits to be told where it leads, be it nowhere.
@@ -100,15 +100,15 @@ impl Entry {
     /// Whether it is about something that is only a double.
     fn is_about_a_double(&self) -> bool {
         let is_kept_by_one =
-            |keeper: &Keeper| matches!(keeper, Keeper::Piece(id) if id.is_double());
+            |keeper: &Keeper| matches!(keeper, Keeper::Piece(id) if id.is_passing());
         match self {
-            Self::Placed(_, record) | Self::Changed(record) => record.id.is_double(),
+            Self::Placed(_, record) | Self::Changed(record) => record.id.is_passing(),
             Self::PickedUp(_, item)
             | Self::GivenUp(_, item)
             | Self::Unwrapped(item)
             | Self::UsedUp(_, _, item)
             | Self::Broken(Broken { item, .. })
-            | Self::DiscOut(_, item) => item.id.is_double(),
+            | Self::DiscOut(_, item) => item.id.is_passing(),
             Self::Refused(_, id)
             | Self::Discarded(id)
             | Self::RanOut(id, _)
@@ -123,18 +123,22 @@ impl Entry {
             | Self::PrizesChanged(id)
             | Self::Wished(_, id, ..)
             | Self::Consulted(_, id, _)
-            | Self::PromiseAsked(_, id, ..) => id.is_double(),
+            | Self::PromiseAsked(_, id, ..) => id.is_passing(),
             Self::DiscIn(_, one, other) | Self::Relinked(_, one, other) => {
-                one.is_double() || other.is_double()
+                one.is_passing() || other.is_passing()
             }
-            Self::SpaceAsked(_, space) | Self::SpaceWanted(_, space) => space.item.is_double(),
+            Self::SpaceAsked(_, space) | Self::SpaceWanted(_, space) => space.item.is_passing(),
             Self::Variable(entry) => match entry {
                 VariableEntry::Kept(keeper, ..)
                 | VariableEntry::Lost(keeper, _)
                 | VariableEntry::Tabled(keeper, ..)
                 | VariableEntry::Untabled(keeper, _) => is_kept_by_one(keeper),
-                VariableEntry::Gone(id, _) => id.is_double(),
+                VariableEntry::Gone(id, _) => id.is_passing(),
             },
+            Self::Bot(BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger)) => {
+                lodger.bot.id.is_passing()
+            }
+            Self::Bot(BotEntry::MovedOut(bot)) => bot.id.is_passing(),
             _ => false,
         }
     }
@@ -168,6 +172,8 @@ pub enum Entry {
     KickWars(bool),
     /// Nobody may take photos from now on, or people may again.
     CameraOff(bool),
+    /// It is a copy of this piece from now on, which only has another colour.
+    Exchanged(ItemId, i32),
     /// The colour behind the room is another now: red, green and blue.
     Toned([u8; 3]),
     /// Something was not done, which the hotel has words for.

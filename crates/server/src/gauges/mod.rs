@@ -12,6 +12,9 @@ use polaris_runtime::Pulse;
 
 use crate::store::Errands;
 
+pub(crate) use machine::memory;
+pub(crate) use page::share as percent;
+
 /// Reading how the hotel is doing.
 pub(crate) const WATCHES: &str = "acc_emustats";
 /// Finding people who would rather not be found.

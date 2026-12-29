@@ -174,7 +174,7 @@ use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::contract::Wares;
 use crate::furniture::wired::{Action, Bounty, FormLimits, Freeze, Setup, Wardrobe};
-use crate::furniture::{Articles, FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
+use crate::furniture::{Articles, FloorItem, Footing, Hues, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -214,6 +214,8 @@ pub struct WiredRules {
     pub wares: Arc<Wares>,
     /// The same, for boxes that have more of it made.
     pub articles: Articles,
+    /// The colours of furniture of which each is a piece of its own.
+    pub hues: Hues,
     /// Whether whoever comes in does not see the boxes, and none of them lights up.
     pub hides_boxes: bool,
     /// The achievements wired may get people further with, if an extra of the room names them as well.
@@ -244,6 +246,7 @@ impl Default for WiredRules {
             own_chests_only: false,
             wares: Arc::default(),
             articles: Articles::default(),
+            hues: Hues::default(),
             hides_boxes: false,
             achievements: Arc::default(),
             syllabus: Arc::default(),
@@ -833,6 +836,14 @@ impl Wired {
             if placed.setup.mentions(id) {
                 Arc::make_mut(&mut placed.setup).forget(id);
             }
+        }
+    }
+
+    /// These are about to leave the room, and what of them are boxes. They were never picked for each other, so that need
+    /// not be looked at for every two of them.
+    pub(super) fn forget_all(&mut self, ids: &[ItemId]) {
+        for id in ids {
+            self.boxes.remove(id);
         }
     }
 

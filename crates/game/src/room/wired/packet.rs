@@ -124,7 +124,7 @@ fn write_labels(packet: &mut PacketWriter, labels: &[(ItemId, &Label)]) -> Resul
     packet.write_i32(i32::try_from(labels.len()).unwrap_or(i32::MAX));
     for (id, label) in labels {
         packet.write_i32(LABEL);
-        packet.write_i32(id.get());
+        packet.write_i32(id.shown());
         packet.write_string(&label.text)?;
         packet.write_i32(label.colour);
         packet.write_i32(label.readers());
@@ -157,7 +157,7 @@ pub(super) fn labels_changed(
     write_labels(&mut packet, changed)?;
     packet.write_i32(i32::try_from(gone.len()).unwrap_or(i32::MAX));
     for id in gone {
-        packet.write_i32(id.get());
+        packet.write_i32(id.shown());
     }
     Packet::seal(packet)
 }
@@ -240,7 +240,7 @@ pub(super) fn furniture_menu(number: i32, rows: &[Row]) -> Result<Packet, WriteE
 fn write_rows(packet: &mut PacketWriter, rows: &[Row]) -> Result<(), WriteError> {
     packet.write_i32(i32::try_from(rows.len()).unwrap_or(i32::MAX));
     for row in rows {
-        packet.write_i32(row.id.get());
+        packet.write_i32(row.id.shown());
         packet.write_string(&row.text)?;
         packet.write_bool(row.works);
     }

@@ -36,6 +36,7 @@ const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
 const RELINKED: Header = Header::new(10303);
 const NOTE: Header = Header::new(2202);
 const LIGHTS: Header = Header::new(2710);
+const TO_BE_LOST: Header = Header::new(3488);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
 
@@ -255,6 +256,20 @@ pub fn wall_item_removed(item: &WallItem) -> Result<Packet, WriteError> {
     packet.write_string(&item.item.id.shown().to_string())?;
     packet.write_i32(item.item.owner.id);
     packet.write_bool(false);
+    Packet::seal(packet)
+}
+
+/// Whether somebody means it, before they pick up what remembers something. Their client asks them.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn values_would_be_lost(id: ItemId, is_on_wall: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(TO_BE_LOST, 84);
+    packet.write_bool_as_i32(is_on_wall);
+    packet.write_i32(id.shown());
+    packet.write_string("wiredfurni.variables.pickup.title")?;
+    packet.write_string("wiredfurni.variables.pickup.body")?;
     Packet::seal(packet)
 }
 

@@ -34,6 +34,7 @@ pub(super) use crate::furniture::wired::Sport;
 use std::collections::BTreeMap;
 
 use super::Room;
+use super::load::Beat;
 use super::visitor::{Client, VisitId};
 use super::wired::Who;
 use crate::floor::Position;
@@ -171,6 +172,8 @@ pub(super) enum Task {
     Hop(Hop),
     /// The time is over for what everybody is asked until then.
     CountVotes(i32),
+    /// What the room is filled with to see how much it can carry goes on.
+    Load(Beat),
 }
 
 impl<C: Client> Room<C> {
@@ -189,6 +192,7 @@ impl<C: Client> Room<C> {
             Task::Fade(visit) => self.stop_glowing(visit),
             Task::Hop(hop) => self.hop_further(hop),
             Task::CountVotes(ends) => self.count_votes(ends),
+            Task::Load(beat) => self.keep_beat(beat),
         }
     }
 

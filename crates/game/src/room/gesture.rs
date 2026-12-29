@@ -83,12 +83,7 @@ impl<C: Client> Room<C> {
             Gesture::Dance(dance) => self.dance(visit, dance, is_own),
             Gesture::Act(action) => self.do_once(visit, action, is_own),
             Gesture::Sign(sign) => self.hold_up(visit, sign),
-            Gesture::HoldUp(icon) => {
-                let visitor = self.visitors.iter().find(|v| v.visit == visit);
-                if let Some(unit) = visitor.map(|visitor| visitor.unit.id()) {
-                    self.tell(packet::habbicon(unit, icon));
-                }
-            }
+            Gesture::HoldUp(icon) => self.hold_up_habbicon(visit, icon),
             Gesture::Settle(sits) => {
                 self.order(visit, if sits { Order::SitDown } else { Order::GetUp });
                 self.wake(Who::Visitor(visit));

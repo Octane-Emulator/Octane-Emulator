@@ -67,6 +67,7 @@ mod journey;
 mod ledger;
 mod lending;
 mod letting;
+mod load;
 mod music;
 mod mystery;
 mod neighbours;
@@ -132,6 +133,10 @@ pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger, Outfit};
 pub use letting::{Lease, Space};
+pub use load::{
+    Figures as LoadFigures, Fitting, LoadCommand, Phase as LoadPhase, Piece as LoadPiece, Scenario,
+    Stress, Tally as LoadTally,
+};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Away, Force, Order, Shove};
@@ -362,6 +367,9 @@ pub struct Room<C> {
     empty_cycles: u32,
     /// Whether it is filmed, and who watches.
     film: filming::Film,
+    /// What it is filled with to see how much it can carry.
+    load: load::Run,
+    crowd: load::Crowd,
     ledger: Box<dyn Ledger>,
     chance: Chance,
     /// Who looks into which chests.
@@ -440,6 +448,8 @@ impl<C: Client> Room<C> {
             next_unit: 0,
             empty_cycles: 0,
             film: filming::Film::default(),
+            load: load::Run::default(),
+            crowd: load::Crowd::default(),
         };
         room.settle_water();
         room.find_chests();
@@ -1060,6 +1070,7 @@ impl<C: Client> Room<C> {
             Command::Rent(item, seconds) => self.rent(item, seconds),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
+            Command::TryPickUp(visit, item) => self.try_pick_up(visit, item),
             Command::PickUpMany(visit, items) => self.pick_up_many(visit, &items),
             Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
             Command::Unwrap(visit, item) => self.unwrap_gift(visit, item),
@@ -1169,6 +1180,7 @@ impl<C: Client> Room<C> {
             Command::KnowSpecies(species) => self.learn_species(&species),
             Command::Redefine(changed) => self.redefine(&changed),
             Command::Film(what) => self.be_filmed(what),
+            Command::Load(command) => self.load_up(command),
             Command::CloseUp => self.empty_cycles = EMPTY_CYCLES,
         }
     }
@@ -1212,6 +1224,16 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
     }
 
     fn tick(&mut self, tick: Tick) -> Next {
+        let clock = self.load.clock();
+        let next = self.run_cycle(tick);
+        load::stop_clock(clock);
+        next
+    }
+}
+
+impl<C: Client> Room<C> {
+    /// Everything the room does in a cycle.
+    fn run_cycle(&mut self, tick: Tick) -> Next {
         // Dropped cycles took no steps, but the time they stood for went by.
         let cycles = tick.skipped.saturating_add(1);
 
@@ -1263,7 +1285,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.declare();
         self.tell_environment();
 
-        if !self.visitors.is_empty() || self.film.is_on() {
+        if !self.visitors.is_empty() || self.film.is_on() || self.load.is_on() {
             return Next::Run;
         }
         self.empty_cycles = self.empty_cycles.saturating_add(cycles);

@@ -214,6 +214,9 @@ impl<C: Client> Room<C> {
 
     /// How many cycles rollers rest between two turns.
     fn roller_speed(&self) -> i32 {
+        if self.load.hurries_rollers() {
+            return 0;
+        }
         let Some(dial) = self.dial() else {
             return self.settings.rollers.speed;
         };

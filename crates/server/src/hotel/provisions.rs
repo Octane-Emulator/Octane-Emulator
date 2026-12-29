@@ -162,6 +162,11 @@ impl Hotel {
             self.tell(id, item_removed(item.shown_id()));
         }
         self.tell(id, out_of_date());
+        self.take_from(user, taken);
+    }
+
+    /// Has the database take these from somebody, who has given them up. They have what was in chests among them.
+    pub(super) fn take_from(&self, user: i32, taken: Vec<Item>) {
         let items: Vec<ItemId> = taken.iter().map(|item| item.id).collect();
         self.ask_then(
             MOVABLES,

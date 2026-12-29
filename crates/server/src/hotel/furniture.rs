@@ -257,6 +257,7 @@ impl Hotel {
                 }
             }
             Entry::Changed(_)
+            | Entry::Exchanged(..)
             | Entry::JukeboxIn(_)
             | Entry::JukeboxOut
             | Entry::Grown(..)

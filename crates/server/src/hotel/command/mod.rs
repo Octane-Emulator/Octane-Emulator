@@ -17,6 +17,7 @@ mod emptying;
 mod enrolling;
 mod finery;
 mod inquiry;
+mod measuring;
 mod money;
 mod order;
 mod permissions;
@@ -311,6 +312,9 @@ impl Hotel {
             Verb::CopyRoom => self.copy_this_room(by),
             Verb::SetRoomTemplate => self.keep_as_template(by, typed),
             Verb::HideWired => self.hide_wired_here(by),
+
+            Verb::Test => return self.send_as_written(by, typed),
+            Verb::DebugLoad => self.bring_crowd(by, typed),
 
             Verb::Event => self.call_event(by, typed, now),
             Verb::EpicPopup => self.show_large(by, typed),

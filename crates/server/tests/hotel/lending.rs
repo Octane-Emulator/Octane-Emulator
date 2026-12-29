@@ -191,6 +191,51 @@ async fn a_room_is_hidden_for_what_is_in_it_until_that_is_gone() {
     assert!(world.change(|tables| tables.furniture.is_empty()));
 }
 
+/// Chair 1 is red and chair 3 blue, as the client's own file says, and the club lends both.
+fn chairs(tables: &mut Tables) {
+    shop(tables);
+    let named = |id, name: &str| {
+        let mut article = sample::article(id);
+        let definition = std::sync::Arc::make_mut(&mut article.definition);
+        name.clone_into(&mut definition.name);
+        article
+    };
+    tables.catalogue = vec![named(1, "chair*1"), named(3, "chair*3")];
+    let mut blue = tables.assortment.builders_offers[0].clone();
+    (blue.id, blue.contents) = (8, "3".to_owned());
+    tables.assortment.builders_offers.push(blue);
+}
+
+#[tokio::test]
+async fn what_is_on_loan_gets_another_colour_and_is_written_down_as_that() {
+    let folder = std::env::temp_dir().join(format!("polaris-hues-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("FurnitureData.json");
+    let known = r##"{"roomitemtypes":{"furnitype":[
+        {"id":1,"classname":"chair*1","partcolors":{"color":["#ff0000"]}},
+        {"id":3,"classname":"chair*3","partcolors":{"color":["#0000ff"]}}]}}"##;
+    std::fs::write(&file, known).unwrap();
+    let mut house = World::house();
+    house.gamedata.path = file.to_str().unwrap().to_owned();
+    let world = World::open(house, chairs).await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    borrow(&mut one, 5, (1, 1, 2), true).await;
+    assert_eq!(number(&one.until(PUT_DOWN).await), FIRST_ON_LOAN);
+    one.say(10_028, |body| {
+        body.write_i32(FIRST_ON_LOAN);
+        body.write_i32(1);
+        body.write_string("~recolorable_furni.color.rgb").unwrap();
+        body.write_i32(0x00_00ff);
+    })
+    .await;
+    one.until(TAKEN_UP).await;
+    assert_eq!(number(&one.until(PUT_DOWN).await), FIRST_ON_LOAN);
+    let articles = |tables: &Tables| tables.furniture.values().map(|item| item.article).collect();
+    world.keeps(articles, vec![3]).await;
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[tokio::test]
 async fn not_everything_can_be_had_everywhere() {
     let world = World::with(|tables| {

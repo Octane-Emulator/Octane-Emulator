@@ -75,7 +75,9 @@ impl Hotel {
                     self.tell_room(room, WiredCommand::Browse(call).into());
                 }
             }
-            Enquiry::OpenFor(room, call) => self.open_for(*room, call, now),
+            Enquiry::OpenFor(room, call) => {
+                self.open_for(*room, WiredCommand::Browse(call).into(), now);
+            }
             Enquiry::Renamed(user, name) => {
                 for open in self.open.values_mut() {
                     if open.record.owner_id == user {

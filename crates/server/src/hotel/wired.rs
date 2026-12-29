@@ -285,6 +285,7 @@ impl Hotel {
             own_chests_only: self.house.wired.own_chests_only,
             wares: self.catalogue.wares(),
             articles: self.catalogue.articles(),
+            hues: self.archive.hues.clone(),
             hides_boxes: room.hides_wired,
             achievements: Arc::clone(&self.house.wired.achievements.allowed),
             syllabus: Arc::clone(&self.gains.syllabus),

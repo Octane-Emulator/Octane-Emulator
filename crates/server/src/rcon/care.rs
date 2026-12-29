@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use crate::house::Settings;
 use crate::reception::care::Secret;
+use crate::stress::StressLimits;
 
 /// A secret that is shorter than this is said to be easy to guess.
 const SHORT: usize = 24;
@@ -125,6 +126,8 @@ pub struct RconCare {
     pub pet_name: RangeInclusive<usize>,
     /// What it may have people type.
     pub typing: Typing,
+    /// How much it may have rooms filled with, or nothing if it may not.
+    pub stress: Option<StressLimits>,
 }
 
 /// The name of something that is asked, as it is told apart from others.
@@ -224,6 +227,7 @@ impl RconCare {
             pet_name: settings.number("hotel.pets.name.length.min", 3)
                 ..=settings.number("hotel.pets.name.length.max", 15),
             typing: Typing::new(settings),
+            stress: StressLimits::read(settings),
         }
     }
 

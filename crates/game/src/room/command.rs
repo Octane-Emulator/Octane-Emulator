@@ -22,6 +22,7 @@ use super::group::Keys;
 use super::guise::Shape;
 use super::journey::Lead;
 use super::letting::Lease;
+use super::load::LoadCommand;
 use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
@@ -193,6 +194,8 @@ pub enum Command<C> {
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.
     PickUp(VisitId, ItemId),
+    /// The same, but they are to be asked first if anything is lost by that.
+    TryPickUp(VisitId, ItemId),
     /// Somebody picks up several things at once, out of the list of what is in the room.
     PickUpMany(VisitId, Vec<ItemId>),
     /// Somebody gives up something of theirs for good, if it is what they can give up for this.
@@ -434,6 +437,8 @@ pub enum Command<C> {
     Redefine(Arc<HashMap<i32, Arc<Definition>>>),
     /// Something about being filmed.
     Film(Filming),
+    /// It is filled to see how much it can carry, or emptied of that.
+    Load(LoadCommand),
     /// Nobody is to come in any more. If nobody is there it closes in the next cycle, as it does by itself after a while.
     CloseUp,
 }

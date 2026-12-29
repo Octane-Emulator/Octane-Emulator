@@ -37,6 +37,7 @@ impl<C: Client> Room<C> {
             | Command::PutAt(visit, ..)
             | Command::MoveOnWall(visit, ..)
             | Command::PickUp(visit, _)
+            | Command::TryPickUp(visit, _)
             | Command::PickUpMany(visit, _)
             | Command::SetLevel(visit, ..)
             | Command::Dim(visit, Dimming::Switch | Dimming::Set(..))

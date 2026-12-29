@@ -113,6 +113,7 @@ pub mod shop;
 pub mod soundboard;
 pub mod standing;
 pub mod store;
+pub mod stress;
 pub mod studio;
 pub mod sundry;
 pub mod talent;

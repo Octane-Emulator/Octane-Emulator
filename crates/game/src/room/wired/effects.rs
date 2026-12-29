@@ -83,6 +83,9 @@ pub(super) fn line_of(text: String, bubble: i32) -> Line {
 impl<C: Client> Room<C> {
     /// Does what an effect does. One that cannot even begin says so, and does not light up.
     pub(super) fn carry_out(&mut self, scene: &Scene, id: ItemId, deed: &Deed) -> bool {
+        if self.load.counts(id) {
+            return true;
+        }
         match deed {
             Deed::Toggle { picks, backwards } => {
                 for item in self.furniture_for(picks, scene) {

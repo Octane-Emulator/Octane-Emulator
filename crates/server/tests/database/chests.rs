@@ -11,8 +11,10 @@ use polaris_protocol::Packet;
 use polaris_server::chest::ledger::{Deed, Line, Query};
 use polaris_server::chest::records::ChestRecords;
 use polaris_server::chest::{
-    Emptying, Enlarging, Filling, Notice, Page, Part, Settlement, StoredChest, StoredPiece, packet,
+    Emptying, Enlarging, Filling, Notice, Page, Part, Payment, Settlement, StoredChest,
+    StoredPiece, packet,
 };
+use polaris_server::earnings::Category;
 use polaris_server::furniture::StoredItem;
 use polaris_server::purse::{Booking, Currency, Verdict};
 use polaris_server::store::Store;
@@ -75,7 +77,10 @@ fn emptying(chest: ItemId, user: i32, items: &[i32], coins: i32) -> Emptying {
             items: items.to_vec(),
             coins,
         }],
-        booking: (coins > 0).then(|| Booking::grant(user, Currency::CREDITS, coins, "a.chest")),
+        payment: (coins > 0).then(|| {
+            let booking = Booking::grant(user, Currency::CREDITS, coins, "a.chest");
+            Payment::AtOnce(booking)
+        }),
     }
 }
 
@@ -441,6 +446,65 @@ fn everything_changes_hands_at_once_or_nothing_does() {
     let items: Vec<(i32, i32)> = items.map(|item| (item.id, item.owner)).collect();
     assert_eq!(items, [(61, 2)]);
     assert_eq!(state(), "61=2,62=1,63=2:60:0:130,25");
+}
+
+#[test]
+fn coins_from_wired_wait_in_a_row_of_the_window() {
+    let Some(hotel) = hotel_with_chests() else {
+        return;
+    };
+    let store = &hotel.store;
+    store.fill_chest(&filling(COINS, &[60], 50)).unwrap();
+    for coins in [20, 30] {
+        let emptying = Emptying {
+            payment: Some(Payment::InWindow(Category::Agency, coins)),
+            ..emptying(COINS, 2, &[], coins)
+        };
+        let emptied = store.empty_chests(&emptying).unwrap().unwrap();
+        assert_eq!(
+            (emptied.waits, emptied.line),
+            (Some(Category::Agency), None)
+        );
+    }
+    let waits = "SELECT CONCAT(user_id, ':', category, ':', credits) FROM users_wired_earnings";
+    assert_eq!(hotel.ask(waits), "2:agency:50");
+}
+
+#[test]
+fn whoever_uses_up_a_chest_has_what_was_in_it() {
+    let Some(hotel) = hotel_with_chests() else {
+        return;
+    };
+    let store = &hotel.store;
+    store.fill_chest(&filling(FURNITURE, &[60, 61], 0)).unwrap();
+    hotel.run(&format!(
+        "DELETE FROM items WHERE id = {};\n",
+        FURNITURE.get()
+    ));
+    let released = store.release_chests(2, &[FURNITURE]).unwrap();
+    let released: Vec<_> = released
+        .iter()
+        .map(|(user, got)| (*user, got.items.len()))
+        .collect();
+    assert_eq!(released, [(2, 2)]);
+    let theirs = "SELECT GROUP_CONCAT(user_id ORDER BY id) FROM items WHERE id IN (60, 61)";
+    assert_eq!(hotel.ask(theirs), "2,2");
+    assert_eq!(store.release_chests(2, &[FURNITURE]).unwrap(), []);
+}
+
+#[test]
+fn a_piece_gets_another_colour_only_where_it_is() {
+    let Some(hotel) = hotel_with_chests() else {
+        return;
+    };
+    hotel.run("UPDATE items SET room_id = 7 WHERE id = 60;\n");
+    let article = "SELECT item_id FROM items WHERE id = 60";
+    let was = hotel.ask(article);
+    let item = ItemId::new(60);
+    hotel.store.change_colour(8, item, 4321).unwrap();
+    assert_eq!(hotel.ask(article), was);
+    hotel.store.change_colour(7, item, 4321).unwrap();
+    assert_eq!(hotel.ask(article), "4321");
 }
 
 #[test]

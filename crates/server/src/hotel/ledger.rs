@@ -212,6 +212,11 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
             put_away(desk, vec![Item::clone(item)]);
         }
         Entry::Cleared(items) => put_away(desk, items.clone()),
+        &Entry::Exchanged(item, article) => {
+            desk.note(MOVABLES, "what furniture is", move |store| {
+                store.change_colour(room, item, article)
+            });
+        }
         &Entry::Discarded(item) => {
             desk.note(MOVABLES, "what is torn off a wall", move |store| {
                 store.discard(item)

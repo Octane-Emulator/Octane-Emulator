@@ -9,7 +9,7 @@ use polaris_game::furniture::Kind;
 use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::chest::{ChestCare, StoredChest, StoredPiece};
 use polaris_server::purse::{Currency, Purse};
-use polaris_server::{House, sample};
+use polaris_server::{House, Settings, sample};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -34,6 +34,7 @@ pub(crate) const DONE: u16 = 9334;
 const UPGRADED: u16 = 9335;
 const NOTICE_OF_CHEST: u16 = 9336;
 const COINS_IN_IT: u16 = 9337;
+const NEWS: u16 = 1753;
 pub(crate) const SETTLED: u16 = 9339;
 pub(crate) const REFUSED: u16 = 9346;
 pub(crate) const CREDITS: u16 = 3475;
@@ -541,6 +542,32 @@ async fn wired_gives_people_what_is_in_chests() {
     let told = notice(&mut one).await;
     assert_eq!(told, (FURNITURE, 4, nobody, 2, 1));
     world.keeps(|tables| tables.chests.notices.len(), 0).await;
+}
+
+#[tokio::test]
+async fn coins_from_wired_wait_to_be_collected_where_there_is_a_window_for_that() {
+    let settings = [("earnings.enabled".to_owned(), "1".to_owned())];
+    let house = House {
+        earnings: House::new(&Settings::new(settings.into())).earnings,
+        ..house()
+    };
+    let world = World::open(house, |tables| {
+        chests(FOR_WIRED)(tables);
+        lay(tables, 50, "wf_trg_says_something", r#"{"key":"coins"}"#);
+        let gives = format!(
+            r#"{{"chestIds":[{COINS}],"amount":120,"userSource":0,"furniSource":100,"earningsCategory":13}}"#
+        );
+        lay(tables, 51, "wf_act_give_currency", &gives);
+    })
+    .await;
+    let mut two = world.log_in(2).await;
+    two.go_to(1).await;
+    talk(&mut two, "coins").await;
+    assert_eq!(two.until(NEWS).await, [13]);
+    two.until(SETTLED).await;
+    let waits = world.change(|tables| tables.earnings.wired.clone());
+    assert_eq!(waits, [(2, "agency", 120)]);
+    assert_eq!(world.change(|tables| tables.money[&(2, -1)]), 100);
 }
 
 #[tokio::test]

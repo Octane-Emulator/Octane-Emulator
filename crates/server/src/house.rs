@@ -207,6 +207,10 @@ pub struct House {
     pub lights_in_any_colour: bool,
     /// What may be written on notes.
     pub notes: NoteCare,
+    /// Whether those who look after the hotel can send packets of their own making to themselves.
+    pub is_debugging: bool,
+    /// Whether a crowd that does not exist can be brought into a room.
+    pub brings_crowds: bool,
     /// Whether tickets stay good after they have been used.
     pub keeps_tickets: bool,
     /// The room somebody without one of their own starts in, or 0.
@@ -443,6 +447,8 @@ impl House {
             pace: pace(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
+            is_debugging: settings.flag("debug.mode", false),
+            brings_crowds: settings.flag("debug_load", false),
             keeps_tickets: settings.flag("debug_sso", false),
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),

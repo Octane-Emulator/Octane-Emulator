@@ -170,6 +170,7 @@ impl Hotel {
             }
             return;
         };
+        self.release_used_up(user, &spent);
         let costs = self.house.recycler.costs;
         if let Some(id) = id {
             if let Some(paid) = &exchanged.paid {

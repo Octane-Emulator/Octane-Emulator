@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use polaris_persistence::{Database, DatabaseError};
 use polaris_server::config::{Config, ConfigError};
+use polaris_server::rcon::RconCare;
 use polaris_server::store::{MySqlStore, StoreError};
 use polaris_server::{Doors, House, RunError, Settings, Window, run};
 use tokio::net::TcpListener;
@@ -91,6 +92,11 @@ pub(crate) struct Ready {
 }
 
 impl Ready {
+    /// What it does for its website.
+    pub(crate) const fn rcon(&self) -> &RconCare {
+        &self.house.rcon
+    }
+
     /// Where it can be asked how it is.
     pub(crate) fn window(&self) -> Window {
         self.doors.window.clone()

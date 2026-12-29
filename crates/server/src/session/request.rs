@@ -318,8 +318,8 @@ pub enum Request {
     Move(ItemId, Position, Direction),
     /// Somebody moves something on a wall. `None` is no place on one.
     MoveOnWall(ItemId, Option<WallPlace>),
-    /// Somebody takes something out of the room.
-    PickUp(ItemId),
+    /// Somebody takes something out of the room, and whether they were asked if they mean it.
+    PickUp(ItemId, bool),
     /// To pick several things up at once.
     PickUpMany(Vec<ItemId>),
     /// Somebody uses something.
@@ -517,7 +517,10 @@ impl Request {
             PICK_UP => {
                 // Whether it is on the floor or on a wall, which its number says as well.
                 body.read_i32()?;
-                Self::PickUp(ItemId::new(body.read_i32()?))
+                let item = ItemId::new(body.read_i32()?);
+                // Their client has asked them, if it had to.
+                let is_meant = !body.is_empty() && body.read_bool()?;
+                Self::PickUp(item, is_meant)
             }
             PICK_UP_MANY => Self::PickUpMany(several(&mut body)?),
             // Which state the client expects it to get follows. It gets the one that comes next.

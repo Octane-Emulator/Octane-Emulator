@@ -1,7 +1,7 @@
 //! Furniture that somebody does away with. There is no way back.
 
 use polaris_game::furniture::rarity;
-use polaris_game::{Item, ItemId};
+use polaris_game::{Command, Item, ItemId};
 use polaris_net::ConnectionId;
 
 use super::Hotel;
@@ -18,9 +18,10 @@ const fn is_unique(item: &Item) -> bool {
     item.limited.is_some() || item.rented_for >= 0
 }
 
-/// Whether a chest goes with what is in it is not settled here, so it stays.
-pub(super) const fn is_chest(category: Category) -> bool {
-    matches!(category, Category::FurnitureChest | Category::MoneyChest)
+/// Whether there is nothing in a chest, and it has no name that somebody has given it.
+fn is_plain_chest(item: &Item) -> bool {
+    let chest = item.chest.as_ref();
+    chest.is_some_and(|chest| chest.amount() == 0 && chest.inside().care.name.is_empty())
 }
 
 /// Whether a client shows both of these in one pile.
@@ -32,6 +33,9 @@ fn is_like(one: &Item, other: &Item, category: Category) -> bool {
             Category::Poster => one.state == other.state,
             Category::Group => guild(one) == guild(other),
             Category::Seed => rare(one) == rare(other),
+            Category::FurnitureChest | Category::MoneyChest => {
+                is_plain_chest(one) && is_plain_chest(other)
+            }
             _ => true,
         }
 }
@@ -58,7 +62,7 @@ impl Hotel {
             return;
         };
         let category = category_of(&self.catalogue, chosen);
-        if is_chest(category) || (is_unique(chosen) && count > 1) {
+        if is_unique(chosen) && count > 1 {
             return;
         }
         let others = guest.furniture.look().filter(|other| {
@@ -71,14 +75,41 @@ impl Hotel {
             return;
         }
         let (gone, shown): (Vec<ItemId>, Vec<i32>) = gone.into_iter().unzip();
-        for &item in &gone {
-            guest.furniture.discard(item);
-        }
+        let user = guest.account.id;
+        let gone: Vec<Item> = gone
+            .into_iter()
+            .filter_map(|item| guest.furniture.discard(item))
+            .collect();
         self.tell(id, items_removed(&shown));
         self.tell(id, out_of_date());
-        self.desk
-            .note(MOVABLES, "that furniture is gone", move |store| {
-                store.delete_furniture(&gone)
-            });
+        self.do_away_with(user, gone);
+    }
+
+    /// Somebody takes something out of the room they are in. They are asked whether they mean it, unless they were.
+    pub(super) fn pick_up(&self, id: ConnectionId, item: ItemId, is_meant: bool) {
+        self.act(id, |visit| {
+            if is_meant {
+                Command::PickUp(visit, item)
+            } else {
+                Command::TryPickUp(visit, item)
+            }
+        });
+    }
+
+    /// Furniture that somebody had is gone for good. They have what was in chests among it, or if that cannot be given to
+    /// them those chests.
+    pub(super) fn do_away_with(&self, user: i32, gone: Vec<Item>) {
+        let is_chest = |item: &Item| item.chest.is_some();
+        let (chests, others): (Vec<_>, Vec<_>) = gone.into_iter().partition(is_chest);
+        if !others.is_empty() {
+            let others: Vec<ItemId> = others.iter().map(|item| item.id).collect();
+            self.desk
+                .note(MOVABLES, "that furniture is gone", move |store| {
+                    store.delete_furniture(&others)
+                });
+        }
+        if !chests.is_empty() {
+            self.take_from(user, chests);
+        }
     }
 }

@@ -163,6 +163,11 @@ impl<C: Client> Room<C> {
     }
 
     /// Wired has a round begin or end, or a clock has.
+    /// A game begins, as far as wired knows.
+    pub(in crate::room) fn tell_of_beginning(&mut self) {
+        self.tell_of_round(Cause::Began);
+    }
+
     fn tell_of_round(&mut self, cause: Cause) {
         self.happen_at_once(Event::new(cause, None));
     }

@@ -30,6 +30,9 @@ pub(crate) trait Shown {
     /// What there is to know about it, a line each.
     fn about(&self) -> Vec<String>;
 
+    /// What a website can ask it.
+    fn wishes(&self) -> Vec<String>;
+
     /// How it can be asked how it is, which may take a moment.
     fn asks(&self) -> impl Fn() -> Option<Statistics> + Send + Clone + 'static;
 
@@ -47,6 +50,10 @@ impl Shown for Ready {
             lines.push(format!("settings  {}", file.display()));
         }
         lines
+    }
+
+    fn wishes(&self) -> Vec<String> {
+        rcon::Order::keys(self.rcon()).map(str::to_owned).collect()
     }
 
     fn asks(&self) -> impl Fn() -> Option<Statistics> + Send + Clone + 'static {
@@ -157,6 +164,7 @@ impl<W: Write> Console<W> {
     async fn stay(&mut self, hotel: impl Shown, asked: &impl AsyncFn()) -> Result<(), Trouble> {
         let since = Instant::now();
         let about = hotel.about();
+        let wishes = hotel.wishes();
         let asks = hotel.asks();
         self.say("The hotel is open. Type help for what you can do here.");
         self.tell(&about);
@@ -193,7 +201,7 @@ impl<W: Write> Console<W> {
                         None => self.say("The hotel does not say."),
                     }
                 }
-                Order::Wishes => self.tell(&rcon::Order::KEYS.map(str::to_owned)),
+                Order::Wishes => self.tell(&wishes),
                 Order::Thanks => self.tell(&credits().map(str::to_owned)),
                 Order::Stop => {
                     if let Some(stop) = stop.take() {
@@ -247,6 +255,10 @@ mod tests {
     impl Shown for Pretend {
         fn about(&self) -> Vec<String> {
             vec!["address   ws://here".to_owned()]
+        }
+
+        fn wishes(&self) -> Vec<String> {
+            rcon::Order::KEYS.map(str::to_owned).into()
         }
 
         fn asks(&self) -> impl Fn() -> Option<Statistics> + Send + Clone + 'static {

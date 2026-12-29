@@ -1372,6 +1372,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError>;
 
+    /// Notes that what is in a room is a copy of another piece from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError>;
+
     /// Notes that a copy is in no room, and its state.
     ///
     /// # Errors

@@ -27,6 +27,7 @@ mod hoppers;
 mod horses;
 mod lending;
 mod letting;
+mod load;
 mod machines;
 mod monitor_fidelity;
 mod monsters;

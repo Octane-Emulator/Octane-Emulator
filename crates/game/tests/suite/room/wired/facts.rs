@@ -4,15 +4,15 @@
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::FloorItem;
 use polaris_game::furniture::wired::{
-    Check, Deed, Extra, FurniSource, Having, Holder, Lasting, Maker, Operand, Operation, Order,
-    Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, UserSource, Variable,
-    Wardrobe,
+    Check, Deed, Extra, FurniSource, Having, Holder, Lasting, Maker, Moments, Operand, Operation,
+    Order, Origins, Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, Trigger,
+    UserSource, Variable, VariableWatch, Wardrobe,
 };
+use polaris_game::furniture::{FloorItem, Hues};
 use polaris_game::{
-    Command, Entry, Gear, Held, ItemId, Keeper, Position, Rights, Settings, VisitId, WiredCommand,
-    WiredPass, WiredRules,
+    Command, Entry, Gear, Gesture, Held, ItemId, Keeper, Position, Rights, Settings, VisitId,
+    WiredCommand, WiredPass, WiredRules,
 };
 use polaris_runtime::Room as _;
 
@@ -450,6 +450,52 @@ fn furniture_gets_the_colour_nearest_to_the_one_a_variable_asks_for() {
 }
 
 #[test]
+fn what_is_on_loan_becomes_another_piece_in_the_colour_a_variable_asks_for() {
+    const COLOUR: &str = "~recolorable_furni.color.rgb";
+    let chair = |article: i32, id| {
+        let mut chair = piece(LAMP, "default", 1, FURNITURE, 0.0);
+        chair.item.id = id;
+        let definition = Arc::make_mut(&mut chair.item.definition);
+        definition.id = article;
+        definition.name = format!("chair*{article}");
+        chair
+    };
+    let own = ItemId::new(LAMP);
+    let hues = Hues::default();
+    let lent = [1, 2].map(|article| chair(article, own).item.definition);
+    hues.learn([(1, [255, 0, 0]), (2, [0, 0, 255])].into(), lent);
+    let stage = |id, stacks: &[&[Setup]]| {
+        let rules = WiredRules {
+            hues: hues.clone(),
+            ..WiredRules::default()
+        };
+        Stage::by(rules, vec![chair(1, id)], stacks)
+    };
+    let loan = ItemId::on_loan(LAMP, 0);
+    for (id, becomes_blue) in [(loan, true), (own, false)] {
+        let paints = becomes(fact(Holder::Furni, COLOUR), 0x00_00ff);
+        let mut stage = stage(id, &[&[says("go"), paints]]);
+        let (visit, _ear) = enter(&mut stage.room, 2);
+        stage.pages.take_all();
+        stage.say(visit, "go");
+        let entries = stage.pages.take_all();
+        let is_blue = entries.contains(&Entry::Exchanged(id, 2));
+        assert_eq!(is_blue, becomes_blue, "{entries:?}");
+    }
+
+    // The colour of either is known, and which of them is on loan.
+    let so = |id, name: &str, number| {
+        let asks = if_so(is(fact(Holder::Furni, name), Order::Same, number));
+        is_so(&mut stage(id, &[&asks]))
+    };
+    for id in [loan, own] {
+        assert!(so(id, COLOUR, 0xff_0000));
+        assert!(so(id, "@id", id.shown()));
+        assert!(so(id, "@type", i32::from(id.is_on_loan())));
+    }
+}
+
+#[test]
 fn a_variable_says_which_colour_something_is_and_nothing_of_all_else() {
     let asked = |lamp: FloorItem, name: &str, number| {
         let colour = fact(Holder::Furni, name);
@@ -521,4 +567,86 @@ fn whoever_trades_is_said_to_until_they_are_done() {
     };
     assert!(asked(true));
     assert!(!asked(false));
+}
+
+/// Gives whoever said something a habbicon, though they may not have it, and even if they hold one up.
+fn shows(icon: i32) -> Setup {
+    effect(Deed::Give {
+        what: fact(Holder::User, "@habbicon"),
+        number: number(icon),
+        replaces: true,
+    })
+}
+
+/// Hears of habbicons, and says so when it is about this one.
+fn hears_of(icon: i32) -> [Setup; 3] {
+    let watch = Setup::Trigger(Trigger::Varied(VariableWatch {
+        variable: Some(Variable::BuiltIn("@habbicon".to_owned())),
+        holder: Holder::User,
+        moments: Moments::of(&[
+            (Moments::SET, true),
+            (Moments::RAISED, true),
+            (Moments::LOWERED, true),
+            (Moments::SAME, true),
+        ]),
+        origins: Origins::ANY,
+        ..VariableWatch::default()
+    }));
+    let is_it = is(fact(Holder::Context, "@event.habbicon"), Order::Same, icon);
+    [watch, is_it, effect(tells("it is"))]
+}
+
+#[test]
+fn a_habbicon_is_held_up_for_six_seconds_and_boxes_hear_of_it() {
+    let held = if_so(has(fact(Holder::User, "@habbicon")));
+    let mut stage = Stage::with(&[&held, &hears_of(7)]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    let hold_up = |stage: &mut Stage, icon| {
+        let command = Command::Gesture(visit, Gesture::HoldUp(icon));
+        stage.room.apply(command);
+        news(&ear)
+    };
+    let asked = |stage: &mut Stage| {
+        stage.say(visit, "so?");
+        news(&ear).contains(&"0 whispers yes".to_owned())
+    };
+    assert!(!asked(&mut stage));
+    assert!(hold_up(&mut stage, 7).contains(&"0 whispers it is".to_owned()));
+    assert!(asked(&mut stage));
+    assert!(!hold_up(&mut stage, 8).contains(&"0 whispers it is".to_owned()));
+    stage.ticks(11, &ear);
+    assert!(asked(&mut stage), "it is still seen");
+    stage.ticks(1, &ear);
+    assert!(!asked(&mut stage), "the clients show it no longer");
+}
+
+#[test]
+fn boxes_have_people_hold_up_habbicons_and_put_them_away() {
+    let takes = effect(Deed::Take(fact(Holder::User, "@habbicon")));
+    let held = if_so(has(fact(Holder::User, "@habbicon")));
+    let mut stage = Stage::with(&[
+        &[says("up"), shows(7)],
+        &[says("away"), takes],
+        &hears_of(7),
+        &held,
+    ]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    let mut say = |word: &str| {
+        stage.say(visit, word);
+        news(&ear)
+    };
+    let yes = "0 whispers yes".to_owned();
+    let up = say("up");
+    assert!(up.contains(&"0 shows 7".to_owned()), "{up:?}");
+    assert!(up.contains(&"0 whispers it is".to_owned()));
+    assert!(say("so?").contains(&yes));
+    let away = say("away");
+    assert!(away.contains(&"0 shows 0".to_owned()), "{away:?}");
+    assert!(!away.contains(&"0 whispers it is".to_owned()));
+    assert!(!say("so?").contains(&yes));
+    let again = say("away");
+    assert!(
+        !again.iter().any(|line| line.contains("shows")),
+        "it is gone"
+    );
 }
