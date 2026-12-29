@@ -134,6 +134,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
 - **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
   stand in another order. Name columns, also in a test.
+- **Tests that wait for a recording are run by nobody.** Three of them had been failing for days: one recording was older than the emulator, one test compared with a sign Java trims away, and one hotel
+  gave everybody their respects of the day. After a pull of the emulator, and before a hand-over, play all of them again with `--ignored`.
+- **Compiled classes of the emulator can be older than its source.** Have the compiler prefer the source (`-Xprefer:source`) when something is recorded.
 - **`ring` uses a secret key for an agreement once.** For a key that lasts, as that of the hotel for encrypted requests, there is `p256`.
 - **What the emulator makes of a secret can be made here too**, even with Java's own random numbers: they always go on the same way from the same beginning. It is worth it, or a hotel that moves
   over has another key than before.

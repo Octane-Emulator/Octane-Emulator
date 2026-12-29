@@ -29,6 +29,7 @@ mod table;
 pub mod thing;
 
 use serde::Serialize;
+use serde_json::Value;
 use tokio::sync::oneshot::Sender;
 
 pub use care::RconCare;
@@ -133,6 +134,19 @@ impl Reply {
             message: &self.message,
         };
         json(&written)
+    }
+}
+
+/// What a value is as a text, as the emulator would have it.
+pub(crate) fn as_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(_) | Value::Bool(_) => Some(value.to_string()),
+        Value::Array(values) => match values.as_slice() {
+            [value] => as_text(value),
+            _ => None,
+        },
+        Value::Null | Value::Object(_) => None,
     }
 }
 

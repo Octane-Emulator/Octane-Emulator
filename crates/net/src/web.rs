@@ -38,12 +38,22 @@ pub struct WebRequest {
     pub target: String,
     /// Whoever asks, as far as a proxy can be believed.
     pub address: IpAddr,
+    /// Whoever is at the other end of the connection, which may be a proxy.
+    pub peer: IpAddr,
+    /// Whether the connection has TLS.
+    pub has_tls: bool,
     /// What was sent along.
     pub body: Vec<u8>,
     headers: HeaderMap,
 }
 
 impl WebRequest {
+    /// Whether there is such a header, whatever it says.
+    #[must_use]
+    pub fn has_header(&self, name: &str) -> bool {
+        self.headers.contains_key(name)
+    }
+
     /// A request without headers.
     #[must_use]
     pub fn new(method: &str, target: &str, address: IpAddr, body: Vec<u8>) -> Self {
@@ -53,6 +63,8 @@ impl WebRequest {
             path: path.to_owned(),
             target: target.to_owned(),
             address,
+            peer: address,
+            has_tls: false,
             body,
             headers: HeaderMap::new(),
         }
@@ -75,6 +87,8 @@ impl WebRequest {
             path: self.path.clone(),
             target: self.target.clone(),
             address: self.address,
+            peer: self.peer,
+            has_tls: self.has_tls,
             body,
             headers: self.headers.clone(),
         }

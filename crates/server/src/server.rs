@@ -3,10 +3,13 @@
 use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Sender, channel};
 use std::thread::Builder;
 
-use polaris_net::{Answers, Certificate, KeepaliveConfig, Ping, Sealing, ServerConfig, Web, serve};
+use polaris_net::{
+    Answers, Certificate, KeepaliveConfig, Origins, Ping, Proxies, Sealing, ServerConfig, Web,
+    serve,
+};
 use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -14,10 +17,13 @@ use tokio::sync::oneshot;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::knowledge::Knowledge;
+use crate::pages::Pages;
+use crate::rcon::RconCare;
 use crate::rcon::listen::listen;
-use crate::reception::Reception;
+use crate::reception::{Reception, ReceptionCare};
 use crate::session::{ENTRY_BURST, PONG, packet};
 use crate::store::{Store, StoreError};
+use crate::website::{Website, WebsiteCare};
 use crate::whisper::Whisper;
 
 /// Why the hotel closed, when nobody asked it to.
@@ -78,6 +84,7 @@ pub async fn run(
     let reception = house.reception.clone();
     let origins = house.origins.clone();
     let rcon = house.rcon.clone();
+    let website = house.website.clone();
 
     let sealing = reception.sealing.clone();
     let asked = Arc::clone(&store);
@@ -109,12 +116,17 @@ pub async fn run(
     let (inbox, messages) = channel();
     let hotel = Hotel::open(house, knowledge, &store, inbox.clone())?;
     let at_a_time = reception.at_a_time;
-    let whisper = reception.whisper.clone();
-    let reception = Arc::new(Reception::new(store, inbox.clone(), reception, origins));
-    let web: Arc<dyn Answers> = match Whisper::new(reception.clone(), whisper) {
-        Some(whisper) => Arc::new(whisper),
-        None => reception,
+    let front = Front {
+        store,
+        hotel: inbox.clone(),
+        rcon: rcon.clone(),
+        website,
+        proxies: config.proxies.clone(),
+        reception,
+        origins,
     };
+    let web = tokio::task::spawn_blocking(move || front.open());
+    let web = web.await.map_err(|_| StoreError::Panicked)?;
     config.web = Some(Web::new(web, at_a_time));
     let (closed, mut has_closed) = oneshot::channel::<()>();
     let thread = Builder::new()
@@ -148,6 +160,39 @@ pub async fn run(
     match tokio::task::spawn_blocking(move || thread.join()).await {
         Ok(Ok(())) => Ok(()),
         _ => Err(RunError::Panicked),
+    }
+}
+
+/// What those who answer pages need.
+struct Front {
+    store: Arc<dyn Store>,
+    hotel: Sender<Message>,
+    rcon: Box<RconCare>,
+    website: WebsiteCare,
+    proxies: Proxies,
+    reception: ReceptionCare,
+    origins: Origins,
+}
+
+impl Front {
+    /// Has them take their places. This may wait for the database.
+    fn open(self) -> Arc<dyn Answers> {
+        let whisper = self.reception.whisper.clone();
+        let website = Website::new(
+            self.website,
+            self.rcon,
+            self.proxies,
+            Arc::clone(&self.store),
+            self.hotel.clone(),
+        );
+        website.warn();
+        let reception = Reception::new(self.store, self.hotel, self.reception, self.origins);
+        let pages: Arc<dyn Answers> =
+            Arc::new(Pages::new(vec![Box::new(website)], Arc::new(reception)));
+        match Whisper::new(Arc::clone(&pages), whisper) {
+            Some(whisper) => Arc::new(whisper),
+            None => pages,
+        }
     }
 }
 

@@ -6,9 +6,10 @@
 //! ordinary requests, who does not know the difference.
 
 mod files;
+pub(crate) mod heard;
 mod key;
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -19,7 +20,8 @@ use base64::engine::{DecodePaddingMode, GeneralPurposeConfig};
 use polaris_net::{Answers, WebReply, WebRequest};
 
 pub use files::Files;
-use key::hex;
+use heard::Heard;
+pub(crate) use key::hex;
 pub use key::{OwnKey, PageKey, SharedKey};
 
 use crate::house::Settings;
@@ -236,7 +238,7 @@ impl Whisper {
             return refused("Secure request nonce malformed.");
         }
         let mut heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
-        if !heard.is_new(format!("{}:{nonce}", key.mark()), now) {
+        if !heard.is_new(format!("{}:{nonce}", key.mark()), now, REMEMBERED) {
             return refused("Secure request replay detected.");
         }
         drop(heard);
@@ -383,30 +385,6 @@ impl Answers for Whisper {
     }
 }
 
-/// What has been heard a short while ago, and when.
-#[derive(Debug, Default)]
-struct Heard {
-    known: HashSet<Arc<str>>,
-    in_turn: VecDeque<(i64, Arc<str>)>,
-}
-
-impl Heard {
-    fn is_new(&mut self, what: String, now: i64) -> bool {
-        while let Some((at, first)) = self.in_turn.front()
-            && (now.saturating_sub(*at) >= REMEMBERED || self.in_turn.len() >= MOST_COUNTED)
-        {
-            self.known.remove(first);
-            self.in_turn.pop_front();
-        }
-        let what: Arc<str> = what.into();
-        let is_new = self.known.insert(Arc::clone(&what));
-        if is_new {
-            self.in_turn.push_back((now, what));
-        }
-        is_new
-    }
-}
-
 /// What only the client asks, so that it is odd when it is not encrypted.
 fn is_of_client(path: &str) -> bool {
     ["/api/auth", "/api/badges"].iter().any(|root| {
@@ -425,7 +403,7 @@ fn moment(text: &str) -> Result<i64, Refusal> {
     whole.ok_or_else(|| Refusal(400, format!("For input string: \"{text}\"")))
 }
 
-fn unhex(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn unhex(text: &str) -> Option<Vec<u8>> {
     let text = text.trim_matches(|sign: char| sign <= ' ').as_bytes();
     if !text.len().is_multiple_of(2) {
         return None;
@@ -440,7 +418,7 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-fn plain(status: u16, text: &str) -> WebReply {
+pub(crate) fn plain(status: u16, text: &str) -> WebReply {
     WebReply {
         status,
         headers: vec![("Content-Type", "text/plain; charset=utf-8".to_owned())],

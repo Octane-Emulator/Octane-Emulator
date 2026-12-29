@@ -184,7 +184,7 @@ fn mark(key: &[u8]) -> String {
     hex(hash.as_ref().get(..8).unwrap_or_default())
 }
 
-pub(super) fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes {
         for half in [byte >> 4, byte & 15] {

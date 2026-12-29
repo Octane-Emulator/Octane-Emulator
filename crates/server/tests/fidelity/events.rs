@@ -82,9 +82,9 @@ fn both(line: &[&str]) -> (String, String) {
             let rooms: Vec<_> = rooms.map(|(id, name)| (number(id), text(name))).collect();
             packet::places(&rooms)
         }
-        // Nothing is the same as what was there before when that was this.
+        // Nobody sends what was there before when that was this.
         ["sent", sent, title, said] => {
-            let kept = |most| dotted(&changed(&text(sent), "\u{1}", most));
+            let kept = |most| dotted(&changed(&text(sent), "\u{1}else", most));
             let ours = format!("{} {}", kept(LONGEST_TITLE), kept(LONGEST_TEXT));
             return (ours, format!("{title} {said}"));
         }

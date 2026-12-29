@@ -65,6 +65,7 @@ use crate::sundry::SundryCare;
 use crate::trade::TradeCare;
 use crate::translation::TranslationCare;
 use crate::video::YouTube;
+use crate::website::WebsiteCare;
 use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
 
@@ -352,6 +353,8 @@ pub struct House {
     pub reception: ReceptionCare,
     /// What the hotel's own website may have done.
     pub rcon: Box<RconCare>,
+    /// The same over HTTP.
+    pub website: WebsiteCare,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -420,6 +423,7 @@ impl House {
             payday: payday(settings),
             reception: ReceptionCare::new(settings),
             rcon: Box::new(RconCare::new(settings)),
+            website: WebsiteCare::new(settings),
             trading: trading(settings),
             respect: RespectCare::read(settings),
             drawing: Bounds::read(settings),

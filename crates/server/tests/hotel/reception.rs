@@ -21,14 +21,17 @@ const REGISTER: &str = "/api/auth/register";
 const EXCHANGE: &str = "/api/auth/sso-token";
 const RENEW: &str = "/api/auth/token/renew";
 
+/// These settings.
+pub(crate) fn settings(all: &[(&str, &str)]) -> Settings {
+    let settings = all.iter();
+    let settings = settings.map(|&(name, value)| (name.to_owned(), value.to_owned()));
+    Settings::new(settings.collect::<HashMap<_, _>>())
+}
+
 /// How a hotel is with these settings.
-pub(crate) fn house_with(settings: &[(&str, &str)]) -> House {
-    let settings = settings
-        .iter()
-        .map(|&(name, value)| (name.to_owned(), value.to_owned()));
-    let settings = Settings::new(settings.collect::<HashMap<_, _>>());
+pub(crate) fn house_with(all: &[(&str, &str)]) -> House {
     House {
-        reception: ReceptionCare::new(&settings),
+        reception: ReceptionCare::new(&settings(all)),
         ..World::house()
     }
 }

@@ -109,6 +109,7 @@ use crate::track::edit::Edit;
 use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
+use crate::website::records::WebsiteRecords;
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
 use crate::wired::{Remembered, RememberedTable};
 
@@ -173,6 +174,7 @@ pub trait Store:
     + FrontRecords
     + CalendarRecords
     + SundryRecords
+    + WebsiteRecords
     + LoanRecords
     + ComposerRecords
     + RefitRecords

@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1526 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1530 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1053,8 +1053,24 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
-same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; and `stress*`, which is for
+measuring. They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
+
+### The same over HTTP
+
+A website can also ask at `/api/cms`, on the port the game is on ([`website`](../crates/server/src/website/mod.rs)). `cms.api.enabled` turns it on, and `cms.api.allowed` says from where: addresses, and networks such as `10.0.0.0/8`. Everything else is in the table
+`emulator_api`, which is read again every 15 seconds, so a key can be changed while the hotel is open; `cms.api.keys` has `id|secret|scopes` for each website. A website signs who it is, when, a word it says once and what it asks with its secret, which is never sent. What it may
+ask is `*`, a group (`economy:*`) or one order. The orders are those of RCON and go the same way, and the answer is the same, with a status of HTTP that fits it. `GET /api/cms` tells what there is, and `/api/cms/commands` what a key is for.
+
+| | The emulator | Here |
+|---|---|---|
+| `::1` in `cms.api.allowed`, as it is unless somebody says otherwise | is no address anybody has: Java writes it in full | is this machine |
+| `GET /api/cms/commands` | names `givewiredreward` and `livecamticket` too | names what the hotel does |
+| Something else than a text for the name of an order | ends the connection | is no name |
+| A page in a browser that may read the hotel's answers (`ws.whitelist`) | may not read these | may, if it can sign |
+| What a key may do in a second (`rate_limit.*`), once it is changed | holds for who has not asked for ten minutes | holds at once |
+
+`golden/website.txt` has some 1,200 orders against scopes, 1,500 signed requests, right and wrong ones, each sent twice, and addresses, from the emulator's own classes. The way from there to the hotel is tested over real connections. Nobody has tried it with a real website.
 
 ## Rooms for sale
 

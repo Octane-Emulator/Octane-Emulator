@@ -40,6 +40,13 @@ impl Open {
     async fn new(hotel: &Fixture, settings: HashMap<String, String>) -> Self {
         let mut settings = settings;
         settings.insert("hotel.rooms.auto.idle".to_owned(), "0".to_owned());
+        // Nobody has their day's worth of respects again, as it is with nothing but these orders.
+        settings.insert("hotel.refill.daily".to_owned(), i32::MAX.to_string());
+        hotel.run(
+            "INSERT INTO emulator_settings (`key`, `value`) \
+             VALUES ('hotel.refill.daily.last', UNIX_TIMESTAMP()) \
+             ON DUPLICATE KEY UPDATE `value` = VALUES(`value`);",
+        );
         let house = House::new(&Settings::new(settings));
         let web = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let rcon = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -54,7 +61,7 @@ impl Open {
             let closing = async {
                 drop(asked.await);
             };
-            run(doors, house, store, closing).await.unwrap();
+            Box::pin(run(doors, house, store, closing)).await.unwrap();
         });
         Self {
             address,

@@ -2696,3 +2696,10 @@ CREATE TABLE `wired_chest_items` (
   PRIMARY KEY (`id`),
   KEY `idx_wired_chest_items_chest` (`chest_id`,`sequence`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `emulator_api` (
+  `key` varchar(191) NOT NULL,
+  `value` text DEFAULT NULL,
+  `comment` text DEFAULT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -145,7 +145,7 @@ pub fn changed(sent: &str, was: &str, most: usize) -> String {
     if sent == crate::navigator::trim(was) {
         was.to_owned()
     } else {
-        crate::navigator::cut(sent, most).to_owned()
+        crate::cinema::cut(sent, most)
     }
 }
 

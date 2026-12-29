@@ -198,7 +198,9 @@ async fn answer(
         }
         Ok(body) => {
             let address = source.passed_on.unwrap_or_else(|| source.peer.ip());
-            let request = head.into_request(address.to_canonical(), body);
+            let mut request = head.into_request(address.to_canonical(), body);
+            request.peer = source.peer.ip().to_canonical();
+            request.has_tls = matches!(line.stream, Wire::Tls(_));
             web.answer(request, config.patience).await
         }
     };

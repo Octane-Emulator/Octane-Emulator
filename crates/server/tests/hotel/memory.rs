@@ -287,6 +287,8 @@ pub(crate) struct Tables {
     pub(crate) calendars: crate::calendar_memory::Calendars,
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
+    /// What the owner has set for the hotel's website.
+    pub(crate) website: HashMap<String, String>,
     pub(crate) loans: crate::lending_memory::Loans,
     /// What was done with the files that clients fetch.
     pub(crate) refits: Vec<polaris_server::refit::Note>,
