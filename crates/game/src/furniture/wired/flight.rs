@@ -403,6 +403,14 @@ impl Throw {
         ]
     }
 
+    /// Whether how it goes hangs on what variables say, if how long it takes is up to it or not.
+    pub(crate) fn needs_numbers(&self, is_timed: bool) -> bool {
+        let is_timed =
+            is_timed && self.is_ticked(Place::IsTimed) && self.is_ticked(Place::TimeIsVariable);
+        let is_far = self.number(Place::Range) != 0 && self.is_ticked(Place::DistanceIsVariable);
+        is_timed || is_far
+    }
+
     /// What says how long a square takes, and what how many squares it goes, as far as variables do.
     pub(crate) fn numbers_by(&self) -> [Option<Subject>; 2] {
         let sources = [
@@ -559,6 +567,12 @@ impl Throw {
             squares
         };
         i8::try_from(beyond.clamp(-Self::FURTHEST, Self::FURTHEST)).unwrap_or_default()
+    }
+
+    /// Which of the variables that tell how a flight goes there are, a bit for each.
+    #[must_use]
+    pub fn reports(&self) -> i32 {
+        self.number(Place::Reports)
     }
 
     /// How high it goes on its way.

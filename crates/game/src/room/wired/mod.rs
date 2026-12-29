@@ -94,6 +94,7 @@ mod run;
 mod seek;
 mod selection;
 mod setting;
+mod shots;
 mod signals;
 mod sources;
 mod stack;
@@ -131,7 +132,7 @@ use links::Links;
 pub use links::{Delivery, Errand, LinkRules, LinkStanding, LinkWish, Shipment};
 pub use looks::LookLimits;
 use looks::Looks;
-use memory::Memory;
+use memory::{Memory, Numbers};
 pub use menu::MenuOf;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
@@ -145,6 +146,7 @@ use pushing::{Arrival, Departing};
 pub use rankings::BoardWish;
 use rankings::Rankings;
 pub(super) use setting::{DARK, is_box};
+use shots::Shots;
 use signals::Reception;
 use stack::{Laid, Scene};
 pub(super) use taps::Taps;
@@ -164,6 +166,7 @@ use wording::Caught;
 
 use super::Room;
 use super::bearing::Bearing;
+use super::colouring::Paint;
 use super::syllabus::Syllabus;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
@@ -394,6 +397,8 @@ enum Job {
     Go(VisitId, Exit),
     /// A dice comes to rest that was to do so in this pulse, if it has not been picked up.
     Settle(ItemId, u64),
+    /// It is seen to what has become of everything that flies.
+    WatchShots,
 }
 
 /// What wired makes of something that is said.
@@ -529,6 +534,10 @@ pub(super) struct Wired {
     last_bubble: i32,
     /// The dice that roll because boxes have thrown them, and the pulses they come to rest in.
     rolling: BTreeMap<ItemId, u64>,
+    /// What has been thrown.
+    shots: Shots,
+    /// How much it has given another colour of late.
+    pub(super) paint: Paint,
     /// What people have done as they walk, which is told of when everybody has had their turn.
     acts: Vec<Noted>,
     /// The boxes that have let somebody by since that was written down.
@@ -596,6 +605,8 @@ impl Wired {
             windows: Windows::default(),
             last_bubble: 0,
             rolling: BTreeMap::new(),
+            shots: Shots::default(),
+            paint: Paint::default(),
             acts: Vec::new(),
             environment: None,
             passed: Passed::default(),
@@ -736,6 +747,11 @@ impl Wired {
         self.boxes.get(&id).map(|placed| &placed.setup)
     }
 
+    /// What the variables were an extra goes by, if it has done so already since a stack went off.
+    fn numbers_kept(&self, id: ItemId, firing: u64) -> Option<Numbers> {
+        self.boxes.get(&id)?.memory.numbers(firing)
+    }
+
     fn memory(&mut self, id: ItemId) -> Option<&mut Memory> {
         self.boxes.get_mut(&id).map(|placed| &mut placed.memory)
     }
@@ -806,6 +822,7 @@ impl Wired {
         self.pursuits.remove(&id);
         self.looks.forget(id);
         self.rolling.remove(&id);
+        self.shots.forget(id);
         self.stop_listening(id);
         self.followers
             .retain(|follower| follower.item != id && follower.effect != id);
@@ -988,7 +1005,7 @@ impl<C: Client> Room<C> {
         self.wired.nesting = 1;
         let mut signals = VecDeque::new();
         while let Some((event, nesting)) = self.wired.waiting.pop_front() {
-            if event.signal.is_none() {
+            if event.signal.is_none() || self.wired.shots.are_told_of {
                 self.set_off_in(nesting, &event);
             } else if self.wired.line.keeps_signals {
                 signals.push_back((event, nesting));
@@ -1201,6 +1218,7 @@ impl<C: Client> Room<C> {
                     self.come_to_rest(id);
                 }
             }
+            Job::WatchShots => self.watch_shots(),
         }
     }
 

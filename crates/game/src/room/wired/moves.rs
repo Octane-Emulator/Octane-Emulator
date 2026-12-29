@@ -10,10 +10,9 @@
 
 use std::collections::BTreeSet;
 
-use super::Wired;
 use super::clock::pulses;
 use super::event::Who;
-use super::monitor::Unmet;
+use super::memory::Numbers;
 use super::news::{Bent, Ride};
 use super::packet;
 use super::riders::Rider;
@@ -21,7 +20,7 @@ use super::stack::{Scene, Stack};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{CEILING, Obstacle, Passage, Pieces, Refusal, Site};
 use crate::furniture::wired::{
-    Bend, Extra, FurniSource, Physics, Reach, Rule, Shape, Subject, Throw, UserSource,
+    Bend, Curve, Extra, FurniSource, Physics, Reach, Rule, Shape, Subject, Throw, UserSource,
 };
 use crate::furniture::{Facings, FloorItem, ItemId};
 use crate::room::Room;
@@ -58,26 +57,14 @@ pub(super) struct Manner {
     pub(super) carries: Option<Carries>,
     /// What it goes through and what stops it, if an extra says so.
     pub(super) through: Option<Through>,
-    /// The curve it goes along, unless it goes as usual.
-    bend: Option<Bend>,
-    /// How some of it is thrown.
-    throws: Vec<Flight>,
-    /// Which time it is that a stack goes off.
-    firing: u64,
-    /// What the curve was to go by that is not there, which is of no account before something goes along it.
-    amiss: Unmet,
-}
-
-/// How furniture is thrown, and by whom.
-#[derive(Debug, Clone)]
-struct Flight {
-    /// The extra that says so.
-    by: ItemId,
-    throw: Throw,
-    /// Whoever turns to where it goes, if somebody is to.
-    shooter: Option<Who>,
-    /// What it was to go by that is not there, which is of no account before something is thrown.
-    amiss: Unmet,
+    /// The curve it goes along, unless it goes as usual, and the extra that says so.
+    curve: Option<(ItemId, Curve)>,
+    /// How some of it is thrown, each with the extra that says so.
+    throws: Vec<(ItemId, Throw)>,
+    /// How high people jump that are moved this way.
+    pub(super) jump: i16,
+    /// What goes on, if there is anything to look up once a piece is where it goes.
+    scene: Option<Box<Scene>>,
 }
 
 /// Who goes along with furniture that goes elsewhere.
@@ -146,10 +133,10 @@ impl Manner {
             pace: Extra::USUAL_PACE,
             carries: None,
             through: None,
-            bend: None,
+            curve: None,
             throws: Vec::new(),
-            firing: 0,
-            amiss: Unmet::none(),
+            jump: 0,
+            scene: None,
         }
     }
 
@@ -168,11 +155,6 @@ impl Manner {
         manner
     }
 
-    /// How high people jump that are moved this way.
-    pub(super) fn jump(&self) -> i16 {
-        self.bend.map_or(0, Bend::jump)
-    }
-
     /// What a piece goes through, if that makes any difference to it.
     fn through(&self, id: ItemId) -> Option<&Through> {
         self.through
@@ -180,37 +162,10 @@ impl Manner {
             .filter(|through| through.matters_to(id))
     }
 
-    /// How a piece is thrown, if it is.
-    fn flight(&self, id: ItemId) -> Option<&Flight> {
-        self.throws.iter().find(|flight| flight.throw.is_about(id))
-    }
-
-    /// Notes what it was to go by that is not there, now that a piece goes. Whoever throws it high enough needs no curve.
-    fn miss(&self, flight: Option<&Flight>, wired: &Wired) {
-        if let Some(flight) = flight {
-            wired.miss(|unmet| unmet.join(&flight.amiss));
-        }
-        if flight.is_none_or(|flight| flight.throw.strength() == 0) {
-            wired.miss(|unmet| unmet.join(&self.amiss));
-        }
-    }
-
-    /// What clients see of the way of a piece that is seen to go so many squares further than it does.
-    fn bend(&self, flight: Option<&Flight>, beyond: i8) -> Bend {
-        let thrown = flight.map_or(0, |flight| flight.throw.strength());
-        let bend = if thrown == 0 {
-            self.bend
-        } else {
-            Some(Bend {
-                shape: Shape::Jump,
-                amount: thrown,
-                beyond,
-            })
-        };
-        Bend {
-            beyond,
-            ..bend.unwrap_or(Bend::STRAIGHT)
-        }
+    /// How a piece is thrown, if it is, and by which extra.
+    fn throw(&self, id: ItemId) -> Option<(ItemId, &Throw)> {
+        let mut throws = self.throws.iter().map(|(by, throw)| (*by, throw));
+        throws.find(|(_, throw)| throw.is_about(id))
     }
 }
 
@@ -308,12 +263,17 @@ pub(super) fn is_as_high(one: f64, other: f64) -> bool {
 }
 
 impl<C: Client> Room<C> {
-    /// How the furniture of an effect gets where it goes, by the extras beside it.
-    pub(super) fn manner_of(&self, effect: ItemId, scene: &Scene) -> Manner {
+    /// The stack an effect lies in, or none if it lies nowhere.
+    fn stack_of(&self, effect: ItemId) -> Stack {
         let arrangement = &self.ground.arrangement;
         let lies = arrangement.floor_item(effect);
         let stack = lies.map(|item| Stack::at(item.position, arrangement, &self.wired));
-        let stack = stack.unwrap_or_default();
+        stack.unwrap_or_default()
+    }
+
+    /// How the furniture of an effect gets where it goes, by the extras beside it.
+    pub(super) fn manner_of(&self, effect: ItemId, scene: &Scene) -> Manner {
+        let stack = self.stack_of(effect);
         let is_still = stack.is_still();
         let pace = stack.pace();
         let carries = stack.carries().map(|(by_square, users)| Carries {
@@ -322,32 +282,17 @@ impl<C: Client> Room<C> {
         });
         let through = stack.physics();
         let through = through.map(|physics| self.through(physics, scene));
-        let throws: Vec<Flight> = stack
+        let throws: Vec<_> = stack
             .throws()
-            .map(|(by, throw)| {
-                self.wired.begin_looking();
-                let number = |what: Option<Subject>| self.number_by(&what?, scene);
-                let [time, distance] = throw.numbers_by().map(number);
-                let shooter = throw.shooter().and_then(|source| {
-                    let shooters = self.people_for(source, scene);
-                    shooters.first().copied()
-                });
-                Flight {
-                    by,
-                    throw: throw.clone().going_by(time, distance),
-                    shooter,
-                    amiss: self.wired.end_looking(),
-                }
-            })
+            .map(|(by, throw)| (by, throw.clone()))
             .collect();
-        self.wired.begin_looking();
-        let bend = stack.curve().map(|curve| {
-            let height = curve.height_by();
-            let height = height.and_then(|what| self.number_by(&what, scene));
-            height.map_or(curve.bend(), |height| curve.as_high_as(height).bend())
-        });
+        let curve = stack.curve();
+        let hangs_on = |throw: &Throw| throw.needs_numbers(true) || throw.shooter().is_some();
+        let looks_up = curve
+            .as_ref()
+            .is_some_and(|(_, curve)| curve.height_by().is_some())
+            || throws.iter().any(|(_, throw)| hangs_on(throw));
         Manner {
-            amiss: self.wired.end_looking(),
             is_usual: !is_still
                 && pace.is_none()
                 && carries.is_none()
@@ -359,9 +304,61 @@ impl<C: Client> Room<C> {
             pace: pace.unwrap_or(Extra::USUAL_PACE),
             carries,
             through,
-            bend,
+            curve,
             throws,
-            firing: scene.firing,
+            jump: 0,
+            scene: looks_up.then(|| Box::new(scene.clone())),
+        }
+    }
+
+    /// How an effect moves people. How high they jump is known before any of them does. Of several curves only the first
+    /// says anything of that, and they do not jump if it is none.
+    pub(super) fn manner_for_people(&mut self, effect: ItemId, scene: &Scene) -> Manner {
+        let mut manner = self.manner_of(effect, scene);
+        if self.stack_of(effect).begins_curved() {
+            manner.jump = self.curve_of(&manner).map_or(0, Bend::jump);
+        }
+        manner
+    }
+
+    /// The curve things go along now, if they do not go as usual. What a variable says of it goes for all that moves until
+    /// the stack goes off again, even if it says something else by then.
+    fn curve_of(&mut self, manner: &Manner) -> Option<Bend> {
+        let (by, curve) = manner.curve.as_ref()?;
+        let Some((what, scene)) = curve.height_by().zip(manner.scene.as_deref()) else {
+            return Some(curve.bend());
+        };
+        let height = if let Some([height, _]) = self.wired.numbers_kept(*by, scene.firing) {
+            height
+        } else {
+            let height = self.number_by(&what, scene);
+            self.keep_numbers(*by, scene.firing, [height, None]);
+            height
+        };
+        Some(height.map_or_else(|| curve.bend(), |height| curve.as_high_as(height).bend()))
+    }
+
+    /// A throw by what its variables say now that the piece is where it goes, if it hangs on any. That goes for all it is
+    /// about until the stack goes off again.
+    fn throw_of(&mut self, manner: &Manner, by: ItemId, throw: &Throw, is_timed: bool) -> Throw {
+        let scene = manner.scene.as_deref();
+        let Some(scene) = scene.filter(|_| throw.needs_numbers(is_timed)) else {
+            return throw.clone();
+        };
+        let numbers = self.wired.numbers_kept(by, scene.firing);
+        let numbers = numbers.unwrap_or_else(|| {
+            let number = |what: Option<Subject>| self.number_by(&what?, scene);
+            let numbers = throw.numbers_by().map(number);
+            self.keep_numbers(by, scene.firing, numbers);
+            numbers
+        });
+        let [time, distance] = numbers;
+        throw.clone().going_by(time, distance)
+    }
+
+    fn keep_numbers(&mut self, by: ItemId, firing: u64, numbers: Numbers) {
+        if let Some(memory) = self.wired.memory(by) {
+            memory.keep_numbers(firing, numbers);
         }
     }
 
@@ -512,12 +509,9 @@ impl<C: Client> Room<C> {
             return false;
         };
         self.wired.news.touch(&piece);
-        let flight = manner.flight(id);
+        let throw = manner.throw(id);
         let facings = piece.item.definition.drawing.facings();
-        let thrown = flight.and_then(|flight| {
-            let throw = &flight.throw;
-            throw.turns_to(piece.position, step.to, facings)
-        });
+        let thrown = throw.and_then(|(_, throw)| throw.turns_to(piece.position, step.to, facings));
         let step = Move {
             rotation: thrown.unwrap_or(step.rotation),
             ..step
@@ -549,45 +543,31 @@ impl<C: Client> Room<C> {
         let Ok(moved) = self.put_down(manner, &piece, step, &riders) else {
             return false;
         };
-        manner.miss(flight, &self.wired);
-
         let has_gone = piece.position != moved.position || !is_as_high(piece.z, moved.z);
         let along: Vec<Who> = riders.iter().map(|rider| rider.who).collect();
         self.settle_piece(&piece, &moved, is_redrawn, &along);
-        let mut pace = manner.pace;
-        let mut jump = 0;
+        let by = moved.z - piece.z;
+        let lifted = if by == 0.0 {
+            Vec::new()
+        } else {
+            // With an extra, whoever is on what stands on it is first put right where they are.
+            let along = if manner.is_usual { &*along } else { &[] };
+            self.lift(pile, by, manner.pace, is_redrawn, along)
+        };
+        let (mut pace, mut jump) = (manner.pace, 0);
         let escort = step.escort.filter(|_| !manner.is_usual);
         if !is_redrawn && !manner.is_usual {
-            let way = ((piece.position, piece.z), (moved.position, moved.z));
-            let time = flight.and_then(|flight| flight.throw.time(way.0, way.1));
-            pace = escort
-                .and_then(|escort| escort.pace)
-                .map_or_else(|| time.unwrap_or(pace), |pace| pace.max(Escort::LEAST_PACE));
-            let beyond = flight.map_or(0, |flight| {
-                flight.throw.beyond(piece.position, moved.position)
-            });
-            let bend = manner.bend(flight, beyond);
-            jump = bend.jump();
-            self.wired.news.bend(Bent::Piece(id), bend);
-            if let Some(flight) = flight
-                && !facings.is_some_and(Facings::is_single)
-            {
-                self.aim(flight, manner.firing, piece.position, moved.position);
-            }
+            (pace, jump) = self.send_along(manner, &piece, &moved, escort);
         }
         if !is_redrawn && (has_gone || !manner.is_usual) {
-            self.is_on_its_way(id, pace);
-            self.wired.news.slide(Slide {
+            self.see_slide(Slide {
                 elapsed: escort.map_or(0, |escort| escort.elapsed),
                 with: escort.and_then(|escort| escort.with),
                 ..Slide::of(&piece, &moved, pace)
             });
         }
-        let by = moved.z - piece.z;
-        if by != 0.0 {
-            // With an extra, whoever is on what stands on it is first put right where they are.
-            let along = if manner.is_usual { &*along } else { &[] };
-            self.lift(pile, by, manner.pace, is_redrawn, along);
+        for slide in lifted {
+            self.see_slide(slide);
         }
         if has_gone || !manner.is_usual {
             self.take_along(&riders, &moved, manner, pace, jump);
@@ -596,16 +576,74 @@ impl<C: Client> Room<C> {
         true
     }
 
+    fn see_slide(&mut self, slide: Slide) {
+        self.is_on_its_way(slide.id, slide.pace);
+        self.wired.news.slide(slide);
+    }
+
+    /// Has clients see how a piece goes that is where it goes already, thrown or along a curve. Variables that say how are
+    /// looked up only now, so that one that says where it is speaks of its new place. Says how long it takes, and how high
+    /// whoever is on it jumps.
+    fn send_along(
+        &mut self,
+        manner: &Manner,
+        piece: &FloorItem,
+        moved: &FloorItem,
+        escort: Option<Escort>,
+    ) -> (u16, i16) {
+        let id = piece.item.id;
+        let (from, to) = ((piece.position, piece.z), (moved.position, moved.z));
+        let is_kept_up = escort.and_then(|escort| escort.pace);
+        let throw = manner
+            .throw(id)
+            .map(|(by, throw)| (by, self.throw_of(manner, by, throw, is_kept_up.is_none())));
+        let thrown = throw.as_ref().map(|(_, throw)| throw);
+        let time = || thrown.and_then(|throw| throw.time(from, to));
+        let pace = is_kept_up.map_or_else(
+            || time().unwrap_or(manner.pace),
+            |pace| pace.max(Escort::LEAST_PACE),
+        );
+        let beyond = thrown.map_or(0, |throw| throw.beyond(from.0, to.0));
+        // One that is thrown high enough needs no curve.
+        let bend = match thrown.map_or(0, Throw::strength) {
+            0 => self.curve_of(manner).unwrap_or(Bend::STRAIGHT),
+            amount => Bend {
+                shape: Shape::Jump,
+                amount,
+                beyond,
+            },
+        };
+        let bend = Bend { beyond, ..bend };
+        self.wired.news.bend(Bent::Piece(id), bend);
+        if let Some((by, throw)) = &throw {
+            self.tell_bends_at_once();
+            self.note_shot(id, from, to, pace, throw.reports());
+            let facings = piece.item.definition.drawing.facings();
+            if !facings.is_some_and(Facings::is_single) {
+                self.aim(manner, *by, throw, (from.0, to.0));
+            }
+        }
+        (pace, bend.jump())
+    }
+
     /// Has whoever throws a piece turn to where it goes. They hop for it, if they are to and stand still.
     /// Clients see that at once, and not with what else comes of it.
-    fn aim(&mut self, flight: &Flight, firing: u64, from: Position, to: Position) {
-        let Some(way) = flight.throw.way(from, to) else {
+    fn aim(
+        &mut self,
+        manner: &Manner,
+        by: ItemId,
+        throw: &Throw,
+        (from, to): (Position, Position),
+    ) {
+        let shooter = throw.shooter().zip(manner.scene.as_deref());
+        let Some(((source, scene), way)) = shooter.zip(throw.way(from, to)) else {
             return;
         };
-        let memory = self.wired.memory(flight.by);
-        let may_aim =
-            flight.throw.shooter().is_some() && memory.is_some_and(|memory| memory.may_aim(firing));
-        let Some(who) = flight.shooter.filter(|_| may_aim) else {
+        let memory = self.wired.memory(by);
+        if !memory.is_some_and(|memory| memory.may_aim(scene.firing)) {
+            return;
+        }
+        let Some(&who) = self.people_for(source, scene).first() else {
             return;
         };
         let until = self.wired.seen() + pulses(HOP_IS_SEEN);
@@ -616,7 +654,7 @@ impl<C: Client> Room<C> {
         if !turns && unit.head() == way {
             return;
         }
-        let hops = turns && flight.throw.hops() && !unit.is_walking();
+        let hops = turns && throw.hops() && !unit.is_walking();
         unit.aim(way);
         let id = unit.id();
         if !hops {
@@ -698,7 +736,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Raises or lowers what stood on a piece by as much as the piece, so that each lands on what is under
-    /// it.
+    /// it. Says what slides, for clients to see once they know of the piece.
     fn lift(
         &mut self,
         mut pile: Vec<FloorItem>,
@@ -706,10 +744,11 @@ impl<C: Client> Room<C> {
         pace: u16,
         is_redrawn: bool,
         along: &[Who],
-    ) {
+    ) -> Vec<Slide> {
         if by > 0.0 {
             pile.reverse();
         }
+        let mut slides = Vec::new();
         for piece in pile {
             let tile = self.ground.layout.tile(piece.position);
             let floor = tile.map_or(0.0, |tile| f64::from(tile.model_height()));
@@ -722,11 +761,11 @@ impl<C: Client> Room<C> {
             if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, (z, None)) {
                 self.settle_piece(&piece, &moved, is_redrawn, along);
                 if !is_redrawn {
-                    self.is_on_its_way(piece.item.id, pace);
-                    self.wired.news.slide(Slide::of(&piece, &moved, pace));
+                    slides.push(Slide::of(&piece, &moved, pace));
                 }
             }
         }
+        slides
     }
 
     /// Puts a piece where it has gone, with everything that comes of it, but for whoever goes along with it.

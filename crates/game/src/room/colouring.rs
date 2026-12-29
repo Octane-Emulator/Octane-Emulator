@@ -48,12 +48,94 @@ impl Reach {
     }
 }
 
+/// How many things wired gives another colour in a second, at most.
+const BY_WIRED: u32 = 100;
+
+/// How many pulses that is.
+const SECOND: u64 = 20;
+
+/// The colour of what comes in several and has been given none.
+const WHITE: [u8; 3] = [255; 3];
+
 /// Whether something comes in colours.
 fn is_colourable(item: &Item) -> bool {
     item.definition.kind.shown == Shown::Details(Details::Colour)
 }
 
+/// The colour something is seen in that comes in several.
+pub(super) fn colour_of(item: &Item) -> Option<[u8; 3]> {
+    is_colourable(item).then(|| item.colour.unwrap_or(WHITE))
+}
+
+/// How far apart two colours are.
+fn distance(one: [u8; 3], other: [u8; 3]) -> u32 {
+    let parts = one.into_iter().zip(other);
+    parts
+        .map(|(one, other)| u32::from(one.abs_diff(other)).pow(2))
+        .sum()
+}
+
+/// How much wired has given another colour in the second that began with a pulse.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Paint {
+    began: Option<u64>,
+    used: u32,
+}
+
+impl Paint {
+    /// Whether there is any left now, and uses some of it if there is.
+    fn is_left(&mut self, now: u64) -> bool {
+        if self
+            .began
+            .is_none_or(|began| now.saturating_sub(began) >= SECOND)
+        {
+            *self = Self {
+                began: Some(now),
+                used: 0,
+            };
+        }
+        let is_left = self.used < BY_WIRED;
+        self.used += u32::from(is_left);
+        is_left
+    }
+}
+
 impl<C: Client> Room<C> {
+    /// Wired gives something on the floor the colour it comes in that is nearest to one, and says whether that is another.
+    pub(super) fn paint(&mut self, id: ItemId, wanted: [u8; 3]) -> bool {
+        let Some(item) = self
+            .ground
+            .arrangement
+            .floor_item(id)
+            .map(|piece| &piece.item)
+        else {
+            return false;
+        };
+        if !is_colourable(item) {
+            return false;
+        }
+        let colours = item.definition.service.colours.iter();
+        let nearest = colours.min_by_key(|&&colour| distance(colour, wanted));
+        let Some(&colour) = nearest.filter(|&&nearest| item.colour != Some(nearest)) else {
+            return false;
+        };
+        let now = self.wired.now();
+        if !self.wired.paint.is_left(now) {
+            return false;
+        }
+        self.show_colour(&[id], colour);
+        true
+    }
+
+    /// Things have another colour from now on, which everybody sees.
+    fn show_colour(&mut self, items: &[ItemId], colour: [u8; 3]) {
+        for &item in items {
+            self.ground.arrangement.set_colour(item, colour);
+            self.save(item);
+        }
+        self.tell(packet::recoloured(items, colour));
+    }
+
     /// Somebody gives something another colour, and maybe others like it.
     pub(super) fn recolour(&mut self, visit: VisitId, id: ItemId, reach: Reach, colour: [i32; 3]) {
         if let Err(why) = self.try_recolour(visit, id, reach, colour) {
@@ -98,11 +180,7 @@ impl<C: Client> Room<C> {
         if changed.is_empty() {
             return Ok(());
         }
-        for &item in &changed {
-            self.ground.arrangement.set_colour(item, colour);
-            self.save(item);
-        }
-        self.tell(packet::recoloured(&changed, colour));
+        self.show_colour(&changed, colour);
         if changed.len() > 1
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
         {

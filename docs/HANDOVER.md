@@ -120,7 +120,13 @@ is told of otherwise by then has to be taken off that list, as those are whom a 
 
 `furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
 what it is worth. Something new the hotel comes to have, such as teams, is read there, and its row is on the list
-already. Trades are here by now, and not read yet.
+already. The list is in the recordings as well (`list` in those `tests/fidelity/moves.rs` plays): a row more, and all of those have to be made again.
+
+What is remembered of a throw is in `room/wired/shots.rs`, by the clock of the room as far as clients see things fly (`Clock::time_of_flight`). Whether
+somebody's view is shown around is `View::is_guided`, and `@is_camera_controlled` says that.
+
+What an extra has read of a variable to move something by holds until the stack goes off again (`Memory::numbers`). Anything new that goes by a
+curve or a throw has to call `keep_numbers` or `keep_height` once it does.
 
 Clients are told of one thing that happens at a time, and only once all of it is done: whatever wired does goes through
 `news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has
@@ -258,8 +264,7 @@ that is over is written into `room_game_scores` by when it began, and `Room::fil
 scores. What is on such a board belongs to the item (`Item::scores`), as what is in a chest does: whatever changes it
 gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody see it.
 
-What the emulator changed up to `841c57a` is here, but for three more variables that are there by themselves (`-2107`, `-246` and
-`-247`): the recordings with the list of them have to be made again for those. Its migration for the official topics of
+What the emulator changed up to `841c57a` is here. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
 Wired, a block at a time and each in a pull request of its own. Of the creator tools what is about a room as a whole and

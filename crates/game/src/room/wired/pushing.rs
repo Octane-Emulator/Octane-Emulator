@@ -357,7 +357,7 @@ impl<C: Client> Room<C> {
             resident.home = shift.to;
         }
 
-        let jump = manner.jump();
+        let jump = manner.jump;
         if jump != 0 {
             let bend = Bend {
                 shape: Shape::Jump,

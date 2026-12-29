@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
-    Being, Bidding, Check, Deed, Extra, Freeze, Push, Quantifier, Resume, Setup, Spin, Trigger,
-    UserSource,
+    Being, Bidding, Check, Curve, Deed, Extra, Freeze, Push, Quantifier, Resume, Setup, Shape,
+    Spin, Trigger, UserSource,
 };
-use polaris_game::{Command, Direction, Position, VisitId};
+use polaris_game::{Command, Direction, Position, Understanding, VisitId};
 use polaris_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle, tick};
@@ -131,6 +131,32 @@ fn a_push_has_somebody_slide_to_the_next_square() {
     let told: Vec<_> = (0..3).map(|_| cycle(&mut stage, &ear)).collect();
     let there = vec!["0 at 2,1 facing 2 /".to_owned()];
     assert_eq!(told, [vec![], there, vec![]]);
+}
+
+#[test]
+fn only_the_first_curve_of_a_stack_has_people_jump() {
+    let curve = |shape| {
+        Setup::Extra(Extra::Curve(Curve {
+            shape,
+            ..Curve::default()
+        }))
+    };
+    let [straight, jump] = [Shape::Straight, Shape::Jump].map(curve);
+    let push = pushes(Direction::East, None);
+    for (extras, jumps) in [([&jump, &straight], true), ([&straight, &jump], false)] {
+        let stack = [push.clone(), extras[0].clone(), extras[1].clone()];
+        let (mut stage, visit, ear) = standing(at(1, 1), &stack, &[]);
+        let understands = Understanding {
+            jumps: true,
+            ..Understanding::default()
+        };
+        stage.room.apply(Command::Understand(visit, understands));
+        news(&ear);
+        stage.say(visit, "go");
+        let heard = news(&ear);
+        let is_told = heard.iter().any(|line| line.contains(" go along curve "));
+        assert_eq!(is_told, jumps, "{heard:?}");
+    }
 }
 
 #[test]

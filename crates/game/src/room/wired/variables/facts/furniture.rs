@@ -6,11 +6,15 @@ use crate::furniture::details::{Details, Toner, Values};
 use crate::furniture::{FloorItem, Helper, Item, ItemId, Shown};
 use crate::room::Room;
 use crate::room::building::has_many;
+use crate::room::colouring::colour_of;
 use crate::room::games::Pace;
 use crate::room::visitor::Client;
 
 /// The sort of furniture that is only there for a while.
 const DOUBLE: i32 = 2;
+
+/// The colour of a piece that comes in any of several.
+const COLOUR: &str = "~recolorable_furni.color.rgb";
 
 /// How many ways furniture can be turned that is not known to be drawn facing only some.
 const STRAIGHT: [Direction; 4] = [
@@ -42,6 +46,53 @@ fn toner(item: &Item) -> Option<Toner> {
     is_one.then(|| Toner::read(&item.state))
 }
 
+/// What of a colour a variable is about.
+#[derive(Debug, Clone, Copy)]
+enum Shade {
+    /// All of it.
+    Whole,
+    /// How much of one there is in it: red, green or blue.
+    Part(usize),
+}
+
+impl Shade {
+    fn of(name: &str) -> Option<Self> {
+        Some(match name.strip_prefix(COLOUR)? {
+            "" => Self::Whole,
+            ".red" => Self::Part(0),
+            ".green" => Self::Part(1),
+            ".blue" => Self::Part(2),
+            _ => return None,
+        })
+    }
+}
+
+/// The colour something has that comes in several, in one number, or how much of one there is in it.
+fn colour(item: &Item, name: &str) -> Option<i32> {
+    let parts = colour_of(item)?;
+    let [red, green, blue] = parts;
+    match Shade::of(name)? {
+        Shade::Whole => Some(i32::from_be_bytes([0, red, green, blue])),
+        Shade::Part(part) => parts.get(part).map(|&part| part.into()),
+    }
+}
+
+/// The colour that one is to be if such a variable is this number, or as near to it as there is.
+pub(super) fn colour_with(before: [u8; 3], name: &str, number: i32) -> Option<[u8; 3]> {
+    const ALL: i32 = 0xFF_FFFF;
+    let mut parts = before;
+    match Shade::of(name)? {
+        Shade::Whole => {
+            let [_, red, green, blue] = number.clamp(0, ALL).to_be_bytes();
+            parts = [red, green, blue];
+        }
+        Shade::Part(part) => {
+            *parts.get_mut(part)? = u8::try_from(number.clamp(0, 255)).unwrap_or(u8::MAX);
+        }
+    }
+    Some(parts)
+}
+
 /// What something says of the part of a room it hides, if it hides one.
 fn hidden_area(item: &Item, name: &str) -> Option<i32> {
     let is_one = item.definition.kind.shown == Shown::Details(Details::Values(Values::HiddenArea));
@@ -70,6 +121,7 @@ impl<C: Client> Room<C> {
             }
             "@wallitem_offset" => arrangement.wall_item(id).is_some(),
             "@gravity" => arrangement.floor_item(id).is_some(),
+            name if name.starts_with("@projectile.") => self.has_shot_fact(id, name),
             _ => self.fact_of_piece(id, name).is_some(),
         }
     }
@@ -146,6 +198,8 @@ impl<C: Client> Room<C> {
                 has_many(helper?).into()
             }
             name if name.starts_with("~area_hide.") => hidden_area(item, name)?,
+            name if name.starts_with("@projectile.") => self.fact_of_shot(id, name)?,
+            name if name.starts_with(COLOUR) => colour(item, name)?,
             _ => return None,
         })
     }

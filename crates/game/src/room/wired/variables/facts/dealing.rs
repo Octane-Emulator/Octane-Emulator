@@ -1,6 +1,6 @@
 //! What effects do with the variables that are there by themselves.
 
-use super::setting::HAND;
+use super::setting::{HAND, WIRED_EFFECT};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Holder, Operand, Operation, Subject};
 use crate::room::Room;
@@ -123,8 +123,8 @@ impl<C: Client> Room<C> {
             let Some(other) = other.and_then(|other| i32::try_from(other).ok()) else {
                 continue;
             };
-            // Something can only be put in somebody's hand. What there is in it is no number to reckon with.
-            let number = if name == HAND {
+            // Something can only be put in somebody's hand, or on them. What they have there is no number to reckon with.
+            let number = if name == HAND || name == WIRED_EFFECT {
                 if operation != Operation::Set {
                     continue;
                 }

@@ -94,6 +94,10 @@ pub enum Entrance {
 }
 
 /// Somebody in the room.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is true of somebody whatever the others are"
+)]
 #[derive(Debug)]
 pub(super) struct Visitor<C> {
     pub(super) visit: VisitId,
@@ -128,6 +132,8 @@ pub(super) struct Visitor<C> {
     pub(super) pocket: Arc<Pocket>,
     /// When they last heard that a box could not put something down.
     pub(super) warned_at: Option<u64>,
+    /// Whether they are trading with somebody.
+    pub(super) is_trading: bool,
     /// What wired does with their view of the room.
     pub(super) view: View,
     /// How far they are with quests and the tasks of the day.

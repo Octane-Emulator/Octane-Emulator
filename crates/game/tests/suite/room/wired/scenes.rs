@@ -13,6 +13,7 @@ use polaris_game::{
 use polaris_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle, tick};
+use super::facts::{fact, has};
 use super::{CARPET, LAMP, Stage, effect, news, picked, piece, toggle, toggles};
 
 /// What somebody can still do whose view is shown around: walk, say something and use things.
@@ -142,6 +143,37 @@ fn whose_view_is_shown_around_does_what_the_box_lets_them() {
         stage.say(owner, "ciao");
         assert_eq!(news(&ear), ["0 says ciao"]);
     }
+}
+
+#[test]
+fn a_variable_says_whose_view_is_shown_around() {
+    let asks = [
+        clicks(CARPET),
+        has(fact(Holder::User, "@is_camera_controlled")),
+        toggles(&[LAMP]),
+    ];
+    let stacks: [&[Setup]; 3] = [
+        &[clicks(90), takes(EVERYTHING)],
+        &[clicks(91), gives_back()],
+        &asks,
+    ];
+    let carpet = |id, x| piece(id, "default", 1, at(x, 2), 0.0);
+    let pieces = vec![
+        carpet(90, 0),
+        carpet(91, 1),
+        carpet(CARPET, 2),
+        piece(LAMP, "default", 2, at(3, 2), 0.0),
+    ];
+    let mut stage = Stage::around(pieces, &stacks);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    let mut is_so = |after: i32| {
+        click(&mut stage, visit, after);
+        news(&ear);
+        click(&mut stage, visit, CARPET);
+        !news(&ear).is_empty()
+    };
+    assert!(is_so(90));
+    assert!(!is_so(91));
 }
 
 #[test]

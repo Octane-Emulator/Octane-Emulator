@@ -33,7 +33,7 @@ const FIRST: i32 = 10;
 const SECOND: i32 = 20;
 
 /// Puts a stack of boxes into room 1 that are set already.
-fn stack(tables: &mut Tables, first: i32, boxes: &[(&str, &str)]) {
+pub(crate) fn stack(tables: &mut Tables, first: i32, boxes: &[(&str, &str)]) {
     for ((behaviour, setup), id) in boxes.iter().zip(first..) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {

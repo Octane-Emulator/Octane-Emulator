@@ -206,13 +206,21 @@ impl Stack {
             .is_some()
     }
 
-    /// The curve furniture moves along, if it does not go as usual.
-    pub(super) fn curve(&self) -> Option<Curve> {
-        let curve = self.extra(|extra| match extra {
-            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.clone()),
+    /// Whether the first extra that says so has things go along another curve than the usual one.
+    pub(super) fn begins_curved(&self) -> bool {
+        let first = self.extra(|extra| match extra {
+            Extra::Curve(curve) => Some(curve.shape),
             _ => None,
         });
-        curve.map(|(_, curve)| curve)
+        first.is_some_and(|(_, shape)| shape != Shape::Straight)
+    }
+
+    /// The curve furniture moves along, if it does not go as usual, and the extra that says so.
+    pub(super) fn curve(&self) -> Option<(ItemId, Curve)> {
+        self.extra(|extra| match extra {
+            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.clone()),
+            _ => None,
+        })
     }
 
     /// How furniture is thrown, by each extra that says so.
