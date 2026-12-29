@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{Prize, Raffle};
+use polaris_persistence::Isolation;
 use polaris_server::friend::letter::{Draft, PICTURE};
 use polaris_server::habbicon::records::HabbiconRecords as _;
 use polaris_server::habbicon::{Album, Deed, Refusal, Standing, packet};
@@ -350,7 +351,9 @@ fn a_code_is_not_used_up_for_a_habbicon_they_are_just_buying() {
     let Some(hotel) = hotel() else { return };
     hotel.run(COLLECTION);
     hotel.run("INSERT INTO vouchers (id, code, catalog_item_id, amount, `limit`) VALUES (1, 'ICON', 21, 5, 1);");
-    let (store, fauna) = (&hotel.store, hotel.store.fauna().unwrap());
+    // Its transactions see all tables as they were at the first look, which the lock has to come before.
+    let store = &hotel.store_that_sees(Isolation::Repeatable);
+    let fauna = store.fauna().unwrap();
     let (voucher, _) = store.voucher("ICON", ME).unwrap().unwrap();
     let redemption = Redemption {
         voucher,
@@ -373,7 +376,9 @@ fn a_code_is_not_used_up_for_a_habbicon_they_are_just_buying() {
 fn nobody_wins_a_habbicon_they_are_just_buying() {
     let Some(hotel) = hotel() else { return };
     hotel.run(COLLECTION);
-    let (store, fauna) = (&hotel.store, hotel.store.fauna().unwrap());
+    // Its transactions see all tables as they were at the first look, which the lock has to come before.
+    let store = &hotel.store_that_sees(Isolation::Repeatable);
+    let fauna = store.fauna().unwrap();
     let draw = Draw {
         user: ME,
         item: ItemId::new(9),

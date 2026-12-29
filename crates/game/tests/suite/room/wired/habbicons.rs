@@ -241,3 +241,47 @@ fn bots_show_habbicons_and_pets_do_not() {
     assert_eq!(of(BOTS), 1);
     assert_eq!(of(PETS), 0);
 }
+
+#[test]
+fn what_an_effect_that_waited_changes_is_heard_before_it_goes_on() {
+    let everybody = Setup::Selector(Selector {
+        narrows: false,
+        inverts: false,
+        seeks: Sought::Sorts(Sorts::of(1)),
+    });
+    let gives = |delay| {
+        after(
+            delay,
+            Deed::Give {
+                what: Subject {
+                    users: UserSource::Selector,
+                    ..shown()
+                },
+                number: Operand {
+                    number: 5,
+                    ..Operand::default()
+                },
+                replaces: true,
+            },
+        )
+    };
+    let order = |delay| {
+        let mut stage = Stage::with(&[
+            &[says("go"), everybody.clone(), gives(delay)],
+            &[waits_for(Moments::ALL), effect(tells("changed"))],
+        ]);
+        let (one, ear) = enter(&mut stage.room, 2);
+        enter(&mut stage.room, 3);
+        heard(&ear);
+        stage.say(one, "go");
+        let mut told = heard(&ear);
+        for line in stage.ticks(2, &ear).concat() {
+            if line.contains("whispers") || line.contains("shows") {
+                told.push(line);
+            }
+        }
+        told
+    };
+    assert_eq!(order(0), ["0 shows 5", "1 shows 5", "0 whispers changed"]);
+    assert_eq!(order(1), ["0 shows 5", "0 whispers changed", "1 shows 5"]);
+}

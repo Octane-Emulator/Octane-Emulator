@@ -163,6 +163,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Lock before the first look.** As MariaDB has it by itself, and wherever `db.pool.transaction_isolation` says so, the first plain `SELECT` settles how a transaction sees everything from then on, also what somebody else writes while it waits for a row. A code from the shop was looked up first and its
   user locked after that, so it was used up for a habbicon they had bought meanwhile. `hold` in `purse/table.rs` comes before anything is read; a test has two of them wait behind a third connection, one after the other.
 - **Break what a test is for, and see it fail.** The test that a habbicon counts as a line passed without that rule, for it noted how many had been shown and expected nothing of the number.
+- **Do so again after a merge.** The tests of the lock passed without any lock, as transactions had come to see what others are through with; they ask for `REPEATABLE READ` now (`store_that_sees`). And nothing failed without the
+  order in which signals are heard, for in all recordings somebody speaks, and a line keeps its signals back anyway.
 - **Look at who does things in a recording.** The account that had always been used pays nothing in the shop, as staff do, so that a whole recording of purchases said nothing of prices. A copy of the database is the place to change such
   things, and to have only the rows that are asked about.
 - **Only one recorder at a time.** Two of them write into the same rows, and the port of the second is taken, which its log says and nobody reads. What came out had been changed halfway through and looked like a fault.
