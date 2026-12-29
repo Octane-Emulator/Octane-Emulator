@@ -937,6 +937,8 @@ pub struct Balloon {
     pub width: Option<u8>,
     /// Whether it does not say who it is.
     pub is_anonymous: bool,
+    /// The colour of the mark on it, by the client's number, where wired has said who hears it.
+    pub mark: Option<u8>,
 }
 
 /// The same, in a bubble that looks like this.
@@ -970,8 +972,7 @@ pub fn line_in(
     packet.write_string(&style.order)?;
     packet.write_i32(balloon.width.map_or(-1, i32::from));
     packet.write_bool(balloon.is_anonymous);
-    // A colour for the mark on the bubble: what some wired does to a line, and nobody by talking.
-    packet.write_i32(-1);
+    packet.write_i32(balloon.mark.map_or(-1, i32::from));
     Packet::seal(packet)
 }
 

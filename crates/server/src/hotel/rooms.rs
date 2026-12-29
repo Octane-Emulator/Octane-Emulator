@@ -16,8 +16,9 @@ use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Loan,
-    Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId, WiredRules,
+    Arrangement, Arrival, ChatRules, Command, Departure, Entrance, Gear, ItemId, Jukebox, Layout,
+    Loan, Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId,
+    WiredRules,
 };
 use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Packet, WriteError};
@@ -45,7 +46,7 @@ use crate::room::packet::{self, Occasion, Refusal};
 use crate::room::regime::{self, Named};
 use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
-use crate::session::{Invitation, Place, Session, Stage, Stay};
+use crate::session::{Guest, Invitation, Place, Session, Stage, Stay};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, StoreError};
 use crate::wired::{self, Remembered, RememberedTable};
@@ -662,9 +663,7 @@ impl Hotel {
         let is_new_to_them = guest.been_in.insert(room.id) && room.owner_id != user;
 
         let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
-        let expected_here = guest.expected.take();
-        let sent = expected_here.filter(|sent| sent.room == room.id && now.instant <= sent.until);
-        let sent = sent.map(|sent| sent.by);
+        let sent = sent_to(guest, room.id, now);
         // What they have on by a command goes before what they have.
         let worn = guest.closet.worn().filter(|_| guest.effect == 0);
         let arrival = Arrival {
@@ -683,6 +682,7 @@ impl Hotel {
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open.mutes.get(&user).copied().unwrap_or_default(),
+            silenced_until: guest.account.chat.muted_until,
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {
@@ -753,7 +753,7 @@ impl Hotel {
                 record: room.clone(),
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
-                is_muted: self.office.mutes.contains_key(&room.id),
+                is_muted: false,
                 forbids_photos: false,
                 background: [0; 3],
                 kicks_by: None,
@@ -764,6 +764,9 @@ impl Hotel {
                 closing: None,
             },
         );
+        if self.office.mutes.contains_key(&room.id) {
+            self.quieten(room.id, true);
+        }
         self.census.count_rooms(self.open.len());
         for (user, networks) in interior.networks {
             self.know_networks(user, networks);
@@ -1031,6 +1034,13 @@ fn turn_away(session: &Session, why: Turned) {
     session.send(hotel_view());
 }
 
+/// How somebody comes into a room if a box has sent them there a moment ago.
+fn sent_to(guest: &mut Guest, room: i32, now: Moment) -> Option<Entrance> {
+    let expected = guest.expected.take();
+    let sent = expected.filter(|sent| sent.room == room && now.instant <= sent.until);
+    sent.map(|sent| sent.by)
+}
+
 /// Has the database take down that somebody is out of a room.
 pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
     desk.note(key(visit.room), "who left a room", move |store| {
@@ -1108,6 +1118,8 @@ fn settings(
             banned_words,
             mask: house.chat.mask.clone(),
             whispers_pass_silence: house.chat.whispers_pass_silence,
+            // It is told of that once it is open.
+            is_quiet: false,
         },
         // A room goes through two cycles a second.
         hold_for: (house.hold_for > 0).then(|| house.hold_for.saturating_mul(2)),

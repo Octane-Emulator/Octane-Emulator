@@ -160,6 +160,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         pocket: Arc::default(),
         headway: polaris_game::Headway::default(),
         muted_until: 0,
+        silenced_until: 0,
         effect: 0,
         effect_for: 0,
         pace: Pace::Walk,

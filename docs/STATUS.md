@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 472 | 719 | 66% |
+| Requests of a client that are read | 477 | 719 | 66% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 288 | 330 | 87% |
+| Wired boxes | 308 | 330 | 93% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2905 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3003 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -64,10 +64,10 @@ There are 2905 tests. Those named `fidelity` hold the Rust to what the emulator'
 
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
-| 🟡 | Triggers | 29 | 45 |
-| 🟡 | Effects | 104 | 122 |
+| 🟡 | Triggers | 42 | 45 |
+| 🟡 | Effects | 110 | 122 |
 | 🟡 | Conditions | 86 | 90 |
-| 🟡 | Extras | 49 | 53 |
+| 🟡 | Extras | 50 | 53 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -96,6 +96,9 @@ have furniture and people be seen less, or shine, for everybody or only for some
 fast rollers go.
 Conditions ask who somebody is, what they say about themselves, what they do and how far off they are, and let them by once, once a
 day or once in a while. Boxes give people tags and have them wear effects.
+Triggers wait for people to dance, to sleep, to press a key, to say their name, to join a group and to click somebody, and boxes put
+buttons into the menus that open then. Boxes say who hears a line, talk to people in windows, have them say things and
+carry out commands, and keep them quiet.
 In the creator tools owners say who may look into boxes and set them, and see what wired has to do in their room, what goes wrong and what
 boxes write down for them. They can have the room opened again or put back to how it was, and try it out as a guest finds it.
 

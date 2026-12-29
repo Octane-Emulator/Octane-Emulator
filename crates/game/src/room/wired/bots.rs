@@ -9,8 +9,8 @@ use super::monitor::About;
 use super::stack::Scene;
 use super::{Job, Wired};
 use crate::floor::{Direction, Position, TileState};
-use crate::furniture::FloorItem;
 use crate::furniture::wired::{Act, Cast, CastSource, Cue, Picks, Speech, UserSource, is_same};
+use crate::furniture::{FloorItem, Goods};
 use crate::room::Room;
 use crate::room::bot::{BotId, Phrases, Utterance};
 use crate::room::chat::Voice;
@@ -266,6 +266,7 @@ impl<C: Client> Room<C> {
                 balloon: Balloon {
                     width: speech.width,
                     is_anonymous: speech.is_anonymous,
+                    mark: None,
                 },
                 is_by_wired: true,
             },
@@ -319,21 +320,7 @@ impl<C: Client> Room<C> {
 
     /// Puts something in the hand of a person or a bot, or takes it from them.
     pub(super) fn have_hold(&mut self, who: Who, item: i32) {
-        let bearing = match who {
-            Who::Visitor(visit) => {
-                let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
-                visitor.map(|visitor| (&mut visitor.bearing, visitor.unit.id()))
-            }
-            Who::Bot(bot) => {
-                let resident = self.residents.iter_mut().find(|r| r.bot.id == bot);
-                resident.map(|resident| (&mut resident.bearing, resident.unit.id()))
-            }
-            Who::Pet(_) => None,
-        };
-        let packet = bearing.map(|(bearing, unit)| bearing.hold(unit, item));
-        if let Some(packet) = packet {
-            self.tell(packet);
-        }
+        self.give(who, Goods::Held, item, None);
     }
 
     /// Goes on with a bot that brings something.

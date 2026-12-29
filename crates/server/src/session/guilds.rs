@@ -20,6 +20,7 @@ const DELETE: Header = Header::new(1134);
 const RECOLOUR: Header = Header::new(1764);
 const SHOW_NO_MORE: Header = Header::new(1820);
 const DECLINE: Header = Header::new(1894);
+const FOR_BOXES: Header = Header::new(1942);
 const REBADGE: Header = Header::new(1991);
 const FURNITURE: Header = Header::new(2651);
 const UNBLOCK: Header = Header::new(2864);
@@ -44,7 +45,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
         SET | LET_ALL_IN => Some(Duration::from_secs(2)),
         FOUND | MEMBERS | OWN | REMOVE | STOP_RUNNING | JOIN | MANAGE | DELETE | RECOLOUR
         | SHOW_NO_MORE | DECLINE | REBADGE | FURNITURE | UNBLOCK | LET_RUN | INFO | RENAME
-        | LET_IN | SHOW | BEFORE_REMOVAL => Some(Duration::from_millis(500)),
+        | LET_IN | SHOW | BEFORE_REMOVAL | FOR_BOXES => Some(Duration::from_millis(500)),
         _ => None,
     }
 }
@@ -78,6 +79,8 @@ pub enum GuildRequest {
     },
     /// Somebody wants to see which groups they are in.
     Own,
+    /// The same, to choose one for a wired box.
+    ForBoxes,
     /// Somebody wants to see who is in one.
     Members(i32, Leaf),
     /// Somebody is about to change one.
@@ -140,6 +143,7 @@ impl GuildRequest {
             PARTS => return Ok(Some(Self::Parts)),
             ROOMS => return Ok(Some(Self::Rooms)),
             OWN => return Ok(Some(Self::Own)),
+            FOR_BOXES => return Ok(Some(Self::ForBoxes)),
             FOUND => {
                 return Ok(Some(Self::Found {
                     name: body.read_string()?.into_owned(),

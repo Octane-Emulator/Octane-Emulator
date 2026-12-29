@@ -6,6 +6,7 @@ use super::{Fault, FormLimits, Holdings};
 use crate::furniture::wired::enrolling::OwnGuild;
 use crate::furniture::wired::gift::Bounty;
 use crate::furniture::wired::media::SoundPack;
+use crate::furniture::wired::menu::Button;
 use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
 use crate::furniture::wired::style::Tailor;
@@ -44,6 +45,8 @@ pub struct Terms<'a> {
     known: Vec<Described<'a>>,
     /// The boxes that lie on the same square.
     stacked: Vec<&'a Setup>,
+    /// The buttons that the other boxes of the room are.
+    buttons: Vec<&'a Button>,
     /// What there is of the variable the box makes, if it makes one.
     pub(super) holdings: Holdings,
     /// The furniture there is in the hotel.
@@ -75,6 +78,7 @@ impl<'a> Terms<'a> {
             neighbours: &[],
             known: Vec::new(),
             stacked: Vec::new(),
+            buttons: Vec::new(),
             holdings: Holdings::NONE,
             articles: Articles::default(),
             packs: BTreeSet::new(),
@@ -148,6 +152,7 @@ impl<'a> Terms<'a> {
             match setup {
                 Setup::Maker(maker) => self.makers.push(maker),
                 Setup::Reference(reference) => self.references.push(reference),
+                Setup::Extra(Extra::Button(button)) => self.buttons.push(button),
                 _ => {}
             }
         }
@@ -208,6 +213,19 @@ impl<'a> Terms<'a> {
     pub(super) fn has_met(&self) -> bool {
         let mut stacked = self.stacked.iter();
         stacked.any(|setup| matches!(setup, Setup::Trigger(Trigger::BotMeets(_))))
+    }
+
+    /// Whether a trigger on the same square waits for somebody to be clicked.
+    pub(super) fn has_somebody_clicked(&self) -> bool {
+        let mut stacked = self.stacked.iter();
+        stacked.any(|setup| {
+            matches!(setup, Setup::Trigger(Trigger::Happens(happening)) if happening.has_somebody_clicked())
+        })
+    }
+
+    /// The buttons that the other boxes of the room are.
+    pub(super) fn buttons(&self) -> impl Iterator<Item = &Button> {
+        self.buttons.iter().copied()
     }
 
     /// Whether another box has this variable be one of the room.
@@ -284,6 +302,19 @@ impl<'a> Terms<'a> {
             Some(column) => known.has_names_in(column),
             None => known.has_names(),
         })
+    }
+
+    /// Whether something of some sort can be asked for a variable at any time, and not only while a stack goes off, and if so
+    /// whether it is a number.
+    pub(super) fn is_number_at_any_time(&self, of: Holder, variable: &Variable) -> Option<bool> {
+        match variable {
+            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(true),
+            Variable::Made(_) => {
+                let known = self.described(of, variable)?;
+                let is_lasting = of != Holder::Context && !known.is_pointer();
+                is_lasting.then(|| known.has_number() && known.table().is_none())
+            }
+        }
     }
 
     /// Whether a box makes this variable for something of some sort, with a number, and it is not just worked out of

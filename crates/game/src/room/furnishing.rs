@@ -135,9 +135,6 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.put(placed.clone());
 
         self.wire(placed.item.id, None);
-        if self.is_told_of(placed.item.id) {
-            self.describe_wired();
-        }
         self.plug_in(placed.item.id);
         self.plant(placed.item.id);
         self.stir(&placed.item);
@@ -682,10 +679,18 @@ impl<C: Client> Room<C> {
 
     /// Somebody clicks something. It is up to wired whether anything comes of it.
     pub(super) fn click(&mut self, visit: VisitId, id: ItemId) {
-        if self.ground.arrangement.item(id).is_some() {
+        let item = self.ground.arrangement.item(id);
+        let nature = item.map(|item| item.definition.kind.nature);
+        if nature.is_some() {
             self.happen(Event::new(Cause::Clicked, Some(Who::Visitor(visit))).with(id));
         }
+        if nature == Some(Nature::ClickTile) {
+            self.happen(Event::new(Cause::ClickedTile, Some(Who::Visitor(visit))).with(id));
+        }
         self.water(visit, id);
+        if self.has_menu(false) {
+            self.show_menu_of(visit, id);
+        }
     }
 
     /// Lets wired know that somebody has changed the state of something.
@@ -889,14 +894,20 @@ impl<C: Client> Room<C> {
                 records.extend(unit.report(now));
             }
         }
+        let mut have_stopped = Vec::new();
         for (who, packet) in stopped {
             self.tell(packet);
             if let Who::Bot(bot) = who {
                 self.write_down(bot);
             }
+            have_stopped.push(who);
         }
         if !records.is_empty() {
             self.tell(room_packet::user_status(&records));
+        }
+        // Boxes may move people, which would not last if clients were told after that where they were.
+        for who in have_stopped {
+            self.befall(Cause::StoppedDancing, who);
         }
         for (who, action) in settled {
             if let Who::Visitor(visit) = who {

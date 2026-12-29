@@ -42,6 +42,15 @@ impl Hotel {
             WiredRequest::SetContract(draft) => {
                 self.act(id, |visit| WiredCommand::SetContract(visit, draft).into());
             }
+            WiredRequest::PressKey(key) => {
+                self.act(id, |visit| WiredCommand::PressKey(visit, key).into());
+            }
+            WiredRequest::Tap(unit, told) => {
+                self.act(id, |visit| WiredCommand::Tap(visit, unit, told).into());
+            }
+            WiredRequest::Choose(of, button) => {
+                self.act(id, |visit| WiredCommand::Choose(visit, of, button).into());
+            }
             WiredRequest::ShowRules => self.show_wired_rules(id),
             WiredRequest::SetRules(masks, timezone) => {
                 self.set_wired_rules(id, masks, timezone.as_deref());
@@ -79,6 +88,7 @@ impl Hotel {
                 longest,
                 now.seconds(),
             );
+            form.commander = self.commander(&guest.account, &form.text);
             form
         });
         self.act(id, |visit| {
@@ -120,6 +130,7 @@ impl Hotel {
             achievements: Arc::clone(&self.house.wired.achievements.allowed),
             syllabus: Arc::clone(&self.gains.syllabus),
             wardrobe: Arc::clone(&self.house.wired.wardrobe),
+            alerts: self.house.wired.alerts,
             monitor: self.house.wired.monitor,
             held: self.house.wired.held,
         }

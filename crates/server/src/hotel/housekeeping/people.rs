@@ -5,7 +5,7 @@ use polaris_net::ConnectionId;
 
 use super::super::entrance::key;
 use super::super::sanctions::Verdict;
-use super::super::{Hotel, Moment, chat};
+use super::super::{Hotel, Moment};
 use super::{Act, FAILED, INVALID, NOBODY, NOT_HERE, Operator, TOO_HIGH, TOO_LONG, Task};
 use crate::account::packet as account_packet;
 use crate::command::packet::alert;
@@ -236,9 +236,7 @@ impl Hotel {
             Ok(id) => id,
             Err(why) => return self.refuse_act(by, ACTION, why),
         };
-        if let Some(session) = self.sessions.get_mut(&id) {
-            chat::mute(session, &self.desk, seconds(minutes, A_MINUTE), now);
-        }
+        self.keep_quiet(id, seconds(minutes, A_MINUTE), now);
         self.tell_why(id, reason);
         let detail = format!("minutes={minutes} reason={}", on_one_line(reason));
         self.finish_act(by, ACTION, &Act::new(Target::User(user), detail), now);

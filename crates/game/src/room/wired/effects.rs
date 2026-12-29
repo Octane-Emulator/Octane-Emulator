@@ -68,6 +68,18 @@ fn is_one_of(item: &Item, names: &[&str]) -> bool {
     names.contains(&name)
 }
 
+/// Something that people read, as if it was said.
+pub(super) fn line_of(text: String, bubble: i32) -> Line {
+    Line {
+        voice: Voice::Talk,
+        emotion: Emotion::of(&text),
+        text,
+        bubble,
+        colour: String::new(),
+        stirs: None,
+    }
+}
+
 impl<C: Client> Room<C> {
     /// Does what an effect does. One that cannot even begin says so, and does not light up.
     pub(super) fn carry_out(&mut self, scene: &Scene, id: ItemId, deed: &Deed) -> bool {
@@ -135,6 +147,7 @@ impl<C: Client> Room<C> {
             Deed::Play(play) => self.play_along(scene, id, play),
             Deed::Progress(progress) => self.advance(scene, progress),
             Deed::Enrol(enrolling) => self.enrol_by_wired(scene, id, *enrolling),
+            Deed::Direct(directive) => self.direct(scene, directive),
             Deed::Supply(_) | Deed::Media(_) | Deed::Treat(_) | Deed::Approach(_) => {
                 self.provide_with(scene, id, deed);
             }
@@ -404,39 +417,29 @@ impl<C: Client> Room<C> {
         }
         let name = about.unwrap_or(&reader.profile.name).to_owned();
         let text = self.filled_in(message, &name, scene);
-        if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
+        self.wake(Who::Visitor(visit));
+        let line = Line {
+            emotion: Emotion::None,
+            ..line_of(text, message.bubble)
+        };
+        if let Some(words) = self.whisper(visit, line, message.width) {
             self.wired.news.words(words);
             self.tell_at_once(true);
         }
     }
 
-    /// What somebody is to read in a bubble over their own head, which wakes them.
-    fn whisper(
-        &mut self,
-        visit: VisitId,
-        text: String,
-        bubble: i32,
-        width: Option<u8>,
-    ) -> Option<Words> {
-        self.wake(Who::Visitor(visit));
+    /// What somebody is to read in a bubble over their own head.
+    fn whisper(&self, visit: VisitId, line: Line, width: Option<u8>) -> Option<Words> {
         let reader = self.visitor(visit)?;
         let line = Line {
             voice: Voice::Whisper(reader.profile.id),
-            text,
-            emotion: Emotion::None,
-            bubble,
-            colour: String::new(),
-            stirs: None,
+            ..line
         };
-        let packet = packet::line_in(
-            &line,
-            reader.unit.id(),
-            &NameStyle::default(),
-            Balloon {
-                width,
-                is_anonymous: false,
-            },
-        );
+        let balloon = Balloon {
+            width,
+            ..Balloon::default()
+        };
+        let packet = packet::line_in(&line, reader.unit.id(), &NameStyle::default(), balloon);
         let packet = self.sound(packet)?;
         Some(Words::Message(visit, packet))
     }
@@ -471,21 +474,23 @@ impl<C: Client> Room<C> {
             is_owner.then(|| rules.owner_unkickable.clone())
         };
         if let Some(why_not) = why_not {
-            self.let_know(visit, why_not);
+            self.let_know(visit, &why_not);
             return;
         }
 
         // They read an empty line where there is nothing to say.
         let message = self.worded(message.to_owned(), scene);
-        self.let_know(visit, message);
+        self.let_know(visit, &message);
         let due = self.wired.clock.after(UNTIL_KICKED);
         self.wired.plan(due, Job::Kick(visit));
         self.glow(Who::Visitor(visit), GLOW, due);
     }
 
-    /// Has somebody read what is said about what is done with them, before anybody hears of what else a stack does.
-    pub(super) fn let_know(&mut self, visit: VisitId, text: String) {
-        if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
+    /// Has somebody read what is said about what is done with them, before anybody hears of what else a stack does. That does
+    /// not wake them.
+    pub(super) fn let_know(&mut self, visit: VisitId, text: &str) {
+        let line = line_of(text.replace(['\r', '\n'], ""), Message::USUAL_BUBBLE);
+        if let Some(words) = self.whisper(visit, line, None) {
             self.tell_words(vec![words]);
         }
     }

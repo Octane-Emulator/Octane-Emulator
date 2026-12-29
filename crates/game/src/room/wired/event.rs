@@ -16,6 +16,9 @@ use crate::room::games::Points;
 use crate::room::pet::PetId;
 use crate::room::visitor::VisitId;
 
+/// The number the client knows a whisper by.
+const WHISPERED: i32 = 2;
+
 /// What sort of thing has happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::room) enum Cause {
@@ -69,6 +72,48 @@ pub(in crate::room) enum Cause {
     Ticked,
     /// Somebody has done something that can be seen.
     Acted,
+    /// Somebody has fallen asleep.
+    DozedOff,
+    /// Somebody has woken up.
+    WokeUp,
+    /// Somebody has begun to dance.
+    BeganDancing,
+    /// Somebody has stopped dancing.
+    StoppedDancing,
+    /// Somebody has got something in their hand.
+    TookItem,
+    /// A dice has come to rest.
+    Rolled,
+    /// Somebody has pressed a key.
+    Pressed,
+    /// The room has been opened.
+    Opened,
+    /// Somebody has said something, which may have their own name in it.
+    SaidName,
+    /// Somebody has clicked a tile that is there for that.
+    ClickedTile,
+    /// Somebody has clicked somebody.
+    Tapped,
+    /// Somebody has come to be in a group, or is not in it any more.
+    ChangedGroup,
+    /// Somebody has chosen a button in a menu.
+    Chose,
+}
+
+/// What else there is to know of some of these.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::room) enum Detail {
+    /// The key that was pressed, by the client's number.
+    Key(i32),
+    /// The button that was chosen.
+    Button {
+        /// Whether it is in the menu about people.
+        is_for_people: bool,
+        /// What triggers know it by.
+        name: Arc<str>,
+    },
+    /// The group, and whether somebody is not in it any more.
+    Group(i32, bool),
 }
 
 impl Cause {
@@ -116,6 +161,18 @@ impl Cause {
             Self::Scored => "SCORE_ACHIEVED",
             Self::Ticked => "CLOCK_COUNTER_REACHED",
             Self::Acted => "USER_PERFORMS_ACTION",
+            Self::DozedOff => "USER_IDLES",
+            Self::WokeUp => "USER_UNIDLES",
+            Self::BeganDancing => "USER_STARTS_DANCING",
+            Self::StoppedDancing => "USER_STOPS_DANCING",
+            Self::TookItem => "USER_GETS_HANDITEM",
+            Self::Rolled => "DICE_ROLLED",
+            Self::Pressed => "PRESS_KEYBIND",
+            Self::Opened => "ROOM_INITIALIZED",
+            Self::SaidName => "USER_SAYS_USERNAME",
+            Self::ClickedTile => "USER_CLICKS_TILE",
+            Self::Tapped => "USER_CLICKS_USER",
+            Self::ChangedGroup | Self::Chose => "CUSTOM",
         }
     }
 }
@@ -137,7 +194,7 @@ pub(in crate::room) struct Event {
     pub(super) cause: Cause,
     /// Who did it, if anybody.
     pub(super) who: Option<Who>,
-    /// The person a bot has got to, if that is what happened.
+    /// The person a bot has got to, or whom somebody has clicked, if that is what happened.
     pub(super) target: Option<Who>,
     /// The furniture it happened to, or with.
     pub(super) item: Option<ItemId>,
@@ -157,6 +214,8 @@ pub(in crate::room) struct Event {
     pub(super) points: Option<Points>,
     /// What somebody has done, if that is what happened.
     pub(super) acted: Option<Action>,
+    /// What else there is to know of it.
+    pub(super) detail: Option<Detail>,
     /// The variables of the stack that did it, if those it sets off have them too.
     pub(super) scope: Option<ScopeId>,
     /// What stands for some names in the messages of those it sets off, if a stack did it.
@@ -181,6 +240,7 @@ impl Event {
             outcome: None,
             points: None,
             acted: None,
+            detail: None,
             scope: None,
             glossary: Glossary::default(),
             is_by_wired: false,
@@ -193,6 +253,35 @@ impl Event {
             item: Some(item),
             ..self
         }
+    }
+
+    /// The same, with somebody it was done to.
+    pub(in crate::room) fn to(self, whom: Who) -> Self {
+        Self {
+            target: Some(whom),
+            ..self
+        }
+    }
+
+    /// The same, with what else there is to know.
+    pub(super) fn detailed(self, detail: Detail) -> Self {
+        Self {
+            detail: Some(detail),
+            ..self
+        }
+    }
+
+    /// What somebody has said, for those that wait for their name in it.
+    pub(super) fn as_name(&self) -> Self {
+        Self {
+            cause: Cause::SaidName,
+            ..self.clone()
+        }
+    }
+
+    /// Whether it was whispered. Then nothing says what it was.
+    pub(super) const fn is_whispered(&self) -> bool {
+        matches!(self.speech, Some((WHISPERED, _)))
     }
 
     /// There are words from somebody that are in no bubble yet, or never will be.
@@ -208,7 +297,7 @@ impl Event {
         let voice = match voice {
             Voice::Talk => 0,
             Voice::Shout => 1,
-            Voice::Whisper(_) => 2,
+            Voice::Whisper(_) => WHISPERED,
         };
         Self {
             said: Some(words.into()),

@@ -17,7 +17,7 @@ use crate::command::packet::kicked;
 use crate::room::packet::{self as room_packet, Refusal};
 use crate::room::regime::{AMBASSADOR, Named, Party, Sentence, Spared, UNKICKABLE, packet};
 use crate::room::{GroupRank, Moderation, RoomRecord, Standing};
-use crate::session::{RegimeRequest, Session, Stay};
+use crate::session::{RegimeRequest, Stay};
 use crate::store::{Store, StoreError};
 
 /// Whoever holds this may let people speak again.
@@ -667,11 +667,8 @@ impl Hotel {
         if !may || room > 0 && self.user_in(room, user).is_none() {
             return;
         }
-        let chat = self.sessions.get_mut(&whom).and_then(Session::guest);
-        if let Some(chat) = chat.map(|guest| &mut guest.account.chat)
-            && chat.mute_left(now.seconds()) > 0
-        {
-            chat.unmute();
+        if self.is_muted(whom, now) {
+            self.let_talk(whom);
             self.desk
                 .note(key(user), "the end of a mute", move |store| {
                     store.mute(user, 0)
@@ -689,12 +686,20 @@ impl Hotel {
         else {
             return;
         };
-        let Some(open) = self.open.get_mut(&room) else {
+        let Some(is_muted) = self.open.get(&room).map(|open| !open.is_muted) else {
             return;
         };
-        open.is_muted = !open.is_muted;
+        self.quieten(room, is_muted);
         self.office.mutes.remove(&room);
-        let told = packet::room_muted(open.is_muted);
+        let told = packet::room_muted(is_muted);
         self.tell_each(self.people_in(room), &told);
+    }
+
+    /// Notes whether nobody but those with rights may speak in a room, for the room as well.
+    pub(super) fn quieten(&mut self, room: i32, is_quiet: bool) {
+        if let Some(open) = self.open.get_mut(&room) {
+            open.is_muted = is_quiet;
+            self.tell_room(room, Command::Hush(is_quiet));
+        }
     }
 }

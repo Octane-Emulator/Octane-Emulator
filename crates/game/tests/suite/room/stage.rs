@@ -265,8 +265,14 @@ fn environment(body: &mut PacketReader<'_>) -> String {
         names.collect::<Vec<_>>().join(", ")
     });
     let [windows, menus] = [(); 2].map(|()| body.read_bool().unwrap());
-    assert!(!clicks && inputs.is_empty() && !windows && !menus);
-    format!("wired here: {achievements}")
+    assert!(inputs.is_empty() && !windows);
+    let clicks = if clicks {
+        "; clicks are asked after"
+    } else {
+        ""
+    };
+    let menus = if menus { "; furniture has a menu" } else { "" };
+    format!("wired here: {achievements}{clicks}{menus}")
 }
 
 /// What is told of a jukebox.
@@ -406,8 +412,42 @@ fn in_words(packet: &Packet) -> String {
             format!("{unit} has the tags {}", tags.join(";"))
         }
         3801 => format!("told {}", body.read_string().unwrap()),
+        826 | 2035 | 2288 | 3571 | 9460 => of_clicks(packet.header().get(), &mut body),
         3920 | 3753 | 382 | 770 | 2064 => of_adornments(packet.header().get(), &mut body),
         other => of_pets(other, &mut body),
+    }
+}
+
+/// What comes of clicks on people and of menus, and what else boxes tell somebody alone.
+fn of_clicks(header: u16, body: &mut PacketReader<'_>) -> String {
+    let rows = |body: &mut PacketReader<'_>| {
+        let rows = (0..body.read_i32().unwrap()).map(|_| {
+            let id = body.read_i32().unwrap();
+            let text = body.read_string().unwrap().into_owned();
+            let works = body.read_bool().unwrap();
+            format!(" {id}={text}{}", if works { "" } else { " (not now)" })
+        });
+        rows.collect::<String>()
+    };
+    match header {
+        826 => format!("hushed for {}", body.read_i32().unwrap()),
+        2035 => {
+            body.read_i32().unwrap();
+            format!("told as of old {}", body.read_string().unwrap())
+        }
+        2288 => {
+            let (people, furniture) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+            format!("clicks on people: {people}, on furniture: {furniture}")
+        }
+        3571 => {
+            let id = body.read_i32().unwrap();
+            format!("menu of piece {id}:{}", rows(body))
+        }
+        _ => {
+            let unit = body.read_i32().unwrap();
+            let opens = body.read_bool().unwrap();
+            format!("menu of unit {unit}, opens: {opens}:{}", rows(body))
+        }
     }
 }
 
@@ -968,6 +1008,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         pocket: Arc::default(),
         headway: polaris_game::Headway::default(),
         muted_until: 0,
+        silenced_until: 0,
         effect: 0,
         effect_for: 0,
         pace: Pace::Walk,

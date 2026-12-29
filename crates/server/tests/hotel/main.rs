@@ -36,6 +36,7 @@ mod cracking;
 mod crafting;
 mod creator;
 mod deals;
+mod doings;
 mod door;
 mod echoes;
 mod effects;

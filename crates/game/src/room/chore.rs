@@ -452,12 +452,16 @@ impl<C: Client> Room<C> {
         let Some(item) = self.ground.arrangement.item(id) else {
             return;
         };
+        let is_dice = item.definition.kind.conduct == Conduct::Roll;
         let sides = usize::try_from(item.definition.states).unwrap_or(0).max(1);
         let state = (self.chance.below(sides) + 1).to_string();
         self.ground.arrangement.set_state(id, state);
         self.save(id);
         self.show_anew(id);
         self.happen(Event::new(Cause::Changed, None).with(id));
+        if is_dice {
+            self.happen(Event::new(Cause::Rolled, None).with(id));
+        }
     }
 
     /// Enters something in the ledger as it is now.

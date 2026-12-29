@@ -5,13 +5,16 @@ mod approach;
 mod bot;
 mod chest;
 mod contract;
+mod directive;
 mod game;
 mod gauge;
 mod gift;
+mod happening;
 mod link;
 mod log;
 mod look;
 mod media;
+mod menu;
 mod person;
 mod place;
 mod progress;
@@ -31,6 +34,7 @@ pub use terms::Terms;
 use super::approach::ApproachFault;
 use super::bot::CueFault;
 use super::chest::ChestFault;
+use super::directive::DirectiveKind;
 use super::enrolling::GuildFault;
 use super::flight::{Curve, Shape, Throw};
 use super::game::{GameFault, PlayKind};
@@ -41,6 +45,7 @@ use super::letters::length;
 use super::link::LinkFault;
 use super::look::LookFault;
 use super::media::{Advert, AdvertLimits, MediaFault};
+use super::menu::MenuFault;
 use super::path::{Detour, Heading, Turn};
 use super::pursuit::Pursuit;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
@@ -118,6 +123,14 @@ pub struct Form {
     pub tag: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
+    /// The same for what people are made to say, for whom all bubbles are for somebody to choose or not.
+    pub own_bubble: i32,
+    /// What was typed, as people may be told it who are not to say anything.
+    pub hush: String,
+    /// What was typed after a name, as it may be on a button that everybody sees in this hotel.
+    pub label: String,
+    /// The user who fills it in, if they may have a box carry out the command that was typed.
+    pub commander: Option<i32>,
     /// What was typed, as a room may be advertised with it in this hotel.
     pub advert: Advert,
     /// The clocks somebody has typed the name of, if there are any by that.
@@ -254,6 +267,12 @@ pub enum Fault {
     Look(LookFault),
     /// Something about what people are to wear.
     Style(StyleFault),
+    /// Something about buttons in menus.
+    Menu(MenuFault),
+    /// Something other than tiles that are there to be clicked was picked for a trigger that waits for that.
+    NotClickTiles,
+    /// There is no such colour for the mark on what somebody says.
+    Colour,
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -338,7 +357,8 @@ impl Fault {
                 EffectKind::Move
                 | EffectKind::Join
                 | EffectKind::StepTogether
-                | EffectKind::Play(PlayKind::Enlist),
+                | EffectKind::Play(PlayKind::Enlist)
+                | EffectKind::Direct(_),
             ) => "invalid data".to_owned(),
             Self::TooFewNumbers(_) => "Invalid data".to_owned(),
             Self::StartDirection => "Start direction is invalid".to_owned(),
@@ -363,6 +383,9 @@ impl Fault {
             Self::Guild(fault) => fault.text().to_owned(),
             Self::Look(fault) => fault.text().to_owned(),
             Self::Style(fault) => fault.text().to_owned(),
+            Self::Menu(fault) => fault.text().to_owned(),
+            Self::NotClickTiles => "wiredfurni.error.require_click_tiles".to_owned(),
+            Self::Colour => "wiredfurni.error.speech_visibility.invalid_color".to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -468,7 +491,10 @@ impl Form {
                 let delay = delay.within(limits.delay);
                 // Those that send something through Links do not wait for less than half a second.
                 let is_fine = delay.number() < 0;
-                let delay = if is_fine && matches!(kind, EffectKind::Message | EffectKind::Frame) {
+                // Who hears a line is said while it is, or not at all.
+                let is_at_once = kind == EffectKind::Direct(DirectiveKind::Audience);
+                let is_through_links = matches!(kind, EffectKind::Message | EffectKind::Frame);
+                let delay = if is_at_once || (is_fine && is_through_links) {
                     Delay::default()
                 } else {
                     delay
@@ -514,9 +540,11 @@ impl Form {
             }
         }
 
-        // Only a trigger on the same square brings along somebody a bot has got to, and none here somebody who was
-        // clicked.
+        // Only a trigger on the same square brings along somebody a bot has got to, or somebody who was clicked. A button
+        // brings them along itself.
         let has_met = before.kind() == BoxKind::Trigger(TriggerKind::BotMeets) || terms.has_met();
+        let has_tapped =
+            before.kind() == BoxKind::Extra(ExtraKind::Button) || terms.has_somebody_clicked();
         let people = before.kind().traits().people.len();
         let users = self
             .user_sources
@@ -524,7 +552,7 @@ impl Form {
             .take(if people == 0 { usize::MAX } else { people });
         let is_absent = |source: &i32| match UserSource::of(*source) {
             Some(UserSource::Reached) => !has_met,
-            Some(UserSource::Clicked) => true,
+            Some(UserSource::Clicked) => !has_tapped,
             _ => false,
         };
         if users.into_iter().any(is_absent) {
@@ -684,23 +712,7 @@ impl Reading<'_> {
             Ok::<_, Fault>(beat.steps(steps))
         };
         Ok(match kind {
-            TriggerKind::Says => {
-                let matching = match self.number(1) {
-                    Some(1) => Matching::Whole,
-                    Some(2) => Matching::Anything,
-                    _ => Matching::Contains,
-                };
-                Trigger::Says(Keyword {
-                    key: if matching == Matching::Anything {
-                        String::new()
-                    } else {
-                        self.form.keyword.clone()
-                    },
-                    matching,
-                    by_owner: self.is_ticked(0),
-                    is_hidden: self.is_ticked(2),
-                })
-            }
+            TriggerKind::Says => Trigger::Says(self.keyword()),
             TriggerKind::WalksOn => Trigger::WalksOn(self.furni_from(self.trigger_source())),
             TriggerKind::WalksOff => Trigger::WalksOff(self.furni_from(self.trigger_source())),
             TriggerKind::Clicks => Trigger::Clicks(self.furni_from(self.trigger_source())),
@@ -740,7 +752,27 @@ impl Reading<'_> {
             TriggerKind::Scored => self.scored()?,
             TriggerKind::Ticked => self.ticked()?,
             TriggerKind::Acts => Trigger::Acts(self.action()),
+            TriggerKind::Happens(kind) => Trigger::Happens(self.happening(kind, terms)?),
         })
+    }
+
+    /// What somebody is to say.
+    fn keyword(&self) -> Keyword {
+        let matching = match self.number(1) {
+            Some(1) => Matching::Whole,
+            Some(2) => Matching::Anything,
+            _ => Matching::Contains,
+        };
+        Keyword {
+            key: if matching == Matching::Anything {
+                String::new()
+            } else {
+                self.form.keyword.clone()
+            },
+            matching,
+            by_owner: self.is_ticked(0),
+            is_hidden: self.is_ticked(2),
+        }
     }
 
     fn is_antenna(&self, id: ItemId) -> bool {
@@ -861,6 +893,7 @@ impl Reading<'_> {
             EffectKind::Media(kind) => Deed::Media(Box::new(self.media(kind, terms)?)),
             EffectKind::Treat(kind) => Deed::Treat(Box::new(self.treat(kind, terms)?)),
             EffectKind::Approach(kind) => Deed::Approach(Box::new(self.approach(kind)?)),
+            EffectKind::Direct(kind) => Deed::Direct(Box::new(self.directive(kind)?)),
         })
     }
 
@@ -1298,6 +1331,7 @@ impl Reading<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind, before, terms)?)),
+            ExtraKind::Button => Extra::Button(Box::new(self.button(terms)?)),
             ExtraKind::Achievements => Extra::Achievements(self.achievements(terms)?),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),

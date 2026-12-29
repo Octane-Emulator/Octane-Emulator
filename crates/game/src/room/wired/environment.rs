@@ -1,13 +1,15 @@
 //! What clients have to know of the wired of a room before anybody does anything.
 //!
 //! Which clicks they have to tell the hotel of, and with which achievements people can get further here. They are told when
-//! they come in, and again whenever a box that has a say in it is set, put down or taken away.
+//! they come in, and again whenever that changes.
 
+use polaris_protocol::{Packet, WriteError};
+
+use super::event::Cause;
 use super::packet;
-use crate::furniture::ItemId;
 use crate::furniture::wired::{Deed, Extra, Setup};
 use crate::room::Room;
-use crate::room::visitor::{Client, VisitId};
+use crate::room::visitor::Client;
 
 /// All there is to tell.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -22,18 +24,6 @@ pub(super) struct Environment {
     pub(super) has_windows: bool,
     /// Whether wired has something in the menus of furniture.
     pub(super) has_menus: bool,
-}
-
-/// Whether a box has a say in what clients are told.
-fn has_a_say(setup: &Setup) -> bool {
-    match setup {
-        Setup::Extra(Extra::Achievements(_)) => true,
-        Setup::Effect(effect) => match &effect.deed {
-            Deed::Progress(progress) => progress.is_told_of(),
-            _ => false,
-        },
-        _ => false,
-    }
 }
 
 impl<C: Client> Room<C> {
@@ -67,23 +57,43 @@ impl<C: Client> Room<C> {
             }
         }
         Environment {
+            hears_clicks_on_people: self.wired.waits_for(Cause::Tapped) || self.has_menu(true),
             achievements,
+            has_menus: self.has_menu(false),
             ..Environment::default()
         }
     }
 
-    /// Tells somebody who comes in.
-    pub(in crate::room) fn describe_wired_to(&self, visit: VisitId) {
-        self.tell_one(visit, packet::environment(&self.environment()));
+    /// What is told of it to somebody who has just come in.
+    pub(in crate::room) fn note_environment(&mut self) -> Result<Packet, WriteError> {
+        let now = self.environment();
+        let packet = packet::environment(&now);
+        // The others hear of what is new to them as well, once this is done.
+        if self.visitors.len() == 1 {
+            self.wired.environment = Some((self.wired.settings, now));
+        }
+        packet
     }
 
-    /// Whether everybody is to be told again when this box is not as it was, or not there any more.
-    pub(in crate::room) fn is_told_of(&self, id: ItemId) -> bool {
-        self.wired.setup(id).is_some_and(|setup| has_a_say(setup))
-    }
-
-    /// Tells everybody.
-    pub(in crate::room) fn describe_wired(&self) {
-        self.tell(packet::environment(&self.environment()));
+    /// Tells everybody if it is something else than it was. It cannot be unless a box has been set, put down or taken away.
+    pub(in crate::room) fn tell_environment(&mut self) {
+        let settings = self.wired.settings;
+        let is_new = |(known, _): &(u64, Environment)| *known != settings;
+        if self.visitors.is_empty()
+            || self
+                .wired
+                .environment
+                .as_ref()
+                .is_some_and(|known| !is_new(known))
+        {
+            return;
+        }
+        let now = self.environment();
+        let packet = packet::environment(&now);
+        let before = self.wired.environment.replace((settings, now));
+        let now = self.wired.environment.as_ref().map(|(_, now)| now);
+        if before.as_ref().map(|(_, before)| before) != now {
+            self.tell(packet);
+        }
     }
 }

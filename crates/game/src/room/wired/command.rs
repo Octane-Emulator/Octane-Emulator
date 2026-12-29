@@ -11,7 +11,9 @@ use crate::furniture::{Item, ItemId};
 use crate::room::syllabus::Headway;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
-use crate::room::wired::{Delivery, Exit, LinkWish, Loan, MonitorWish, SharedNews};
+use crate::room::wired::{
+    Delivery, Exit, LinkWish, Loan, MenuOf, MonitorWish, SharedNews, Telling,
+};
 use crate::room::{Command, Room};
 
 /// Something for the wired in a room to do.
@@ -80,6 +82,14 @@ pub enum WiredCommand {
     KeepTime(TimeZone),
     /// Somebody has won something out of a box, which was set to this.
     CountPrize(ItemId, Box<Raffle>),
+    /// Somebody has pressed a key, by the client's number.
+    PressKey(VisitId, i32),
+    /// Somebody has clicked whoever goes by this number in the room, and their client tells of it in one of two ways.
+    Tap(VisitId, i32, Telling),
+    /// Somebody has chosen a button in one of the menus that boxes make.
+    Choose(VisitId, MenuOf, ItemId),
+    /// Somebody has come to be in the group of this number, or, if this is so, is not in it any more.
+    ChangeGroup(VisitId, i32, bool),
 }
 
 impl<C> From<WiredCommand> for Command<C> {
@@ -93,6 +103,12 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
             WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
+            WiredCommand::PressKey(visit, key) => self.press_key(visit, key),
+            WiredCommand::Tap(visit, unit, told) => self.tap(visit, unit, told),
+            WiredCommand::Choose(visit, of, button) => self.choose(visit, of, button),
+            WiredCommand::ChangeGroup(visit, group, has_left) => {
+                self.change_group(visit, group, has_left);
+            }
             WiredCommand::HideBoxes(are_hidden) => self.settings.wired.hides_boxes = are_hidden,
             WiredCommand::PutOut(items, square, facing) => {
                 self.put_out_made(items, square, facing);

@@ -17,6 +17,7 @@ mod approach;
 mod bot;
 mod catching;
 mod chest;
+mod directive;
 mod drawing;
 mod enrolling;
 mod flight;
@@ -24,6 +25,7 @@ mod form;
 mod game;
 mod gauge;
 mod gift;
+mod happening;
 mod hours;
 mod kind;
 mod letters;
@@ -31,6 +33,7 @@ mod link;
 mod log;
 mod look;
 mod media;
+mod menu;
 mod path;
 mod person;
 mod place;
@@ -56,6 +59,7 @@ pub use bot::{Act, ActKind, Cast, CastSource, Cue, CueFault, Speech};
 pub use catching::Catcher;
 pub(crate) use catching::catch;
 pub use chest::{ChestFault, Earnings, Models, Payment, Payout, Stocktaking, Stored};
+pub use directive::{Clicks, Dictation, Directive, DirectiveKind, Hearers, Mute};
 pub use enrolling::{Enrolling, EnrollingKind, Enrolment, GuildFault, OwnGuild};
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
@@ -70,6 +74,7 @@ pub use gift::{
     Boon, BoonKind, Bounty, Fund, Gift, GiftFault, GiftLimits, Prize, Raffle, Spacing, Stock,
     Wealth,
 };
+pub use happening::{ButtonChoice, GroupChange, Happening, HappeningKind, Tap};
 pub use hours::{DateRange, Days, Extent, Hours, Span, Ticked, Timing, TimingKind, Zone};
 pub use kind::{
     BoxKind, CheckKind, EffectKind, ExtraKind, Family, GaugeKind, SelectorKind, TriggerKind,
@@ -82,6 +87,8 @@ pub use log::{LogLevel, Note};
 pub use look::{Appearance, Audience as Onlookers, Glow, Look, LookFault, LookKind, Veil};
 pub(crate) use look::{hundredths_of_whole, time_for};
 pub use media::{Advert, AdvertLimits, Broadcast, Jingle, Media, MediaFault, MediaKind, SoundPack};
+pub(crate) use menu::{About as ButtonState, Against, Asked, Asks, Clause, Whose};
+pub use menu::{Button, MenuFault};
 pub use path::{Detour, Heading, Turn};
 pub use person::{Company, LevelCheck, Likeness, Once, PersonCheck, PersonKind, Quality, Range};
 pub use place::{PlaceCheck, PlaceCheckKind, Radius, typed};

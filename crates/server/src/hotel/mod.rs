@@ -29,6 +29,7 @@ mod cracking;
 mod crafting;
 mod creator;
 mod deals;
+mod dictation;
 mod door;
 mod effects;
 mod enrolling;

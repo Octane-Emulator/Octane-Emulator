@@ -5,7 +5,7 @@
 //! order, and none at all in a stack that is to go off as it lies.
 
 use super::stack::{self, Laid};
-use crate::furniture::wired::{Approach, ClockShift, Deed, Delay, Play};
+use crate::furniture::wired::{Approach, ClockShift, Deed, Delay, Directive, Play};
 
 /// Effects that go off after others.
 struct Rule {
@@ -21,7 +21,7 @@ const RULES: [Rule; 9] = [
         waits_for: |deed| matches!(deed, Deed::Toggle { .. } | Deed::Shift { .. }),
     },
     Rule {
-        waits: |deed| matches!(deed, Deed::Say { .. }),
+        waits: |deed| matches!(deed, Deed::Say { .. }) || is_alert(deed),
         waits_for: |deed| writes(deed) || matches!(deed, Deed::Take(_) | Deed::Toggle { .. }),
     },
     Rule {
@@ -58,6 +58,10 @@ const RULES: [Rule; 9] = [
         waits_for: |deed| !walks(deed),
     },
 ];
+
+fn is_alert(deed: &Deed) -> bool {
+    matches!(deed, Deed::Direct(directive) if matches!(**directive, Directive::Alert(_)))
+}
 
 const fn shifts(deed: &Deed) -> Option<ClockShift> {
     match deed {

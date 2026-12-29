@@ -7,19 +7,19 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**472 of 719** headers a client may send are read.
+**477 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 53 | 55 | PressKeybind, RoomPickupChooser |
-| wired | 28 | 49 | WiredAddonShareSynchronize, WiredArrayInspectionRequest, WiredArrayInspectionUpdate, WiredFurniRuntimeStateRequest, WiredGenerateWebApiKey, WiredGetVariablesForObject and 15 more |
+| rooms/items | 54 | 55 | RoomPickupChooser |
+| wired | 29 | 49 | WiredAddonShareSynchronize, WiredArrayInspectionRequest, WiredArrayInspectionUpdate, WiredFurniRuntimeStateRequest, WiredGenerateWebApiKey, WiredGetVariablesForObject and 14 more |
 | users | 13 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 26 more |
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
 | modtool | 33 | 33 |  |
 | catalog | 25 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
-| rooms/users | 24 | 26 | ClickUser, RoomUserGiveRespect |
+| rooms/users | 25 | 26 | RoomUserGiveRespect |
 | friends | 24 | 25 | RequestFriends |
 | rooms | 22 | 25 | RequestRoomWordFilter, RoomStaffPick, RoomWordFilterModify |
 | collectibles | 23 | 23 |  |
@@ -52,7 +52,7 @@ for, such as wired, games and what happens by the clock.
 | mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
 | rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
 | traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
-| wiredofficial | 0 | 4 | CinematicSpeechCompleted, GetWiredGroups, SkipCameraControl, WiredContextMenuClick |
+| wiredofficial | 2 | 4 | CinematicSpeechCompleted, SkipCameraControl |
 | wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
 | earnings | 0 | 3 | ClaimAllEarningsRewards, ClaimEarningsReward, RequestEarningsCenter |
 | floorplaneditor | 0 | 3 | FloorPlanEditorRequestBlockedTiles, FloorPlanEditorRequestDoorSettings, FloorPlanEditorSave |

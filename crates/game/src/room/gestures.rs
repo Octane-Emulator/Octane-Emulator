@@ -6,7 +6,7 @@
 use super::goal::Goal;
 use super::order::Order;
 use super::visitor::{Client, VisitId, Visitor};
-use super::wired::{Event, Who};
+use super::wired::{Cause, Event, Who};
 use super::{Room, packet};
 use crate::furniture::details::{Details, Votes};
 use crate::furniture::wired::Action;
@@ -192,8 +192,10 @@ impl<C: Client> Room<C> {
         };
         let (unit, user) = (visitor.unit.id(), visitor.profile.id);
         if visitor.bearing.dancing() != i32::from(dance) {
+            let danced = visitor.bearing.is_dancing();
             let packet = visitor.bearing.dance(unit, dance.into());
             self.tell(packet);
+            self.notice_dancing(visit, danced, dance > 0);
             if dance > 0 {
                 self.strive_for(user, Goal::Dance);
             }
@@ -201,6 +203,29 @@ impl<C: Client> Room<C> {
         if dance > 0 {
             self.has_acted(visit, Action::Dance(Some(dance)));
         }
+    }
+
+    /// Lets wired know if somebody has begun to dance, or stopped.
+    pub(super) fn notice_dancing(&mut self, visit: VisitId, before: bool, after: bool) {
+        match (before, after) {
+            (false, true) => self.befall(Cause::BeganDancing, Who::Visitor(visit)),
+            (true, false) => self.befall(Cause::StoppedDancing, Who::Visitor(visit)),
+            _ => {}
+        }
+    }
+
+    /// Somebody falls asleep, which ends their dance.
+    pub(super) fn fall_asleep(&mut self, visit: VisitId) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        visitor.idleness.doze();
+        let unit = visitor.unit.id();
+        self.stop_dancing(Who::Visitor(visit));
+        // A box that waits for the end of a dance may have woken them already.
+        let is_asleep = self.visitor(visit).is_some_and(|v| v.idleness.is_asleep());
+        self.tell_idle(unit, is_asleep);
+        self.befall(Cause::DozedOff, Who::Visitor(visit));
     }
 
     /// Somebody holds up a sign. Everybody sees it at the next cycle, and it counts wherever there is a vote.

@@ -275,6 +275,8 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// A tile that is there to be clicked, and that nobody sees.
+    ClickTile,
     /// A hole in the floor.
     BlackHole,
     /// A Link, which wired sends things through to others in the same room or elsewhere.
@@ -686,6 +688,7 @@ impl Nature {
             "talking_furni" => Self::Talker,
             "viking_cotie" => Self::Runestone,
             "achievement_resolution" => Self::Promise,
+            "room_invisible_click_tile" => Self::ClickTile,
             "nest" => Self::ForPets(PetFixture::Nest),
             "pet_food" => Self::ForPets(PetFixture::Food),
             "pet_drink" => Self::ForPets(PetFixture::Drink),

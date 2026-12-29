@@ -50,7 +50,7 @@ impl<C: Client> Room<C> {
             return;
         }
         let stack = Stack::at(lies.position, arrangement, &self.wired);
-        if !stack.acts() && !trigger.hides_line() {
+        if !stack.acts() && !trigger.acts_alone(&scene) {
             return;
         }
         scene.scope = Some(self.wired.scopes.open(scene.scope));
@@ -79,6 +79,8 @@ impl<C: Client> Room<C> {
         trigger: &Trigger,
         work: u32,
     ) -> bool {
+        let tap = trigger.tap(scene);
+        let acts_alone = trigger.acts_alone(scene);
         let looked = stack.acts().then(|| self.select(stack, scene));
         if looked.as_ref().is_some_and(|looked| !looked.suffices) {
             return false;
@@ -90,7 +92,7 @@ impl<C: Client> Room<C> {
         let met = self.weigh(stack, scene);
         let is_met = stack.is_met(&met) != scene.is_negated;
         let effects = stack.effects_if(is_met);
-        if effects.is_empty() && !(is_met && trigger.hides_line()) {
+        if effects.is_empty() && !(is_met && acts_alone) {
             return false;
         }
         let found = &scene.selection;
@@ -107,6 +109,9 @@ impl<C: Client> Room<C> {
             self.let_by(&met, scene);
         }
         self.wired.line.is_hushed |= !scene.is_called && trigger.hides_line();
+        if is_met {
+            self.settle_tap(tap, &scene.event);
+        }
         self.light_up(scene, stack, looked.map(|looked| looked.selectors));
         let is_at_once = !stack.is_in_order();
         self.wired.news.begin(is_at_once);

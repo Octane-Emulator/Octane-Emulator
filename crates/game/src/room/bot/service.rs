@@ -2,9 +2,11 @@
 
 use super::{BotEntry, BotId, Briefing, Resident, Serve, Trade};
 use crate::floor::Position;
+use crate::furniture::Goods;
 use crate::room::clock::{Countdown, seconds};
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::Who;
 use crate::room::{Rights, Room};
 use crate::walking::Status;
 
@@ -199,16 +201,12 @@ impl<C: Client> Room<C> {
     /// Puts what somebody asked for in their hand. If they have left there is nobody to talk to.
     fn hand_over(&mut self, bot: BotId, errand: &Errand) {
         let Errand { guest, serve, .. } = errand;
-        let guest = self.visitors.iter_mut().find(|v| v.visit == *guest);
-        let handed = guest.map(|guest| {
-            let packet = guest.bearing.hold(guest.unit.id(), serve.item);
-            (guest.profile.name.clone(), packet)
-        });
-        let Some((name, packet)) = handed else {
+        let name = self.visitor(*guest).map(|guest| guest.profile.name.clone());
+        let Some(name) = name else {
             self.empty_hand(bot);
             return;
         };
-        self.tell(packet);
+        self.give(Who::Visitor(*guest), Goods::Held, serve.item, None);
         self.empty_hand(bot);
         let served = &self.settings.bots.phrases.served;
         let text = served

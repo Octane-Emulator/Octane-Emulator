@@ -127,7 +127,7 @@ impl<C: Client> Room<C> {
             let name = self.visitor(visit).map(|v| v.profile.name.clone());
             let text = self.counted_in(message, &name.unwrap_or_default());
             let text = self.worded(text, scene);
-            self.let_know(visit, text);
+            self.let_know(visit, &text);
         }
     }
 

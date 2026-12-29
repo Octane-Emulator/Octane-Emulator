@@ -12,14 +12,18 @@ mod approach;
 mod bot;
 mod chest;
 mod contract;
+mod directive;
 mod finding;
 mod game;
 mod gauge;
 mod gift;
+mod happening;
 mod link;
 mod log;
 mod look;
 mod media;
+mod menu;
+mod official;
 mod person;
 mod place;
 mod progress;
@@ -36,10 +40,11 @@ mod wording;
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
-    Detour, Effect, EffectKind, Extra, ExtraKind, Flock, Freeze, FurniSource, Heading, Holder,
-    Keyword, Lift, LiftWay, Looks, Matching, MediaKind, Message, Patrol, Physics, Picks, PlayKind,
-    Push, Quantifier, Reach, Rule, SelectorKind, Setup, Shape, Snapshot, SupplyKind, Tally, Throw,
-    Treat, TreatKind, Trigger, TriggerKind, TuningKind, Turn, UserSource, Variable, Watch,
+    Detour, Directive, DirectiveKind, Effect, EffectKind, Extra, ExtraKind, Flock, Freeze,
+    FurniSource, Heading, Holder, Keyword, Lift, LiftWay, Looks, Matching, MediaKind, Message,
+    Patrol, Physics, Picks, PlayKind, Push, Quantifier, Reach, Rule, SelectorKind, Setup, Shape,
+    Snapshot, SupplyKind, Tally, Throw, Treat, TreatKind, Trigger, TriggerKind, TuningKind, Turn,
+    UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -436,6 +441,9 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     || approach::has_own_text(kind)
                     || person::has_own_text(kind)
                     || style::has_own_text(kind)
+                    || happening::has_own_text(kind)
+                    || directive::has_own_text(kind)
+                    || menu::has_own_text(kind)
                 {
                     link::common(text)
                 } else {
@@ -507,6 +515,9 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| look::write(setup));
     let own = own.or_else(|| person::write(setup));
     let own = own.or_else(|| style::write(setup));
+    let own = own.or_else(|| happening::write(setup));
+    let own = own.or_else(|| directive::write(setup));
+    let own = own.or_else(|| menu::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -748,6 +759,7 @@ impl Source<'_> {
             | TriggerKind::Scored
             | TriggerKind::Ticked => self.game_trigger(kind),
             TriggerKind::Acts => self.acting(),
+            TriggerKind::Happens(kind) => Trigger::Happens(self.happening(kind)),
         }
     }
 
@@ -793,6 +805,8 @@ impl Source<'_> {
             }
             EffectKind::Play(kind) => (game::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Style(kind) => (style::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Direct(DirectiveKind::Audience) => return Delay::default(),
+            EffectKind::Direct(kind) => (directive::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Note | EffectKind::NoteOtherwise => {
                 (log::old_delay(self.old), LONGEST_DELAY)
             }
@@ -953,6 +967,13 @@ impl Source<'_> {
         }
     }
 
+    fn bring(&self) -> Deed {
+        Deed::Bring {
+            picks: self.effect_picks(),
+            users: self.users(),
+        }
+    }
+
     fn call(&self, is_negative: bool) -> Deed {
         Deed::Call {
             picks: self.effect_picks(),
@@ -994,6 +1015,7 @@ impl Source<'_> {
             EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind))),
             EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
             EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind))),
+            EffectKind::Direct(kind) => Deed::Direct(Box::new(self.directive(kind))),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -1055,10 +1077,7 @@ impl Source<'_> {
                 freeze: self.freeze(),
             },
             EffectKind::Thaw => Deed::Thaw(self.users()),
-            EffectKind::Bring => Deed::Bring {
-                picks: self.effect_picks(),
-                users: self.users(),
-            },
+            EffectKind::Bring => self.bring(),
             EffectKind::PutOn => self.put_on(),
             EffectKind::Gather => self.gather(),
         };
@@ -1108,9 +1127,11 @@ impl Source<'_> {
     }
 
     fn message(&self) -> Message {
-        // What an old text has after another tab is of no account.
-        let old = |text: &str| text.split('\t').next().unwrap_or_default().to_owned();
-        let old = || old(self.old_effect().1);
+        // Of an old text nothing counts beyond the words.
+        let old = || {
+            let rest = self.old_effect().1;
+            rest.split('\t').next().unwrap_or_default().to_owned()
+        };
         Message {
             text: self.field(|text| &text.message).unwrap_or_else(old),
             users: self.users(),
@@ -1427,6 +1448,7 @@ impl Source<'_> {
             ExtraKind::Contract(kind) => Extra::Contract(Box::new(self.contract(kind))),
             ExtraKind::Captions => Extra::Captions(self.captions()),
             ExtraKind::Levels => Extra::Levels(self.levels()),
+            ExtraKind::Button => Extra::Button(Box::new(self.button())),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
             ExtraKind::Speaker => Extra::Speaker(self.speaker()),
             ExtraKind::Notice => Extra::Notice(self.notice()),
@@ -1656,19 +1678,23 @@ impl Text {
         }
     }
 
+    fn of_keyword(keyword: &Keyword) -> Self {
+        Self {
+            hide_message: Some(keyword.is_hidden),
+            owner_only: Some(keyword.by_owner),
+            key: Some(keyword.key.clone()),
+            match_mode: Some(match keyword.matching {
+                Matching::Contains => 0,
+                Matching::Whole => 1,
+                Matching::Anything => 2,
+            }),
+            ..Self::default()
+        }
+    }
+
     fn of_trigger(trigger: &Trigger) -> Self {
         match trigger {
-            Trigger::Says(keyword) => Self {
-                hide_message: Some(keyword.is_hidden),
-                owner_only: Some(keyword.by_owner),
-                key: Some(keyword.key.clone()),
-                match_mode: Some(match keyword.matching {
-                    Matching::Contains => 0,
-                    Matching::Whole => 1,
-                    Matching::Anything => 2,
-                }),
-                ..Self::default()
-            },
+            Trigger::Says(keyword) => Self::of_keyword(keyword),
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
                 Self::with(picks)
             }
@@ -1698,6 +1724,7 @@ impl Text {
             },
             // The others have texts of their own.
             Trigger::Collides
+            | Trigger::Happens(_)
             | Trigger::BotArrives { .. }
             | Trigger::BotMeets(_)
             | Trigger::Varied(_)
@@ -1718,14 +1745,6 @@ impl Text {
         match treat {
             Treat::Hold(message) => Self::of_message(message),
             _ => Self::default(),
-        }
-    }
-
-    fn of_freeze(users: UserSource, freeze: Freeze) -> Self {
-        Self {
-            effect_id: Some(freeze.glow.into()),
-            cancel_on_teleport: Some(freeze.ends_elsewhere),
-            ..Self::about(users)
         }
     }
 
@@ -1767,6 +1786,7 @@ impl Text {
             | Deed::Look(_)
             | Deed::Tune(_)
             | Deed::Style(_) => Self::default(),
+            Deed::Direct(directive) => Self::of_directive(directive),
             Deed::Treat(treat) => Self::of_treat(treat),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
@@ -1835,6 +1855,21 @@ impl Text {
                 ..Self::with_and_about(picks, *users)
             },
             Deed::Gather { picks, onto } => Self::of_gathering(picks, onto),
+        }
+    }
+
+    fn of_directive(directive: &Directive) -> Self {
+        match directive {
+            Directive::Alert(message) | Directive::Utter(message) => Self::of_message(message),
+            _ => Self::default(),
+        }
+    }
+
+    fn of_freeze(users: UserSource, freeze: Freeze) -> Self {
+        Self {
+            effect_id: Some(freeze.glow.into()),
+            cancel_on_teleport: Some(freeze.ends_elsewhere),
+            ..Self::about(users)
         }
     }
 
@@ -2007,6 +2042,7 @@ impl Text {
             | Extra::Notice(_)
             | Extra::Share(_)
             | Extra::Import(_)
+            | Extra::Button(_)
             | Extra::Gauge(_)
             | Extra::Achievements(_) => Self::default(),
             Extra::Pace(time) => Self {
