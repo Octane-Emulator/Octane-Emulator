@@ -18,7 +18,7 @@ const OWN_LOOKS: u16 = 2429;
 const WHISPER: u16 = 2704;
 
 /// Room 1 belongs to user 1, and has one thing in it: number 6.
-fn furnished(kind: &'static str, state: &'static str) -> impl FnOnce(&mut Tables) {
+pub(crate) fn furnished(kind: &'static str, state: &'static str) -> impl FnOnce(&mut Tables) {
     move |tables| {
         let mut room = sample::room(1);
         (room.owner_id, room.owner_name) = (1, "user-1".to_owned());
@@ -35,7 +35,7 @@ fn furnished(kind: &'static str, state: &'static str) -> impl FnOnce(&mut Tables
     }
 }
 
-async fn inside(world: &World, user: i32) -> Client {
+pub(crate) async fn inside(world: &World, user: i32) -> Client {
     let mut client = world.log_in(user).await;
     client.ask_for_room(1, "").await;
     client.go_to(1).await;
@@ -48,7 +48,7 @@ async fn becomes(world: &World, state: &str) {
         .await;
 }
 
-async fn use_it(client: &mut Client) {
+pub(crate) async fn use_it(client: &mut Client) {
     client
         .say(99, |body| {
             body.write_i32(6);

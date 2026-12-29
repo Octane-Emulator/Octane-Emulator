@@ -25,7 +25,7 @@ use crate::purse::Currency;
 use crate::session::Wish;
 use crate::shop::notice::{self, Draw, Setback};
 use crate::shop::{
-    Buyer, Offer, Order, Outcome, Page, PetWish, Receipt, Refusal, Wing, has_recent, pack,
+    Buyer, Good, Offer, Order, Outcome, Page, PetWish, Receipt, Refusal, Wing, has_recent, pack,
 };
 use crate::store::StoreError;
 
@@ -545,6 +545,7 @@ impl Hotel {
             tracing::info!(offer = record.id, "not sold: what is in it cannot be made");
             return refuse(Setback::Failure);
         };
+        let unlocks = self.unlocks_for(account, &goods);
         let rented_for = i64::from(record.rented_for).saturating_mul(A_DAY);
         Some(Order {
             user: account.id,
@@ -563,8 +564,28 @@ impl Hotel {
             daily: self.house.shop.daily.filter(|_| offer.is_limited()),
             rented_until: (rented_for > 0).then(|| now.seconds().saturating_add(rented_for)),
             bubble,
+            unlocks,
             now: now.seconds(),
         })
+    }
+
+    /// What of this is clothing that somebody does not have, if the hotel puts that into wardrobes as it is bought.
+    fn unlocks_for(&self, account: &Account, goods: &[Good]) -> Vec<(i32, i32)> {
+        let mut unlocks: Vec<(i32, i32)> = Vec::new();
+        for good in goods.iter().filter(|_| self.house.shop.unlocks_clothing) {
+            let Good::Furniture { article, .. } = good else {
+                continue;
+            };
+            let sold = self.catalogue.article(*article);
+            let cloth = sold.and_then(|sold| self.clothing.in_furniture(&sold.definition.name));
+            if let Some(cloth) = cloth
+                && !account.clothing.contains(&cloth.id)
+                && !unlocks.iter().any(|&(_, known)| known == cloth.id)
+            {
+                unlocks.push((*article, cloth.id));
+            }
+        }
+        unlocks
     }
 
     /// How many times an offer is bought by somebody who wants this many. `None` when that cannot be,
@@ -712,6 +733,7 @@ impl Hotel {
             .filter(|(_, ids): &(i32, Vec<i32>)| !ids.is_empty())
             .collect();
         let mut packets = Vec::new();
+        packets.extend(self.unlock_clothing(id, std::mem::take(&mut receipt.unlocked)));
         packets.extend(receipt.bots.iter().map(bot_packet::added));
         for pet in &receipt.pets {
             packets.push(pet_packet::added(pet));

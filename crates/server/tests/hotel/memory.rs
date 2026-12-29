@@ -1118,6 +1118,14 @@ impl Store for Memory {
         for good in &order.goods {
             tables.hand_over(order, good, &mut receipt);
         }
+        for &(article, cloth) in &order.unlocks {
+            let mut bought = receipt.furniture.iter();
+            let place = bought.position(|item| item.article == article).unwrap();
+            let item = receipt.furniture.remove(place);
+            tables.furniture.remove(&item.id);
+            tables.redeemed.push((order.user, cloth));
+            receipt.unlocked.push(cloth);
+        }
         tables.orders.push(order.clone());
         let bought = tables.bought.entry(order.user).or_default();
         bought.insert(0, order.offer);

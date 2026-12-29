@@ -2,6 +2,7 @@
 
 use polaris_game::room::profile::Gender;
 use polaris_server::looks::figures::Figures;
+use polaris_server::looks::pattern::{Pattern, Wearer};
 use polaris_server::looks::{Look, LooksCare, is_figure, is_kept, not_theirs, packet};
 
 fn text(digits: &str) -> String {
@@ -99,4 +100,33 @@ fn people_look_as_they_may_in_the_emulator() {
         compared += 1;
     }
     assert_eq!(compared, 1228);
+}
+
+#[test]
+#[ignore = "pattern.txt is made, and is still to be put into tests/golden by hand"]
+fn clothes_are_made_over_as_in_the_emulator() {
+    let path = std::env::var("POLARIS_PATTERN_GOLDEN").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/pattern.txt").into()
+    });
+    let golden = std::fs::read_to_string(path).unwrap();
+    let mut pattern = None;
+    let mut compared = 0;
+    for whole in golden.lines() {
+        let line: Vec<&str> = whole.split('\t').collect();
+        match line[..] {
+            ["pattern", file] => pattern = Some(Pattern::read(file).unwrap()),
+            ["look", figure, gender, is_in_club, owns, right] => {
+                let wearer = Wearer {
+                    gender,
+                    is_in_club: is_in_club == "1",
+                    owns: &numbers(owns),
+                };
+                let ours = pattern.as_ref().unwrap().make_over(figure, wearer);
+                assert_eq!(ours, right, "{whole}");
+                compared += 1;
+            }
+            _ => panic!("what is this? {whole}"),
+        }
+    }
+    assert_eq!(compared, 4800);
 }

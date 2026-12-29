@@ -42,7 +42,7 @@ fn kept(pages: &Pages) -> Vec<String> {
     let words = |entry| match entry {
         Entry::Changed(record) => record.state,
         Entry::Objected(visit, why) => format!("{visit:?} {why:?}"),
-        Entry::Dressed(_, figure) => format!("wears {figure}"),
+        Entry::Dressed(_, outfit) => format!("wears {}", outfit.figure),
         Entry::Toned(colour) => format!("photos: {colour:?}"),
         other => panic!("nothing else happens here: {other:?}"),
     };

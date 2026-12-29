@@ -147,6 +147,7 @@ mod studio;
 mod studio_memory;
 mod sundry;
 mod sundry_memory;
+mod tailoring;
 mod talk;
 mod task_memory;
 mod tasks;

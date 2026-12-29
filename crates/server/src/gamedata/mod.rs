@@ -2,7 +2,7 @@
 //! client fetches, `FurnitureData.json` or a folder with several, which the hotel reads as well and staff may change.
 
 mod backup;
-mod download;
+pub(crate) mod download;
 mod entry;
 pub mod jsonc;
 mod lookup;

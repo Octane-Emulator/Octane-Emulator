@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Small settings: what somebody is greeted with, the older window, rooms without a clock, the door of public rooms, two jokes, and the first three searches. What was "Not here yet" in `ARCHITECTURE.md` and is here by now is gone from there.
+Clothes that are made over by the client's pattern, and clothing that is unlocked as it is bought (`looks/pattern.rs`, `shop/till.rs`).
+
+Before that small settings: what somebody is greeted with, the older window, rooms without a clock, the door of public rooms, two jokes, and the first three searches. What was "Not here yet" in `ARCHITECTURE.md` and is here by now is gone from there.
 
 Frank (`room/bot/escort.rs` in `game`, `bot/manners.rs` in `server`).
 
@@ -222,6 +224,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `pattern.txt`: `POLARIS_PATTERN_GOLDEN`, for `-p polaris-server --test fidelity clothes_are -- --ignored`.
 - `frank.txt`: `POLARIS_FRANK_GOLDEN`, for `-p polaris-server --test database frank_says -- --ignored`, with a database.
 - `treasure.txt`: `POLARIS_TREASURE_GOLDEN`, for `-p polaris-server --test database treasure -- --ignored`, with a database.
 - `returning.txt`: `POLARIS_RETURNING_GOLDEN`, for `-p polaris-server --test fidelity returning -- --ignored`.

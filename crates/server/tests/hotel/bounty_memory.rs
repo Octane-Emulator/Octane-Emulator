@@ -43,6 +43,7 @@ fn free_order(user: i32, goods: &[Good], now: i64) -> Order {
         daily: None,
         rented_until: None,
         bubble: 0,
+        unlocks: Vec::new(),
         now,
     }
 }

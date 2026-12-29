@@ -2,14 +2,17 @@
 
 pub mod figures;
 pub mod packet;
+pub mod pattern;
 pub mod records;
 mod table;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use polaris_game::room::profile::Gender;
 
 use crate::house::Settings;
+use pattern::Pattern;
 
 /// The longest figure there is room for.
 const LONGEST: usize = 256;
@@ -17,6 +20,87 @@ const LONGEST: usize = 256;
 const MOST_PARTS: usize = 24;
 /// How many looks somebody can keep.
 const PLACES: i32 = 10;
+
+/// When what somebody wears is made over, so that it is for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fitting {
+    /// As they come in.
+    Arrival,
+    /// As they dress, or put something into their wardrobe.
+    Change,
+    /// As they copy somebody.
+    Copy,
+    /// As they put on what a mannequin wears.
+    Mannequin,
+    /// As they go through the gate of a changing room.
+    Kit,
+    /// As their time in the club is over.
+    ClubOver,
+}
+
+impl Fitting {
+    fn all(settings: &Settings) -> Vec<Self> {
+        let when = [
+            (
+                Self::Arrival,
+                settings.flag("hotel.users.clothingvalidation.onlogin", false),
+            ),
+            (
+                Self::Change,
+                settings.flag("hotel.users.clothingvalidation.onchangelooks", false),
+            ),
+            (
+                Self::Copy,
+                settings.flag("hotel.users.clothingvalidation.onmimic", false),
+            ),
+            (
+                Self::Mannequin,
+                settings.flag("hotel.users.clothingvalidation.onmannequin", false),
+            ),
+            (
+                Self::Kit,
+                settings.flag("hotel.users.clothingvalidation.onfballgate", false),
+            ),
+            (
+                Self::ClubOver,
+                settings.flag("hotel.users.clothingvalidation.onhcexpired", false),
+            ),
+        ];
+        when.into_iter()
+            .filter_map(|(when, is_on)| is_on.then_some(when))
+            .collect()
+    }
+}
+
+/// Who makes clothes over: by what, and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tailor {
+    /// By what.
+    pub pattern: Arc<Pattern>,
+    /// When.
+    pub when: Vec<Fitting>,
+}
+
+impl Tailor {
+    /// Reads what to go by, if the hotel wants any clothes made over. Without that no clothes are.
+    fn read(settings: &Settings) -> Option<Self> {
+        let place = settings.text("gamedata.figuredata.url", "");
+        let when = Fitting::all(settings);
+        if place.is_empty() || when.is_empty() {
+            return None;
+        }
+        match Pattern::open(&place) {
+            Ok(pattern) => Some(Self {
+                pattern: Arc::new(pattern),
+                when,
+            }),
+            Err(error) => {
+                tracing::error!(place, %error, "nobody's clothes are looked at, as gamedata.figuredata.url cannot be read");
+                None
+            }
+        }
+    }
+}
 
 /// What is settled about looks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +117,8 @@ pub struct LooksCare {
     pub assets: String,
     /// Where the client's data of furniture is, beside which that of figures may be.
     pub furniture: String,
+    /// Who makes over what people wear, if anybody does.
+    pub tailor: Option<Tailor>,
 }
 
 impl Default for LooksCare {
@@ -44,6 +130,7 @@ impl Default for LooksCare {
             figures: String::new(),
             assets: String::new(),
             furniture: String::new(),
+            tailor: None,
         }
     }
 }
@@ -58,7 +145,16 @@ impl LooksCare {
             figures: settings.text("items.figuredata.path", ""),
             assets: settings.text("furni.editor.asset.base.path", ""),
             furniture: settings.text("items.furnidata.path", ""),
+            tailor: Tailor::read(settings),
         }
+    }
+
+    /// Whether clothes are made over then.
+    #[must_use]
+    pub fn fits(&self, when: Fitting) -> bool {
+        self.tailor
+            .as_ref()
+            .is_some_and(|tailor| tailor.when.contains(&when))
     }
 
     /// Where the client's data of figures is, if it can be found.

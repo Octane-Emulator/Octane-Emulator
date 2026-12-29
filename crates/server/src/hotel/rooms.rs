@@ -37,6 +37,7 @@ use crate::effect::packet::follow;
 use crate::house::House;
 use crate::knowledge::Texts;
 use crate::link::{self, Networks};
+use crate::looks::Fitting;
 use crate::newcomer::pointer;
 use crate::raid::Guard;
 use crate::raid::packet::may_protect;
@@ -50,7 +51,7 @@ use crate::session::{Invitation, Place, Session, Spell, Stage, Stay};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, StoreError};
 use crate::wired::{self, Remembered, RememberedTable};
-use polaris_game::Rights;
+use polaris_game::{Fitted, Rights};
 
 /// Whoever holds this owns every room.
 const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
@@ -1131,6 +1132,10 @@ fn settings(
         banzai: house.banzai,
         freeze: house.freeze,
         kits_keep_clothes: house.kits_keep_clothes,
+        fitted: Fitted {
+            mannequins: house.looks.fits(Fitting::Mannequin),
+            kits: house.looks.fits(Fitting::Kit),
+        },
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {

@@ -12,7 +12,7 @@ use crate::command::Typed;
 use crate::command::packet::notes;
 use crate::hotel::entrance::key;
 use crate::hotel::{Hotel, Moment};
-use crate::looks::not_theirs;
+use crate::looks::{Fitting, not_theirs};
 use crate::session::Touch;
 use polaris_game::room::profile::Gender;
 
@@ -69,7 +69,7 @@ impl Hotel {
     }
 
     /// Has them look like somebody in the room.
-    pub(super) fn mimic(&mut self, by: &Typist, typed: &Typed) {
+    pub(super) fn mimic(&mut self, by: &Typist, typed: &Typed, now: Moment) {
         let whom = typed.only_argument();
         let other = whom.and_then(|name| Some((name, self.person_in(by.room, name)?)));
         let Some((name, other)) = other else {
@@ -120,11 +120,17 @@ impl Hotel {
             "commands.succes.cmd_mimic.copied",
             "You copied %user% %gender_name% look!",
         );
+        let figure = self.made_over(me, (figure, gender), Fitting::Copy, now);
         self.come_to_look_like(by.id, figure, Some(gender));
     }
 
     /// Has somebody look otherwise, whatever they may wear.
-    fn come_to_look_like(&mut self, id: ConnectionId, figure: String, gender: Option<Gender>) {
+    pub(in crate::hotel) fn come_to_look_like(
+        &mut self,
+        id: ConnectionId,
+        figure: String,
+        gender: Option<Gender>,
+    ) {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };

@@ -12,6 +12,7 @@ use crate::club::packet::Occasion;
 use crate::effect::{Closet, packet as effect};
 use crate::friend::Friend;
 use crate::guild::invitation::packet as invitation;
+use crate::looks::Fitting;
 use crate::moderation;
 use crate::returning::Mark;
 use crate::room::estate::packet as estate;
@@ -132,6 +133,21 @@ impl Hotel {
     }
 
     /// Somebody is let in. Were they in already, somewhere else, they are not any more.
+    /// Makes over what somebody wears who comes in, if the hotel does that.
+    fn fit_arrival(&self, account: &mut Account, now: Moment) {
+        let worn = (account.figure.clone(), account.gender);
+        let figure = self.made_over(account, worn, Fitting::Arrival, now);
+        if figure == account.figure {
+            return;
+        }
+        account.figure.clone_from(&figure);
+        let (user, gender) = (account.id, account.gender);
+        self.desk
+            .note(key(user), "what somebody wears", move |store| {
+                store.wear_look(user, &figure, gender)
+            });
+    }
+
     fn check_in(&mut self, id: ConnectionId, mut account: Account, now: Moment) {
         let user = account.id;
         let name = account.name.to_lowercase();
@@ -143,6 +159,7 @@ impl Hotel {
             }
         }
 
+        self.fit_arrival(&mut account, now);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };

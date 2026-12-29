@@ -195,6 +195,8 @@ pub struct Order {
     pub rented_until: Option<i64>,
     /// The bubble to talk in that comes with it, or 0.
     pub bubble: i32,
+    /// Which articles are clothing that goes straight into their wardrobe, and which clothing that is.
+    pub unlocks: Vec<(i32, i32)>,
     /// When, in seconds since 1970.
     pub now: i64,
 }
@@ -257,6 +259,8 @@ pub struct Receipt {
     pub has_new_bubble: bool,
     /// What has changed about their habbicons, if anything.
     pub icons: Option<Box<Change>>,
+    /// The clothing that is in their wardrobe now. What it came as is no more, and is not with the furniture.
+    pub unlocked: Vec<i32>,
 }
 
 /// A badge somebody has just got.

@@ -12,7 +12,7 @@ const LOOKS_LIKE: u16 = 2429;
 const WARDROBE: u16 = 3315;
 const PROFILE_CHANGED: u16 = 876;
 
-async fn wear(client: &mut Client, gender: &str, figure: &str) {
+pub(crate) async fn wear(client: &mut Client, gender: &str, figure: &str) {
     client
         .say(2730, |body| {
             body.write_string(gender).unwrap();
@@ -21,7 +21,7 @@ async fn wear(client: &mut Client, gender: &str, figure: &str) {
         .await;
 }
 
-async fn keep(client: &mut Client, slot: i32, figure: &str) {
+pub(crate) async fn keep(client: &mut Client, slot: i32, figure: &str) {
     client
         .say(800, |body| {
             body.write_i32(slot);

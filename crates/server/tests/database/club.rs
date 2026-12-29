@@ -219,6 +219,7 @@ fn a_code_for_what_cannot_be_had_stays_good() {
             daily: Some((0, 0)),
             rented_until: None,
             bubble: 0,
+            unlocks: Vec::new(),
             now: 1000,
         }),
         now: 1000,

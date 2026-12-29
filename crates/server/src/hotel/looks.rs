@@ -9,9 +9,11 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
+use crate::account::Account;
 use crate::account::packet::looks_like;
 use crate::habits::CROCODILE;
-use crate::looks::{Look, is_figure, is_kept, not_theirs, packet};
+use crate::looks::pattern::Wearer;
+use crate::looks::{Fitting, Look, is_figure, is_kept, not_theirs, packet};
 use crate::navigator::trim;
 use crate::session::LooksRequest;
 
@@ -100,14 +102,7 @@ impl Hotel {
         let user = account.id;
         let care = &self.house.looks;
         let sold = if care.checks_sold {
-            let own = account
-                .clothing
-                .iter()
-                .filter_map(|&cloth| self.clothing.get(cloth));
-            let mut theirs: Vec<i32> = own.flat_map(|cloth| &cloth.sets).copied().collect();
-            if self.house.collectibles.is_on {
-                theirs.extend(&account.collected_parts);
-            }
+            let theirs = self.sets_of(account);
             let is_sold = |set| self.clothing.iter().any(|cloth| cloth.sets.contains(&set));
             not_theirs(&figure, is_sold, &theirs)
         } else {
@@ -142,6 +137,52 @@ impl Hotel {
         );
     }
 
+    /// The sets that are sold and that somebody has.
+    fn sets_of(&self, account: &Account) -> Vec<i32> {
+        let own = account
+            .clothing
+            .iter()
+            .filter_map(|&cloth| self.clothing.get(cloth));
+        let mut theirs: Vec<i32> = own.flat_map(|cloth| &cloth.sets).copied().collect();
+        if self.house.collectibles.is_on {
+            theirs.extend(&account.collected_parts);
+        }
+        theirs
+    }
+
+    /// What a figure is once everything in it is for somebody, if the hotel sees to that then.
+    pub(super) fn made_over(
+        &self,
+        account: &Account,
+        (figure, gender): (String, Gender),
+        when: Fitting,
+        now: Moment,
+    ) -> String {
+        let tailor = self.house.looks.tailor.as_ref();
+        let Some(tailor) = tailor.filter(|tailor| tailor.when.contains(&when)) else {
+            return figure;
+        };
+        let wearer = Wearer {
+            gender: gender.letter(),
+            is_in_club: account.is_in_club(now.seconds()),
+            owns: &self.sets_of(account),
+        };
+        tailor.pattern.make_over(&figure, wearer)
+    }
+
+    /// Makes over what somebody wears whose time in the club is over.
+    pub(super) fn undress_of_club(&mut self, id: ConnectionId, now: Moment) {
+        if !self.house.looks.fits(Fitting::ClubOver) {
+            return;
+        }
+        let Some(account) = self.guest(id).map(|guest| &guest.account) else {
+            return;
+        };
+        let worn = (account.figure.clone(), account.gender);
+        let figure = self.made_over(account, worn, Fitting::ClubOver, now);
+        self.come_to_look_like(id, figure, None);
+    }
+
     /// Shows a client again what its user looks like, since it already shows what they wanted.
     fn stays_as_they_are(&self, id: ConnectionId) {
         if let Some(guest) = self.guest(id) {
@@ -150,6 +191,8 @@ impl Hotel {
     }
 
     fn wears(&mut self, id: ConnectionId, gender: Gender, figure: String, now: Moment) {
+        let Some(guest) = self.guest(id) else { return };
+        let figure = self.made_over(&guest.account, (figure, gender), Fitting::Change, now);
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
@@ -195,7 +238,7 @@ impl Hotel {
         );
     }
 
-    fn keep_look(&self, id: ConnectionId, look: Look, now: Moment) {
+    fn keep_look(&self, id: ConnectionId, mut look: Look, now: Moment) {
         let Some(account) = self.guest(id).map(|guest| &guest.account) else {
             return;
         };
@@ -204,6 +247,7 @@ impl Hotel {
             return;
         }
         let user = account.id;
+        look.figure = self.made_over(account, (look.figure, look.gender), Fitting::Change, now);
         self.desk
             .note(key(user), "a look in a wardrobe", move |store| {
                 store.keep_look(user, &look)

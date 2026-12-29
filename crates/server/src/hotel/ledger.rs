@@ -58,14 +58,14 @@ impl Hotel {
             Entry::Called(visit, text, beasts) => {
                 self.name_people(room, visit, &text, &beasts, now);
             }
-            Entry::Dressed(visit, figure) => self.dressed(visit, figure),
+            Entry::Dressed(visit, outfit) => self.dressed(visit, outfit, now),
             Entry::Feat(feat) => self.did(&feat),
             Entry::Strove(user, goal) => self.strive(user, goal, now),
             Entry::PromiseAsked(visit, item, name, wish) => {
                 self.promise_asked(room, (visit, item, name), wish, now);
             }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
-            Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
+            Entry::Kitted(visit, outfit) => self.kitted(visit, outfit, now),
             Entry::CameraOff(is_off) => {
                 if let Some(open) = self.open.get_mut(&room) {
                     open.forbids_photos = is_off;

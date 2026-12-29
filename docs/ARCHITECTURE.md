@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1576 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1584 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -791,8 +791,7 @@ its code, and what it is good for is given in one transaction with the line that
 | A gift of the club | is counted before it is made and given back when it is not | is counted and made in one transaction |
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
-Not here yet: clothes that are
-only for the club, which stay on when it is over.
+Clothes that are only for the club stay on when it is over, unless `hotel.users.clothingvalidation.onhcexpired` has them made over.
 
 ## The builders' club
 
@@ -1280,9 +1279,29 @@ somebody's own, and wardrobes. All agree.
 | Two looks at one place of a wardrobe, as an old database may have | whichever comes last | the one that was written last |
 
 Not here yet: `items.figuredata.path` as an address on the web, and finding it by the client's own configuration
-(`furni.editor.renderer.config.path`), which `items.furnidata.path` can; without the file sold clothing has to be somebody's own, which the hotel says as it starts. The
-settings `hotel.users.clothingvalidation.on…`, which have the hotel repair what people wear by the client's `figuredata.xml` and
-which the emulator leaves off.
+(`furni.editor.renderer.config.path`), which `items.furnidata.path` can; without the file sold clothing has to be somebody's own, which the hotel says as it starts.
+
+#### Making clothes over
+
+With `gamedata.figuredata.url`, which is the client's older `figuredata.xml` as a file or an address, and one of
+`hotel.users.clothingvalidation.on…`, what people wear is made over so that all of it is for them
+([`looks/pattern.rs`](../crates/server/src/looks/pattern.rs)): as they come in, dress, copy somebody, use a mannequin or the gate of a
+changing room, or once their time in the club is over. What is not for them is left off, or is something plain where nobody goes without. A room that
+has a mannequin or a gate asks the hotel first then (`Settings::fitted`), so nobody sees what is not for them.
+
+What looks odd and is the emulator's: the parts come in the order of a hash map, whether something was changed or not; a colour that
+nobody can pick any more stays, and one that is not said at all is the first there is.
+
+`golden/pattern.txt` has 60 files that are made up and what becomes of 4,800 figures by them. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| A file that cannot be read | turns all of it off, and what was known before is half gone | turns all of it off |
+| `:update_config` | reads the file again if it is another one | reads it again |
+| Somebody who hands a team's clothes in as they leave a room | keeps them on | has their own again, as they were |
+
+With `hotel.catalog.clothing.unlock_on_purchase` clothing that is bought goes into somebody's wardrobe in the same transaction, once of each, and what it came as
+is gone. The emulator tells them of an empty list of new furniture then; here it says nothing of furniture.
 
 ### The window about somebody
 
@@ -2295,7 +2314,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -2337,8 +2356,7 @@ written into `room_game_scores` once a round is over.
 
 All of this was read from the Java and tested, not compared with the emulator's own classes, and nobody has played it in a client.
 
-Not here yet: whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
-Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). The boxes of wired for
+Not here yet: the boxes of wired for
 games are for whoever does the next part of wired: those that put people in teams, give them points and set clocks, those
 that go off when a round begins or ends, somebody scores or a clock comes to a time, the game that wired has of its own,
 and the boards with the best scores. A clock begins a round in `begin_games`, ends it in `end_games`, and wired reads and

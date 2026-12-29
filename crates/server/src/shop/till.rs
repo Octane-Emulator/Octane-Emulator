@@ -69,6 +69,7 @@ pub(crate) fn grant_within(
         daily: None,
         rented_until: None,
         bubble: 0,
+        unlocks: Vec::new(),
         now,
     };
     for good in goods {
@@ -119,7 +120,34 @@ pub(crate) fn buy_within(
     if !order.is_free {
         write_down(work, order, &receipt)?;
     }
+    unlock(work, order, &mut receipt)?;
     Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Puts clothing somebody has just bought into their wardrobe, once of each, and takes away what it came as.
+fn unlock(work: &mut Work<'_>, order: &Order, receipt: &mut Receipt) -> Result<(), StoreError> {
+    for &(article, cloth) in &order.unlocks {
+        let place = receipt
+            .furniture
+            .iter()
+            .position(|item| item.article == article);
+        let Some(place) = place else { continue };
+        let has_it: Option<i32> = work.exec_first(
+            "SELECT 1 FROM users_clothing WHERE user_id = ? AND clothing_id = ? LIMIT 1",
+            (order.user, cloth),
+        )?;
+        if has_it.is_some() {
+            continue;
+        }
+        work.exec_drop(
+            "INSERT INTO users_clothing (user_id, clothing_id) VALUES (?, ?)",
+            (order.user, cloth),
+        )?;
+        let item = receipt.furniture.remove(place);
+        work.exec_drop("DELETE FROM items WHERE id = ?", (item.id,))?;
+        receipt.unlocked.push(cloth);
+    }
+    Ok(())
 }
 
 /// Gives somebody a deal so many times and takes what that costs. The order is for one of them. When

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::Room;
 use super::goal::Goal;
-use super::ledger::Entry;
+use super::ledger::{Entry, Outfit};
 use super::packet as room_packet;
 use super::profile::{Gender, Introduction};
 use super::promising::PromiseWish;
@@ -314,14 +314,24 @@ impl<C: Client> Room<C> {
         let Some(figure) = figure.filter(|figure| is_theirs && figure.len() <= LONGEST) else {
             return;
         };
+        let outfit = Outfit {
+            figure,
+            is_own: true,
+            is_worn: !self.settings.fitted.mannequins,
+        };
+        self.try_on(visit, &outfit);
+        self.ledger.enter(Entry::Dressed(visit, outfit));
+    }
+
+    /// Somebody looks like this in the room, unless the hotel has to see it first.
+    pub(super) fn try_on(&mut self, visit: VisitId, outfit: &Outfit) {
         let wearer = self.visitors.iter_mut().find(|v| v.visit == visit);
-        if let Some(visitor) = wearer {
-            visitor.profile.figure.clone_from(&figure);
-        }
-        if let Some(visitor) = self.visitor(visit) {
-            self.tell(room_packet::looks(&visitor.profile, visitor.unit.id()));
-        }
-        self.ledger.enter(Entry::Dressed(visit, figure));
+        let Some(visitor) = wearer.filter(|_| outfit.is_worn) else {
+            return;
+        };
+        visitor.profile.figure.clone_from(&outfit.figure);
+        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
+        self.tell(looks);
     }
 
     /// Somebody looks like something else from now on, and everybody sees it.

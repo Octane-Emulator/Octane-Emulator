@@ -82,6 +82,8 @@ pub struct ShopCare {
     pub most_owned: usize,
     /// How many copies of editions anybody may buy in a day, in all and of the same.
     pub daily: Option<(i32, i32)>,
+    /// Whether clothing goes straight into somebody's wardrobe as they buy it, and does not come as furniture.
+    pub unlocks_clothing: bool,
     /// For how many seconds those are heard who want a copy of an edition, before lots are drawn for
     /// it. `None` when whoever comes first has it.
     pub draws_after: Option<u64>,
@@ -112,6 +114,7 @@ impl Default for ShopCare {
             pause: 1,
             most_owned: 10_000,
             daily: None,
+            unlocks_clothing: false,
             draws_after: None,
             rooms_have_bots: false,
             deal: 0,

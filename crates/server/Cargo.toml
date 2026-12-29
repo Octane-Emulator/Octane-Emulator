@@ -43,6 +43,7 @@ hmac = { workspace = true }
 sha2 = { workspace = true }
 ureq = { workspace = true }
 html5ever = { workspace = true }
+roxmltree = { workspace = true }
 lettre = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]

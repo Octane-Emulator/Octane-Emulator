@@ -3,6 +3,7 @@
 use polaris_game::furniture::Item;
 use polaris_game::{Command, VisitId};
 use polaris_net::ConnectionId;
+use polaris_protocol::{Packet, WriteError};
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message};
@@ -62,6 +63,24 @@ impl Hotel {
             move |store| store.redeem_clothing(user, cloth, item_id.get()),
             move |redeemed| Message::Redeemed(redeeming, redeemed),
         );
+    }
+
+    /// Somebody has bought clothing that is in their wardrobe already. What there is to tell them of it.
+    pub(super) fn unlock_clothing(
+        &mut self,
+        id: ConnectionId,
+        unlocked: Vec<i32>,
+    ) -> Vec<Result<Packet, WriteError>> {
+        let guest = self.guest_mut(id).filter(|_| !unlocked.is_empty());
+        let Some(guest) = guest else {
+            return Vec::new();
+        };
+        guest.account.clothing.extend(unlocked);
+        let wardrobe = self.guest(id).map(|guest| self.wardrobe_of(&guest.account));
+        wardrobe
+            .into_iter()
+            .chain([packet::redeemed(true)])
+            .collect()
     }
 
     /// It is written down.

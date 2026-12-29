@@ -132,7 +132,7 @@ fn whoever_goes_through_the_gate_wears_a_kit_until_they_leave() {
     let worn = |pages: &super::stage::Pages| {
         let entries = pages.take_all().into_iter();
         let worn = entries.filter_map(|entry| match entry {
-            Entry::Kitted(_, figure, is_own) => Some((figure, is_own)),
+            Entry::Kitted(_, outfit) => Some((outfit.figure, outfit.is_own)),
             _ => None,
         });
         worn.collect::<Vec<_>>()

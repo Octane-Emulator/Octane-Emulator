@@ -339,6 +339,7 @@ impl Hotel {
             daily: care.daily.filter(|_| offer.is_limited()),
             rented_until: None,
             bubble: 0,
+            unlocks: Vec::new(),
             now: now.seconds(),
         })
     }

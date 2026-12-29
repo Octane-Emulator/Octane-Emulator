@@ -117,7 +117,7 @@ pub use group::Keys;
 pub use guise::{Findings, Shape};
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
-pub use ledger::{Encounter, Entry, Ledger};
+pub use ledger::{Encounter, Entry, Ledger, Outfit};
 pub use letting::{Lease, Space};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
@@ -208,6 +208,8 @@ pub struct Settings {
     pub freeze: FreezeRules,
     /// Whether people keep on what the gate of a team has nothing in place of.
     pub kits_keep_clothes: bool,
+    /// What somebody only wears once the hotel has looked at it.
+    pub fitted: Fitted,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -220,6 +222,16 @@ pub struct Settings {
     pub wired: WiredRules,
     /// What chance starts from in this room. Two rooms with the same have their bots and pets do the same.
     pub seed: u64,
+}
+
+/// Which clothes that a room has for people it does not put on them by itself. The hotel does, once it has seen what
+/// of them is for whoever wants them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Fitted {
+    /// Those of mannequins.
+    pub mannequins: bool,
+    /// Those of teams.
+    pub kits: bool,
 }
 
 impl Default for Settings {
@@ -247,6 +259,7 @@ impl Default for Settings {
             banzai: BanzaiRules::default(),
             freeze: FreezeRules::default(),
             kits_keep_clothes: false,
+            fitted: Fitted::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),

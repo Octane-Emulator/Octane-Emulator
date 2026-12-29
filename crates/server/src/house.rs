@@ -1351,6 +1351,7 @@ fn shop(settings: &Settings) -> ShopCare {
                     settings.number("hotel.purchase.ltd.limit.daily.item", 0),
                 )
             }),
+        unlocks_clothing: settings.flag("hotel.catalog.clothing.unlock_on_purchase", false),
         draws_after: settings
             .flag("hotel.catalog.ltd.raffle.enabled", false)
             .then(|| {

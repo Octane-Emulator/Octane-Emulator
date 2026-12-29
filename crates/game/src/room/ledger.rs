@@ -44,6 +44,17 @@ pub struct Encounter {
     pub rights: Rights,
 }
 
+/// What somebody is to look like.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outfit {
+    /// Which figure.
+    pub figure: String,
+    /// Whether that is what they look like of their own, and not for as long as they are in the room.
+    pub is_own: bool,
+    /// Whether they wear it. Otherwise the hotel is to look at it first, and to introduce them in what comes of it.
+    pub is_worn: bool,
+}
+
 /// Something that happened to a piece of furniture, a bot or a pet.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Entry {
@@ -65,9 +76,9 @@ pub enum Entry {
     /// It was torn off the wall, and is no more.
     Discarded(ItemId),
     /// Somebody has put on what a mannequin wears, and looks like this from now on.
-    Dressed(VisitId, String),
+    Dressed(VisitId, Outfit),
     /// Somebody looks like this from now on, in the clothes of a team, or, if this is so, in their own again.
-    Kitted(VisitId, String, bool),
+    Kitted(VisitId, Outfit),
     /// Whether everybody may show everybody else out now.
     KickWars(bool),
     /// Nobody may take photos from now on, or people may again.

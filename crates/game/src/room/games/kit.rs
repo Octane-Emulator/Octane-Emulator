@@ -3,11 +3,11 @@
 
 use crate::furniture::ItemId;
 use crate::furniture::details::{Kits, kitted, kitted_over};
-use crate::room::ledger::Entry;
+use crate::room::Room;
+use crate::room::ledger::{Entry, Outfit};
 use crate::room::profile::Gender;
 use crate::room::visitor::{Client, VisitId, Visitor};
 use crate::room::wired::Who;
-use crate::room::{Room, packet};
 
 impl<C: Client> Room<C> {
     /// Somebody walks through the gate.
@@ -39,20 +39,24 @@ impl<C: Client> Room<C> {
     }
 
     fn wear_kit(&mut self, visit: VisitId, figure: String, is_own: bool) {
-        let wearer = self.visitors.iter_mut().find(|v| v.visit == visit);
-        if let Some(visitor) = wearer {
-            visitor.profile.figure.clone_from(&figure);
-        }
-        self.ledger.enter(Entry::Kitted(visit, figure, is_own));
-        if let Some(visitor) = self.visitor(visit) {
-            self.tell(packet::looks(&visitor.profile, visitor.unit.id()));
-        }
+        let outfit = Outfit {
+            figure,
+            is_own,
+            is_worn: !self.settings.fitted.kits,
+        };
+        self.try_on(visit, &outfit);
+        self.ledger.enter(Entry::Kitted(visit, outfit));
     }
 
     /// Somebody who is gone from the room wears what is theirs again.
     pub(super) fn hand_in_kit(&mut self, gone: &Visitor<C>) {
         if let Some(own) = self.games.kits.remove(&gone.visit) {
-            self.ledger.enter(Entry::Kitted(gone.visit, own, true));
+            let outfit = Outfit {
+                figure: own,
+                is_own: true,
+                is_worn: true,
+            };
+            self.ledger.enter(Entry::Kitted(gone.visit, outfit));
         }
     }
 }

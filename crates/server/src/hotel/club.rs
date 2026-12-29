@@ -338,6 +338,7 @@ impl Hotel {
                 .note(MOVABLES, "who is out of the club", move |store| {
                     store.leave_club(user, limits, seconds)
                 });
+            self.undress_of_club(id, now);
             self.hand_keys(id, now);
             self.tell_changed(id, now);
         }

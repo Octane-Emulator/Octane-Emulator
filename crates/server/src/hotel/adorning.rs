@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::{Adorning, Command, ItemId, Objection, VisitId};
+use polaris_game::room::profile::Introduction;
+use polaris_game::{Adorning, Command, ItemId, Objection, Outfit, VisitId};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -13,6 +14,7 @@ use crate::chat::shorten;
 use crate::collectible::packet as collectible_packet;
 use crate::command::packet::alert;
 use crate::date::DateFormat;
+use crate::looks::Fitting;
 use crate::navigator::trim;
 
 /// What marks for a moment how far an area reaches.
@@ -78,10 +80,11 @@ impl Hotel {
     }
 
     /// Somebody has put on what a mannequin wears.
-    pub(super) fn dressed(&mut self, visit: VisitId, figure: String) {
+    pub(super) fn dressed(&mut self, visit: VisitId, outfit: Outfit, now: Moment) {
         let Some(id) = self.visits.get(&visit).map(|visit| visit.id) else {
             return;
         };
+        let figure = self.tried_on(id, outfit, Fitting::Mannequin, now);
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
@@ -96,11 +99,29 @@ impl Hotel {
         }
     }
 
+    /// What somebody looks like in something. If the room has not put it on them, they wear it there once it has been
+    /// made over for them.
+    fn tried_on(&self, id: ConnectionId, outfit: Outfit, when: Fitting, now: Moment) -> String {
+        let account = self.guest(id).map(|guest| &guest.account);
+        let Some(account) = account.filter(|_| !outfit.is_worn) else {
+            return outfit.figure;
+        };
+        let figure = self.made_over(account, (outfit.figure, account.gender), when, now);
+        let news = Introduction {
+            figure: Some(figure.clone()),
+            ..Introduction::default()
+        };
+        self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
+        figure
+    }
+
     /// Somebody wears the clothes of a team, or their own again. Only their own are kept.
-    pub(super) fn kitted(&mut self, visit: VisitId, figure: String, is_own: bool) {
+    pub(super) fn kitted(&mut self, visit: VisitId, outfit: Outfit, now: Moment) {
         let Some(id) = self.visits.get(&visit).map(|visit| visit.id) else {
             return;
         };
+        let is_own = outfit.is_own;
+        let figure = self.tried_on(id, outfit, Fitting::Kit, now);
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
