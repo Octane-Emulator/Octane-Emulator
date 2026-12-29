@@ -1207,6 +1207,17 @@ CREATE TABLE `sanctions` (
   KEY `idx_sanctions_habbo_trade_lock` (`habbo_id`,`trade_locked_until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `session_recovery_tickets` (
+  `user_id` int(11) NOT NULL,
+  `token_hash` binary(32) NOT NULL,
+  `issued_at` timestamp(3) NOT NULL,
+  `recoverable_until` timestamp(3) NULL DEFAULT NULL,
+  `consumed_at` timestamp(3) NULL DEFAULT NULL,
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uq_session_recovery_token_hash` (`token_hash`),
+  KEY `idx_session_recovery_expiry` (`recoverable_until`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `soundtracks` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `code` varchar(32) NOT NULL,

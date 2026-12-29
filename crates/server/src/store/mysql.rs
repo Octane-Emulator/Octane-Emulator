@@ -161,20 +161,8 @@ impl Store for MySqlStore {
         let Some(user) = accounts::redeem(&mut conn, ticket, self.keep_tickets)? else {
             return Ok(Login::UnknownTicket);
         };
-        if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
-            return Ok(Login::Banned(ban));
-        }
-        let mut account = accounts::find(&mut conn, user, now)?;
-        if let Some(account) = &mut account {
-            // It is no reason to keep somebody out.
-            account.icons = habbicons::album(&mut conn, user)
-                .inspect_err(|error| tracing::error!(user, %error, "habbicons cannot be read"))
-                .ok()
-                .map(Box::new);
-        }
-        Ok(account.map_or(Login::UnknownTicket, |account| {
-            Login::Known(Box::new(account))
-        }))
+        drop(conn);
+        self.admit(user, caller, now)
     }
 
     fn ban(&self, user: i32, caller: &Caller, now: i64) -> Result<Option<Ban>, StoreError> {
@@ -1327,5 +1315,26 @@ impl Store for MySqlStore {
 
     fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {
         navigator::forget_search(&mut self.database.conn()?, user, search)
+    }
+}
+
+impl MySqlStore {
+    /// Lets this user in, unless they are banned.
+    pub(crate) fn admit(&self, user: i32, caller: &Caller, now: i64) -> Result<Login, StoreError> {
+        let mut conn = self.database.conn()?;
+        if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
+            return Ok(Login::Banned(ban));
+        }
+        let mut account = accounts::find(&mut conn, user, now)?;
+        if let Some(account) = &mut account {
+            // It is no reason to keep somebody out.
+            account.icons = habbicons::album(&mut conn, user)
+                .inspect_err(|error| tracing::error!(user, %error, "habbicons cannot be read"))
+                .ok()
+                .map(Box::new);
+        }
+        Ok(account.map_or(Login::UnknownTicket, |account| {
+            Login::Known(Box::new(account))
+        }))
     }
 }

@@ -98,6 +98,7 @@ pub mod reception;
 pub mod recycler;
 pub mod refit;
 pub mod respect;
+pub mod returning;
 pub mod room;
 #[doc(hidden)]
 pub mod sample;

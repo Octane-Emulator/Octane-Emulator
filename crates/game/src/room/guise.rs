@@ -83,6 +83,13 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Somebody's client is another one from now on.
+    pub(super) fn reconnect(&mut self, visit: VisitId, client: C) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.client.give_way(client);
+        }
+    }
+
     /// Somebody goes out of sight, or comes in by the door as if they had been away.
     pub(super) fn vanish(&mut self, visit: VisitId, is_unseen: bool) {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {

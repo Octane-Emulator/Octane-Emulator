@@ -59,6 +59,7 @@ mod quests;
 mod raids;
 mod recycler;
 mod regime;
+mod returning;
 mod screen;
 mod settings;
 mod soundboard;
@@ -171,7 +172,7 @@ fn hex_of(bytes: &[u8]) -> String {
 #[test]
 fn what_is_the_same_for_everybody_is_the_same_here() {
     let ours = HashMap::from([
-        ("logged_in", session_packet::logged_in()),
+        ("logged_in", session_packet::logged_in(None, "")),
         ("availability", session_packet::availability()),
         ("ping", session_packet::ping()),
         ("notices", session_packet::notices(true)),
@@ -351,7 +352,7 @@ fn the_way_home_is_told_the_same() {
         };
         line.compare(
             "home",
-            &account_packet::home_room(&account, &house).unwrap(),
+            &account_packet::home_room(&account, &house, false).unwrap(),
         );
     }
 }

@@ -73,7 +73,7 @@ use std::time::Instant;
 
 use polaris_game::room::pet::Words;
 use polaris_game::{Bot, Item, ItemId, Pet, Rights, Understanding, VisitId};
-use polaris_net::Outbound;
+use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
@@ -164,6 +164,8 @@ pub(crate) struct Session {
     pub(crate) stage: Stage,
     /// The ticket it came with, until a web page has asked whose it was.
     pub(crate) ticket: Option<Ticket>,
+    /// The connection it is on, by whichever it is known.
+    pub(crate) line: ConnectionId,
     /// How long it takes to answer, once it has.
     pub(crate) latency: Option<Latency>,
     /// When it may ask again what it may not ask right away.
@@ -190,6 +192,8 @@ pub(crate) enum Stage {
 pub(crate) struct Guest {
     /// Who.
     pub(crate) account: Account,
+    /// The ticket they came with.
+    pub(crate) ticket: Option<Ticket>,
     /// Where.
     pub(crate) place: Place,
     /// The furniture they have that is in no room.
@@ -263,6 +267,7 @@ impl Guest {
             closet: Closet::default(),
             album: Album::default(),
             account,
+            ticket: None,
             place: Place::Front,
             furniture: Inventory::default(),
             stall: Stall::default(),
@@ -426,6 +431,7 @@ impl Session {
     pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
             ticket: None,
+            line: outbound.id(),
             visitor,
             is_counted: true,
             release: String::new(),

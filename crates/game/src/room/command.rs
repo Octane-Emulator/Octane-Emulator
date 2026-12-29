@@ -310,6 +310,8 @@ pub enum Command<C> {
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.
     Shove(VisitId, VisitId, Box<Shove>),
+    /// Somebody is still there, and is to be told by this client what they were told by another.
+    Reconnect(VisitId, C),
     /// Nobody sees somebody from now on, or they come in by the door again if this is not so.
     Vanish(VisitId, bool),
     /// Somebody looks like an animal from now on.

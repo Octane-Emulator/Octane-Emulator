@@ -76,6 +76,7 @@ mod regime;
 mod renting;
 mod replicas;
 mod respect;
+mod returning;
 mod settings;
 mod shop;
 mod soundboard;

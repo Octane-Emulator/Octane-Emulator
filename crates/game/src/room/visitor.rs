@@ -46,6 +46,14 @@ pub trait Client: Send + 'static {
     /// Sends a packet, or queues it. Must not wait: the whole room does, for as long as this takes.
     fn send(&self, packet: &Packet);
 
+    /// The visit goes on with somebody else to tell, whom this one takes the place of.
+    fn give_way(&mut self, to: Self)
+    where
+        Self: Sized,
+    {
+        *self = to;
+    }
+
     /// The visit is over.
     fn left(self, why: Departure);
 }

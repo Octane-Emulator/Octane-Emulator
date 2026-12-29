@@ -280,8 +280,8 @@ pub enum Request {
     Release(String),
     /// It says which machine it is on.
     Machine(String),
-    /// Somebody wants to come in with this ticket.
-    LogIn(String),
+    /// Somebody wants to come in with this ticket, or else with a token they got when they were in last.
+    LogIn(String, String),
     /// It wants this number back, to see how long that takes.
     Echo(i32),
     /// It wants to hear who it is.
@@ -465,9 +465,17 @@ impl Request {
                 let machine = body.read_string()?;
                 Self::Machine(machine.chars().take(MACHINE_LENGTH).collect())
             }
-            // How long the client took to load, and a token to take up an earlier session with,
-            // follow. The first is of no use and the second comes with taking up sessions.
-            LOG_IN => Self::LogIn(body.read_string()?.into_owned()),
+            LOG_IN => {
+                let ticket = body.read_string()?.into_owned();
+                // How long the client took to load, which is of no use. Older ones end after it, or before.
+                let is_known_to = body.remaining() >= 4 && body.read_i32().is_ok();
+                let token = if is_known_to && body.remaining() > 0 {
+                    body.read_string()?.into_owned()
+                } else {
+                    String::new()
+                };
+                Self::LogIn(ticket, token)
+            }
             PONG_ASKED => Self::Echo(body.read_i32()?),
             USER_DATA => Self::WhoAmI,
             ROOM_DATA => Self::RoomData {
@@ -797,7 +805,10 @@ mod tests {
             body.write_i32(1234);
             body.write_string("").unwrap();
         });
-        assert_eq!(request, Some(Request::LogIn("a ticket".to_owned())));
+        assert_eq!(
+            request,
+            Some(Request::LogIn("a ticket".to_owned(), String::new()))
+        );
     }
 
     #[test]

@@ -15,6 +15,18 @@ pub(super) struct Bearing {
     held_for: u32,
     /// For how many more cycles they wear the effect, or `None` for as long as they get no other.
     worn_for: Option<u32>,
+    /// What they wore when their line dropped.
+    before: Option<Before>,
+}
+
+/// What somebody wore before the effect of those whose line has dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Before {
+    effect: i32,
+    /// For how many more cycles.
+    lasts: Option<u32>,
+    /// How many have gone by since.
+    since: u32,
 }
 
 /// The effects of somebody swimming: the two ways to swim, and the ring.
@@ -94,12 +106,41 @@ impl Bearing {
         packet::effect(unit, effect)
     }
 
+    /// Puts on the effect of somebody whose line has dropped, and remembers what they had on.
+    pub(super) fn lose_line(
+        &mut self,
+        unit: i32,
+        effect: i32,
+        lasts: Option<u32>,
+    ) -> Result<Packet, WriteError> {
+        self.before = Some(Before {
+            effect: self.effect,
+            lasts: self.worn_for,
+            since: 0,
+        });
+        self.wear_for(unit, effect, lasts)
+    }
+
+    /// Puts on again what they had on before that, if they still wear this.
+    pub(super) fn find_line(
+        &mut self,
+        unit: i32,
+        effect: i32,
+    ) -> Option<Result<Packet, WriteError>> {
+        let before = self.before.take()?;
+        let lasts = before.lasts.map(|lasts| lasts.saturating_sub(before.since));
+        (self.effect == effect).then(|| self.wear_for(unit, before.effect, lasts))
+    }
+
     /// Lets some cycles go by. An effect that is to be over is.
     pub(super) fn pass_effect(
         &mut self,
         unit: i32,
         cycles: u32,
     ) -> Option<Result<Packet, WriteError>> {
+        if let Some(before) = &mut self.before {
+            before.since = before.since.saturating_add(cycles);
+        }
         let left = self.worn_for?.saturating_sub(cycles);
         self.worn_for = Some(left);
         (left == 0).then(|| self.wear(unit, 0))

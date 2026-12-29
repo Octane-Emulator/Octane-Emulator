@@ -87,6 +87,7 @@ mod recycler;
 mod refit;
 mod regime;
 mod renting;
+mod returning;
 mod rooms;
 mod sanctions;
 mod screens;
@@ -670,6 +671,8 @@ pub struct Hotel {
     callers: mentions::Callers,
     /// What people see who are in no room.
     lobby: front::Lobby,
+    /// Who may come back.
+    returning: returning::Returning,
     sundry: sundry::Sundry,
     raids: raid::Raids,
     /// Who has lines of chat translated.
@@ -834,6 +837,7 @@ impl Hotel {
             sundry: sundry::Sundry::default(),
             raids: raid::Raids::default(),
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
+            returning: returning::Returning::default(),
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
@@ -890,11 +894,13 @@ impl Hotel {
                     self.tend_front(Moment::now());
                     self.keep_time(Moment::now());
                     self.count_time(Moment::now());
+                    self.tend_returning(Moment::now());
                 }
                 Next::Close => break,
             }
         }
 
+        self.honour_tokens(Moment::now());
         let ids: Vec<ConnectionId> = self.connections.values().copied().collect();
         for id in ids {
             self.check_out(id, Moment::now());
@@ -931,6 +937,7 @@ impl Hotel {
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
             .chain([self.lobby.wakes_at()])
+            .chain(self.returning.wakes_at())
             .chain(self.effects_at)
             .chain(self.owning.wakes_at())
             .chain(self.clubs_at)
@@ -1076,20 +1083,20 @@ impl Hotel {
                 at,
             } => {
                 self.waits.note(at.elapsed());
-                self.packet(id, header, &body, now);
+                if let Some(id) = self.returning.known_as(id) {
+                    self.packet(id, header, &body, now);
+                }
             }
             ConnectionEvent::Latency { id, round_trip } => {
-                if let Some(session) = self.sessions.get_mut(&id) {
+                let known_as = self.returning.known_as(id);
+                if let Some(session) = known_as.and_then(|id| self.sessions.get_mut(&id)) {
                     session.latency = Some(Latency::after(session.latency, round_trip));
                 }
             }
             ConnectionEvent::Closed { id, reason } => {
                 tracing::debug!(connection = id.get(), ?reason, "closed");
-                self.check_out(id, now);
-                if let Some(session) = self.sessions.remove(&id)
-                    && session.is_counted
-                {
-                    self.limits.close(session.visitor);
+                if let Some(id) = self.returning.was_known_as(id) {
+                    self.line_dropped(id, true, now);
                 }
             }
         }
@@ -1153,7 +1160,7 @@ impl Hotel {
             Request::Echo(number) => self.tell(id, packet::echo(number)),
             Request::Disconnect => self.say_goodbye(id, now),
             Request::Machine(machine) => self.machine(id, machine, now),
-            Request::LogIn(ticket) => self.log_in(id, &ticket, now),
+            Request::LogIn(ticket, token) => self.log_in(id, (&ticket, &token), now),
             Request::WhoAmI => self.introduce(id),
             Request::RoomData { room, entering } => self.describe_room(id, room, entering, now),
             Request::LoadRoom { room, password } => self.load_room(id, room, password, now),

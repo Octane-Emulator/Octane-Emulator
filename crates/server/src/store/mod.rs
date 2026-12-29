@@ -97,6 +97,7 @@ use crate::reception::records::ReceptionRecords;
 use crate::recycler::{Exchange, Exchanged, Opened, Prize};
 use crate::refit::records::RefitRecords;
 use crate::respect::records::RespectRecords;
+use crate::returning::records::ReturnRecords;
 use crate::room::estate::NewRoom;
 use crate::room::redrawing::PlanRecords;
 use crate::room::regime::Named;
@@ -199,6 +200,7 @@ pub trait Store:
     + NewcomerRecords
     + HabbiconRecords
     + LikenessRecords
+    + ReturnRecords
     + ProfileRecords
     + LooksRecords
     + PlanRecords

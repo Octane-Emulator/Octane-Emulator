@@ -45,12 +45,12 @@ impl Dismissal {
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn logged_in() -> Result<Packet, WriteError> {
+pub fn logged_in(goes_on_in: Option<i32>, token: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(LOGGED_IN);
     // Whether an earlier session goes on, the room it was in, and a token to take this one up with.
-    packet.write_bool(false);
-    packet.write_i32(0);
-    packet.write_string("")?;
+    packet.write_bool(goes_on_in.is_some());
+    packet.write_i32(goes_on_in.unwrap_or_default().max(0));
+    packet.write_string(token)?;
     Packet::seal(packet)
 }
 

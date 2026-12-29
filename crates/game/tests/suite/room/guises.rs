@@ -111,3 +111,43 @@ fn furniture_that_is_not_there_is_not_looked_into() {
             .any(|entry| matches!(entry, Entry::LookedInto(_)))
     );
 }
+
+#[test]
+fn whoever_loses_their_line_has_their_effect_again_when_they_are_back() {
+    let mut room = room();
+    let (one, ear) = enter(&mut room, 1);
+    let (_, other) = enter(&mut room, 2);
+    // It lasts for eight cycles, of which it is off for five.
+    room.apply(Command::Order(one, Order::WearFor(140, 4)));
+    room.apply(Command::Order(one, Order::LoseLine(170, 40)));
+    for _ in 0..5 {
+        tick(&mut room);
+    }
+    ear.take();
+    other.take();
+    room.apply(Command::Order(one, Order::FindLine(170)));
+    room.apply(Command::Order(one, Order::FindLine(170)));
+    assert_eq!(other.take().len(), 1, "it is on again, once");
+    for _ in 0..2 {
+        tick(&mut room);
+    }
+    assert_eq!(other.take(), [""; 0]);
+    tick(&mut room);
+    assert_eq!(other.take().len(), 1, "it comes off");
+
+    room.apply(Command::Order(one, Order::LoseLine(170, 40)));
+    room.apply(Command::Order(one, Order::Wear(5)));
+    other.take();
+    room.apply(Command::Order(one, Order::FindLine(170)));
+    assert_eq!(
+        other.take(),
+        [""; 0],
+        "what they have put on since stays on"
+    );
+
+    let new = Ear::default();
+    ear.take();
+    room.apply(Command::Reconnect(one, new.clone()));
+    room.apply(Command::Order(one, Order::Wear(6)));
+    assert_eq!((ear.take().len(), new.take().len()), (0, 1));
+}

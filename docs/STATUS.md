@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2714 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2726 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -31,7 +31,7 @@ There are 2714 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Runtime | rooms spread over workers, a cycle every half second | |
 | ✅ | Network | WebSocket, limits, keepalive, TLS, the client's own encryption, `/api/emustats` | |
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
-| 🟡 | Sessions | logging in with a ticket, limits for each visitor | taking up a session after a lost connection |
+| ✅ | Sessions | logging in with a ticket, limits for each visitor, coming back after a lost connection or after the hotel has closed | |
 | ✅ | Database access | the pool, the migrations, both structures there are | |
 | 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, events, dancing, waving, signs and respect, the word filter, drawing a floor plan, furniture on loan from the builders' club | testing a room as a guest |
 | ✅ | Navigator | searching, categories, favourites, saved searches, staff picks, the lists older clients ask for | |

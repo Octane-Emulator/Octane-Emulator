@@ -135,6 +135,8 @@ mod regime;
 mod renting;
 mod rereading;
 mod respect_memory;
+mod returning;
+mod returning_memory;
 mod rooms;
 mod screens;
 mod settings;

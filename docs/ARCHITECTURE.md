@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 913 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 914 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1549 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1560 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -394,10 +394,25 @@ Where it differs from the reference implementation, and on purpose:
 - **A ticket has to match exactly.** The column it is in ignores case and accents; comparing them again,
   byte for byte, does not.
 
-Not here yet: permissions
-given to one user, and going on with a session after the connection was lost. The last one shows: the
-emulator puts the ticket back for a while when a line drops, so its client gets in again by itself. Here
-the ticket is spent, and whoever loses their connection has to load the page again.
+### Coming back after the line has dropped
+
+Whoever loses their line ([`returning`](../crates/server/src/returning/mod.rs), [`hotel/returning.rs`](../crates/server/src/hotel/returning.rs)) stays where they are for `session.reconnect.grace.seconds`
+(30), wearing effect `session.reconnect.effect.id` (170), and their ticket is good once more, unless they have a newer one. Whoever comes with either goes on: the client is told so and in which room, and
+puts nothing up anew. After that they are gone; the ticket is good for two minutes at the least. Saying goodbye, being shown out and coming in somewhere else with another ticket are no lost line.
+
+**They are known by the connection they came on first.** What comes in on the new line is taken as if it came on that one, so that a purchase or a trade that was under way goes on. The room is given another line to
+write to; the visit stays the same.
+
+With `session.recovery.enabled` everybody also gets a token when they come in, of which the database keeps a hash (`session_recovery_tickets`). When the hotel closes, the tokens of those who are in are good for
+`session.recovery.ttl.seconds`, once, for whoever comes with a ticket that is not.
+
+| | The emulator | Here |
+|---|---|---|
+| Somebody comes with the ticket of a line that is still open | the line is closed, the ticket put back, and then looked for | the same, and one that is quicker than the ticket is put back is let in as well |
+| The same, in a hotel that waits for nobody | the line is closed, and nobody is in any more | whoever is in stays, and the ticket is no good |
+| Somebody banned for their address or machine wants to come back | they are gone at once | they are refused, and gone when the time is over |
+
+`golden/returning.txt` has 60 greetings with their tokens, 80 tokens that may be none, and how long a ticket is good.
 
 ## The navigator
 

@@ -12,6 +12,7 @@ use polaris_game::{BotId, PetId};
 use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
+use polaris_server::returning::ReturnCare;
 use polaris_server::{Doors, House, RunError, run, sample};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -64,6 +65,11 @@ impl World {
     pub(crate) fn house() -> House {
         House {
             releases: "TEST".to_owned(),
+            // Whoever hangs up is gone at once, other than in most hotels.
+            returning: ReturnCare {
+                waits_for: 0,
+                ..House::default().returning
+            },
             ..House::default()
         }
     }

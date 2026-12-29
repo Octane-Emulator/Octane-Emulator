@@ -58,6 +58,7 @@ use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
 use crate::respect::RespectCare;
+use crate::returning::ReturnCare;
 use crate::room::drawing::Bounds;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
@@ -296,6 +297,8 @@ pub struct House {
     pub drawings: Drawings,
     /// How it deals with what clients know of furniture.
     pub gamedata: GamedataCare,
+    /// How it deals with people whose line drops.
+    pub returning: ReturnCare,
     /// Where the hotel is, for the time of day.
     pub timezone: String,
     /// How long people may do nothing in a room.
@@ -444,6 +447,7 @@ impl House {
             translation: TranslationCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),
+            returning: ReturnCare::new(settings),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),

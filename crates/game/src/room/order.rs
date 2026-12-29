@@ -48,6 +48,10 @@ pub enum Order {
     Wear(i32),
     /// Wear an effect for so many seconds.
     WearFor(i32, i32),
+    /// Wear the effect of somebody whose line has dropped, for so many seconds. The one they had is remembered.
+    LoseLine(i32, i32),
+    /// Wear what they had before that again, unless they have come to wear something else than this since.
+    FindLine(i32),
     /// Wear an effect, or take it off if it is the one they wear.
     PutOnOrOff(i32),
     /// Hold something in their hand, for a while.
@@ -131,6 +135,11 @@ impl<C> Visitor<C> {
                 let lasts = cycles_of(seconds);
                 vec![self.bearing.wear_for(unit, effect, lasts)]
             }
+            Order::LoseLine(effect, seconds) => {
+                let lasts = cycles_of(seconds);
+                vec![self.bearing.lose_line(unit, effect, lasts)]
+            }
+            Order::FindLine(effect) => self.bearing.find_line(unit, effect).into_iter().collect(),
             Order::PutOnOrOff(effect) => {
                 let is_worn = self.bearing.effect() == effect;
                 vec![self.bearing.wear(unit, if is_worn { 0 } else { effect })]

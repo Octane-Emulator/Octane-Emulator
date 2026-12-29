@@ -154,5 +154,7 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **When a time is taken matters when it is held against another.** Whether a piece was added here is known by when it was written down against when the file was
   put aside. The first was taken before the work and the second within it, and now and then a second had gone by in between. It showed as a test that failed one time in ten.
 - **A default is not the same in both structures.** What a recorder leaves out of an `INSERT` is something else in the old one. Name every column whose default differs.
+- **Compare the settings of both, not only the requests.** Every request was read, and coming back after a dropped line was still missing, with the treasure hunt and the welcome message: none has a request of its own. A list of the settings
+  the emulator reads against those in `example/config.ini` showed them.
 - **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
   linked in one order is gone through in another. Look at which map is read, not at which one is filled.

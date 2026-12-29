@@ -18,6 +18,8 @@ pub(crate) struct Occupant {
     outbound: Outbound,
     hotel: Sender<Message>,
     why: Option<Departure>,
+    /// Whether it is only there to take the place of another, and has nothing to say of the visit.
+    is_spare: bool,
 }
 
 impl Occupant {
@@ -27,7 +29,15 @@ impl Occupant {
             outbound,
             hotel,
             why: None,
+            is_spare: false,
         }
+    }
+
+    /// Another line to somebody who is in a room already.
+    pub(crate) const fn spare(visit: VisitId, outbound: Outbound, hotel: Sender<Message>) -> Self {
+        let mut spare = Self::new(visit, outbound, hotel);
+        spare.is_spare = true;
+        spare
     }
 }
 
@@ -37,6 +47,10 @@ impl Client for Occupant {
         let _ = self.outbound.send(packet);
     }
 
+    fn give_way(&mut self, to: Self) {
+        self.outbound = to.outbound.clone();
+    }
+
     fn left(mut self, why: Departure) {
         self.why = Some(why);
     }
@@ -44,6 +58,9 @@ impl Client for Occupant {
 
 impl Drop for Occupant {
     fn drop(&mut self) {
+        if self.is_spare {
+            return;
+        }
         // Nobody is left to hear it when the hotel has closed.
         drop(self.hotel.send(Message::VisitEnded {
             visit: self.visit,

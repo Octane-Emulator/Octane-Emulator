@@ -122,10 +122,12 @@ pub(crate) const fn may_trade(account: &Account, house: &House) -> bool {
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn home_room(account: &Account, house: &House) -> Result<Packet, WriteError> {
+pub fn home_room(account: &Account, house: &House, goes_on: bool) -> Result<Packet, WriteError> {
     let starts_at_home =
         !account.tour.is_over || (house.starts_in_a_room && account.home_room != 0);
-    let start = if starts_at_home {
+    let start = if goes_on {
+        0
+    } else if starts_at_home {
         account.home_room
     } else if house.starts_in_a_room {
         house.home_room.max(0)

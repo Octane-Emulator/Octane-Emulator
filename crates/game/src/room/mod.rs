@@ -1009,6 +1009,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Enrol(visit, role, is_told) => self.enrol(visit, role, is_told),
             Command::Order(visit, order) => self.order(visit, order),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
+            Command::Reconnect(visit, client) => self.reconnect(visit, client),
             Command::Vanish(visit, is_unseen) => self.vanish(visit, is_unseen),
             Command::TakeShape(visit, shape) => self.take_shape(visit, shape),
             Command::LeadOn(visit, whom) => self.lead_on(visit, whom),

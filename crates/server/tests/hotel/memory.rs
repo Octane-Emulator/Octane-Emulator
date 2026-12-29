@@ -289,6 +289,7 @@ pub(crate) struct Tables {
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
     pub(crate) wall: crate::likeness_memory::Wall,
+    pub(crate) returning: crate::returning_memory::Returning,
     /// The badges people have drawn.
     pub(crate) emblems: Vec<polaris_server::emblem::Emblem>,
     /// Where those go and what they cost.
@@ -690,6 +691,7 @@ impl Store for Memory {
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        tables.returning.spent.insert(account.id, account.clone());
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {
