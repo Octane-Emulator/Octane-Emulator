@@ -95,7 +95,7 @@ pub use talents::TalentRequest;
 pub use tracks::TrackRequest;
 pub use trade::TradeRequest;
 pub use wheel::WheelRequest;
-pub use wired::WiredRequest;
+pub use wired::{BuildOrder, Donation, WiredRequest};
 
 use crate::account::Account;
 use crate::badge::{Badge, is_same};
@@ -456,7 +456,7 @@ impl Session {
         let Some(pause) = pause_after(what) else {
             return true;
         };
-        let what = market::counted_as(link::counted_as(what));
+        let what = market::counted_as(wired::counted_as(what));
         let is_too_soon = self.asked.get(&what).is_some_and(|&until| now < until);
         if let Some(until) = now.checked_add(pause).filter(|_| !is_too_soon) {
             self.asked.insert(what, until);

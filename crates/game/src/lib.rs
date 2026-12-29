@@ -47,4 +47,5 @@ pub use room::{
     Advancement, Assignment, Exercise, Gain, Headway, OpenTo, PursuitDeed, QuestHeadway, Syllabus,
     TaskHeadway,
 };
+pub use room::{Appraisal, Construction, Fate, Finding, Material, Spare, Supplies};
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

@@ -133,6 +133,13 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **What is looked up once may have to stay so.** The emulator reads the variables a throw goes by when a stack first throws something, and keeps them for the
   rest of it. Reading them for each effect came to the same for months, until there were variables that say where the last throw has got to. When something new
   can change halfway, look again at whatever is read more than once.
+- **Ask a second time as the emulator does.** What it refuses has changed some of a box by then, and the next try fails for another reason. A recording in which something is
+  tried twice shows that, and takes it for a difference in the rules.
+- **A room that is recorded runs.** Boxes that wait for a time went off between putting them down and asking what they are set to, and moved the furniture. Put what goes off by itself
+  where nothing else lies.
+- **What is done for one box can be done for three hundred at once.** Every box that was set had all variables of the room worked out anew, each with everything on its square, which
+  nobody notices by hand. With a code for a whole room it held up the room and its neighbours for over a second. Look up what is asked for, and count what is looked at in a test instead of
+  measuring how long it takes.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

@@ -1,5 +1,6 @@
 //! Boxes coming into a room, being opened and being set.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -7,9 +8,10 @@ use super::Sway;
 use super::{Census, menu, selection};
 use crate::furniture::wired::sheet::{self, Around};
 use crate::furniture::wired::{
-    Deed, Extra, Family, Fault, Form, GuildFault, Neighbour, OwnGuild, Setup, Tailor, Terms,
+    Deed, Described, Extra, Family, Fault, Form, GuildFault, Neighbour, OwnGuild, Setup, Tailor,
+    Terms,
 };
-use crate::furniture::{Item, ItemId, Nature, packet};
+use crate::furniture::{FloorItem, Item, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId, Visitor};
@@ -22,11 +24,11 @@ const DARK_FILTER: &str = "3";
 
 /// What the hotel has looked up for the form of a box.
 #[derive(Debug, Clone, Copy, Default)]
-struct Enquiry<'a> {
+pub(super) struct Enquiry<'a> {
     /// What the other rooms of the owner offer.
-    neighbours: &'a [Neighbour],
+    pub(super) neighbours: &'a [Neighbour],
     /// The groups of whoever has the box.
-    guilds: &'a [OwnGuild],
+    pub(super) guilds: &'a [OwnGuild],
 }
 
 impl<C: Client> Room<C> {
@@ -236,31 +238,53 @@ impl<C: Client> Room<C> {
         else {
             return false;
         };
-        let mut beside: Vec<_> = arrangement.at(item.position).collect();
+        let viewer = self.visitor(visit).map_or(0, |v| v.profile.id);
+        let around = self.around(item, &placed.setup, self.known_variables());
+        let around = around.had_by(self.holders_of(id)).shown_to(viewer);
+        let around = around.among(enquiry.neighbours).with_guilds(enquiry.guilds);
+        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
+        self.tell_one(visit, sheet);
+        true
+    }
+
+    /// What there is around a box that is said on its form, but for what only the hotel knows and who has the variable that
+    /// it makes. `known` are the variables there are.
+    fn around<'a>(
+        &'a self,
+        item: &FloorItem,
+        setup: &'a Setup,
+        known: impl Into<Cow<'a, [Described<'a>]>>,
+    ) -> Around<'a> {
+        let mut beside: Vec<_> = self.ground.arrangement.at(item.position).collect();
         beside.sort_by(|one, other| one.z.total_cmp(&other.z));
         let beside = beside.into_iter();
         let beside = beside.filter_map(|beside| self.wired.setup(beside.item.id));
         let all = self.wired.boxes.values().map(|placed| &*placed.setup);
-        let around = Around::of(&placed.setup, beside.map(|setup| &**setup), all);
-        let around = around.had_by(self.holders_of(id));
+        let around = Around::of(setup, beside.map(|setup| &**setup), all);
         let around = around.with_picks(self.settings.wired.limits.picks);
-        let around = around.among(enquiry.neighbours);
-        let around = around.with_guilds(enquiry.guilds);
         let around = around.offering(&self.settings.wired.wardrobe);
         let buttons = self.wired.boxes.iter();
         let buttons = buttons.filter_map(|(&id, placed)| Some((id, menu::button(&placed.setup)?)));
         let around = around.showing(buttons.collect());
         let tables = self.settings.wired.limits.tables;
-        let around = around.knowing(self.known_variables(), tables);
-        let viewer = self.visitor(visit).map_or(0, |v| v.profile.id);
-        let around = around.shown_to(viewer);
-        let around = match &*placed.setup {
-            Setup::Extra(Extra::Leaderboard(_)) => around.ranking(self.ranked_here(id)),
+        let around = around.knowing(known, tables);
+        match setup {
+            Setup::Extra(Extra::Leaderboard(_)) => around.ranking(self.ranked_here(item.item.id)),
             _ => around,
-        };
-        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
-        self.tell_one(visit, sheet);
-        true
+        }
+    }
+
+    /// The form that sets another box to what this one is set to, and whether nobody has set it. `known` are the variables
+    /// there are, which take long to work out for whoever asks for the forms of many.
+    pub(super) fn form_of(
+        &self,
+        item: &FloorItem,
+        known: &[Described<'_>],
+    ) -> Option<(Form, bool)> {
+        let placed = self.wired.boxes.get(&item.item.id)?;
+        let around = self.around(item, &placed.setup, known);
+        let form = sheet::form(item, &placed.setup, &around, &self.ground.arrangement);
+        Some((form, placed.is_fresh))
     }
 
     /// Somebody sets a box, with a form for one of some family.
@@ -298,11 +322,35 @@ impl<C: Client> Room<C> {
         (family, form): (Family, Option<&Form>),
         enquiry: Enquiry<'_>,
     ) {
+        match self.setup_from(visit, id, (family, form), enquiry) {
+            Ok(Some(setup)) => {
+                self.tell_one(visit, sheet::saved());
+                self.settle_box(id, setup);
+            }
+            Ok(None) => {}
+            Err(fault) => {
+                if let Some(packet) = sheet::refused(&fault) {
+                    self.tell_one(visit, packet);
+                }
+            }
+        }
+    }
+
+    /// What a form sets a box to that somebody has filled in. It is nothing if they may not set any.
+    pub(super) fn setup_from(
+        &self,
+        visit: VisitId,
+        id: ItemId,
+        (family, form): (Family, Option<&Form>),
+        enquiry: Enquiry<'_>,
+    ) -> Result<Option<Setup>, Fault> {
         let pass = self.visitor(visit).map(|visitor| visitor.wired);
         let Some(pass) = pass.filter(|pass| pass.may_set != Sway::Nothing) else {
-            return;
+            return Ok(None);
         };
+        let lookup = |id, of| self.known_variable(id, of);
         let terms = Terms::new(self.settings.wired.limits, pass.may_set == Sway::Everything);
+        let terms = terms.knowing(&lookup);
         let asker = self.visitor(visit).map_or(0, |v| v.profile.id);
         let rank = self.visitor(visit).map(|visitor| visitor.keys.rank);
         let terms = terms
@@ -317,30 +365,24 @@ impl<C: Client> Room<C> {
         });
         let terms = terms.furnished_from(self.settings.wired.articles.clone());
         let terms = terms.hearing(self.music.packs());
+        self.read_form(id, family, form, terms)
+    }
+
+    /// Sets a box to what somebody has filled in.
+    pub(super) fn settle_box(&mut self, id: ItemId, setup: Setup) {
         let before = self.wired.setup(id).map(Arc::clone);
-        match self.read_form(id, family, form, terms) {
-            Ok(Some(setup)) => {
-                self.wired.install(id, setup.clone(), false);
-                if before
-                    .as_deref()
-                    .is_some_and(|before| setup.has_other_prizes(before))
-                {
-                    self.ledger.enter(Entry::PrizesChanged(id));
-                }
-                let setup = self.wired.with_passed(id, setup);
-                self.ledger.enter(Entry::Wired(id, Box::new(setup)));
-                self.tell_one(visit, sheet::saved());
-                self.rest_selector(id);
-                if let Some(before) = before {
-                    self.settle_variable(id, &before);
-                }
-            }
-            Ok(None) => {}
-            Err(fault) => {
-                if let Some(packet) = sheet::refused(&fault) {
-                    self.tell_one(visit, packet);
-                }
-            }
+        self.wired.install(id, setup.clone(), false);
+        if before
+            .as_deref()
+            .is_some_and(|before| setup.has_other_prizes(before))
+        {
+            self.ledger.enter(Entry::PrizesChanged(id));
+        }
+        let setup = self.wired.with_passed(id, setup);
+        self.ledger.enter(Entry::Wired(id, Box::new(setup)));
+        self.rest_selector(id);
+        if let Some(before) = before {
+            self.settle_variable(id, &before);
         }
     }
 
@@ -392,7 +434,6 @@ impl<C: Client> Room<C> {
         let stacked = stacked.filter_map(|other| self.wired.setup(other));
         let terms = terms
             .beside(id, boxes.map(|(&id, placed)| (id, &*placed.setup)))
-            .knowing(self.known_variables())
             .stacked_with(stacked.map(|setup| &**setup))
             .holding(self.holdings_of(id))
             .owned_by(lies.map_or(0, |lies| lies.item.owner.id));

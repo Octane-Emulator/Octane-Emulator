@@ -59,6 +59,46 @@ fn furniture_is_made_and_taken() {
 }
 
 #[test]
+fn staff_give_themselves_all_of_it_or_nothing() {
+    let Some(hotel) = hotel() else { return };
+    let store = &hotel.store;
+    hotel.run(
+        "INSERT INTO items_base (id, item_name, interaction_type) VALUES \
+             (4, 'poster', 'default'), (5, 'throne', 'default'), (6, 'block', 'recolorable'), \
+             (7, 'wf_xtra_var_web_api', 'wf_xtra_var_web_api'); \
+         INSERT INTO items (id, user_id, item_id, extra_data, limited_data) VALUES (70, 1, 5, '', '10:3')",
+    );
+    let made = store.donate(2, 4, "12", 3).unwrap();
+    let is_theirs = |item: &StoredItem| {
+        (item.owner, &*item.owner_name, item.article, &*item.state) == (2, "Zoe", 4, "12")
+            && item.place.room == 0
+            && item.limited.is_none()
+    };
+    assert!(made.len() == 3 && made.iter().all(is_theirs), "{made:?}");
+    let block = store.donate(2, 6, "", 1).unwrap();
+    assert_eq!(block[0].state, "255,255,255", "in the first of its colours");
+
+    let count = || hotel.ask("SELECT CONCAT(COUNT(*)) FROM items");
+    assert_eq!(count(), "5");
+    assert_eq!(
+        store.donate(2, 99, "", 1).unwrap(),
+        [],
+        "there is none of it"
+    );
+    assert_eq!(
+        store.donate(2, 5, "", 1).unwrap(),
+        [],
+        "there is only so much"
+    );
+    // Nobody has more than one box with keys for the web.
+    assert_eq!(store.donate(2, 7, "", 2).unwrap(), []);
+    assert_eq!(count(), "5");
+    assert_eq!(store.donate(2, 7, "", 1).unwrap().len(), 1);
+    assert_eq!(store.donate(2, 7, "", 1).unwrap(), []);
+    assert_eq!(count(), "6");
+}
+
+#[test]
 fn what_was_in_a_chest_that_is_taken_is_somebodys_yet() {
     let Some(hotel) = hotel() else { return };
     hotel.run(

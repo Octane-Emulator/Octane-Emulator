@@ -58,7 +58,7 @@ impl Hotel {
     }
 
     /// What somebody may do with the boxes in the room they are in, and whether it is theirs.
-    fn wired_access(&self, id: ConnectionId) -> Option<(Access, bool)> {
+    pub(super) fn wired_access(&self, id: ConnectionId) -> Option<(Access, bool)> {
         let guest = self.guest(id)?;
         let stay = guest.stay()?;
         let record = &self.open.get(&stay.room)?.record;

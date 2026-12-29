@@ -802,6 +802,16 @@ impl Store for MySqlStore {
         furniture::make_several(&mut self.database.conn()?, user, article, amount)
     }
 
+    fn donate(
+        &self,
+        user: i32,
+        article: i32,
+        state: &str,
+        amount: u16,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::donate(&mut self.database.conn()?, user, article, state, amount)
+    }
+
     fn take_furniture(
         &self,
         user: i32,

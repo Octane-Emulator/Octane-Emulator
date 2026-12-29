@@ -24,7 +24,7 @@ use crate::games::boards;
 use crate::link::table as link;
 use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
-use crate::shop::till::id_of;
+use crate::shop::till::{begun, id_of};
 use crate::store::{Columns, StoreError};
 use crate::wired::api::boxes;
 
@@ -179,6 +179,41 @@ pub(crate) fn make_several(
         };
         made.push(item);
     }
+    work.commit()?;
+    Ok(made)
+}
+
+/// Makes so many copies of an article for somebody who gives them to themselves, in this state if it is any, and all of them
+/// or none. There are none of what there is only so much of, nor of what nobody can have as many of.
+pub(crate) fn donate(
+    conn: &mut Conn,
+    user: i32,
+    article: i32,
+    state: &str,
+    amount: u16,
+) -> Result<Vec<StoredItem>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let known: Option<i32> =
+        work.exec_first("SELECT id FROM items_base WHERE id = ?", (article,))?;
+    let limited: Option<i32> = work.exec_first(
+        "SELECT 1 FROM items WHERE item_id = ? AND limited_data <> '0:0' LIMIT 1",
+        (article,),
+    )?;
+    let is_too_much = boxes::refuses(&mut work, user, article, amount.into())?.is_some();
+    if known.is_none() || limited.is_some() || is_too_much {
+        work.rollback()?;
+        return Ok(Vec::new());
+    }
+    let state = begun(&mut work, article, state)?;
+    let mut made = Vec::with_capacity(amount.into());
+    for _ in 0..amount {
+        made.push(id_of(&work.exec_iter(
+            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, '0:0')",
+            (user, article, &state),
+        )?));
+    }
+    // There is nothing in a chest that is new.
+    let made = several(&mut work, &made)?;
     work.commit()?;
     Ok(made)
 }

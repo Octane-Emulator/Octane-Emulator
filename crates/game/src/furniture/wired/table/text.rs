@@ -104,9 +104,10 @@ impl Listing {
         }
     }
 
-    /// All that boxes make, by what has them and by name.
+    /// All that boxes make, by what has them and by name. How far somebody is with a quest is none of these.
     pub(in crate::furniture::wired) fn all(variables: &[Described<'_>]) -> Vec<Self> {
-        let made = variables.iter().filter(|known| known.is_its_own());
+        let made = variables.iter();
+        let made = made.filter(|known| known.is_its_own() && !known.is_unnamed());
         let mut all: Vec<Self> = made.map(Self::of).collect();
         all.sort_by_cached_key(|own| {
             let name = own.name.to_uppercase().to_lowercase();

@@ -78,7 +78,9 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-What came last are the boxes of wired that show the view of people around as in a film, the windows that furniture has and boxes open, and
+What came last is having the boxes of a room built again in another (`furniture/wired/blueprint.rs` and `room/wired/copying.rs` in `game`,
+`wired/blueprint/` and `hotel/blueprints.rs` in `server`), and furniture that staff give themselves (`hotel/donating.rs`).
+Shortly before that came the boxes of wired that show the view of people around as in a film, the windows that furniture has and boxes open, and
 labels (`film.rs`, `window.rs` and `label.rs` in `furniture/wired/`, `furniture/window/`, `filming.rs`, `windows.rs` and `labels.rs` in `room/wired/`, `variables/endings.rs`,
 and `furniture/window.rs` in `server`). Nobody has tried them in a real client.
 
@@ -137,6 +139,11 @@ becomes of a shared variable, and `WiredCommand::Borrow`, `NoteOffer` and `HearO
 other rooms is another `asks_around` in `room/wired/setting.rs`; there are more such boxes in the emulator.
 Rooms share only as long as one owner has both: a room that is handed to somebody else says so if it is open, and
 `Hotel::has_changed_hands` has it looked up again if it is not.
+
+A code for the boxes of a room is made of their forms (`Room::form_of`), and building one reads them as any form (`setup_from`). So a new kind of
+box is copied without a word about it, as long as its sheet has everything that its form is read from, and reading it takes no longer than it has to: a room has
+three hundred of them read at once. What stands for a box on a form has to be a
+pick, a variable or `custom:` and its number in the text; a number in any other place is that of a piece in the first room, and of nothing in the next.
 
 What goes from one room to another goes by the hotel: the room enters it in its ledger (`Entry::Sent`), `hotel/links.rs` says
 where it comes out, and the other room is told (`WiredCommand::Deliver`).
@@ -267,8 +274,7 @@ gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody 
 What the emulator changed up to `841c57a` is here. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
-Wired, a block at a time and each in a pull request of its own. Of the creator tools what is about a room as a whole and
-what is about variables is here; what is left of them is copying the setup of a room.
+Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
@@ -318,11 +324,10 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. Copying the wired of a room in the creator tools.
-2. What is left of furniture waits for another subject: seeds for monster
+1. What is left of furniture waits for another subject: seeds for monster
    plants, and checking sold clothing for changing one's looks.
-3. The rest of RCON.
-4. What is left: habbicons and so on.
+2. The rest of RCON.
+3. What is left: habbicons and so on.
 
 ## Watch out for
 

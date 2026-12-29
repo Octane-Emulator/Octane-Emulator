@@ -13,6 +13,7 @@ mod achievements;
 mod adorning;
 mod badges;
 mod bestowal;
+mod blueprints;
 mod bots;
 mod bounty;
 mod bounty_memory;

@@ -1888,6 +1888,31 @@ impl Store for Memory {
         Ok(made)
     }
 
+    fn donate(
+        &self,
+        user: i32,
+        article: i32,
+        state: &str,
+        amount: u16,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        let mut tables = self.tables()?;
+        let is_limited = |item: &StoredItem| item.article == article && item.limited.is_some();
+        if tables.furniture.values().any(is_limited) {
+            return Ok(Vec::new());
+        }
+        let made = (0..amount).map(|_| {
+            let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+            let item = StoredItem {
+                article,
+                state: state.to_owned(),
+                ..sample::stored(id, user)
+            };
+            tables.furniture.insert(id, item.clone());
+            item
+        });
+        Ok(made.collect())
+    }
+
     fn take_furniture(
         &self,
         user: i32,

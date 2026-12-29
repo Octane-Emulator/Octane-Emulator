@@ -1,6 +1,8 @@
 //! What a form goes by that is not on it.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use super::{Fault, FormLimits, Holdings};
 use crate::furniture::wired::enrolling::OwnGuild;
@@ -13,6 +15,19 @@ use crate::furniture::wired::style::Tailor;
 use crate::furniture::wired::table::Layout;
 use crate::furniture::wired::variable::{Described, Holder, Maker, Naming, Subject, Variable};
 use crate::furniture::{Articles, ItemId};
+
+/// Looks up the variable that something of some sort has by a number, if there is one.
+type Lookup<'a> = &'a dyn Fn(ItemId, Holder) -> Option<Described<'a>>;
+
+/// The variables there are in a room, each of which is worked out when somebody asks for it.
+#[derive(Clone, Copy, Default)]
+struct Known<'a>(Option<Lookup<'a>>);
+
+impl fmt::Debug for Known<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Known").field(&self.0.is_some()).finish()
+    }
+}
 
 /// What holds for somebody who sets a box in a room.
 #[derive(Debug, Clone, Default)]
@@ -44,7 +59,7 @@ pub struct Terms<'a> {
     /// What the other rooms of the owner offer. It is only known for forms that go by that.
     pub(super) neighbours: &'a [Neighbour],
     /// The variables there are in the room.
-    known: Vec<Described<'a>>,
+    known: Known<'a>,
     /// The boxes that lie on the same square.
     stacked: Vec<&'a Setup>,
     /// The buttons that the other boxes of the room are.
@@ -80,7 +95,7 @@ impl<'a> Terms<'a> {
             echoes: BTreeSet::new(),
             pointers: BTreeSet::new(),
             neighbours: &[],
-            known: Vec::new(),
+            known: Known::default(),
             stacked: Vec::new(),
             buttons: Vec::new(),
             holdings: Holdings::NONE,
@@ -188,14 +203,14 @@ impl<'a> Terms<'a> {
     }
 
     /// What a variable is called that is a number, if there is such a one.
-    pub(super) fn called<'b>(&'b self, of: Holder, variable: &'b Variable) -> Option<&'b str> {
+    pub(super) fn called<'b>(&'b self, of: Holder, variable: &'b Variable) -> Option<Cow<'b, str>> {
         match variable {
-            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(name),
+            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(name.into()),
             Variable::Made(_) => {
                 let known = self.described(of, variable);
                 known
-                    .filter(|known| known.has_number())
-                    .map(Described::name)
+                    .filter(Described::has_number)
+                    .map(Described::into_name)
             }
         }
     }
@@ -244,9 +259,10 @@ impl<'a> Terms<'a> {
         self.references.iter().any(|reference| reference.of == id)
     }
 
-    /// The same with the variables there are, whichever box makes them.
+    /// The same where the variables there are, whichever box makes them, are looked up like this.
     #[must_use]
-    pub fn knowing(self, known: Vec<Described<'a>>) -> Self {
+    pub fn knowing(self, lookup: &'a dyn Fn(ItemId, Holder) -> Option<Described<'a>>) -> Self {
+        let known = Known(Some(lookup));
         Self { known, ..self }
     }
 
@@ -284,7 +300,7 @@ impl<'a> Terms<'a> {
     }
 
     /// How a variable that something of some sort has is laid out, if it is a table.
-    pub(super) fn table(&self, of: Holder, variable: &Variable) -> Option<&Layout> {
+    pub(super) fn table(&self, of: Holder, variable: &Variable) -> Option<&'a Layout> {
         self.described(of, variable)?.table()
     }
 
@@ -341,11 +357,11 @@ impl<'a> Terms<'a> {
         known.is_some_and(|known| known.has_number() && known.is_its_own())
     }
 
-    fn described(&self, of: Holder, variable: &Variable) -> Option<&Described<'a>> {
+    fn described(&self, of: Holder, variable: &Variable) -> Option<Described<'a>> {
         let Variable::Made(id) = variable else {
             return None;
         };
-        self.known.iter().find(|known| known.is(*id, of))
+        self.known.0?(*id, of)
     }
 
     /// Whether the room remembers as many variables of some sort for good as it may.

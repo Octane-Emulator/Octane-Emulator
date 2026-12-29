@@ -69,6 +69,19 @@ impl Hotel {
             Entry::GuildsAsked(visit, item, owner, form) => {
                 self.list_guilds_for_box(room, (visit, item, form), owner);
             }
+            Entry::Wished(visit, link, wish, standing) => {
+                self.link_wished(room, visit, link, wish, standing);
+            }
+            Entry::Withdrawn(visit, withdrawal) => {
+                self.withdrawn(room, visit, withdrawal, now);
+            }
+            Entry::DrawnUp(visit, count, blueprint) => self.drawn_up(visit, count, blueprint),
+            Entry::MaterialAsked(visit, construction, material) => {
+                self.material_asked(room, visit, construction, material, now);
+            }
+            Entry::Built(visit, construction, appraisal) => {
+                self.boxes_built(visit, construction, appraisal);
+            }
             _ => {}
         }
     }

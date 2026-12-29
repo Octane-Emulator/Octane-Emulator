@@ -176,7 +176,7 @@ const MAKERS: [(i32, &str, &str); 5] = [
 ];
 
 /// What rooms are listed under there in which something is on.
-const EVENTS: &str =
+pub(crate) const EVENTS: &str =
     "1,Hottest Events,false;2,Parties & Music,true;5,Trading,true;11,Group Events,true";
 
 /// The boxes for which the emulator has what was picked in no order.
@@ -188,7 +188,7 @@ const IN_NO_ORDER: [&str; 5] = [
     "pickup_furni",
 ];
 
-fn is_in_no_order(behaviour: &str) -> bool {
+pub(crate) fn is_in_no_order(behaviour: &str) -> bool {
     IN_NO_ORDER.iter().any(|name| behaviour.contains(name))
 }
 
@@ -335,7 +335,7 @@ fn windows(golden: &'static str) -> impl Iterator<Item = FloorItem> {
 
 /// What furniture there is in the hotel of a file, as far as boxes there are about any: the number of each article, and
 /// whether it is for the floor or for walls.
-fn articles(golden: &'static str) -> Articles {
+pub(crate) fn articles(golden: &'static str) -> Articles {
     let articles = golden
         .lines()
         .filter_map(|line| line.strip_prefix("article "));
@@ -374,7 +374,7 @@ fn dressers(golden: &'static str) -> impl Iterator<Item = FloorItem> {
 }
 
 /// The effects that boxes can have people wear in the hotel of a file.
-fn wardrobe(golden: &'static str) -> Wardrobe {
+pub(crate) fn wardrobe(golden: &'static str) -> Wardrobe {
     let listed = |name: &str| {
         let mut lists = golden.lines().filter_map(|line| line.strip_prefix(name));
         Wardrobe::listed(lists.next().unwrap_or_default())
@@ -386,7 +386,7 @@ fn wardrobe(golden: &'static str) -> Wardrobe {
 }
 
 /// What the other rooms of the owner offer, by what those are called.
-fn neighbours(golden: &'static str) -> Vec<Neighbour> {
+pub(crate) fn neighbours(golden: &'static str) -> Vec<Neighbour> {
     let rooms = golden.lines().filter_map(|line| line.strip_prefix("near "));
     let rooms = rooms.map(|line| {
         let words: Vec<&str> = line.splitn(3, ' ').collect();
@@ -419,7 +419,7 @@ fn neighbours(golden: &'static str) -> Vec<Neighbour> {
 }
 
 /// The groups of whoever has the boxes.
-fn guilds(golden: &'static str) -> Vec<OwnGuild> {
+pub(crate) fn guilds(golden: &'static str) -> Vec<OwnGuild> {
     let guilds = golden
         .lines()
         .filter_map(|line| line.strip_prefix("guild "));
@@ -686,6 +686,13 @@ impl Bench {
         })
     }
 
+    /// One of them.
+    fn variable(&self, id: ItemId, of: Holder) -> Option<Described<'_>> {
+        Described::one((id, of), &self.arrangement, &self.offers, |id| {
+            self.boxes.get(&id)
+        })
+    }
+
     /// What a client is shown of the box. There is another beside it that hears what people say, and one
     /// somewhere else that sends a signal.
     fn sheet(&self) -> Result<Packet, WriteError> {
@@ -867,7 +874,9 @@ impl Bench {
             let dictated = Vocabulary::new(&Texts::default());
             let dictated = dictated.dictated(&form.text, Some(&self.author.rank));
             form.commander = dictated.map(|_| self.author.id);
-            let terms = Terms::new(self.limits, true).giving(self.bounty);
+            let lookup = |id, of| self.variable(id, of);
+            let terms = Terms::new(self.limits, true).knowing(&lookup);
+            let terms = terms.giving(self.bounty);
             let terms = terms.dressing(Tailor {
                 wardrobe: Some(&self.wardrobe),
                 reserved: Some(&self.reserved),
@@ -877,7 +886,6 @@ impl Bench {
             let own = self.shown.item.id;
             let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
             let terms = terms.beside(own, boxes.chain([(own, &self.setup)]));
-            let terms = terms.knowing(self.known());
             let stacked = self.arrangement.at(self.shown.position);
             let stacked = stacked.filter_map(|item| self.boxes.get(&item.item.id));
             let terms = terms.stacked_with(stacked).holding(self.holdings);
@@ -967,7 +975,7 @@ impl Bench {
 /// What a box is written down as, without what makes no difference: the order of furniture that was
 /// recorded, a piece that is there twice, a text that is not there at all, and which way something goes that
 /// goes nowhere.
-fn in_order(text: &str, is_a_set: bool) -> String {
+pub(crate) fn in_order(text: &str, is_a_set: bool) -> String {
     if text.is_empty() {
         return String::new();
     }

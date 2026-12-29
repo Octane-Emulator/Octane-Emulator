@@ -243,6 +243,8 @@ pub struct House {
     pub slowest_rollers: i32,
     /// What may be put up behind rooms.
     pub adverts: AdvertCare,
+    /// How much furniture staff may give themselves at once to try something, if they may at all.
+    pub donations: Option<u16>,
     /// From how far under the floor to how far above it people may pick a height to build at.
     pub building: (i32, i32),
     /// Where its drawings are.
@@ -374,6 +376,7 @@ impl House {
                 hosts: settings.text("room.background.allowed_hosts", ""),
                 keeps_https: settings.flag("camera.use.https", false),
             },
+            donations: donations(settings),
             building: building(settings),
             timezone: settings.text("hotel.timezone", "UTC"),
             idling: idling(settings),
@@ -985,6 +988,15 @@ fn advert_limits(settings: &Settings, otherwise: AdvertLimits) -> AdvertLimits {
         title: title.min(LONGEST.title),
         text: text.min(LONGEST.text),
     }
+}
+
+/// How much furniture staff may give themselves at once, if the hotel lets them.
+fn donations(settings: &Settings) -> Option<u16> {
+    /// The most it is good for, whatever is set: all of it is one packet and one transaction.
+    const MOST: i32 = 10_000;
+    let most = settings.number("hotel.selfdonation.max.amount", 500);
+    let is_allowed = settings.flag("hotel.selfdonation.enabled", false);
+    is_allowed.then(|| u16::try_from(most.clamp(1, MOST)).unwrap_or(1))
 }
 
 /// How much wired may do in a room, and from when on that is too much. What is below nothing is nothing.

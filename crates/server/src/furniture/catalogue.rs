@@ -376,6 +376,17 @@ impl Catalogue {
         self.pieces.get(self.names.get(&name.to_lowercase())?)
     }
 
+    /// The first piece with a drawing of this number, among those for the floor or those for walls.
+    #[must_use]
+    pub fn drawn_as(&self, sprite: i32, mount: Mount) -> Option<&Article> {
+        let is_it = |article: &&Article| {
+            let definition = &article.definition;
+            sprite > 0 && definition.sprite == sprite && definition.mount == mount
+        };
+        let pieces = self.pieces.values().filter(is_it);
+        pieces.min_by_key(|article| article.definition.id)
+    }
+
     /// The number of the first piece whose name begins like this.
     pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
         let alike = self.pieces.values().map(|article| &article.definition);

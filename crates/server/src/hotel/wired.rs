@@ -12,16 +12,63 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
+use crate::account::Account;
+use crate::chat::Editor;
+use crate::command::Vocabulary;
 use crate::date;
 use crate::room::RoomRecord;
 use crate::session::WiredRequest;
 use crate::store::StoreError;
+use crate::wired::WiredCare;
 
 /// A key for programs that nobody could guess.
 fn new_key() -> Option<WebKey> {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes).ok()?;
     WebKey::read(&URL_SAFE_NO_PAD.encode(bytes))
+}
+
+/// Words what is typed on forms as boxes may say it in this hotel. That can be done [elsewhere](Self::hired) than on the
+/// hotel's own thread, for with much text it takes a while.
+pub(super) struct Wordsmith<'a> {
+    care: &'a WiredCare,
+    editor: &'a Editor,
+    vocabulary: &'a Vocabulary,
+    /// Who has filled them in.
+    author: &'a Account,
+    /// How much anybody can say at once.
+    longest: usize,
+    now: i64,
+}
+
+impl Wordsmith<'_> {
+    /// Words a form.
+    pub(super) fn word(&self, form: &mut Form) {
+        let (care, author, now) = (self.care, self.author, self.now);
+        care.word(form, author, self.editor, self.longest, now);
+        // Whoever may have it carried out is who sets the box to a command.
+        let dictated = self.vocabulary.dictated(&form.text, Some(&author.rank));
+        form.commander = dictated.map(|_| author.id);
+    }
+
+    /// The same work, to be done wherever there is time for it.
+    pub(super) fn hired(&self) -> impl Fn(&mut Form) + Send + 'static + use<> {
+        let care = self.care.clone();
+        let (editor, vocabulary) = (self.editor.clone(), self.vocabulary.clone());
+        let author = self.author.clone();
+        let (longest, now) = (self.longest, self.now);
+        move |form| {
+            let wordsmith = Wordsmith {
+                care: &care,
+                editor: &editor,
+                vocabulary: &vocabulary,
+                author: &author,
+                longest,
+                now,
+            };
+            wordsmith.word(form);
+        }
+    }
 }
 
 impl Hotel {
@@ -114,6 +161,9 @@ impl Hotel {
                 self.act(id, |visit| WiredCommand::Tool(visit, wish).into());
             }
             WiredRequest::KeepMenu(menu) => self.keep_menu(id, &menu, now),
+            WiredRequest::DrawUp(version) => self.draw_up(id, version),
+            WiredRequest::Build(order) => self.build_boxes(id, *order),
+            WiredRequest::Donate(donation) => self.donate(id, &donation),
         }
     }
 
@@ -127,25 +177,28 @@ impl Hotel {
         form: Option<Box<Form>>,
         now: Moment,
     ) {
-        let Some(guest) = self.guest(id).filter(|_| self.may_set_boxes(id)) else {
+        if !self.may_set_boxes(id) {
             return;
-        };
-        let form = form.map(|mut form| {
-            let longest = self.house.chat.max_length;
-            let care = &self.house.wired;
-            care.word(
-                &mut form,
-                &guest.account,
-                &self.editor,
-                longest,
-                now.seconds(),
-            );
-            form.commander = self.commander(&guest.account, &form.text);
-            form
+        }
+        let form = form.and_then(|mut form| {
+            self.wordsmith(id, now)?.word(&mut form);
+            Some(form)
         });
         self.act(id, |visit| {
             WiredCommand::SetBox(visit, item, family, form).into()
         });
+    }
+
+    /// What it takes to word the forms that somebody fills in.
+    pub(super) fn wordsmith(&self, id: ConnectionId, now: Moment) -> Option<Wordsmith<'_>> {
+        Some(Wordsmith {
+            care: &self.house.wired,
+            editor: &self.editor,
+            vocabulary: &self.vocabulary,
+            author: &self.guest(id)?.account,
+            longest: self.house.chat.max_length,
+            now: now.seconds(),
+        })
     }
 
     /// Somebody sets the window of a piece. The room has to have it as they have sent it, to say what is wrong with it, and

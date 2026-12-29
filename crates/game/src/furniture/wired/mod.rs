@@ -14,6 +14,7 @@ pub mod contract;
 pub mod sheet;
 
 mod approach;
+mod blueprint;
 mod bot;
 mod catching;
 mod chest;
@@ -60,6 +61,7 @@ mod window;
 mod wording;
 
 pub use approach::{Approach, ApproachFault, ApproachKind, Errand};
+pub use blueprint::{Blueprint, DrawnBox, DrawnPiece, Pick};
 pub use bot::{Act, ActKind, Cast, CastSource, Cue, CueFault, Speech};
 pub use catching::Catcher;
 pub(crate) use catching::catch;
