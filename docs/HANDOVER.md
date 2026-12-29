@@ -263,8 +263,7 @@ What the emulator changed up to `a78e959` is here.
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
 The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `OCTANE_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
-`shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel. Three more are left out until their files are uploaded: `forums.txt`, `plans.txt` and `rcon_desk.txt` have changed with the
-emulator. Once they are in `crates/server/tests/golden/`, take the `#[ignore]` off `forums.rs`, `drawing.rs` and `rcon.rs`.
+`shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel.#[ignore]` off `forums.rs`, `drawing.rs` and `rcon.rs`.
 
 ## Next, as proposed
 

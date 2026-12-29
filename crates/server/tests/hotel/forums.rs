@@ -363,7 +363,6 @@ fn listed(what: &str) -> Told {
 }
 
 #[test]
-#[ignore = "forums.txt has to be uploaded as it is since visits are kept apart"]
 fn everybody_is_answered_about_forums_as_by_the_emulator() {
     let path = std::env::var("OCTANE_FORUMS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/forums.txt").into());

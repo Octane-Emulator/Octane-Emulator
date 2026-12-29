@@ -109,7 +109,6 @@ impl Site {
 }
 
 #[test]
-#[ignore = "plans.txt has to be uploaded as it is since the texts of the editor are the client's own"]
 fn plans_are_drawn_as_in_the_emulator() {
     let path = std::env::var("OCTANE_PLANS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/plans.txt").into());
