@@ -2,12 +2,15 @@
 
 use super::{packed, rounded};
 use crate::floor::{Direction, Position};
-use crate::furniture::details::{Details, Toner};
+use crate::furniture::details::{Details, Toner, Values};
 use crate::furniture::{FloorItem, Helper, Item, ItemId, Shown};
 use crate::room::Room;
 use crate::room::building::has_many;
 use crate::room::games::Pace;
 use crate::room::visitor::Client;
+
+/// The sort of furniture that is only there for a while.
+const DOUBLE: i32 = 2;
 
 /// How many ways furniture can be turned that is not known to be drawn facing only some.
 const STRAIGHT: [Direction; 4] = [
@@ -37,6 +40,23 @@ fn way(piece: &FloorItem) -> i32 {
 fn toner(item: &Item) -> Option<Toner> {
     let is_one = item.definition.kind.shown == Shown::Details(Details::Toner);
     is_one.then(|| Toner::read(&item.state))
+}
+
+/// What something says of the part of a room it hides, if it hides one.
+fn hidden_area(item: &Item, name: &str) -> Option<i32> {
+    let is_one = item.definition.kind.shown == Shown::Details(Details::Values(Values::HiddenArea));
+    let settings = is_one.then(|| Values::HiddenArea.read(&item.state))?;
+    let is_on = |name| i32::from(settings.number(name) == 1);
+    Some(match name {
+        "~area_hide.root_x" => settings.number("rootX"),
+        "~area_hide.root_y" => settings.number("rootY"),
+        "~area_hide.width" => settings.number("width"),
+        "~area_hide.length" => settings.number("length"),
+        "~area_hide.is_invisible_furni" => is_on("invisibility"),
+        "~area_hide.hiding_wallitems" => is_on("wallItems"),
+        "~area_hide.inverted" => is_on("invert"),
+        _ => return None,
+    })
 }
 
 impl<C: Client> Room<C> {
@@ -75,7 +95,8 @@ impl<C: Client> Room<C> {
             "@occupation" => (packed(square) << 8) | (way() & 0xFF),
             "@rotation" => way(),
             "@altitude" => rounded(piece.map(|piece| piece.z).unwrap_or_default()),
-            // Neither is there furniture nobody sees, nor any that is only there for a while.
+            "@type" if id.is_double() => DOUBLE,
+            // There is no furniture that nobody sees.
             "@is_invisible" | "@type" => 0,
             "@opacity" => self.wired.opacity(None, id).into(),
             "@is_stackable" => definition.allows_stacking.into(),
@@ -124,6 +145,7 @@ impl<C: Client> Room<C> {
                 let helper = piece.filter(|_| definition.kind.helper == Some(Helper::StackAndWalk));
                 has_many(helper?).into()
             }
+            name if name.starts_with("~area_hide.") => hidden_area(item, name)?,
             _ => return None,
         })
     }

@@ -44,6 +44,7 @@ mod pets;
 mod plants;
 mod polls;
 mod promises;
+mod provisions;
 mod quests;
 mod rcon;
 mod reception;

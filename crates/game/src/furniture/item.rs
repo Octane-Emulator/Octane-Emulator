@@ -37,6 +37,19 @@ const WITHOUT_USE_BUTTON: [&str; 13] = [
 pub struct ItemId(i32);
 
 impl ItemId {
+    /// The first of the numbers of what is only a double of something else. The client knows by them that it is one,
+    /// and nothing in the database has any of them.
+    pub const FIRST_DOUBLE: i32 = 2_147_401_728;
+    /// The last of them.
+    pub const LAST_DOUBLE: i32 = 2_147_418_111;
+
+    /// Whether it is that of a double, which is there for as long as the room is open. Two rooms may each have one
+    /// with the same number.
+    #[must_use]
+    pub const fn is_double(self) -> bool {
+        self.0 >= Self::FIRST_DOUBLE && self.0 <= Self::LAST_DOUBLE
+    }
+
     /// The copy with this number.
     #[must_use]
     pub const fn new(id: i32) -> Self {
@@ -136,6 +149,33 @@ pub struct Growth {
 }
 
 impl Item {
+    /// A copy with nothing out of the ordinary about it.
+    #[must_use]
+    pub const fn plain(
+        id: ItemId,
+        definition: Arc<Definition>,
+        owner: Owner,
+        state: String,
+    ) -> Self {
+        Self {
+            id,
+            definition,
+            owner,
+            state,
+            limited: None,
+            rented_for: -1,
+            allows_underpass: false,
+            stage: Stage::Untouched,
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
+            chest: None,
+            scores: None,
+        }
+    }
+
     /// Its state as it is written down: with its colour, if it has one.
     #[must_use]
     pub fn saved_state(&self) -> Cow<'_, str> {

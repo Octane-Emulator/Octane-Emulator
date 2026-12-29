@@ -16,8 +16,8 @@ use crate::people::*;
 use crate::wired::set;
 use crate::world::{Client, World, number};
 
-const SAYS: i32 = 10;
-const GIVES: i32 = 11;
+pub(crate) const SAYS: i32 = 10;
+pub(crate) const GIVES: i32 = 11;
 const ASKS: i32 = 12;
 
 const NOT_SET: u16 = 156;
@@ -32,7 +32,7 @@ const NEW_THINGS: u16 = 2103;
 
 /// The usual rooms. On a square of room 1 lie a box that waits for "hi", one like this that is set to this, and, if there
 /// is any, a condition.
-fn boxes(
+pub(crate) fn boxes(
     gives: (&'static str, String),
     asks: Option<(&'static str, String)>,
 ) -> impl FnOnce(&mut Tables) {

@@ -18,6 +18,8 @@ pub enum Verb {
     Credits,
     Dance,
     Diagonal,
+    /// Hides the boxes of the room from whoever comes in, or shows them again.
+    HideWired,
     Disconnect,
     Duckets,
     EjectAll,
@@ -149,7 +151,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 100] = [
+pub(super) static ALL: [Instruction; 101] = [
     anybody(
         Verb::About,
         None,
@@ -222,6 +224,12 @@ pub(super) static ALL: [Instruction; 100] = [
         "cmd_diagonal",
         "diagonal;disablediagonal;diagonally",
         "DiagonalCommand"
+    ),
+    permitted!(
+        HideWired,
+        "cmd_hidewired",
+        "hidewired;hidemywired;wiredbegone",
+        "HideWiredCommand"
     ),
     permitted!(
         Disconnect,

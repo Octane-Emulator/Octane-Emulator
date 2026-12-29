@@ -13,6 +13,7 @@ mod adorning;
 mod badges;
 mod belongings;
 mod bots;
+mod broadcasts;
 mod bundles;
 mod buying;
 mod camera;
@@ -62,6 +63,7 @@ mod polls;
 mod prizes;
 mod progress;
 mod promises;
+mod provisions;
 mod quests;
 mod rcon;
 mod reception;
@@ -95,7 +97,7 @@ use links::Switchboard;
 use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
 use polaris_game::{
-    Census, Command, Departure, Disc, Entry, ItemId, Loan, Needs, Playlists, Room, VisitId,
+    Census, Command, Departure, Disc, Entry, ItemId, Loan, Needs, Playlists, Room, Stock, VisitId,
 };
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
@@ -115,8 +117,8 @@ use crate::command::Vocabulary;
 use crate::craft::Workshop;
 use crate::date::zone;
 use crate::friend::{Accepted, Asker, Person, Prospect};
-use crate::furniture::Catalogue;
 use crate::furniture::drawing::Studio;
+use crate::furniture::{Catalogue, StoredItem};
 use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
 use crate::house::House;
@@ -161,6 +163,7 @@ use moderation::Watch;
 pub use money::{News, Remark, Sequel};
 use money::{Payday, paydays};
 use progress::Gains;
+pub(crate) use provisions::Expected;
 pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
@@ -241,6 +244,15 @@ pub enum Message {
     },
     /// What somebody wanted with a Link has been seen to.
     WishGranted(LinkAsker, Result<Box<Granted>, StoreError>),
+    /// Furniture that a box wants in a room has been made, if it could be.
+    Made {
+        /// Which room.
+        room: i32,
+        /// What it wants.
+        stock: Stock,
+        /// What there is of it now.
+        made: Result<Vec<StoredItem>, StoreError>,
+    },
     /// The networks and Links of somebody have been looked up again.
     NetworksRead {
         /// Whose.
@@ -874,6 +886,10 @@ impl Hotel {
             match message {
                 Message::Settled => break,
                 Message::Chest(news) => self.chest_moved(*news, Moment::now()),
+                // There is no room any more to put it in.
+                Message::Made { room, stock, made } => {
+                    self.put_out(room, stock, made, Moment::now());
+                }
                 Message::Entered {
                     entry: Entry::Granted(visit, boon),
                     ..
@@ -1020,6 +1036,7 @@ impl Hotel {
             Message::Guild(id, answer) => self.guild_moved(id, *answer, now),
             Message::Moderation(id, news) => self.moderation_moved(id, *news, now),
             Message::Housekeeping(rest) => self.go_on(rest, now),
+            Message::Made { room, stock, made } => self.put_out(room, stock, made, now),
             Message::Bundle(news) => self.bundle_moved(*news, now),
             Message::Market(user, news) => self.market_moved(user, *news, now),
             Message::Camera(id, news) => self.camera_moved(id, *news, now),
@@ -1205,6 +1222,7 @@ impl Hotel {
             Request::Wheel(request) => self.use_wheel(id, request, now),
             Request::Poll(request) => self.use_polls(id, request),
             Request::Sound(request) => self.use_soundboard(id, request, now),
+            Request::Video(request) => self.use_video(id, request),
             Request::Market(request) => self.use_market(id, request, now),
             Request::Camera(request) => self.use_camera(id, request, now),
             Request::Track(request) => self.see_to_tracks(id, request, now),

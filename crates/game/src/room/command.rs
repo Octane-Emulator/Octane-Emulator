@@ -34,6 +34,7 @@ use super::spending::{End, Unpacked};
 use super::sticking::Writing;
 use super::survey::Question;
 use super::syllabus::Headway;
+use super::visitor::Entrance;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
@@ -77,6 +78,9 @@ pub struct Arrival<C> {
     pub pace: Pace,
     /// The teleporter they come by. If it is not there they come by the door.
     pub by: Option<ItemId>,
+    /// How a box has sent them here, if one has. A teleporter it has sent them by does not open: they stand where it
+    /// does.
+    pub sent: Option<Entrance>,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,

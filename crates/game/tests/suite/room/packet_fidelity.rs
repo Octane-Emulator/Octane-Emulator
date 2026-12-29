@@ -6,7 +6,7 @@
 use polaris_game::floor::height;
 use polaris_game::room::packet;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
-use polaris_game::{Direction, Layout, Position, Profile, Status, StatusRecord, Unit};
+use polaris_game::{Direction, Entrance, Layout, Position, Profile, Status, StatusRecord, Unit};
 use polaris_protocol::Packet;
 
 const GOLDEN: &str = include_str!("../../golden/packets.txt");
@@ -179,8 +179,11 @@ fn users_are_introduced_as_the_emulator_introduces_them() {
                 people.push((profile, unit));
             }
             "users" => {
-                let ours =
-                    packet::users(people.iter().map(|(profile, unit)| (profile, unit, None)));
+                let ours = packet::users(
+                    people
+                        .iter()
+                        .map(|(profile, unit)| (profile, unit, Entrance::Door)),
+                );
                 assert_eq!(hex(&ours.unwrap()), line.text(), "{people:#?}");
                 people.clear();
                 rosters += 1;

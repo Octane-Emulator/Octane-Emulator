@@ -130,6 +130,13 @@ impl Through {
 }
 
 impl Manner {
+    /// Whether whatever goes this way stays as high as it is.
+    pub(super) fn keeps_height(&self) -> bool {
+        self.through
+            .as_ref()
+            .is_some_and(|through| through.keeps_height)
+    }
+
     /// How it does without any extras.
     pub(super) const fn usual() -> Self {
         Self {

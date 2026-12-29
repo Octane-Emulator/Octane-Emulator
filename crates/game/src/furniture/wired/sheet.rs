@@ -3,6 +3,7 @@
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
 mod alias;
+mod approach;
 mod bot;
 mod chest;
 mod contract;
@@ -11,12 +12,15 @@ mod gauge;
 mod gift;
 mod link;
 mod look;
+mod media;
 mod person;
 mod place;
 mod progress;
 mod shared;
 mod style;
+mod supply;
 mod table;
+mod treat;
 mod wording;
 
 use std::collections::BTreeSet;
@@ -34,14 +38,15 @@ use super::person::PersonKind;
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Effect, Extra, Matching, Patrol, Physics, Quantifier, Setup,
-    Snapshot, Trigger,
+    Aspects, Beat, Check, Deed, Effect, Extra, Matching, Message, Patrol, Physics, Quantifier,
+    Setup, Snapshot, Trigger,
 };
 use super::shared::Neighbour;
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
 use super::style::{StyleKind, Wardrobe};
 use super::table::{Survey, TableLimits};
+use super::treat::TreatKind;
 use super::variable::{
     Age, Described, Holder, Listed, Moments, Naming, Operand, Ranking, Subject, Variable,
     VariableWatch,
@@ -281,11 +286,12 @@ pub fn sheet(
         }
     };
     // The usual number is the hotel's to say, and others are not.
-    let most = match sheet.most_picks.unwrap_or(traits.picks) {
-        PICKS => around
+    let most = match (sheet.most_picks, traits.picks) {
+        (Some(most), _) => most,
+        (None, PICKS) => around
             .most_picks
             .map_or(PICKS, |most| i32::try_from(most).unwrap_or(i32::MAX)),
-        other => other,
+        (None, other) => other,
     };
     packet.write_i32(most);
     for picks in [&sheet.picks, &sheet.second_picks] {
@@ -445,6 +451,7 @@ fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Resu
                 | EffectKind::SayOtherwise
                 | EffectKind::Message
                 | EffectKind::Cue(ActKind::Speak | ActKind::Address)
+                | EffectKind::Treat(TreatKind::Hold)
                 // Nothing is written in this one, but it was made out of the one for messages.
                 | EffectKind::Style(StyleKind::Effect)
         )
@@ -655,16 +662,16 @@ impl Sheet {
                 Self::with(&rescission.contracts).and(&[rescission.is_any.into()])
             }
             Deed::Play(play) => Self::of_play(play),
+            Deed::Supply(supply) => Self::of_supply(supply),
+            Deed::Media(media) => Self::of_media(media),
+            Deed::Treat(treat) => Self::of_treat(treat),
+            Deed::Approach(approach) => Self::of_approach(approach),
             Deed::Progress(progress) => Self::of_progress(progress),
             Deed::Enrol(enrolling) => Self::of_enrolling(enrolling),
             Deed::Look(look) => Self::of_look(look),
             Deed::Tune(tuning) => Self::of_tuning(tuning),
             Deed::Style(style) => Self::of_style(style),
-            Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
-                message.to_everybody.into(),
-                message.bubble,
-                message.width.map_or(ANY_WIDTH, i32::from),
-            ]),
+            Deed::Say { message, .. } => Self::of_message(message),
             Deed::Note(note) => Self::of_note(note),
             Deed::Teleport {
                 picks,
@@ -759,6 +766,14 @@ impl Sheet {
             }
             _ => Self::default(),
         }
+    }
+
+    fn of_message(message: &Message) -> Self {
+        Self::written(&message.text).about(message.users).and(&[
+            message.to_everybody.into(),
+            message.bubble,
+            message.width.map_or(ANY_WIDTH, i32::from),
+        ])
     }
 
     fn of_patrol(patrol: &Patrol) -> Self {

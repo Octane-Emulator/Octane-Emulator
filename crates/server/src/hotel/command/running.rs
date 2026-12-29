@@ -3,11 +3,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::{BotRule, Command, Rights};
+use polaris_game::{BotRule, Command, Rights, WiredCommand};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;
+use crate::command::Verb;
 use crate::command::{Closing, Typed, Vocabulary, packet};
 use crate::craft::Workshop;
 use crate::hotel::Message;
@@ -129,8 +130,17 @@ impl Hotel {
         Outcome::Done
     }
 
+    /// Turns something about the room on, or off again.
+    pub(super) fn turn_over(&mut self, by: &Typist, what: Verb) -> Outcome {
+        if what == Verb::HideWired {
+            self.toggle_boxes(by);
+            return Outcome::Done;
+        }
+        self.toggle_diagonals(by)
+    }
+
     /// Has people walk diagonally in the room, or not any more.
-    pub(super) fn toggle_diagonals(&mut self, by: &Typist) -> Outcome {
+    fn toggle_diagonals(&mut self, by: &Typist) -> Outcome {
         if by.rights == Rights::None {
             return Outcome::Said;
         }
@@ -158,6 +168,37 @@ impl Hotel {
             );
         }
         Outcome::Done
+    }
+
+    /// Hides the wired boxes of the room from whoever comes in from now on, or shows them again. That is for its owner.
+    fn toggle_boxes(&mut self, by: &Typist) {
+        if by.rights != Rights::Owner {
+            self.answer(
+                by,
+                "commands.errors.cmd_hidewired.permission",
+                "You don't have permission to hide wireds in this room!",
+            );
+            return;
+        }
+        let Some(open) = self.open.get_mut(&by.room) else {
+            return;
+        };
+        open.record.hides_wired = !open.record.hides_wired;
+        let (room, are_hidden) = (by.room, open.record.hides_wired);
+        self.tell_room(room, Command::Wired(WiredCommand::HideBoxes(are_hidden)));
+        self.desk
+            .note(key(room), "whether boxes are seen", move |store| {
+                store.hide_wired(room, are_hidden)
+            });
+        let (name, otherwise) = if are_hidden {
+            (
+                "commands.succes.cmd_hidewired.hidden",
+                "Wired is now hidden.",
+            )
+        } else {
+            ("commands.succes.cmd_hidewired.shown", "Wired is now shown.")
+        };
+        self.answer(by, name, otherwise);
     }
 
     /// Closes the room and opens it again, with everybody in it. That is for its owner, and not to

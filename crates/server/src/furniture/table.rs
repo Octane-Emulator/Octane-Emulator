@@ -18,7 +18,8 @@ use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
-use crate::chest::{Emptied, StoredChest, table as chest};
+use crate::chest::table::{self as chest, Release};
+use crate::chest::{Emptied, StoredChest};
 use crate::games::boards;
 use crate::link::table as link;
 use crate::pet::attire::attire;
@@ -158,6 +159,55 @@ pub(crate) fn make(
         (user, article),
     )?);
     one(work, id)
+}
+
+/// Makes some copies of an article for somebody, all of them or none.
+pub(crate) fn make_several(
+    conn: &mut Conn,
+    user: i32,
+    article: i32,
+    amount: u8,
+) -> Result<Vec<StoredItem>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let mut made = Vec::new();
+    for _ in 0..amount {
+        let Some(item) = make(&mut work, user, article)? else {
+            break;
+        };
+        made.push(item);
+    }
+    work.commit()?;
+    Ok(made)
+}
+
+/// Deletes these copies of somebody's, but for those that are in a room or are not theirs. Whoever a chest among them
+/// belongs to has what was in it. `None` when that cannot be given to them, and then all of it stays.
+pub(crate) fn take_several(
+    conn: &mut Conn,
+    user: i32,
+    items: &[ItemId],
+) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let mut released = Vec::new();
+    for item in items {
+        let id = item.get();
+        let is_theirs: Option<i32> = work.exec_first(
+            "SELECT 1 FROM items WHERE id = ? AND user_id = ? AND room_id = 0 FOR UPDATE",
+            (id, user),
+        )?;
+        if is_theirs.is_none() {
+            continue;
+        }
+        let Release::Done(emptied) = chest::release_within(&mut work, id)? else {
+            work.rollback()?;
+            return Ok(None);
+        };
+        released.extend(emptied);
+        work.exec_drop("DELETE FROM items WHERE id = ?", (id,))?;
+        link::forget(&mut work, *item)?;
+    }
+    work.commit()?;
+    Ok(Some(released))
 }
 
 /// Uses up a box and its key, and gives both people what they get, or nothing of it. `None` when one was gone already.

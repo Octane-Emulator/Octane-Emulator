@@ -1,14 +1,13 @@
 //! What there is to know of people, bots and pets.
 
 use super::{packed, rounded};
-use crate::furniture::ItemId;
 use crate::room::Ongoing;
 use crate::room::Room;
 use crate::room::bot::Resident;
 use crate::room::pet::{Companion, Looks, TOP_LEVEL};
 use crate::room::profile::{Gender, GroupRole};
 use crate::room::rights::Rights;
-use crate::room::visitor::{Client, Visitor};
+use crate::room::visitor::{Client, Entrance, Visitor};
 use crate::room::wired::event::Who;
 use crate::walking::Status;
 
@@ -23,6 +22,7 @@ const BY_THE_DOOR: i32 = 1;
 
 /// The number for having come in by a teleporter, or anything else that takes people from room to room.
 const BY_A_TELEPORTER: i32 = 2;
+const BY_A_LINK: i32 = 3;
 
 /// How happy a pet can be.
 const HAPPIEST: i32 = 100;
@@ -181,10 +181,14 @@ impl<C: Client> Room<C> {
                 group.map_or(0, |group| group.id)
             }),
             "@room_entry.method" => visitor.map(|v| match v.by {
-                Some(_) => BY_A_TELEPORTER,
-                None => BY_THE_DOOR,
+                Entrance::Teleporter(_) => BY_A_TELEPORTER,
+                Entrance::Link => BY_A_LINK,
+                Entrance::Door => BY_THE_DOOR,
             }),
-            "@room_entry.teleport_id" => visitor.and_then(|v| v.by).map(ItemId::get),
+            "@room_entry.teleport_id" => match visitor?.by {
+                Entrance::Teleporter(teleporter) => Some(teleporter.get()),
+                Entrance::Door | Entrance::Link => None,
+            },
             "@user_id" => visitor.map(|visitor| visitor.profile.id),
             "@bot_id" => person.resident.map(|resident| resident.bot.id.get()),
             "@pet_id" => person.companion.map(|companion| companion.pet.id.get()),

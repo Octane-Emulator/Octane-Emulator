@@ -20,6 +20,9 @@ use crate::room::{Room, packet};
 /// How many pulses go by until somebody who is shown out is gone.
 const UNTIL_KICKED: u64 = 4 * PULSES;
 
+/// How many states what is only on or off has, whatever its article says.
+const ON_AND_OFF: i32 = 2;
+
 /// Furniture that wired never toggles, by the first word of its name. It has a state of its own accord:
 /// whether somebody is on it.
 const NEVER_TOGGLED: [&str; 12] = [
@@ -132,6 +135,9 @@ impl<C: Client> Room<C> {
             Deed::Play(play) => self.play_along(scene, id, play),
             Deed::Progress(progress) => self.advance(scene, progress),
             Deed::Enrol(enrolling) => self.enrol_by_wired(scene, id, *enrolling),
+            Deed::Supply(_) | Deed::Media(_) | Deed::Treat(_) | Deed::Approach(_) => {
+                self.provide_with(scene, id, deed);
+            }
             Deed::Look(look) => self.change_looks(scene, look),
             Deed::Tune(tuning) => self.tune(scene, id, tuning),
             Deed::Style(style) => self.style(scene, style),
@@ -236,7 +242,11 @@ impl<C: Client> Room<C> {
             self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
             return;
         }
-        let states = definition.states;
+        let states = if definition.kind.conduct == Conduct::Flip {
+            ON_AND_OFF
+        } else {
+            definition.states
+        };
         if states <= 1
             || !definition.kind.yields.to_change
             || is_one_of(item, &NEVER_TOGGLED)
@@ -245,6 +255,10 @@ impl<C: Client> Room<C> {
             return;
         }
         if let Some(state) = switched(item) {
+            // It goes on and off, but there is no state before one that is no number.
+            if backwards {
+                return;
+            }
             self.voters.remove(&id);
             self.put_in_state(id, state, who, true);
             return;

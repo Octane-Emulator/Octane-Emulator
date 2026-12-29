@@ -39,6 +39,8 @@ pub(super) struct Memory {
     gaps: BTreeMap<ItemId, u32>,
     /// The occasion on which it last had somebody turn to where they throw something.
     aimed_on: Option<u64>,
+    /// Which of its furniture is the first to look for its way, for that had its turn last.
+    first: usize,
     /// How often it has given points to whom, and in which round of which game.
     given: BTreeMap<(Sport, Receiver), (i32, u8)>,
     /// The round in which it has last seen that somebody has scored enough.
@@ -91,6 +93,11 @@ impl Memory {
     pub(super) fn set_out_anew(&mut self) {
         self.courses.clear();
         self.gaps.clear();
+    }
+
+    /// Which of its furniture goes first, and which does the next time.
+    pub(super) const fn go_on_with(&mut self, next: usize) -> usize {
+        std::mem::replace(&mut self.first, next)
     }
 
     /// Whether it has moved a piece in this cycle already.

@@ -23,6 +23,7 @@ use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::RoomId;
 
+use super::broadcasts::whats_on;
 use super::entrance::key;
 use super::furniture::{may_build_high, shown_rights};
 use super::ledger::{Books, MOVABLES};
@@ -31,6 +32,7 @@ use super::progress::headway;
 use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
+use crate::broadcast::Watching;
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
 use crate::commons;
@@ -180,6 +182,10 @@ pub(super) struct OpenRoom {
     pub(super) mutes: HashMap<i32, i64>,
     /// What has become of people since it opened.
     pub(super) amendments: HashMap<i32, Amendment>,
+    /// What is on in it for everybody.
+    pub(super) watching: Watching,
+    /// Until when it is advertised, in seconds since 1970. Nobody knows while an advertisement is being written down.
+    pub(super) advertised_until: Option<i64>,
     /// How it is being closed, if it is. Nobody gets in any more.
     pub(super) closing: Option<Closing>,
 }
@@ -445,7 +451,7 @@ impl Hotel {
             session.send(regime::packet::right_holders(room.id, &people));
         }
         session.send(packet::score(&room, standing));
-        session.send(packet::no_event());
+        session.send(packet::event(&room, now.seconds()));
     }
 
     /// The client has the walls up. Somebody goes in, once the room is open.
@@ -656,6 +662,9 @@ impl Hotel {
         let is_new_to_them = guest.been_in.insert(room.id) && room.owner_id != user;
 
         let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
+        let expected_here = guest.expected.take();
+        let sent = expected_here.filter(|sent| sent.room == room.id && now.instant <= sent.until);
+        let sent = sent.map(|sent| sent.by);
         // What they have on by a command goes before what they have.
         let worn = guest.closet.worn().filter(|_| guest.effect == 0);
         let arrival = Arrival {
@@ -679,6 +688,7 @@ impl Hotel {
             } else {
                 Pace::Walk
             },
+            sent,
             welcome: welcome(&room, standing, &guest.account, &self.house, open, now),
             poll: super::polls::offer(&self.polls, open, &room, standing),
             afterword: afterword(&self.soundboard, &guest.account, open),
@@ -749,6 +759,8 @@ impl Hotel {
                 kicks_by: None,
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
+                watching: Watching::default(),
+                advertised_until: Some(room.promotion.as_ref().map_or(0, |shown| shown.until)),
                 closing: None,
             },
         );
@@ -927,7 +939,8 @@ impl Hotel {
             return;
         };
         write_down_exit(&self.desk, ended, now);
-        let Visit { id, room, .. } = ended;
+        let Visit { id, room, user, .. } = ended;
+        self.stop_watching(room, user);
         if self.whereabouts(id).is_some_and(|(_, now)| now == visit) {
             self.stop_trading(id);
             self.close_counter(id, ChestRefusal::CalledOff);
@@ -1117,7 +1130,12 @@ fn settings(
 /// What somebody is sent once they know the rest of a room.
 fn afterword(soundboard: &Soundboard, account: &Account, open: &OpenRoom) -> Vec<Packet> {
     let pads = soundboard.settings_for(&account.rank, open.record.soundboard);
-    pads.into_iter().collect()
+    let videos = whats_on(open).filter_map(|packet| {
+        packet
+            .inspect_err(|error| tracing::error!(%error, "nobody can be told what is on"))
+            .ok()
+    });
+    videos.chain(pads).collect()
 }
 
 /// What somebody is told once the room has been described to them.

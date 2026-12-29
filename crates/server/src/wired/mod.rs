@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Bounty, Form, FormLimits, Message, Notice, Payout, Quality, Setup, Speech, StoredRows,
+    Advert, Bounty, Form, FormLimits, Message, Notice, Payout, Quality, Setup, Speech, StoredRows,
     Wardrobe, Zone,
 };
 use polaris_game::{
@@ -31,6 +31,7 @@ use crate::account::Account;
 use crate::chat::{Editor, shorten};
 use crate::date;
 use crate::furniture::StoredItem;
+use crate::navigator::EventCategory;
 use crate::room::{RoomRecord, Standing};
 
 /// Whoever holds this may have boxes say anything, and give people whatever there is.
@@ -82,6 +83,8 @@ pub struct WiredCare {
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,
+    /// What rooms can be listed under in which something is on.
+    pub events: Vec<EventCategory>,
     /// How much wired may do in a room, and from when on that is too much.
     pub monitor: MonitorRules,
     /// How many variables a person or a piece of furniture can have.
@@ -150,6 +153,7 @@ impl WiredCare {
         form.notice = censor(&Notice::words_on_form(&form.text));
         let line = Speech::on_form(&form.text).1;
         form.line = censor(shorten(line, self.line_length));
+        form.advert = self.advert(&form.text, form.numbers.first().copied(), editor);
         form.keyword = shorten(&form.text, keyword_length).to_owned();
         form.zone = zone(&form.text);
 
@@ -159,10 +163,24 @@ impl WiredCare {
             .unwrap_or(Message::USUAL_BUBBLE);
     }
 
+    /// What a room may be advertised with, whoever has typed it. It is under a category that there is, or under none.
+    fn advert(&self, text: &str, category: Option<i32>, editor: &Editor) -> Advert {
+        let advert = Advert::typed(text, category.unwrap_or_default(), self.limits.adverts);
+        let mut shown = self.events.iter().filter(|event| event.is_visible);
+        let is_there = shown.any(|event| event.id == advert.category);
+        Advert {
+            title: editor.censor(&advert.title),
+            text: editor.censor(&advert.text),
+            category: if is_there { advert.category } else { 0 },
+        }
+    }
+
     /// As much of a message as there may be of it.
     fn clamp(&self, text: &str) -> String {
         let text = text.replace("\r\n", "\n").replace('\r', "\n");
-        let lines: Vec<&str> = text.split('\n').take(self.message_lines).collect();
+        // Empty lines before the first with anything on it count, but are left out.
+        let lines = text.split('\n').take(self.message_lines);
+        let lines: Vec<&str> = lines.skip_while(|line| line.is_empty()).collect();
         let text = lines.join("\n");
         shorten(&text, self.message_length).to_owned()
     }

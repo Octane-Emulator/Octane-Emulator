@@ -3,6 +3,7 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::approach::Approach;
 use super::bot::{Cast, Cue};
 use super::catching::Catcher;
 use super::chest::{Payout, Stocktaking, Stored};
@@ -18,6 +19,7 @@ use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::log::Note;
 use super::look::Look;
+use super::media::Media;
 use super::path::{Detour, Heading, Turn};
 use super::person::PersonCheck;
 use super::place::PlaceCheck;
@@ -29,7 +31,9 @@ use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
 use super::style::Style;
+use super::supply::Supply;
 use super::table::{Bookmark, Survey, Upkeep};
+use super::treat::Treat;
 use super::tuning::Tuning;
 use super::variable::{
     Age, Calendar, Captions, Echo, Holder, Levels, Maker, Operand, Operation, Order, Pointer,
@@ -503,6 +507,14 @@ pub enum Deed {
     Rescind(Rescission),
     /// Something is done in the games of the room.
     Play(Play),
+    /// Furniture comes into the room or goes out of it, or people get some.
+    Supply(Box<Supply>),
+    /// The room is heard and seen.
+    Media(Box<Media>),
+    /// Something is done for people.
+    Treat(Box<Treat>),
+    /// Something finds its own way to something else.
+    Approach(Box<Approach>),
     /// People get further with something they achieve, or on a reward track.
     Progress(Box<Progress>),
     /// They are asked to join a group, or put out of one.
@@ -1181,6 +1193,13 @@ impl Setup {
                 delay,
                 deed: Deed::Play(play.within(limits.gifts)),
             }),
+            Self::Effect(Effect {
+                delay,
+                deed: Deed::Media(media),
+            }) => Self::Effect(Effect {
+                delay,
+                deed: Deed::Media(Box::new(media.within(limits.adverts))),
+            }),
             other => other,
         }
     }
@@ -1539,6 +1558,14 @@ impl Deed {
         }
     }
 
+    fn put_nobody_on() -> Self {
+        Self::PutOn {
+            picks: Picks::default(),
+            users: UserSource::Trigger,
+            resume: Resume::default(),
+        }
+    }
+
     fn move_nothing() -> Self {
         Self::Move {
             picks: Picks::default(),
@@ -1616,11 +1643,7 @@ impl Deed {
             },
             EffectKind::Thaw => Self::Thaw(users),
             EffectKind::Bring => Self::Bring { picks, users },
-            EffectKind::PutOn => Self::PutOn {
-                picks,
-                users,
-                resume: Resume::default(),
-            },
+            EffectKind::PutOn => Self::put_nobody_on(),
             EffectKind::Give => Self::give_nothing(),
             EffectKind::Take => Self::Take(Subject::default()),
             EffectKind::Change => Self::change_nothing(),
@@ -1634,6 +1657,10 @@ impl Deed {
             EffectKind::Deal => Self::Deal(Box::default()),
             EffectKind::Rescind => Self::Rescind(Rescission::default()),
             EffectKind::Play(kind) => Self::Play(Play::fresh(kind)),
+            EffectKind::Supply(kind) => Self::Supply(Box::new(Supply::fresh(kind))),
+            EffectKind::Media(kind) => Self::Media(Box::new(Media::fresh(kind))),
+            EffectKind::Treat(kind) => Self::Treat(Box::new(Treat::fresh(kind))),
+            EffectKind::Approach(kind) => Self::Approach(Box::new(Approach::fresh(kind))),
             EffectKind::Progress(kind) => Self::Progress(Box::new(Progress::fresh(kind))),
             EffectKind::Enrol(kind) => Self::Enrol(Enrolling::fresh(kind)),
             EffectKind::Look(kind) => Self::Look(Box::new(Look::fresh(kind))),
@@ -1706,6 +1733,10 @@ impl Deed {
             Self::Deal(_) => EffectKind::Deal,
             Self::Rescind(_) => EffectKind::Rescind,
             Self::Play(play) => EffectKind::Play(play.kind()),
+            Self::Supply(supply) => EffectKind::Supply(supply.kind()),
+            Self::Media(media) => EffectKind::Media(media.kind()),
+            Self::Treat(treat) => EffectKind::Treat(treat.kind()),
+            Self::Approach(approach) => EffectKind::Approach(approach.kind()),
             Self::Progress(progress) => EffectKind::Progress(progress.kind()),
             Self::Enrol(enrolling) => EffectKind::Enrol(enrolling.kind()),
             Self::Look(look) => EffectKind::Look(look.kind()),
@@ -1774,6 +1805,10 @@ impl Deed {
             Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
             Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
             Self::Play(play) => play.needs_somebody(),
+            Self::Supply(supply) => supply.needs_somebody(),
+            Self::Media(media) => media.needs_somebody(),
+            Self::Treat(treat) => matches!(treat.users(), UserSource::Trigger),
+            Self::Approach(approach) => approach.needs_somebody(),
             Self::Progress(progress) => progress.needs_somebody(),
             Self::Enrol(enrolling) => matches!(enrolling.users, UserSource::Trigger),
             Self::Look(look) => look.needs_somebody(),
@@ -1787,6 +1822,7 @@ impl Deed {
         match self {
             Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. } => true,
             Self::Cue(cue) => cue.is_worded(),
+            Self::Treat(treat) => matches!(&**treat, Treat::Hold(_)),
             _ => false,
         }
     }
@@ -1802,13 +1838,16 @@ impl Deed {
             | Self::StepTogether { .. }
             | Self::Push { .. }
             | Self::PushFar { .. }
-            | Self::Gather { .. } => true,
+            | Self::Gather { .. }
+            | Self::Approach(_) => true,
             Self::Cue(cue) => cue.rests(),
+            Self::Treat(treat) => matches!(&**treat, Treat::SendOff(_)),
             _ => false,
         }
     }
 
     fn mentions(&self, id: ItemId) -> bool {
+        let has = |picks: &Picks| picks.items.contains(&id);
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
@@ -1840,6 +1879,10 @@ impl Deed {
                 let picks = play.picks();
                 picks.is_some_and(|picks| picks.items.contains(&id))
             }
+            Self::Supply(supply) => supply.picks().into_iter().any(has),
+            Self::Media(media) => media.picks().any(has),
+            Self::Treat(treat) => treat.picks().into_iter().any(has),
+            Self::Approach(approach) => approach.picks().any(has),
             Self::Look(look) => look.furni.items.contains(&id),
             Self::Tune(tuning) => {
                 let picks = tuning.picks();
@@ -1878,6 +1921,7 @@ impl Deed {
     }
 
     fn forget(&mut self, id: ItemId) {
+        let drop_from = |picks: &mut Picks| picks.items.retain(|item| *item != id);
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
@@ -1936,6 +1980,10 @@ impl Deed {
                     picks.items.retain(|item| *item != id);
                 }
             }
+            Self::Supply(supply) => supply.picks_mut().into_iter().for_each(drop_from),
+            Self::Media(media) => media.picks_mut().for_each(drop_from),
+            Self::Treat(treat) => treat.picks_mut().into_iter().for_each(drop_from),
+            Self::Approach(approach) => approach.picks_mut().for_each(drop_from),
             Self::Look(look) => look.furni.items.retain(|item| *item != id),
             Self::Tune(tuning) => {
                 if let Some(picks) = tuning.picks_mut() {

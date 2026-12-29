@@ -1,5 +1,7 @@
 //! The jukebox of a room.
 
+use std::collections::BTreeSet;
+
 use polaris_game::furniture::{FloorItem, ItemId};
 use polaris_game::{
     Arrangement, Command, Direction, Disc, Entry, Jukebox, MusicOrder, MusicRules, Placement,
@@ -16,6 +18,7 @@ fn disc(id: i32, lasts: i32) -> Disc {
         item: item("musicdisc", ItemId::new(id), ""),
         song: id - 100,
         lasts,
+        packs: BTreeSet::new(),
     }
 }
 

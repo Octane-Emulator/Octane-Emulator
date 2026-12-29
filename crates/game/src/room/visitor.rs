@@ -81,8 +81,24 @@ impl Departure {
     }
 }
 
+/// How somebody has come into a room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Entrance {
+    /// By the door.
+    #[default]
+    Door,
+    /// By furniture that links rooms.
+    Link,
+    /// By this teleporter.
+    Teleporter(ItemId),
+}
+
 /// Somebody in the room.
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a thing of its own that is so of them or not"
+)]
 pub(super) struct Visitor<C> {
     pub(super) visit: VisitId,
     pub(super) profile: Profile,
@@ -112,14 +128,18 @@ pub(super) struct Visitor<C> {
     pub(super) understands: Understanding,
     /// What they have in their pocket.
     pub(super) pocket: Arc<Pocket>,
+    /// When they last heard that a box could not put something down.
+    pub(super) warned_at: Option<u64>,
+    /// Whether wired shows their view around, so that boxes can have them walk. Nothing takes hold of it yet.
+    pub(super) is_guided: bool,
     /// How far they are with quests and the tasks of the day.
     pub(super) headway: Headway,
     /// How much the hotel is still to do of what boxes have had become of that.
     pub(super) expects: u32,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
-    /// The teleporter they came in by, if they did.
-    pub(super) by: Option<ItemId>,
+    /// How they came in.
+    pub(super) by: Entrance,
     /// They are on their way through a teleporter, and walk nowhere.
     pub(super) is_travelling: bool,
     /// What they build with.

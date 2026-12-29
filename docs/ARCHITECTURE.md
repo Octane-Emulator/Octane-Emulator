@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1167 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1212 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1418 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1452 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -908,7 +908,7 @@ Furniture is given as plain single copies, whatever it is: a teleporter comes wi
 `giveroom` copies a room with all that is in it ([`room/replica`](../crates/server/src/room/replica/mod.rs)), wired boxes included, and those then work on the copies: what a box remembers has the numbers of other furniture in it, and they are told by the
 names of their fields. Pets, those with rights, the score and furniture of a limited number stay behind. `sendroombundle` gives what the shop sells, for nothing.
 
-Not here yet: promotions of a room (`giveroomad`), which the hotel does not have at all; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
+Not here yet: promotions of a room (`giveroomad`), of which only boxes make any here; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -1650,7 +1650,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -2252,6 +2252,35 @@ what time it is on a clock are variables as well. Only scores and the time can b
 boards for the best scores a box adds points to the first mark that those people have as one team, whenever that is from, and
 another wipes them all. "Games" says how that works.
 
+**Boxes put doubles down** (`room/wired/supplies.rs`). A double is as good as the furniture it looks like while the room is open: it is
+used, moved, sat on and found by selectors. But it is nobody's, nobody outside of the room knows of it, and it is gone when the room
+closes. Its number says what it is, for the client knows 16384 numbers as those of doubles, and each room counts through
+them by itself, so two rooms may have one with the same. `room/doubles.rs` counts them and knows from whose box each has come, and
+the ledger of a room lets nothing through that is about one. No box can have one picked, so whatever goes by doubles finds them with a selector.
+
+**Boxes supply furniture for good, too.** That is for the hotel to see to, and the room only says what it wants in a `Provision`.
+Furniture that is to be made is asked for where there is a place for it, is made for whoever owns the room, and is put there
+when it has come. What has no place by then is no more, and neither is any of it if the room or the hotel has begun to close. What a
+box gives back goes to its owner as if they had picked it up, up to a hundred pieces at a time, not counting boxes, which stay. What people get or
+lose is one transaction each, chests and what was in them included, and they keep all of it if that does not work. What is on the table of a trade or on its way to a room is not taken. `hotel/provisions.rs` has the hotel's end of it.
+
+**Furniture finds its way to somebody.** One effect has it do so by as many squares as it is set to, around what is in its way, and
+onto other furniture if it can stand there. `furniture/wired/route.rs` holds how the best way is found, which is the same in every
+case, and `room/wired/approaching.rs` what a room makes of it. To look for ways is much work in a large room, so there is only so much of it in a cycle.
+What has not had its turn by then has the first one the next time.
+
+**Boxes have a room heard and seen** (`room/wired/media.rs`): one of the nine sounds of a pack that songs are made of, if something in the
+room or a song in its jukebox has that pack; a video that everybody watches; and an advertisement, which is what the navigator lists as an event
+and what whoever comes in is told of. The hotel remembers until when an open room is advertised, so a box that goes off again and again
+does not have the database asked each time. Videos are a matter of their own ([`broadcast`](../crates/server/src/broadcast/mod.rs)): the
+owner says whether there are any, whoever has rights starts them, and when whoever has started one leaves it is over.
+
+**Boxes treat people** (`room/wired/treating.rs`): hand them something, open a window of their client, dress them and send them to
+other rooms. A look is only for as long as they stay. Their own is remembered by the room and by the hotel, be it that a box, the gate of
+a team or both have dressed them, and they have it back when they leave. A look they choose themselves in between is theirs. Whoever is sent goes to
+where a teleporter leads, or furniture that links rooms, or to a room by its number. They glow for a second until
+their client asks for the other room like any other time, so its door decides whether they get in, and they come in where they were sent to.
+
 **Conditions ask what time it is and how furniture is** (`hours.rs` and `place.rs` in `furniture/wired/`, `room/wired/places.rs`).
 A box about the time can have clocks of its own, and goes by those of the room if it has none. From ten to five goes through
 midnight, and from the 25th to the 5th is from the 5th to the 25th. How far away furniture is counts from the trigger, by the
@@ -2321,7 +2350,7 @@ so is a third who comes in at the end. No furniture is let go from a height ther
 time say at 700 moments, by the clocks of many places. `wired_rounds.txt` is 40 rooms in which two people walk through gates and over a field of Battle Banzai, use
 clocks and set off boxes for games: who is in which team, every state and time that is shown, what variables say of it, what is
 written down of each round, and all that boards for the best scores show. In it no team is drawn by lot, and no clock is ordered twice by one box. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
-bots, `wired_gifts.txt` those that give people something or ask what they have, `wired_progress.txt` those that get them further in the hotel, with groups (`wired_allowance.txt` is how much of that a hotel lets them, and `wired_environment.txt` what clients are told of it), `wired_chests.txt` those about chests, `wired_contracts.txt` contracts and those that go by them, `contracts.txt` 60 contracts that somebody changes in the window for them, and 120 deals with whether each piece that is offered will do, how many times there is enough and what the client is shown, `chests.txt` how 40 chests at random look, are written down and give away what is in them, with all other packets about them, `chest_log.txt` what is read of 60 things that were done with some, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
+bots, `wired_supplies.txt` those that put furniture in a room, take it out or have it go somewhere, that have a room heard and seen, and that treat people, `wired_doubles.txt` 54 rooms in which doubles are put down and taken away and furniture finds its way, `furniture_ways.txt` in `game` 400 such ways on floors at random, `wired_gifts.txt` those that give people something or ask what they have, `wired_progress.txt` those that get them further in the hotel, with groups (`wired_allowance.txt` is how much of that a hotel lets them, and `wired_environment.txt` what clients are told of it), `wired_chests.txt` those about chests, `wired_contracts.txt` contracts and those that go by them, `contracts.txt` 60 contracts that somebody changes in the window for them, and 120 deals with whether each piece that is offered will do, how many times there is enough and what the client is shown, `chests.txt` how 40 chests at random look, are written down and give away what is in them, with all other packets about them, `chest_log.txt` what is read of 60 things that were done with some, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
 drawn lots, so whoever is followed there is so at the end of a corridor, with one square beside them. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
 were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
 and were told the same, but for the order within one packet, and this:
@@ -2450,6 +2479,21 @@ and were told the same, but for the order within one packet, and this:
 | What somebody has got for nothing, as they are told of it | is in the order in which the contract says it | is in that of the chests |
 | Something offered under a number below zero | is what has the number above | is nothing |
 | The state of a seed that somebody gets out of a chest, on their counter | is sent in a way that no client reads | is sent as in the chest |
+| The numbers of doubles, of which a room has 16384 for as long as it is open | are used up by those that have no place as well, so that a box that goes off again and again soon has none left | are only used up by those that stand |
+| Doubles of boards for the best scores, spaces to rent, jukeboxes, statues for what somebody has promised, and of the boxes and keys two people open together | are put down, and some have marks or money in the database under a number that every room has | are not, like those of boxes, chests and what breaks |
+| How often somebody is told that a double has no place | is no more than once in five seconds, in whichever room | is as often in each room |
+| Whoever owns the room, for furniture that a box makes | is not in its way, and has it as high as they build | is in its way like anybody |
+| Furniture that a box makes | is there at once | is once the database has it, and is not asked for more than eight times at once |
+| Furniture that a box gives somebody again and again | is made however often the box goes off | is not while it is on its way eight times |
+| Which copies a box takes from somebody | are those that come out of a hash map first | are those by the lowest numbers, and limited editions last |
+| Furniture on the table of a trade | is taken | is not |
+| The look that a box gives somebody | is made to fit what they may wear | is as it was typed, if it is one at all, for nothing here knows which clothes there are |
+| What somebody looked like before a box dressed them, if they go through the gate of a team after that | is forgotten, and what the box gave them is theirs | is theirs again when they leave |
+| Somebody dressed by a box, whose profile is written down meanwhile | has that look for good if the hotel ends in between | does not |
+| A box that opens a window, and that nobody has set | has clients open nothing | tells them nothing |
+| Where a teleporter leads that a box sends people through | is looked up once in a second at most, and leads nowhere in between | is looked up each time |
+| A delay to the thousandth of a second in the database, of a box that shows a video, advertises, sends people to a room or hands them something | is forgotten | is kept, as for any other |
+| What was typed or chosen on such a form in a place that the box has no use for | is kept, and shown again | is not |
 | Whether somebody is on furniture that is in a state, on a trigger for stepping onto something | goes by the square they come from, so that they never are | goes by the one they step onto, as other conditions do |
 | Furniture that a box lets go from its height | is put on top of itself, and climbs each time | comes to stand where it would if it was put down anew, whatever is on it. Several pieces do so from the lowest up, and what is still to come keeps none of them up |
 | The same where something there takes nothing on top of it | comes to stand on the floor | comes to stand on the highest thing below it that does take something, or on the floor. If it takes nothing on top itself either and is above such a thing, no box moves it, as in the emulator |
@@ -2519,10 +2563,10 @@ How somebody likes the menu is a text in `users_settings` that belongs to their 
 | What hangs on a wall then | is taken for something on the floor | is only switched back |
 | Whoever tries a room out, and is staff who move furniture anywhere | is shown no rights, and builds | is as well |
 
-Not here yet: what variables say of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
+Not here yet: what variables say of a throw on its way; what they say of trades, plants that grow and furniture in colours, which are here by now
 but are not read for them yet. The button that has
-other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
-which comes with the boxes for those; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; hiding the boxes of a room; and telling the owners of a room in a list of its own why nothing has come of a deal. In the creator tools: looking for a variable, for who has it and for what somebody or something is to boxes, and changing it there; having the setup of
+other rooms look at a shared variable again, for they always know how it is. Showing somebody's view around, and until then the box that has people walk to furniture for a scene only says that nothing shows
+theirs; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal. In the creator tools: looking for a variable, for who has it and for what somebody or something is to boxes, and changing it there; having the setup of
 a room copied into another; and furniture that somebody gives themselves to try something.
 
 ## Guild badges

@@ -779,7 +779,7 @@ impl Hotel {
     }
 
     /// A chest is gone, and whoever it belonged to has what was in it.
-    fn chest_released(&mut self, owner: i32, emptied: Emptied, now: Moment) {
+    pub(super) fn chest_released(&mut self, owner: i32, emptied: Emptied, now: Moment) {
         self.pay_out_of_chest(owner, emptied, 0, now);
     }
 

@@ -364,6 +364,7 @@ impl Stage {
             pace: Pace::Walk,
             welcome: Vec::new(),
             afterword: Vec::new(),
+            sent: None,
             poll: None,
             client: Ear {
                 who,

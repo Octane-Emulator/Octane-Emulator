@@ -10,7 +10,8 @@ use polaris_game::furniture::details::{Details, coloured};
 use polaris_game::furniture::highscore::{self, HighScores, Marks};
 use polaris_game::furniture::wired::contract::{Ware, Wares};
 use polaris_game::furniture::{
-    Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity, seeded,
+    Articles, Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity,
+    seeded,
 };
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
@@ -168,6 +169,8 @@ pub struct Catalogue {
     zone: Option<TimeZone>,
     /// What the rooms have to know of all of it.
     wares: Arc<Wares>,
+    /// All of it that is furniture, for rooms in which boxes make more of it.
+    articles: Articles,
 }
 
 /// Where a stored copy is.
@@ -240,6 +243,11 @@ impl FromIterator<Article> for Catalogue {
             catalogue.pieces.insert(id, article);
         }
         catalogue.wares = Arc::new(wares.into_iter().collect());
+        let pieces = catalogue.pieces.values();
+        let furniture = pieces.filter(|article| matches!(article.sort, Sort::Floor | Sort::Wall));
+        catalogue.articles = furniture
+            .map(|article| Arc::clone(&article.definition))
+            .collect();
         catalogue
     }
 }
@@ -270,6 +278,12 @@ impl Catalogue {
     #[must_use]
     pub fn wares(&self) -> Arc<Wares> {
         Arc::clone(&self.wares)
+    }
+
+    /// All of it that is furniture.
+    #[must_use]
+    pub fn articles(&self) -> Articles {
+        self.articles.clone()
     }
 
     /// The chest that a copy is, if it is one.

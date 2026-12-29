@@ -10,7 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::{FormLimits, GiftLimits, Lastings, TableLimits, Wardrobe};
+use polaris_game::furniture::wired::{
+    AdvertLimits, FormLimits, GiftLimits, Lastings, TableLimits, Wardrobe,
+};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
@@ -914,6 +916,8 @@ fn wired_care(settings: &Settings) -> WiredCare {
                 settings.number("hotel.wired.reward.max_amount", otherwise.gifts.amount),
                 settings.number("hotel.wired.respect.max_amount", otherwise.gifts.respect),
             ),
+            adverts: advert_limits(settings, otherwise.adverts),
+            opens_anything: !settings.flag("hotel.wired.link.restrict_namespaces", true),
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
         line_length: settings.number("hotel.wired.bot.message.max_length", 400),
@@ -950,6 +954,27 @@ fn wired_care(settings: &Settings) -> WiredCare {
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
         monitor: monitor_rules(settings),
         held: at_most_held(settings),
+        events: EventCategory::parse_all(&settings.text("navigator.eventcategories", "")),
+    }
+}
+
+/// How long the texts may be that boxes advertise rooms with. The database has no room for more than this.
+fn advert_limits(settings: &Settings, otherwise: AdvertLimits) -> AdvertLimits {
+    const LONGEST: AdvertLimits = AdvertLimits {
+        title: 127,
+        text: 1_024,
+    };
+    let title = settings.number(
+        "hotel.wired.set_room_ad.caption_max_length",
+        otherwise.title,
+    );
+    let text = settings.number(
+        "hotel.wired.set_room_ad.description_max_length",
+        otherwise.text,
+    );
+    AdvertLimits {
+        title: title.min(LONGEST.title),
+        text: text.min(LONGEST.text),
     }
 }
 

@@ -361,6 +361,21 @@ impl<C: Client> Room<C> {
         true
     }
 
+    /// Whether pieces of furniture can have a variable, and with a number if they can.
+    pub(in crate::room::wired) fn has_number_for_furni(&self, variable: ItemId) -> Option<bool> {
+        Some(self.known(variable, Holder::Furni)?.has_number)
+    }
+
+    /// Gives a piece of furniture a variable that has just come to be there.
+    pub(in crate::room::wired) fn give_piece(
+        &mut self,
+        id: ItemId,
+        variable: ItemId,
+        number: Option<i32>,
+    ) {
+        self.assign((Keeper::Piece(id), variable), number, true);
+    }
+
     /// Whether something has as many variables as it can. Those of other rooms are not counted here.
     pub(super) fn has_too_many(&self, keeper: Keeper) -> bool {
         let is_own = |id| self.wired.reference(id).is_none();

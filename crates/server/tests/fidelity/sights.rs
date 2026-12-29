@@ -191,6 +191,7 @@ impl Person {
     fn enter(self, room: &mut Room<Ear>, visit: VisitId, heard: Heard) {
         room.apply(Command::Enter(Box::new(Arrival {
             by: None,
+            sent: None,
             visit,
             profile: self.profile,
             rights: self.rights,

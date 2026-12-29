@@ -21,7 +21,8 @@ use super::spending::End;
 use super::syllabus::PursuitDeed;
 use super::visitor::VisitId;
 use super::wired::{
-    Advancement, LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry,
+    Advancement, Keeper, LinkStanding, LinkWish, Needs, Provision, SharedNews, Shipment,
+    VariableEntry,
 };
 use crate::furniture::chest::Chest;
 use crate::furniture::highscore::Marking;
@@ -38,6 +39,25 @@ pub trait Ledger: Send + 'static {
     fn enter(&self, entry: Entry);
 }
 
+/// The ledger of a room. What is only a double of some furniture is not entered in it, for nobody outside of the room
+/// knows of that.
+#[derive(Debug)]
+pub(super) struct Register<L>(L);
+
+impl<L: Ledger> Register<L> {
+    pub(super) const fn new(ledger: L) -> Self {
+        Self(ledger)
+    }
+}
+
+impl<L: Ledger> Ledger for Register<L> {
+    fn enter(&self, entry: Entry) {
+        if let Some(entry) = entry.without_doubles() {
+            self.0.enter(entry);
+        }
+    }
+}
+
 /// Somebody in the room, for whoever is looking for them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Encounter {
@@ -47,6 +67,62 @@ pub struct Encounter {
     pub unit: i32,
     /// What they may do there.
     pub rights: Rights,
+}
+
+impl Entry {
+    /// The same without what is only a double of something, or nothing if there is no more to it.
+    fn without_doubles(self) -> Option<Self> {
+        match self {
+            Self::Cleared(mut items) => {
+                items.retain(|item| !item.id.is_double());
+                (!items.is_empty()).then_some(Self::Cleared(items))
+            }
+            // Whoever is in one waits to be told where it leads, be it nowhere.
+            Self::Boarded(..) | Self::Hopped(..) => Some(self),
+            entry => (!entry.is_about_a_double()).then_some(entry),
+        }
+    }
+
+    /// Whether it is about something that is only a double.
+    fn is_about_a_double(&self) -> bool {
+        let is_kept_by_one =
+            |keeper: &Keeper| matches!(keeper, Keeper::Piece(id) if id.is_double());
+        match self {
+            Self::Placed(_, record) | Self::Changed(record) => record.id.is_double(),
+            Self::PickedUp(_, item)
+            | Self::GivenUp(_, item)
+            | Self::Unwrapped(item)
+            | Self::UsedUp(_, _, item)
+            | Self::Broken(Broken { item, .. })
+            | Self::DiscOut(_, item) => item.id.is_double(),
+            Self::Refused(_, id)
+            | Self::Discarded(id)
+            | Self::RanOut(id, _)
+            | Self::RentAsked(_, id, ..)
+            | Self::Vacated(id, _)
+            | Self::JukeboxIn(id)
+            | Self::HighScores(id, _)
+            | Self::Grown(id, _)
+            | Self::Wired(id, _)
+            | Self::Raffled(_, id, _)
+            | Self::PrizesChanged(id)
+            | Self::Wished(_, id, ..)
+            | Self::Consulted(_, id, _)
+            | Self::PromiseAsked(_, id, ..) => id.is_double(),
+            Self::DiscIn(_, one, other) | Self::Relinked(_, one, other) => {
+                one.is_double() || other.is_double()
+            }
+            Self::SpaceAsked(_, space) | Self::SpaceWanted(_, space) => space.item.is_double(),
+            Self::Variable(entry) => match entry {
+                VariableEntry::Kept(keeper, ..)
+                | VariableEntry::Lost(keeper, _)
+                | VariableEntry::Tabled(keeper, ..)
+                | VariableEntry::Untabled(keeper, _) => is_kept_by_one(keeper),
+                VariableEntry::Gone(id, _) => id.is_double(),
+            },
+            _ => false,
+        }
+    }
 }
 
 /// Something that happened to a piece of furniture, a bot or a pet.
@@ -142,6 +218,8 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// Wired wants something that is for the hotel to see to.
+    Provided(Provision),
     /// These are the tags of somebody now.
     Tagged(i32, Vec<String>),
     /// Wired gives somebody something of the hotel's, or takes it from them.

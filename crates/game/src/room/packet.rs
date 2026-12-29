@@ -9,6 +9,7 @@ use super::bot::{Bot, BotId};
 use super::chat::{Line, Voice};
 use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
+use super::visitor::Entrance;
 use crate::floor::{Layout, Position, height};
 use crate::furniture::ItemId;
 use crate::walking::{StatusRecord, Unit};
@@ -57,6 +58,7 @@ const RULES: Header = Header::new(1508);
 const MYSTERY_IS_OVER: Header = Header::new(596);
 const MYSTERY_WAITS: Header = Header::new(3201);
 const BUBBLE: Header = Header::new(1992);
+const SOUND: Header = Header::new(2303);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 const PAD_PRESSED: Header = Header::new(9406);
@@ -92,12 +94,13 @@ pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// A box of the room can use none of its chests, which the client says in a bubble of its own.
+/// A box of the room cannot do what it is to, which the client says in a bubble of its own. It has the text by this
+/// key.
 ///
 /// # Errors
 ///
 /// Never.
-pub fn chests_fail() -> Result<Packet, WriteError> {
+pub fn wired_fails(why: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(BUBBLE);
     packet.write_string("wired.error")?;
     packet.write_i32(2);
@@ -105,10 +108,22 @@ pub fn chests_fail() -> Result<Packet, WriteError> {
         "image",
         "${image.library.url}album1584/WIRD2.png",
         "message",
-        "${room.error.wired.transaction_failure}",
+        &format!("${{room.error.wired.{why}}}"),
     ] {
         packet.write_string(text)?;
     }
+    Packet::seal(packet)
+}
+
+/// One of the sounds that songs are made of is heard in a room.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn sound(room: i32, sound: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(SOUND, 8);
+    packet.write_i32(room);
+    packet.write_i32(sound);
     Packet::seal(packet)
 }
 
@@ -160,14 +175,14 @@ pub fn floor_model(layout: &Layout, wall_height: i32) -> Result<Packet, WriteErr
     Packet::seal(packet)
 }
 
-/// Who is in the room, or who has just come in, each with the teleporter they came by.
+/// Who is in the room, or who has just come in, each with how they have.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when somebody has a text too long to send, or there are too many of them.
 pub fn users<'a, People>(people: People) -> Result<Packet, WriteError>
 where
-    People: IntoIterator<Item = (&'a Profile, &'a Unit, Option<ItemId>)>,
+    People: IntoIterator<Item = (&'a Profile, &'a Unit, Entrance)>,
     People::IntoIter: ExactSizeIterator + Clone,
 {
     let people = people.into_iter();
@@ -201,7 +216,7 @@ fn user(
     packet: &mut PacketWriter,
     profile: &Profile,
     unit: &Unit,
-    by: Option<ItemId>,
+    by: Entrance,
 ) -> Result<(), WriteError> {
     packet.write_i32(profile.id);
     packet.write_string(&profile.name)?;
@@ -245,8 +260,13 @@ fn user(
     packet.write_i32(profile.badge_rank.unwrap_or(-1));
 
     // How they came in, and by which teleporter.
-    packet.write_string(if by.is_some() { "teleport" } else { "door" })?;
-    packet.write_i32(by.map_or(0, ItemId::get));
+    let (way, teleporter) = match by {
+        Entrance::Door => ("door", 0),
+        Entrance::Link => ("room_network", 0),
+        Entrance::Teleporter(teleporter) => ("teleport", teleporter.get()),
+    };
+    packet.write_string(way)?;
+    packet.write_i32(teleporter);
     packet.write_i32(profile.backdrop.border);
     Ok(())
 }

@@ -322,6 +322,7 @@ impl<C: Client> Room<C> {
         if let Some(visitor) = self.visitor(visit) {
             self.tell(room_packet::looks(&visitor.profile, visitor.unit.id()));
         }
+        self.forget_own_look(visit);
         self.ledger.enter(Entry::Dressed(visit, figure));
     }
 
@@ -334,6 +335,7 @@ impl<C: Client> Room<C> {
         visitor.profile.gender = gender;
         let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
         self.tell(looks);
+        self.forget_own_look(visit);
     }
 
     /// Something about somebody is different from now on, and everybody sees it.
@@ -344,6 +346,7 @@ impl<C: Client> Room<C> {
         let profile = &mut visitor.profile;
         profile.achievement_score = news.achievement_score.unwrap_or(profile.achievement_score);
         let is_seen = news.motto.is_some() || news.figure.is_some();
+        let is_dressed_anew = news.figure.is_some();
         for (known, new) in [
             (&mut profile.motto, news.motto),
             (&mut profile.figure, news.figure),
@@ -357,6 +360,9 @@ impl<C: Client> Room<C> {
         }
         let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
         self.tell(looks);
+        if is_dressed_anew {
+            self.forget_own_look(visit);
+        }
     }
 
     /// The visit of whoever has this number in the hotel, if they are here.

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use ::mysql::PooledConn;
 use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::SharedId;
+use polaris_game::furniture::wired::{Advert, SharedId};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
@@ -770,6 +770,35 @@ impl Store for MySqlStore {
 
     fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError> {
         soundboard::order(&mut self.database.conn()?, staff, ids)
+    }
+
+    fn allow_videos(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
+        rooms::allow_videos(&mut self.database.conn()?, room, are_allowed)
+    }
+
+    fn hide_wired(&self, room: i32, is_hidden: bool) -> Result<(), StoreError> {
+        rooms::hide_wired(&mut self.database.conn()?, room, is_hidden)
+    }
+
+    fn advertise(&self, room: i32, advert: &Advert, now: i64) -> Result<i64, StoreError> {
+        rooms::advertise(&mut self.database.conn()?, room, advert, now)
+    }
+
+    fn make_furniture(
+        &self,
+        user: i32,
+        article: i32,
+        amount: u8,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::make_several(&mut self.database.conn()?, user, article, amount)
+    }
+
+    fn take_furniture(
+        &self,
+        user: i32,
+        items: &[ItemId],
+    ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
+        furniture::take_several(&mut self.database.conn()?, user, items)
     }
 
     fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {

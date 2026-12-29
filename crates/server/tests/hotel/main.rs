@@ -82,6 +82,7 @@ mod polls;
 mod progress;
 mod promise_memory;
 mod promises;
+mod provisions;
 mod quest_memory;
 mod quests;
 mod rcon;

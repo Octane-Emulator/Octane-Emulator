@@ -222,6 +222,31 @@ pub fn score(room: &RoomRecord, standing: Standing) -> Result<Packet, WriteError
     estate::packet::score(room.score, standing.may_like())
 }
 
+/// What the room is advertised with, or that it is not by now, in seconds since 1970.
+///
+/// # Errors
+///
+/// [`WriteError`] when a text is too long to send.
+pub fn event(room: &RoomRecord, now: i64) -> Result<Packet, WriteError> {
+    let Some(promotion) = room.promotion.as_ref().filter(|p| p.until > now) else {
+        return no_event();
+    };
+    let minutes = |seconds: i64| i32::try_from(seconds.div_euclid(60)).unwrap_or_default();
+    let mut packet = PacketWriter::new(EVENT);
+    // It is known by the number of the room.
+    packet.write_i32(room.id);
+    packet.write_i32(room.owner_id);
+    packet.write_string(&room.owner_name)?;
+    packet.write_i32(room.id);
+    packet.write_i32(1);
+    packet.write_string(&promotion.title)?;
+    packet.write_string(&promotion.text)?;
+    packet.write_i32(minutes(now - promotion.since));
+    packet.write_i32(minutes(promotion.until - now));
+    packet.write_i32(promotion.category);
+    Packet::seal(packet)
+}
+
 /// There is no event on in the room.
 ///
 /// # Errors

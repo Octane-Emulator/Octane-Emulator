@@ -266,3 +266,40 @@ fn what_has_begun_comes_to_its_end_though_wired_is_to_stand_still() {
     let heard = told(&mut stage, &ear, 1);
     assert!(heard[0].contains("/mv 0,1"), "{heard:?}");
 }
+
+#[test]
+fn boxes_know_which_part_of_a_room_is_hidden() {
+    let state = "state=1;rootX=2;rootY=0;width=3;length=1;invisibility=1;wallItems=0;invert=1";
+    let so = [
+        ("root_x", 2),
+        ("root_y", 0),
+        ("width", 3),
+        ("length", 1),
+        ("is_invisible_furni", 1),
+        ("hiding_wallitems", 0),
+        ("inverted", 1),
+    ];
+    for (name, number) in so {
+        let mut cover = piece(LAMP, "conf_area_hide", 2, FURNITURE, 0.0);
+        state.clone_into(&mut cover.item.state);
+        let boxes = asks(about(Holder::Furni, &format!("~area_hide.{name}")), number);
+        let mut around = Stage::around(vec![cover], &[&boxes]);
+        let (visit, ear) = enter(&mut around.room, 2);
+        assert!(is_so(&mut around, visit, &ear), "{name}");
+    }
+}
+
+#[test]
+fn boxes_know_how_somebody_has_come_in() {
+    let link = polaris_game::Entrance::Link;
+    let door = polaris_game::Entrance::Door;
+    for (sent, number) in [(None, 1), (Some(door), 1), (Some(link), 3)] {
+        let boxes = asks(about(Holder::User, "@room_entry.method"), number);
+        let mut stage = Stage::around(Vec::new(), &[&boxes]);
+        let ear = Ear::default();
+        let mut coming = arrival(2, 2, &ear);
+        coming.sent = sent;
+        stage.room.apply(Command::Enter(Box::new(coming)));
+        assert!(is_so(&mut stage, VisitId::new(2), &ear), "{sent:?}");
+    }
+}

@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 469 | 719 | 65% |
+| Requests of a client that are read | 472 | 719 | 66% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 274 | 330 | 83% |
+| Wired boxes | 288 | 330 | 87% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2826 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2905 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -33,7 +33,7 @@ There are 2826 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | 🟡 | Sessions | logging in with a ticket, limits for each visitor | taking up a session after a lost connection |
 | ✅ | Database access | the pool, the migrations, both structures there are | |
-| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes | word filter, promotions |
+| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, videos for everybody in a room | word filter, promotions that people buy |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
 | ✅ | Walking | finding the way, sitting, lying | |
 | 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, keys to press for wired, and seeds |
@@ -65,7 +65,7 @@ There are 2826 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 29 | 45 |
-| 🟡 | Effects | 90 | 122 |
+| 🟡 | Effects | 104 | 122 |
 | 🟡 | Conditions | 86 | 90 |
 | 🟡 | Extras | 49 | 53 |
 | ✅ | Selectors | 20 | 20 |
@@ -87,6 +87,8 @@ show what it is. Bots walk, talk, dance, bring things and go after people as box
 People get badges, money, respect and prizes out of boxes, and conditions ask what they have. Chests keep coins and
 furniture, which boxes give away and count, and people deal with them by contracts. Boxes put people in teams, give them
 points, start and set clocks, and hear of rounds that begin and end, of who wins and of what is scored. Boards show the best of it.
+They put doubles of furniture down and take them away, have furniture made, given back, handed out and taken, and have it find its way
+to somebody. They play sounds and videos, advertise a room, dress people, hand them things, open windows of theirs and send them to other rooms.
 Boxes get people further with achievements and on reward tracks where the hotel lets them, have quests and tasks of the day be
 variables, and ask people into groups or put them out.
 Conditions ask for the time of the day, for days and dates, and how far away, how high and in which state furniture is. Boxes

@@ -13,6 +13,7 @@
 pub mod contract;
 pub mod sheet;
 
+mod approach;
 mod bot;
 mod catching;
 mod chest;
@@ -29,23 +30,28 @@ mod letters;
 mod link;
 mod log;
 mod look;
+mod media;
 mod path;
 mod person;
 mod place;
 mod progress;
 mod pursuit;
 mod push;
+mod route;
 mod selector;
 mod setup;
 mod shared;
 mod signal;
 mod source;
 mod style;
+mod supply;
 mod table;
+mod treat;
 mod tuning;
 mod variable;
 mod wording;
 
+pub use approach::{Approach, ApproachFault, ApproachKind, Errand};
 pub use bot::{Act, ActKind, Cast, CastSource, Cue, CueFault, Speech};
 pub use catching::Catcher;
 pub(crate) use catching::catch;
@@ -75,12 +81,14 @@ pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Wo
 pub use log::{LogLevel, Note};
 pub use look::{Appearance, Audience as Onlookers, Glow, Look, LookFault, LookKind, Veil};
 pub(crate) use look::{hundredths_of_whole, time_for};
+pub use media::{Advert, AdvertLimits, Broadcast, Jingle, Media, MediaFault, MediaKind, SoundPack};
 pub use path::{Detour, Heading, Turn};
 pub use person::{Company, LevelCheck, Likeness, Once, PersonCheck, PersonKind, Quality, Range};
 pub use place::{PlaceCheck, PlaceCheckKind, Radius, typed};
 pub use progress::{Progress, ProgressKind};
 pub use pursuit::{Aim, Pursuit};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
+pub use route::{Destination, Route, Terrain};
 pub use selector::{
     Action, Area, Comparison, Filter, Relation, Selector, Sorts, Sought, Surroundings,
 };
@@ -96,12 +104,16 @@ pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
 pub use style::{Costume, Outfit, Style, StyleFault, StyleKind, Tailor, Wardrobe};
 pub(crate) use style::{with_tags, without_tags};
+pub use supply::{
+    DoubleHeight, Doubling, Endowing, Making, Model, Supply, SupplyFault, SupplyKind,
+};
 pub use table::{
     Address, Amount, Bookmark, Cells, ChangeCells, Column, CompareCells, Criterion, Description,
     Handling, Layout, LayoutFault, Named, OneCell, Owned, RowCell, RowId, Rows, Share, State,
     StoredRows, Survey, Table, TableLimits, TableRow, TableWatch, Upkeep, Which,
 };
 pub(crate) use table::{Exchange, TableNews, is_marked, mark_and_column};
+pub use treat::{SendOff, Treat, TreatFault, TreatKind};
 pub use tuning::{Tuning, TuningKind};
 pub use variable::{
     Age, Calendar, Captions, Described, Echo, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,

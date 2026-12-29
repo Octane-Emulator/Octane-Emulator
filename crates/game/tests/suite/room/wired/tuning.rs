@@ -1,5 +1,6 @@
 //! Boxes that put furniture at a height, set how fast rollers go, roll dice and have the jukebox play.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
@@ -349,6 +350,7 @@ fn a_box_has_the_jukebox_play_and_stop() {
         item: piece(id, "musicdisc", 1, at(0, 0), 0.0).item,
         song,
         lasts: 60,
+        packs: BTreeSet::new(),
     };
     let (visit, ear) = enter(&mut stage.room, 2);
     let say = |stage: &mut Stage, key: &str| {

@@ -13,9 +13,7 @@ use super::visitor::{Client, VisitId, Visitor};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::details::{Details, Settings, Toner, Values};
 use crate::furniture::placing::Refusal;
-use crate::furniture::{
-    Definition, FloorItem, Item, ItemId, Nature, Owner, Rule, Shown, Stage, packet,
-};
+use crate::furniture::{Definition, FloorItem, Item, ItemId, Nature, Owner, Rule, Shown, packet};
 
 /// How many cycles the signs stay that show how far an area reaches.
 const SIGNS_STAY: u32 = 6;
@@ -333,24 +331,9 @@ fn hidden_area(
 
 /// A sign that is nobody's and stands nowhere.
 fn signpost(id: ItemId, sign: &Arc<Definition>) -> Item {
-    Item {
-        id,
-        definition: Arc::clone(sign),
-        owner: Owner {
-            id: -1,
-            name: "System".into(),
-        },
-        state: "1".to_owned(),
-        limited: None,
-        rented_for: -1,
-        allows_underpass: false,
-        stage: Stage::default(),
-        leads_to: None,
-        crest: None,
-        colour: None,
-        video: None,
-        growth: None,
-        chest: None,
-        scores: None,
-    }
+    let owner = Owner {
+        id: -1,
+        name: "System".into(),
+    };
+    Item::plain(id, Arc::clone(sign), owner, "1".to_owned())
 }

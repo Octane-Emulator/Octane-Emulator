@@ -7,7 +7,7 @@ use std::sync::mpsc::Sender;
 
 use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
-use polaris_game::{End, Entry, Item, Ledger};
+use polaris_game::{End, Entry, Item, Ledger, Provision};
 
 use super::chests::keep_chest;
 use super::commons::Written;
@@ -122,6 +122,7 @@ impl Hotel {
             Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
             Entry::Shared(news) => self.share(room, news),
             Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
+            Entry::Provided(provision) => self.provide(room, provision, now),
             Entry::Granted(visit, boon) => self.endow_from_box(visit, boon),
             Entry::PrizesChanged(item) => self.handouts.void(item),
             Entry::Chest(visit, call) => self.chest_called(room, visit, *call, now),
@@ -169,7 +170,9 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.put(room, &record)
             });
         }
-        Entry::PickedUp(_, item) => put_away(desk, vec![Item::clone(item)]),
+        Entry::PickedUp(_, item) | Entry::Provided(Provision::Return(item)) => {
+            put_away(desk, vec![Item::clone(item)]);
+        }
         Entry::Cleared(items) => put_away(desk, items.clone()),
         &Entry::Discarded(item) => {
             desk.note(MOVABLES, "what is torn off a wall", move |store| {
@@ -248,6 +251,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Wished(..)
         | Entry::Declared(..)
         | Entry::Consulted(..)
+        | Entry::Provided(_)
         | Entry::Granted(..)
         | Entry::Proposed(..)
         | Entry::Withdrawn(..)

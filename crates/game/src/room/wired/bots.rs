@@ -318,7 +318,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in the hand of a person or a bot, or takes it from them.
-    fn have_hold(&mut self, who: Who, item: i32) {
+    pub(super) fn have_hold(&mut self, who: Who, item: i32) {
         let bearing = match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
@@ -490,7 +490,9 @@ impl<C: Client> Room<C> {
         for pet in self.pets_of(cast.source, name, scene) {
             let mut furniture = furniture.clone();
             self.chance.shuffle(&mut furniture);
-            let to = furniture.iter().find_map(|item| self.way_to(pet, item));
+            let to = furniture
+                .iter()
+                .find_map(|item| self.way_to(Who::Pet(pet), item));
             let from = self.unit_of(Who::Pet(pet)).map(Unit::position);
             let Some(to) = to.filter(|_| to != from) else {
                 continue;
@@ -533,9 +535,9 @@ impl<C: Client> Room<C> {
         pets
     }
 
-    /// The square of a piece, or around it if there is no being on it, that is nearest to a pet of those it can get to.
-    fn way_to(&mut self, pet: PetId, piece: &FloorItem) -> Option<Position> {
-        let who = Who::Pet(pet);
+    /// The square of a piece, or around it if there is no being on it, that is nearest to somebody of those they can
+    /// get to.
+    pub(super) fn way_to(&mut self, who: Who, piece: &FloorItem) -> Option<Position> {
         let from = self.unit_of(who)?.position();
         let covered: Vec<Position> = piece.footprint().collect();
         let mut squares = covered.clone();

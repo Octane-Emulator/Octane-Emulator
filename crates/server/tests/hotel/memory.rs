@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use polaris_game::furniture::highscore::{Mark, Marking};
-use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
+use polaris_game::furniture::wired::{Advert, Rows, SharedId, StoredRows};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
@@ -62,7 +62,7 @@ use polaris_server::quest::{self, Completion, Pursuit, Quest};
 use polaris_server::recycler::{Exchange, Exchanged, Opened, Prize};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
-use polaris_server::room::{Access, RoomRecord, Standing, Surface};
+use polaris_server::room::{Access, Promotion, RoomRecord, Standing, Surface};
 use polaris_server::sample;
 use polaris_server::shop::{
     Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
@@ -167,6 +167,10 @@ pub(crate) struct Tables {
     pub(crate) chatlog: Vec<Entry>,
     /// Whether it cannot say what people have.
     pub(crate) refuses_inventories: bool,
+    /// How long it takes to make furniture that a box wants.
+    pub(crate) makes_for: Duration,
+    /// Whether nothing can be taken from anybody.
+    pub(crate) takes_nothing: bool,
     /// How the hotel sorts its rooms.
     pub(crate) directory: Directory,
     /// What is on in rooms.
@@ -1798,6 +1802,79 @@ impl Store for Memory {
         }
         tables.sound_log.push((staff, format!("{ids:?}")));
         Ok(())
+    }
+
+    fn allow_videos(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().shows_videos = are_allowed;
+        Ok(())
+    }
+
+    fn hide_wired(&self, room: i32, is_hidden: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().hides_wired = is_hidden;
+        Ok(())
+    }
+
+    fn advertise(&self, room: i32, advert: &Advert, now: i64) -> Result<i64, StoreError> {
+        let mut tables = self.tables()?;
+        tables.book.push(format!("room {room} is advertised"));
+        let promotion = &mut tables.rooms.get_mut(&room).unwrap().promotion;
+        if let Some(running) = promotion
+            && running.until > now
+        {
+            return Ok(running.until);
+        }
+        *promotion = Some(Promotion {
+            title: advert.title.clone(),
+            text: advert.text.clone(),
+            since: now,
+            until: now + 7200,
+            category: advert.category,
+        });
+        Ok(now + 7200)
+    }
+
+    fn make_furniture(
+        &self,
+        user: i32,
+        article: i32,
+        amount: u8,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        let makes_for = self.tables()?.makes_for;
+        std::thread::sleep(makes_for);
+        let mut tables = self.tables()?;
+        let made = (0..amount).map(|_| {
+            let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+            let item = StoredItem {
+                article,
+                ..sample::stored(id, user)
+            };
+            tables.furniture.insert(id, item.clone());
+            item
+        });
+        let made: Vec<StoredItem> = made.collect();
+        tables.book.push(format!("{amount} made for {user}"));
+        Ok(made)
+    }
+
+    fn take_furniture(
+        &self,
+        user: i32,
+        items: &[ItemId],
+    ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
+        let mut tables = self.tables()?;
+        if tables.takes_nothing {
+            return Ok(None);
+        }
+        for item in items {
+            let held = tables.furniture.get(&item.get());
+            if held.is_some_and(|held| held.owner == user && held.place.room == 0) {
+                tables.furniture.remove(&item.get());
+                tables.forget_link(*item);
+            }
+        }
+        Ok(Some(Vec::new()))
     }
 
     fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {

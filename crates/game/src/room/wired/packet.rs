@@ -15,6 +15,7 @@ const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
 const NOTICE: Header = Header::new(1992);
 const OPEN_LINK: Header = Header::new(9493);
+const OPEN: Header = Header::new(2023);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
 pub(super) const MOST_BENT: usize = 1_000;
@@ -49,6 +50,17 @@ pub(super) enum Motion {
     Goes(Ride),
     /// Somebody turns where they are, by their number in the room.
     Turns(i32, Direction),
+}
+
+/// Somebody's client opens a window of its own.
+///
+/// # Errors
+///
+/// [`WriteError`] when what says which is too long to send.
+pub(super) fn open(link: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(OPEN, link.len() + 2);
+    packet.write_string(link)?;
+    Packet::seal(packet)
 }
 
 /// Whoever comes in is told that messages repeat what people say here. The texts are the client's.

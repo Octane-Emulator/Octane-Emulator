@@ -12,6 +12,7 @@
 
 mod achievements;
 mod bots;
+mod broadcasts;
 mod building;
 mod bundles;
 mod buying;

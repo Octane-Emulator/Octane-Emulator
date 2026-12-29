@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
 use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::SharedId;
+use polaris_game::furniture::wired::{Advert, SharedId};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
@@ -1139,6 +1139,53 @@ pub trait Store:
     ///
     /// [`StoreError`] when it is not done.
     fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError>;
+
+    /// Notes whether people watch videos together in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn allow_videos(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
+
+    /// Notes whether whoever comes into a room does not see its wired boxes.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn hide_wired(&self, room: i32, is_hidden: bool) -> Result<(), StoreError>;
+
+    /// Advertises a room for a while from now on, in seconds since 1970, unless it is already. Says until when it is,
+    /// by this or by what was there.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn advertise(&self, room: i32, advert: &Advert, now: i64) -> Result<i64, StoreError>;
+
+    /// Makes copies of an article for somebody. There are none if there is no such article.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when none is made.
+    fn make_furniture(
+        &self,
+        user: i32,
+        article: i32,
+        amount: u8,
+    ) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// Takes copies from somebody for good, but for those that are not theirs any more or are in a room. If there was
+    /// anything in them, somebody has that now: who, and what. `None` when that cannot be given to them, and then none
+    /// is taken.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when none of them is taken.
+    fn take_furniture(
+        &self,
+        user: i32,
+        items: &[ItemId],
+    ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError>;
 
     /// These may press pads in a room from now on.
     ///

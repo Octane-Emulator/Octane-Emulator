@@ -74,6 +74,8 @@ pub(crate) struct Handouts {
     badges: HashMap<(i32, String), Turn>,
     /// Who is trying their luck with which box.
     draws: HashMap<(i32, ItemId), Tries>,
+    /// How many times furniture is on its way to whom.
+    parcels: HashMap<i32, u8>,
 }
 
 /// How much of something is on its way to somebody.
@@ -206,6 +208,26 @@ impl Handouts {
         for ((whose, code), turn) in &self.badges {
             if *whose == user {
                 pocket.expect_badge(code, turn.wanted);
+            }
+        }
+    }
+
+    /// Furniture is about to be on its way to somebody. Says whether it may, for it can only be so many times at once.
+    pub(super) fn expect_parcel(&mut self, user: i32, most: u8) -> bool {
+        let parcels = self.parcels.entry(user).or_default();
+        let may = *parcels < most;
+        if may {
+            *parcels += 1;
+        }
+        may
+    }
+
+    /// It has come, or will not.
+    pub(super) fn parcel_came(&mut self, user: i32) {
+        if let Slot::Occupied(mut parcels) = self.parcels.entry(user) {
+            *parcels.get_mut() = parcels.get().saturating_sub(1);
+            if *parcels.get() == 0 {
+                parcels.remove();
             }
         }
     }
@@ -467,7 +489,7 @@ impl Hotel {
         }
     }
 
-    fn hand_furniture(&mut self, user: i32, furniture: Vec<StoredItem>, now: Moment) {
+    pub(super) fn hand_furniture(&mut self, user: i32, furniture: Vec<StoredItem>, now: Moment) {
         let Some(&id) = self.connections.get(&user) else {
             return;
         };

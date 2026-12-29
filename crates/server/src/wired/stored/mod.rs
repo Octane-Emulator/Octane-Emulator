@@ -8,6 +8,7 @@
 //! a box that nobody has set.
 
 mod alias;
+mod approach;
 mod bot;
 mod chest;
 mod contract;
@@ -18,6 +19,7 @@ mod gift;
 mod link;
 mod log;
 mod look;
+mod media;
 mod person;
 mod place;
 mod progress;
@@ -25,17 +27,19 @@ mod pushing;
 mod shared;
 mod signal;
 mod style;
+mod supply;
 mod table;
+mod treat;
 mod variable;
 mod wording;
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
-    Detour, Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword,
-    Lift, LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, PlayKind, Push, Quantifier,
-    Reach, Rule, SelectorKind, Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind,
-    TuningKind, Turn, UserSource, Variable, Watch,
+    Detour, Effect, EffectKind, Extra, ExtraKind, Flock, Freeze, FurniSource, Heading, Holder,
+    Keyword, Lift, LiftWay, Looks, Matching, MediaKind, Message, Patrol, Physics, Picks, PlayKind,
+    Push, Quantifier, Reach, Rule, SelectorKind, Setup, Shape, Snapshot, SupplyKind, Tally, Throw,
+    Treat, TreatKind, Trigger, TriggerKind, TuningKind, Turn, UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -426,6 +430,10 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     || log::has_own_text(kind)
                     || chest::has_own_text(kind)
                     || contract::has_own_text(kind)
+                    || supply::has_own_text(kind)
+                    || media::has_own_text(kind)
+                    || treat::has_own_text(kind)
+                    || approach::has_own_text(kind)
                     || person::has_own_text(kind)
                     || style::has_own_text(kind)
                 {
@@ -490,6 +498,10 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| chest::write(setup));
     let own = own.or_else(|| contract::write(setup));
     let own = own.or_else(|| game::write(setup));
+    let own = own.or_else(|| supply::write(setup));
+    let own = own.or_else(|| media::write(setup));
+    let own = own.or_else(|| treat::write(setup));
+    let own = own.or_else(|| approach::write(setup));
     let own = own.or_else(|| progress::write(setup));
     let own = own.or_else(|| place::write(setup));
     let own = own.or_else(|| look::write(setup));
@@ -766,6 +778,10 @@ impl Source<'_> {
             | EffectKind::Pay(_)
             | EffectKind::Deal
             | EffectKind::Rescind
+            | EffectKind::Supply(_)
+            | EffectKind::Media(_)
+            | EffectKind::Approach(_)
+            | EffectKind::Treat(TreatKind::Dress | TreatKind::Open | TreatKind::SendOff)
             | EffectKind::Enrol(_)
             | EffectKind::Look(_)
             | EffectKind::Tune(_)
@@ -783,7 +799,11 @@ impl Source<'_> {
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
-            EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
+            EffectKind::Say | EffectKind::SayOtherwise | EffectKind::Treat(_)
+                if rest.is_empty() =>
+            {
+                ("", 0)
+            }
             EffectKind::Toggle | EffectKind::Teleport | EffectKind::WalkTo => {
                 (delay, LONGEST_OLD_DELAY)
             }
@@ -809,7 +829,11 @@ impl Source<'_> {
         let old = old.trim().parse::<i32>().ok();
         let old = old.map(|delay| delay.clamp(0, longest));
         let delay = self.field(|text| &text.delay).or(old).unwrap_or_default();
-        let longest = if matches!(kind, EffectKind::Give | EffectKind::Tabulate) {
+        let is_short = matches!(
+            kind,
+            EffectKind::Give | EffectKind::Tabulate | EffectKind::Supply(SupplyKind::Dissolve)
+        );
+        let longest = if is_short {
             LONGEST_GIVING
         } else {
             LONGEST_DELAY
@@ -819,6 +843,8 @@ impl Source<'_> {
             EffectKind::Message
                 | EffectKind::Frame
                 | EffectKind::Cue(_)
+                | EffectKind::Approach(_)
+                | EffectKind::Media(MediaKind::Jingle)
                 | EffectKind::Look(_)
                 | EffectKind::Tune(TuningKind::Height | TuningKind::Rollers | TuningKind::Music)
                 | EffectKind::Play(
@@ -927,6 +953,13 @@ impl Source<'_> {
         }
     }
 
+    fn call(&self, is_negative: bool) -> Deed {
+        Deed::Call {
+            picks: self.effect_picks(),
+            is_negative,
+        }
+    }
+
     fn toggled(&self) -> Deed {
         Deed::Toggle {
             picks: self.effect_picks(),
@@ -952,6 +985,10 @@ impl Source<'_> {
             EffectKind::Deal => Deed::Deal(Box::new(self.dealing())),
             EffectKind::Rescind => Deed::Rescind(self.rescission()),
             EffectKind::Play(kind) => Deed::Play(self.game_play(kind)),
+            EffectKind::Supply(kind) => Deed::Supply(Box::new(self.supply(kind))),
+            EffectKind::Media(kind) => Deed::Media(Box::new(self.media(kind))),
+            EffectKind::Treat(kind) => Deed::Treat(Box::new(self.treat(kind))),
+            EffectKind::Approach(kind) => Deed::Approach(Box::new(self.approach(kind))),
             EffectKind::Progress(kind) => Deed::Progress(Box::new(self.progress(kind))),
             EffectKind::Enrol(kind) => Deed::Enrol(self.enrolling(kind)),
             EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind))),
@@ -970,10 +1007,8 @@ impl Source<'_> {
                 is_fast: self.is_ticked(|text| &text.fast_teleport),
             },
             EffectKind::Kick => self.kick(),
-            EffectKind::Call | EffectKind::CallOtherwise => Deed::Call {
-                picks: self.effect_picks(),
-                is_negative: kind == EffectKind::CallOtherwise,
-            },
+            EffectKind::Call => self.call(false),
+            EffectKind::CallOtherwise => self.call(true),
             EffectKind::Restore => Deed::Restore(self.restored()),
             EffectKind::Move => {
                 let [heading, turn] = self.way(|text| &text.rotation);
@@ -1073,8 +1108,11 @@ impl Source<'_> {
     }
 
     fn message(&self) -> Message {
+        // What an old text has after another tab is of no account.
+        let old = |text: &str| text.split('\t').next().unwrap_or_default().to_owned();
+        let old = || old(self.old_effect().1);
         Message {
-            text: self.words(),
+            text: self.field(|text| &text.message).unwrap_or_else(old),
             users: self.users(),
             to_everybody: self.field(|text| &text.visibility_selection) == Some(1),
             bubble: self
@@ -1675,6 +1713,22 @@ impl Text {
         }
     }
 
+    /// Only what somebody is handed is written down like a message.
+    fn of_treat(treat: &Treat) -> Self {
+        match treat {
+            Treat::Hold(message) => Self::of_message(message),
+            _ => Self::default(),
+        }
+    }
+
+    fn of_freeze(users: UserSource, freeze: Freeze) -> Self {
+        Self {
+            effect_id: Some(freeze.glow.into()),
+            cancel_on_teleport: Some(freeze.ends_elsewhere),
+            ..Self::about(users)
+        }
+    }
+
     fn toggling(picks: &Picks, is_backwards: bool) -> Self {
         Self {
             toggle_type: Some(is_backwards.into()),
@@ -1703,6 +1757,9 @@ impl Text {
             | Deed::Pay(_)
             | Deed::Deal(_)
             | Deed::Rescind(_)
+            | Deed::Supply(_)
+            | Deed::Media(_)
+            | Deed::Approach(_)
             | Deed::Progress(_)
             | Deed::Enrol(_)
             | Deed::Note(_)
@@ -1710,6 +1767,7 @@ impl Text {
             | Deed::Look(_)
             | Deed::Tune(_)
             | Deed::Style(_) => Self::default(),
+            Deed::Treat(treat) => Self::of_treat(treat),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1765,11 +1823,7 @@ impl Text {
                 tile_count: Some((*squares).into()),
                 ..Self::of_push(*users, *push)
             },
-            Deed::Freeze { users, freeze } => Self {
-                effect_id: Some(freeze.glow.into()),
-                cancel_on_teleport: Some(freeze.ends_elsewhere),
-                ..Self::about(*users)
-            },
+            Deed::Freeze { users, freeze } => Self::of_freeze(*users, *freeze),
             Deed::Thaw(users) => Self::about(*users),
             Deed::Bring { picks, users } => Self::with_and_about(picks, *users),
             Deed::PutOn {

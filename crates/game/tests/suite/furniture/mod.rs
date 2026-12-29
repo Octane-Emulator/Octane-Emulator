@@ -6,3 +6,4 @@ mod kind_fidelity;
 mod parcel_fidelity;
 mod replay;
 mod room;
+mod route_fidelity;

@@ -86,6 +86,7 @@ impl Hotel {
             return;
         };
         guest.account.figure.clone_from(&figure);
+        guest.own_figure = None;
         let user = guest.account.id;
         self.desk
             .note(key(user), "what somebody wears", move |store| {
@@ -105,7 +106,8 @@ impl Hotel {
             return;
         };
         let before = std::mem::replace(&mut guest.account.figure, figure.clone());
-        guest.own_figure = (!is_own).then_some(before);
+        // Whatever they put on next, it is what they wore first that is theirs.
+        guest.own_figure = (!is_own).then(|| guest.own_figure.take().unwrap_or(before));
         let (user, gender) = (guest.account.id, guest.account.gender);
         self.tell(id, looks_like(&figure, gender));
         if is_own {

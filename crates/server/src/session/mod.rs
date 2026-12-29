@@ -4,6 +4,7 @@ pub mod packet;
 
 mod activity;
 mod badges;
+mod broadcast;
 mod camera;
 mod chest;
 mod club;
@@ -55,6 +56,7 @@ use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
 pub use badges::BadgeRequest;
+pub use broadcast::VideoRequest;
 pub use camera::CameraRequest;
 pub use chest::ChestRequest;
 pub use club::ClubRequest;
@@ -99,7 +101,7 @@ use crate::badge::{Badge, is_same};
 use crate::camera::Album;
 use crate::chat::Pace;
 use crate::effect::Closet;
-use crate::hotel::{Handouts, Regulations};
+use crate::hotel::{Expected, Handouts, Regulations};
 use crate::house::House;
 use crate::inventory::Inventory;
 use crate::market::Stall;
@@ -181,7 +183,12 @@ pub(crate) struct Guest {
     pub(crate) bound_for: Option<Bound>,
     /// The room they come to by a teleporter, and which.
     pub(crate) comes_by: Option<(i32, ItemId)>,
-    /// What they looked like before they put on the clothes of a team, for as long as they wear those.
+    /// How they are to come into the room a box has sent them to.
+    pub(crate) expected: Option<Expected>,
+    /// When a box last sent them anywhere.
+    pub(crate) sent_at: Option<Instant>,
+    /// What they looked like before they put on the clothes of a team, or a box dressed them, for as long as they
+    /// wear that.
     pub(crate) own_figure: Option<String>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
@@ -228,6 +235,8 @@ impl Guest {
             invitation: None,
             bound_for: None,
             comes_by: None,
+            expected: None,
+            sent_at: None,
             own_figure: None,
             searched_at: None,
             traded_at: Instant::now(),

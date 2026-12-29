@@ -108,6 +108,19 @@
 //! - `* 2233` and `* 1631`: the dance somebody does from now on, and a gesture;
 //! - `* 374`: a bot that looks different now, with its name and what it wears.
 //!
+//! `tests/golden/wired_doubles.txt` is the same as the first with rooms where boxes put doubles of furniture down and take
+//! them away, and have furniture find its way to people and to other furniture. The doubles are called `d0`, `d1` and
+//! so on in the order they come in, for the emulator uses up a number for one that has no place. Besides the lines of
+//! the first there is:
+//!
+//! - `* 1534` and `* 3776`: a piece that is new, or as it is now, with its square, its height, the way it faces, its state,
+//!   whose it is and, if it is new, what they are called;
+//! - `* 1451`: the doubles that are gone, by whom, and whether they have run out;
+//! - `* 1992`: a box has not done its part, which is told once in a while;
+//! - `* 1453`: the states that are told together.
+//!
+//! Of boxes nothing of that is written down.
+//!
 //! `tests/golden/wired_vistas.txt` is of what conditions ask about the time and about furniture, and of what effects change
 //! about how things look. It has the lines of the one about facts, and besides them, after the number of whoever is told it:
 //!
@@ -139,7 +152,9 @@ use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::{
     BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table,
 };
-use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
+use polaris_game::furniture::{
+    Articles, Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot,
+};
 use polaris_game::room::bot::{Bot, Lodger};
 use polaris_game::room::chat::{Emotion, Line, Voice};
 use polaris_game::room::pet::{Lodging, Needs, Pet, Words};
@@ -168,10 +183,14 @@ const COMMONS: &str = include_str!("../golden/wired_commons.txt");
 const LISTS: &str = include_str!("../golden/wired_lists.txt");
 const CASTS: &str = include_str!("../golden/wired_casts.txt");
 const GAUGES: &str = include_str!("../golden/wired_gauges.txt");
+const DOUBLES: &str = include_str!("../golden/wired_doubles.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 const VISTAS: &str = include_str!("../golden/wired_vistas.txt");
 const WATCHED: &str = include_str!("../golden/wired_watched.txt");
+
+/// The numbers of the boxes in a room. Which light they show is of no matter where things come and go.
+const BOXES: std::ops::RangeInclusive<i32> = 500..=600;
 
 /// The names of the two who walk about.
 const NAMES: [&str; 2] = ["Prova", "Altra"];
@@ -197,6 +216,8 @@ enum Subject {
     Facts,
     /// The same, with what bots say and do where they do it.
     Casts,
+    /// Where furniture goes, and what comes and goes.
+    Doubles,
     /// Where people and furniture go, what people read, and what the monitor of the room has of it.
     Monitor,
 }
@@ -233,6 +254,8 @@ struct Heard {
     pet_at: String,
     /// What it is written down for.
     subject: Option<Subject>,
+    /// The doubles that were seen, in the order they came in.
+    doubles: Vec<i32>,
 }
 
 /// The variables a client is told of, which may come in several packets.
@@ -337,7 +360,11 @@ impl Heard {
             .unwrap()
             .unwrap();
         let mut body = PacketReader::new(frame.body);
-        match packet.header().get() {
+        let header = packet.header().get();
+        if self.subject == Some(Subject::Doubles) && self.note_double(header, &mut body) {
+            return;
+        }
+        match header {
             558 => {
                 for _ in 0..body.read_u8().unwrap() {
                     let (x, y) = (body.read_u8().unwrap(), body.read_u8().unwrap());
@@ -429,6 +456,77 @@ impl Heard {
             "there is more of {}",
             packet.header().get()
         );
+    }
+
+    /// What a piece of furniture is called.
+    fn piece(&mut self, id: i32) -> String {
+        if !ItemId::new(id).is_double() {
+            return id.to_string();
+        }
+        let known = self.doubles.iter().position(|&double| double == id);
+        let place = known.unwrap_or_else(|| {
+            self.doubles.push(id);
+            self.doubles.len() - 1
+        });
+        format!("d{place}")
+    }
+
+    /// What comes and goes, and how it is. Says whether it was that.
+    fn note_double(&mut self, header: u16, body: &mut PacketReader<'_>) -> bool {
+        let said = match header {
+            1451 => {
+                let count = body.read_i32().unwrap();
+                let gone = (0..count).map(|_| body.read_i32().unwrap());
+                let gone: Vec<i32> = gone.collect();
+                let mut gone: Vec<String> = gone.into_iter().map(|id| self.piece(id)).collect();
+                gone.sort();
+                let by = body.read_i32().unwrap();
+                format!("{} {by} {}", gone.join(","), body.read_bool().unwrap())
+            }
+            1453 => {
+                let count = body.read_i32().unwrap();
+                let mut states = Vec::new();
+                for _ in 0..count {
+                    let id = body.read_i32().unwrap();
+                    assert_eq!(body.read_i32().unwrap(), 0);
+                    let state = body.read_string().unwrap().into_owned();
+                    if !BOXES.contains(&id) {
+                        let state = if state.is_empty() { "-" } else { &state };
+                        states.push(format!("{},{state}", self.piece(id)));
+                    }
+                }
+                if states.is_empty() {
+                    return true;
+                }
+                states.sort();
+                states.join(" ")
+            }
+            1534 | 3776 => {
+                let number = body.read_i32().unwrap();
+                let id = self.piece(number);
+                body.read_i32().unwrap();
+                let [x, y, way] = [(); 3].map(|()| body.read_i32().unwrap());
+                let z = body.read_string().unwrap().into_owned();
+                body.read_string().unwrap();
+                body.read_bytes(8).unwrap();
+                let state = body.read_string().unwrap().into_owned();
+                let state = if state.is_empty() { "-" } else { &state };
+                let [_, _, owner] = [(); 3].map(|()| body.read_i32().unwrap());
+                let name = if header == 1534 {
+                    format!(" {}", body.read_string().unwrap())
+                } else {
+                    String::new()
+                };
+                if BOXES.contains(&number) {
+                    return true;
+                }
+                format!("{id} {x} {y} {z} {way} {state} {owner}{name}")
+            }
+            1992 => body.read_string().unwrap().into_owned(),
+            _ => return false,
+        };
+        self.moves.push(format!("{header} {said}"));
+        true
     }
 
     /// A piece that slides as if it was on a roller.
@@ -547,7 +645,7 @@ impl Heard {
     }
 
     /// One of the movements in a packet of them.
-    fn movement(&self, body: &mut PacketReader<'_>) -> String {
+    fn movement(&mut self, body: &mut PacketReader<'_>) -> String {
         let sort = body.read_i32().unwrap();
         let mut entry = vec![sort.to_string()];
         if sort == 3 {
@@ -562,8 +660,13 @@ impl Heard {
             let who = self.number(body.read_i32().unwrap());
             entry.push(format!("u{who}"));
         }
-        for _ in 0..if is_somebody { 4 } else { 6 } {
-            entry.push(body.read_i32().unwrap().to_string());
+        for place in 0..if is_somebody { 4 } else { 6 } {
+            let number = body.read_i32().unwrap();
+            entry.push(if place == 0 && !is_somebody {
+                self.piece(number)
+            } else {
+                number.to_string()
+            });
         }
         // What goes along with somebody ends with a one and who they are.
         if let [.., along, with] = entry.as_mut_slice()
@@ -594,6 +697,7 @@ impl Heard {
             | Subject::People
             | Subject::Facts
             | Subject::Casts
+            | Subject::Doubles
             | Subject::Monitor => {
                 lines.extend(together("558", squares.collect(), " "));
             }
@@ -919,7 +1023,7 @@ struct Stage {
 }
 
 /// What holds in every one of the rooms.
-fn settings() -> Settings {
+fn settings(articles: Articles) -> Settings {
     Settings {
         name: "m".to_owned(),
         walking: Rules {
@@ -938,6 +1042,7 @@ fn settings() -> Settings {
         hold_for: None,
         wired: WiredRules {
             zone: TimeZone::get("Europe/Amsterdam").unwrap(),
+            articles,
             // All that is done in a room is counted together.
             monitor: MonitorRules {
                 window: 100_000_000,
@@ -988,7 +1093,7 @@ impl Stage {
         let room = Room::new(
             RoomId::new(1),
             layout.expect("a room has a floor"),
-            settings(),
+            settings(catalogue.values().map(Arc::clone).collect()),
             arrangement,
             pages.clone(),
         );
@@ -1166,6 +1271,7 @@ impl Stage {
             pace: Pace::Walk,
             welcome: Vec::new(),
             afterword: Vec::new(),
+            sent: None,
             poll: None,
             client,
         })));
@@ -1215,6 +1321,7 @@ impl Stage {
             let (bots, pets) = (heard.bots, heard.pets);
             let pet_at = heard.pet_at.clone();
             let screen = std::mem::take(&mut heard.screen);
+            let doubles = heard.doubles.clone();
             std::mem::replace(
                 &mut *heard,
                 Heard {
@@ -1224,6 +1331,7 @@ impl Stage {
                     pets,
                     pet_at,
                     subject,
+                    doubles,
                     ..Heard::default()
                 },
             )
@@ -1241,7 +1349,7 @@ impl Stage {
         let mut lines = Vec::new();
         let read = [std::mem::take(&mut heard.messages), other.messages];
         let of_both = heard.lines(sign, self.subject);
-        if self.subject == Subject::Moves {
+        if matches!(self.subject, Subject::Moves | Subject::Doubles) {
             lines.extend(of_both);
         } else {
             let [first, second] = read;
@@ -1568,6 +1676,12 @@ fn wired_moves_furniture_the_same_way() {
 fn wired_moves_it_together_and_throws_it_the_same_way() {
     let steps = replay(THROWS, Subject::Moves);
     assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_puts_doubles_down_and_sends_furniture_off_the_same_way() {
+    let steps = replay(DOUBLES, Subject::Doubles);
+    assert!(steps > 400, "only {steps} steps");
 }
 
 #[test]

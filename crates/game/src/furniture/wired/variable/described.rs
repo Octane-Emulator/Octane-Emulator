@@ -120,7 +120,7 @@ impl<'a> Described<'a> {
     }
 
     /// Whether nothing can be done with it but read it.
-    pub(super) const fn is_fixed(&self) -> bool {
+    pub(in crate::furniture::wired) const fn is_fixed(&self) -> bool {
         match self.origin {
             Origin::Written | Origin::Pointed | Origin::Pursued => false,
             Origin::Read => true,

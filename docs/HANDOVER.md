@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
+Rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own: `Store::advertise` writes one down as boxes do, and `RoomRecord::promotion` has it. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
 `updateitems`, `reloadcontent`), then `housekeeping` and `executecommand`.
 
 Before that furniture, presents, pets, bots and collectibles (`rcon/thing.rs`, `hotel/rcon/things.rs`).
@@ -168,7 +168,7 @@ What looks otherwise than it is belongs to the room alone (`room/wired/looks.rs`
 not seen before has to call `describe_looks` after that, as coming in does. Something new that clients draw is one more `Layer`.
 
 `order.rs` has the rules for effects that wait for others beside them, but for those about scenes, whose boxes
-are not here yet.
+are not here yet, save for the one that has people walk to furniture.
 
 Whatever takes something out of a chest does so in memory first, by `Chest::take`, `draw` or `take_coins`, and puts it back if the
 database refuses. Whatever puts something in tells the chest what to `expect`, and does so once the database has it. Both end in
@@ -181,6 +181,16 @@ Whoever is at a counter is so for a chest or by a `Proposal` (`Aim` in `chest/co
 What boxes give people goes through `Hotel::endow_from_box` and the `Handouts`, and prizes through `Store::draw_prize`, which gives and writes down in one
 transaction. Anything new that somebody can have and wired can ask for belongs in the `Pocket`. Furniture gets there by itself, as every
 `Inventory` counts what comes and goes; badges when `Guest::gain_badge` and `Guest::lose_badge` are used.
+
+What wired wants of the hotel that no room can see to is a `Provision` (`Entry::Provided`, and `hotel/provisions.rs` does it). Whatever is
+made for a room comes back by `WiredCommand::PutOut`, also if there is nothing, for the room counts what it waits for.
+
+What is only a double has a number that `ItemId::is_double` knows. The ledger drops whatever is entered about one, so an entry that the room
+waits for an answer to has to be let through in `Entry::without_doubles`, and a new entry about furniture has to be in `is_about_a_double`. New
+furniture that has rows of its own in the database, or money behind it, belongs in `Doubling::can_be_of`.
+
+`Room::put_new` puts anything new on the floor, whoever has it do so. `Room::fail` tells whoever has rights that a box cannot do its part.
+`Visitor::is_guided` is for whatever shows somebody's view around: once that sets it, the box that has people walk to furniture does.
 
 What boxes get people further with is an `Entry` that the hotel sees to in `hotel/progress.rs`, and never something the room does.
 Whatever changes how far somebody is with quests or tasks has to call `Hotel::tell_headway`, or variables of those go by what was. If a box

@@ -573,7 +573,7 @@ impl Cells {
 }
 
 /// The variable of a box whose number was typed.
-fn typed_number(typed: &str) -> Option<Variable> {
+pub(super) fn typed_number(typed: &str) -> Option<Variable> {
     let number = typed.trim().parse().ok().filter(|&number: &i32| number > 0);
     number.map(|number| Variable::Made(ItemId::new(number)))
 }

@@ -1,6 +1,7 @@
 //! Reading a form somebody has filled in to set a box.
 
 mod alias;
+mod approach;
 mod bot;
 mod chest;
 mod contract;
@@ -10,20 +11,24 @@ mod gift;
 mod link;
 mod log;
 mod look;
+mod media;
 mod person;
 mod place;
 mod progress;
 mod selector;
 mod shared;
 mod style;
+mod supply;
 mod table;
 mod terms;
+mod treat;
 mod variable;
 mod wording;
 
 pub use table::{Holdings, TableFault};
 pub use terms::Terms;
 
+use super::approach::ApproachFault;
 use super::bot::CueFault;
 use super::chest::ChestFault;
 use super::enrolling::GuildFault;
@@ -35,6 +40,7 @@ use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKin
 use super::letters::length;
 use super::link::LinkFault;
 use super::look::LookFault;
+use super::media::{Advert, AdvertLimits, MediaFault};
 use super::path::{Detour, Heading, Turn};
 use super::pursuit::Pursuit;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
@@ -47,7 +53,9 @@ use super::sheet;
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
 use super::style::StyleFault;
+use super::supply::SupplyFault;
 use super::table::{LayoutFault, TableLimits};
+use super::treat::TreatFault;
 use super::variable::{Captions, Holder, NameFault, Variable};
 use super::wording::InsertFault;
 use crate::floor::Direction;
@@ -110,6 +118,8 @@ pub struct Form {
     pub tag: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
+    /// What was typed, as a room may be advertised with it in this hotel.
+    pub advert: Advert,
     /// The clocks somebody has typed the name of, if there are any by that.
     pub zone: Option<Zone>,
 }
@@ -129,6 +139,10 @@ pub struct FormLimits {
     pub tables: TableLimits,
     /// How much boxes may give people at once.
     pub gifts: GiftLimits,
+    /// How long the two texts may be that a room is advertised with.
+    pub adverts: AdvertLimits,
+    /// Whether anybody may have boxes open anything in the clients of others, and not only what harms nobody.
+    pub opens_anything: bool,
 }
 
 /// How many variables a room may remember for good, by what has them.
@@ -161,6 +175,8 @@ impl Default for FormLimits {
             lasting: Lastings::default(),
             tables: TableLimits::default(),
             gifts: GiftLimits::default(),
+            adverts: AdvertLimits::default(),
+            opens_anything: false,
         }
     }
 }
@@ -170,6 +186,8 @@ impl Default for FormLimits {
 pub enum Fault {
     /// Too much furniture was picked, which the client does not allow by itself.
     TooManyPicks,
+    /// Something was picked that is only a double, and gone when the room closes.
+    Double,
     /// The furniture is to come from somewhere it cannot for this box.
     FurniSource,
     /// The people are to come from somewhere they cannot.
@@ -222,6 +240,14 @@ pub enum Fault {
     Chest(ChestFault),
     /// Something about games.
     Game(GameFault),
+    /// Something about furniture that comes or goes.
+    Supply(SupplyFault),
+    /// Something about what a room is heard and seen by.
+    Media(MediaFault),
+    /// Something about what is done for people.
+    Treat(TreatFault),
+    /// Something about what finds its own way.
+    Approach(ApproachFault),
     /// Something about groups.
     Guild(GuildFault),
     /// Something about how furniture and people are to look.
@@ -280,6 +306,7 @@ impl Fault {
         }
         Some(match self {
             Self::TooManyPicks => return None,
+            Self::Double => "wiredfurni.error.temp_furni_not_allowed".to_owned(),
             Self::FurniSource => "wiredfurni.error.invalid_furni_source".to_owned(),
             Self::UserSource => "wiredfurni.error.invalid_user_source".to_owned(),
             Self::Delay => "wiredfurni.error.invalid_delay".to_owned(),
@@ -329,6 +356,10 @@ impl Fault {
             Self::Gift(fault) => fault.text().to_owned(),
             Self::Chest(fault) => fault.text().to_owned(),
             Self::Game(fault) => fault.text()?.to_owned(),
+            Self::Supply(fault) => fault.text().to_owned(),
+            Self::Media(fault) => fault.text().to_owned(),
+            Self::Treat(fault) => fault.text().to_owned(),
+            Self::Approach(fault) => fault.text().to_owned(),
             Self::Guild(fault) => fault.text().to_owned(),
             Self::Look(fault) => fault.text().to_owned(),
             Self::Style(fault) => fault.text().to_owned(),
@@ -403,6 +434,10 @@ impl Form {
         let most = limits.picks.max(1);
         if self.picks.len() > most || self.second_picks.len() > most {
             return Err(Fault::TooManyPicks);
+        }
+        let mut picks = self.picks.iter().chain(&self.second_picks);
+        if picks.any(|&pick| ItemId::new(pick).is_double()) {
+            return Err(Fault::Double);
         }
         let reading = Reading {
             form: self,
@@ -556,6 +591,13 @@ impl Reading<'_> {
     fn users(&self) -> UserSource {
         let usual = self.kind.traits().people.first().map(|people| people.usual);
         let number = self.form.user_sources.first().copied().or(usual);
+        number.and_then(UserSource::of).unwrap_or_default()
+    }
+
+    /// The people of one lot.
+    fn people_in(&self, lot: usize) -> UserSource {
+        let usual = self.kind.traits().people.get(lot).map(|lot| lot.usual);
+        let number = self.form.user_sources.get(lot).copied().or(usual);
         number.and_then(UserSource::of).unwrap_or_default()
     }
 
@@ -815,6 +857,10 @@ impl Reading<'_> {
             EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind)?)),
             EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
             EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind, terms)?)),
+            EffectKind::Supply(kind) => Deed::Supply(Box::new(self.supply(kind, terms)?)),
+            EffectKind::Media(kind) => Deed::Media(Box::new(self.media(kind, terms)?)),
+            EffectKind::Treat(kind) => Deed::Treat(Box::new(self.treat(kind, terms)?)),
+            EffectKind::Approach(kind) => Deed::Approach(Box::new(self.approach(kind)?)),
         })
     }
 

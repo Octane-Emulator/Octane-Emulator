@@ -288,6 +288,8 @@ impl<C: Client> Room<C> {
             reserved: Some(&self.settings.gear.reserved),
             rank: rank.unwrap_or_default(),
         });
+        let terms = terms.furnished_from(self.settings.wired.articles.clone());
+        let terms = terms.hearing(self.music.packs());
         let before = self.wired.setup(id).map(Arc::clone);
         match self.read_form(id, family, form, terms) {
             Ok(Some(setup)) => {

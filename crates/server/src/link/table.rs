@@ -104,7 +104,7 @@ pub(crate) fn connect(conn: &mut Conn, user: i32, set: &Endpoint) -> Result<Netw
 }
 
 /// Forgets how a Link was set, which has been taken out of its room.
-pub(crate) fn forget(conn: &mut Conn, link: ItemId) -> Result<(), StoreError> {
+pub(crate) fn forget<C: Queryable>(conn: &mut Prepared<C>, link: ItemId) -> Result<(), StoreError> {
     Ok(conn.exec_drop(
         "DELETE FROM wired_link_endpoints WHERE item_id = ?",
         (link.get(),),
