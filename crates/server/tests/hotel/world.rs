@@ -431,6 +431,14 @@ impl Client {
         self.until(687).await;
     }
 
+    /// Goes to a room and reads all that comes with that, what the hotel says of it as well. That comes a moment after what
+    /// the room says, so that whoever only asks for what there is so far may find it among the next things.
+    pub(crate) async fn settle_in(&mut self, room: i32) {
+        self.go_to(room).await;
+        self.until(2671).await;
+        self.so_far().await;
+    }
+
     pub(crate) async fn walk(&mut self, x: i32, y: i32) {
         self.say(3320, |body| {
             body.write_i32(x);

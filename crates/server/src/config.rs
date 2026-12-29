@@ -9,8 +9,9 @@ use std::io::ErrorKind;
 use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
+use std::time::Duration;
 
-use polaris_persistence::{DatabaseConfig, PoolSizes, Tls};
+use polaris_persistence::{DatabaseConfig, Isolation, PoolSizes, Slowness, Tls};
 
 /// What the settings that are only for reaching the database begin with.
 const DATABASE: &str = "db.";
@@ -125,6 +126,10 @@ impl Config {
                 .get(name)
                 .map_or(Ok(default), |value| number(name, value))
         };
+        let millis = |name, default: u64| {
+            let value = self.0.get(name);
+            value.map_or(Ok(default), |value| number(name, value))
+        };
         let host = text("POLARIS_DB_HOST", "db.hostname", &otherwise.host);
         let mode = text("POLARIS_DB_SSL_MODE", "db.ssl.mode", "auto");
         let params = text("POLARIS_DB_PARAMS", "db.params", "");
@@ -140,6 +145,16 @@ impl Config {
                 idle: size("db.pool.minsize", otherwise.pool.idle)?,
                 maximum: size("db.pool.maxsize", otherwise.pool.maximum)?,
             },
+            waits: Duration::from_millis(millis("db.pool.connection_timeout_ms", 10_000)?),
+            isolation: isolation(&text(
+                "POLARIS_DB_ISOLATION",
+                "db.pool.transaction_isolation",
+                "READ_COMMITTED",
+            )),
+            slowness: is_on(self.0.get("db.slow_query.enabled")).then_some(Slowness {
+                from: Duration::from_millis(millis("db.slow_query.threshold_ms", 250)?.max(1)),
+                longest: size("db.slow_query.max_sql_length", 1024)?.clamp(128, 8192),
+            }),
             ..otherwise
         })
     }
@@ -163,6 +178,27 @@ impl Config {
         match environment(variable) {
             Some(value) => (variable, Some(value)),
             None => (name, self.0.get(name).cloned()),
+        }
+    }
+}
+
+/// Whether something is on that is so unless the file says otherwise.
+fn is_on(value: Option<&String>) -> bool {
+    value.is_none_or(|value| !matches!(value.trim().to_lowercase().as_str(), "0" | "false"))
+}
+
+/// What transactions see of each other, by the name it has in Java or in the database.
+fn isolation(name: &str) -> Isolation {
+    let name = name.trim().to_uppercase().replace(' ', "_");
+    match name.strip_prefix("TRANSACTION_").unwrap_or(&name) {
+        "" | "DEFAULT" => Isolation::Usual,
+        "READ_UNCOMMITTED" => Isolation::Uncommitted,
+        "REPEATABLE_READ" => Isolation::Repeatable,
+        "SERIALIZABLE" => Isolation::Serializable,
+        "READ_COMMITTED" => Isolation::Committed,
+        unknown => {
+            tracing::warn!(unknown, "no such db.pool.transaction_isolation");
+            Isolation::Committed
         }
     }
 }

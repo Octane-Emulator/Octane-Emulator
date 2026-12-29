@@ -231,8 +231,7 @@ async fn whoever_has_a_lock_on_their_account_pays_nothing() {
 
 /// Somebody opens the box in room 1.
 async fn open(client: &mut Client) {
-    client.go_to(1).await;
-    client.so_far().await;
+    client.settle_in(1).await;
     client.say(3558, |body| body.write_i32(BOX)).await;
 }
 

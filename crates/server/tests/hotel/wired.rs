@@ -453,8 +453,7 @@ async fn whoever_a_box_gives_rights_has_them_for_good() {
     let mut owner = world.log_in(1).await;
     owner.go_to(1).await;
     let mut guest = world.log_in(7).await;
-    guest.go_to(1).await;
-    guest.so_far().await;
+    guest.settle_in(1).await;
     owner.so_far().await;
     assert!(!world.change(|tables| tables.standing(1, 7).has_rights));
 

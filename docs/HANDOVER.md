@@ -239,6 +239,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `website.txt`: `POLARIS_WEBSITE_GOLDEN`, for `-p polaris-server --test fidelity website -- --ignored`.
 - `buy.txt` was made anew: the emulator has other numbers for how rare a badge is since. If the older one was uploaded, replace it.
 - `whisper.txt`: `POLARIS_WHISPER_GOLDEN`, for `-p polaris-server --test fidelity whisper -- --ignored`.
+- `slow.txt`: `POLARIS_SLOW_GOLDEN`, for `-p polaris-persistence --test slow -- --ignored`. It goes into `crates/persistence/tests/golden/`, which is not there yet.
 - `seal.txt`: `POLARIS_SEAL_GOLDEN`, for `-p polaris-net --test cipher -- --ignored`. It goes into `crates/net/tests/golden/`, which is not there yet.
 - `refit.txt`: `POLARIS_REFIT_GOLDEN`, for `--test database refit_golden -- --ignored`, with a database.
 - `studio.txt`: `POLARIS_STUDIO_GOLDEN`, for `--test database studio_golden -- --ignored`, with a database.

@@ -537,8 +537,7 @@ async fn a_booth_leads_to_another_room() {
     }))
     .await;
     let mut other = world.log_in(2).await;
-    other.go_to(2).await;
-    other.so_far().await;
+    other.settle_in(2).await;
     let mut guest = world.log_in(3).await;
     guest.go_to(1).await;
     press(&mut guest, 5).await;

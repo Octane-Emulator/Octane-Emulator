@@ -335,6 +335,15 @@ The settings of wired are in a table of their own, `wired_emulator_settings`. On
 (`verify-ca`, `verify-full`). `auto` takes `disable` on this machine and `verify-full` to any other. Of `db.params`, which is meant for Java's driver, only `sslMode`, `useSSL` and
 `serverSslCert` are looked at, and they go first.
 
+**A transaction** sees what others have done by then, `READ COMMITTED`, unless `db.pool.transaction_isolation` says otherwise. It is no matter of taste: MariaDB 11.6 and later refuses to lock a row that somebody else has changed since it was
+read, and several of the hotel's transactions read first and lock afterwards. A connection keeps the statements it knows from one use to the next, and somebody who waits for one gives up after `db.pool.connection_timeout_ms`.
+
+**A statement that takes a quarter of a second or more** is reported, as the emulator does it: how long it took, whether it went well, how busy the pool is, and the statement without the values in it, with a number to tell it by
+([`slow.rs`](../crates/persistence/src/slow.rs)). `db.slow_query.*` says from when on and how much of it. What is left of a statement was compared with the emulator's own in 4000 cases (`slow.txt`). With a number outside of
+what is allowed the emulator does not open; here the nearest one is taken.
+
+Not here yet: closing connections that are idle or old (`db.pool.idle_timeout_ms`, `db.pool.max_lifetime_ms`), and saying who keeps one for too long (`db.pool.leak_detection_ms`), which the driver used here has no room for. One that the server has closed is noticed when it is taken.
+
 ## The program
 
 `polaris` opens the hotel in three steps: it finds `config.ini`, reaches the database, and takes its address.
@@ -1083,7 +1092,7 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; and `stress*`, which is for
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; and `stress*`, which is for
 measuring. They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ### The same over HTTP
