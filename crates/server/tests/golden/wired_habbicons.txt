@@ -1,0 +1,1411 @@
+# Rooms where wired goes by the habbicons people show, and has people show some. Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/moves.rs.
+furniture 1 default 1 1 1.0 0010 1 0,2,4,6
+furniture 2 default 1 1 0.0 1100 1 1,3
+furniture 3 default 2 2 0.1 1100 2 2,4
+furniture 4 default 1 1 1.0 1000 3 0,1,2,3,4,5,6,7
+furniture 5 default 2 1 0.8 1000 2 0,2
+furniture 6 default 1 1 1.5 0000 1 2
+furniture 7 gate 1 1 1.0 1000 2 0,2,4,6
+furniture 8 trophy 1 1 0.6 1000 1 0,4
+furniture 9 stack_helper 1 1 0.0 1000 1 -
+furniture 10 default 1 3 0.4 1100 1 0,2,4,6
+furniture 11 default 1 3 0.9 0001 1 -
+furniture 12 default 2 2 1.05 1100 1 0,2,4,6
+furniture 13 default 1 1 0.2 1100 4 -
+furniture 20 default 1 1 0.15 1100 99 -
+furniture 21 antenna 1 1 0.5 1000 2 -
+room 0 0000000000/0000000000/00111x0000/00111x0000/0011100000/0000x00000/0000x00000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 10 2 1 0.0 2 0
+item 102 13 6 5 0.0 2 2
+item 103 1 6 3 0.0 2 0
+item 104 4 2 4 1.0 1 2
+item 105 7 1 5 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 5 0.0 {"variableName":"ORO0","hasValue":false,"availability":10}
+box 501 wf_var_furni 9 3 0.0 {"variableName":"Punti_1","hasValue":true,"availability":10}
+box 502 wf_var_room 9 3 0.5 {"variableName":"v2","availability":10}
+box 503 wf_var_room 9 4 0.0 {"variableName":"x_y3","availability":10}
+box 504 wf_var_room 9 0 0.0 {"variableName":"x_y4","availability":0}
+box 505 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 506 wf_xtra_anim_time 9 0 1.0 {"durationMs":300}
+box 507 wf_cnd_has_var 9 0 1.5 {"itemIds":[],"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":201,"furniSource":0,"quantifier":1}
+box 508 wf_act_change_var_val 9 0 2.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@position","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":1287,"referenceTargetType":1,"referenceVariableToken":"internal:@position","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":201,"referenceFurniSource":101,"destinationSelectedFurniIds":[103],"referenceSelectedFurniIds":[101],"delay":1,"referenceSameHolder":false}
+box 509 wf_act_send_signal 9 0 2.5 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":0,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 510 wf_act_change_var_val 9 0 3.0 {"destinationTargetType":3,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":2,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":3,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":200,"referenceFurniSource":200,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 511 wf_xtra_mov_curve 9 0 3.5 {"curveType":7,"intensity":25,"strength":200,"strengthMode":0,"variableTarget":0,"variableUserSource":201,"variableFurniSource":100,"variableToken":"internal:@has_rights","variableFurniIds":[104,102]}
+box 512 wf_act_give_var 9 0 4.0 {"internalVariableKey":"@has_rights","fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":5,"userSource":0,"furniSource":100,"delay":2,"selectedFurniIds":[105,104]}
+box 513 wf_xtra_filter_furni_by_var 9 0 4.5 {"sortBy":5,"amountMode":0,"amountConstantValue":0,"referenceTargetType":1,"referenceUserSource":200,"referenceFurniSource":201,"variableToken":"internal:@position_x","variableItemId":0,"referenceVariableToken":"internal:@rotation","referenceVariableItemId":0,"selectedItemIds":[]}
+box 514 wf_act_toggle_state 9 0 5.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 515 wf_act_give_var 9 0 5.5 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":2,"userSource":0,"furniSource":100,"delay":1,"selectedFurniIds":[104]}
+box 516 wf_act_change_var_val 9 0 6.0 {"destinationTargetType":3,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":100,"referenceMode":0,"referenceConstantValue":5,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":201,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 517 wf_act_move_rotate 9 0 6.5 {"direction":0,"rotation":3,"delay":0,"itemIds":[],"furniSource":0}
+box 518 wf_act_give_var 9 0 7.0 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":-1,"userSource":0,"furniSource":0,"delay":2,"selectedFurniIds":[]}
+box 519 wf_act_change_var_val 9 0 7.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":1,"referenceMode":0,"referenceConstantValue":-4,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":11,"referenceFurniSource":0,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 520 wf_xtra_rotate_to_dir 9 0 8.0 {"version":3,"params":[1,3,1,0,500,2,1,1,0,20,0,0,0,1,2,1,3,3,0,0,201,11,0,0],"itemIds":[],"timeToken":"internal:@event.habbicon","distanceToken":"custom:503"}
+box 521 wf_act_show_message 9 0 8.5 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 523 wf_slc_furni_altitude 9 2 0.5 {"comparison":0,"altitude":"1","filterExisting":false,"invert":false,"delay":0}
+box 524 wf_act_neg_show_message 9 2 1.0 {"message":"not 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 525 wf_act_change_var_val 9 2 1.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@position","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":3,"referenceTargetType":1,"referenceVariableToken":"internal:@position","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[104],"delay":0,"referenceSameHolder":false}
+box 526 wf_cnd_has_var 9 2 2.0 {"itemIds":[],"targetType":1,"variableToken":"custom:501","variableItemId":501,"userSource":11,"furniSource":0,"quantifier":0}
+box 527 wf_act_rel_mov 9 2 2.5 {"horizontalDirection":1,"horizontalDistance":0,"verticalDirection":0,"verticalDistance":2,"delay":0,"itemIds":[101],"furniSource":100}
+box 528 wf_xtra_mov_curve 9 2 3.0 {"curveType":7,"intensity":100,"strength":80,"strengthMode":1,"variableTarget":1,"variableUserSource":0,"variableFurniSource":0,"variableToken":"internal:@class_id","variableFurniIds":[]}
+box 529 wf_act_change_var_val 9 2 3.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@occupation","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":132608,"referenceTargetType":0,"referenceVariableToken":"internal:@position","referenceVariableItemId":0,"destinationUserSource":200,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[104,101],"delay":3,"referenceSameHolder":false}
+box 530 wf_slc_furni_onfurni 9 2 4.0 {"selectionType":2,"furniSource":201,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 531 wf_xtra_filter_users 9 2 4.5 {"amount":2,"amountFromVariable":true,"amountTarget":0,"amountVariableId":501,"randomPick":true}
+box 532 wf_act_give_var 9 2 5.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":-1,"userSource":200,"furniSource":100,"delay":0,"selectedFurniIds":[104]}
+box 533 wf_act_show_message 9 2 5.5 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 534 wf_xtra_rotate_to_dir 9 2 6.0 {"version":3,"params":[1,1,1,1,1000,1,0,1,0,20,0,0,1,0,2,1,-3,1,200,200,0,0,0,0],"itemIds":[],"timeToken":"internal:@can_sit_on","distanceToken":"internal:@dimensions.y"}
+box 535 wf_act_change_var_val 9 2 6.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":105,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":201,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 536 wf_trg_var_changed 9 4 0.5 {"variableToken":"custom:500","variableItemId":500,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 537 wf_act_change_var_val 9 4 1.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":5,"referenceTargetType":0,"referenceVariableToken":"internal:@sign","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":200,"referenceFurniSource":101,"destinationSelectedFurniIds":[105],"referenceSelectedFurniIds":[102],"delay":0,"referenceSameHolder":false}
+box 538 wf_act_show_message 9 4 1.5 {"message":"say 4","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 539 wf_act_give_var 9 4 2.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":0,"userSource":200,"furniSource":0,"delay":2,"selectedFurniIds":[]}
+box 540 wf_act_give_var 9 4 2.5 {"internalVariableKey":"@habbicon","fromVariable":true,"referenceVariableId":502,"referenceTarget":-10,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":62,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 541 wf_xtra_exec_in_order 9 4 3.0 {}
+box 542 wf_act_toggle_state 9 4 3.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 543 wf_trg_var_changed 9 6 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 544 wf_xtra_exec_in_order 9 6 0.5 {}
+box 545 wf_act_toggle_state 9 6 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 546 wf_slc_users_with_var 9 6 1.5 {"selectByValue":true,"comparison":5,"referenceMode":0,"referenceConstantValue":1505,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":100,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"internal:@position_y","variableItemId":0,"referenceVariableToken":"internal:@can_stand_on","referenceVariableItemId":0,"selectedItemIds":[104],"delay":0}
+box 547 wf_act_remove_var 9 6 2.0 {"internalVariableKey":"@handitem_id","variableItemId":0,"targetType":1,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[101]}
+box 548 wf_act_change_var_val 9 6 2.5 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":3,"referenceVariableToken":"custom:504","referenceVariableItemId":504,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 549 wf_act_give_var 9 6 3.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":2,"userSource":0,"furniSource":0,"delay":2,"selectedFurniIds":[]}
+> walk 0 1 5 10
+> walk 1 6 3 12
+* 1640 1 6 3 0.0 2 2 /flatctrl 0/sit 1.0
+> click 0 103
+* 1453 505,1
+> click 0 102
+* 1453 505,0
+> click 1 101
+* 1453 505,1
+> click 1 105
+* 1453 505,0
+> walk 1 3 3 11
+* 1640 1 3 3 1.0 6 6 /flatctrl 0
+> walk 1 5 2 1
+> click 0 102
+* 1453 505,1
+> click 1 104
+* 1453 505,0
+> show 0 28
+* 9410 0 28
+* 1453 503,1 541,1 543,1 544,1 545,1 546,1 547,1 548,1 549,1
+~ 503 room room 0 0 20
+> click 1 102
+* 1453 505,1
+> show 1 61
+* 9410 1 61
+* 1453 503,0 541,0 543,0 544,0 545,0 546,2 547,0 548,0 549,0
+0 2704 0 say 4
++ 9410 0 5
++ 1453 500,6 536,1 537,1 538,1 539,1 540,1 542,1
+~ 500 user 0 - 22 22
+> show 0 62
+* 9410 0 62
+* 1453 503,1 541,1 543,1 544,1 545,1 546,1 547,1 548,1 549,1
++ 9410 0 0
+> click 0 102
+* 1453 505,0
++ 9410 1 5
++ 1453 500,7 503,0 536,0 537,0 538,0 539,0 540,0 541,0 542,0 543,0 544,0 545,0 546,2 547,0 548,0 549,0
++ 1453 501,6 502,1
+1 2704 1 say 4
+~ 500 user 1 - 23 23
+~ 501 furni 536 0 23 23
+room 1 0000000000/000x110000/00011x0000/0001110000/0000000000/0000000000/0000000000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 1 4 0 0.0 6 0
+item 102 1 1 5 0.0 2 0
+item 103 4 5 0 0.0 3 2
+item 104 4 3 3 1.0 2 0
+item 105 12 0 0 0.0 2 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 3 0.0 {"variableName":"ORO0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 0 0.0 {"variableName":"ORO1","hasValue":true,"availability":10}
+box 502 wf_var_furni 9 3 0.5 {"variableName":"x_y2","hasValue":true,"availability":0}
+box 503 wf_var_user 9 2 0.0 {"variableName":"x_y3","hasValue":true,"availability":10}
+box 504 wf_var_room 9 5 0.0 {"variableName":"Punti_4","availability":10}
+box 505 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 506 wf_act_change_var_val 9 0 1.0 {"destinationTargetType":0,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":41,"referenceMode":0,"referenceConstantValue":2,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[104],"delay":0,"referenceSameHolder":false}
+box 507 wf_act_change_var_val 9 0 1.5 {"destinationTargetType":3,"destinationVariableToken":"custom:504","destinationVariableItemId":504,"operation":7,"referenceMode":1,"referenceConstantValue":-4,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[104,103],"referenceSelectedFurniIds":[101,102],"delay":1,"referenceSameHolder":true}
+box 508 wf_act_remove_var 9 0 2.0 {"internalVariableKey":"@habbicon","variableItemId":0,"targetType":0,"userSource":0,"furniSource":100,"delay":1,"selectedFurniIds":[105]}
+box 509 wf_act_give_var 9 0 2.5 {"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":100,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 510 wf_act_give_var 9 0 3.0 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":0,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 511 wf_act_change_var_val 9 0 3.5 {"destinationTargetType":1,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":4,"referenceMode":0,"referenceConstantValue":-2147483647,"referenceTargetType":1,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 512 wf_slc_users_with_var 9 0 4.0 {"selectByValue":true,"comparison":3,"referenceMode":1,"referenceConstantValue":100,"referenceTargetType":0,"referenceUserSource":0,"referenceFurniSource":0,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"custom:503","variableItemId":503,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"selectedItemIds":[],"delay":0}
+box 513 wf_act_move_rotate 9 0 4.5 {"direction":0,"rotation":1,"delay":3,"itemIds":[],"furniSource":0}
+box 514 wf_trg_recv_signal 9 2 0.5 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 515 wf_act_give_var 9 2 1.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":2,"userSource":0,"furniSource":0,"delay":2,"selectedFurniIds":[]}
+box 516 wf_act_change_var_val 9 2 1.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":2,"referenceMode":0,"referenceConstantValue":-1,"referenceTargetType":0,"referenceVariableToken":"internal:@user_id","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 517 wf_slc_users_byaction 9 2 2.0 {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":true,"delay":0}
+box 518 wf_act_toggle_state 9 2 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 519 wf_act_give_var 9 2 3.0 {"internalVariableKey":"@habbicon","fromVariable":true,"referenceVariableId":500,"referenceTarget":1,"sameHolder":true,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":0,"userSource":0,"furniSource":201,"delay":3,"selectedFurniIds":[]}
+box 520 wf_act_give_var 9 2 3.5 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":7,"userSource":11,"furniSource":0,"delay":3,"selectedFurniIds":[]}
+box 521 wf_trg_var_changed 9 4 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 522 wf_act_change_var_val 9 4 0.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":102,"referenceMode":0,"referenceConstantValue":-4,"referenceTargetType":3,"referenceVariableToken":"custom:504","referenceVariableItemId":504,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":201,"referenceFurniSource":201,"destinationSelectedFurniIds":[105],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 523 wf_xtra_filter_furni 9 4 1.0 {"amount":1,"amountFromVariable":true,"amountTarget":0,"amountVariableId":501,"randomPick":false}
+box 524 wf_act_change_var_val 9 4 1.5 {"destinationTargetType":1,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":3,"referenceMode":1,"referenceConstantValue":100,"referenceTargetType":1,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[104,105],"referenceSelectedFurniIds":[],"delay":1,"referenceSameHolder":false}
+box 525 wf_xtra_filter_users_by_var 9 4 2.0 {"sortBy":5,"amountMode":0,"amountConstantValue":3,"referenceTargetType":3,"referenceUserSource":0,"referenceFurniSource":0,"variableToken":"internal:@habbicon","variableItemId":0,"referenceVariableToken":"custom:504","referenceVariableItemId":504,"selectedItemIds":[]}
+box 526 wf_slc_users_byaction 9 4 2.5 {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 527 wf_act_give_var 9 4 3.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":61,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 528 wf_trg_var_changed 9 6 0.0 {"variableToken":"custom:501","variableItemId":501,"targetType":1,"createdEnabled":true,"valueChangedEnabled":false,"increasedEnabled":true,"decreasedEnabled":false,"unchangedEnabled":true,"deletedEnabled":false}
+box 529 wf_act_change_var_val 9 6 0.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":111,"referenceMode":0,"referenceConstantValue":-1,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[104,101],"delay":1,"referenceSameHolder":false}
+box 530 wf_slc_furni_with_var 9 6 1.0 {"selectByValue":true,"comparison":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":0,"filterExisting":false,"sameHolder":false,"invert":true,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"internal:@is_stackable","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 531 wf_act_change_var_val 9 6 1.5 {"destinationTargetType":0,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+> walk 0 4 7 11
+* 1640 0 4 7 0.0 3 3 /flatctrl 5
+> walk 1 4 0 13
+* 1640 1 4 0 0.0 6 6 /flatctrl 0/sit 1.0
+> click 1 103
+* 1453 500,1 501,1 502,1 503,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 528,1 530,1
+~ 501 furni 103 100 12 12
+> walk 0 4 0 10
+* 1453 500,6 502,0 504,1
+* 3776 103
+* 558 05,00,256
+= 103 5 0 0.0 4 2
+~ 500 user 1 0 13 13
+~ 504 room room 0 0 13
+> show 1 62
+* 9410 1 62
+* 9410 1 61
+* 1453 521,1 522,1 523,1 524,1 525,1 526,1 527,1
+> show 1 28
+* 9410 1 28
+* 9410 1 61
+* 1453 521,0 522,0 523,0 524,0 525,0 526,2 527,0
+> show 1 61
+* 9410 1 61
+* 9410 1 61
+* 1453 521,1 522,1 523,1 524,1 525,1 526,1 527,1
++ 1453 500,4 502,1
+~ 500 user 1 -4 13 19
+> walk 1 4 6 13
+* 1453 500,2 502,0
+* 1453 500,4 502,1
+* 1640 1 4 6 0.0 4 4 /flatctrl 0
+~ 500 user 1 -4 13 20
+> use 1 80
+> show 0 28
+* 9410 0 28
+* 9410 0 61
+* 1453 521,0 522,0 523,0 524,0 525,0 526,2 527,0
+> click 0 101
+* 1453 500,1 501,0 502,0 503,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,2 513,0 528,0 530,2
+~ 501 furni 101 100 27 27
+> use 0 80
+* 2376 80 1
+* 1453 503,1 514,1 515,1 516,1 517,1 518,1 519,1 520,1
+* 558 08,01,128
++ 1453 500,4 502,1 504,0
++ 9410 0 0
++ 9410 0 61
++ 1453 521,1 522,1 523,1 524,1 525,1 526,1 527,1
+~ 500 user 0 0 28 28
+> show 1 28
+* 9410 1 28
+* 9410 1 61
+> click 1 102
+* 1453 500,1 501,1 502,0 503,0 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 528,1 530,1
++ 3776 101
++ 9410 0 2
++ 9410 0 61
++ 1453 521,0 522,0 523,0 524,0 525,0 526,2 527,0
++ 558 04,00,-32768
+= 101 4 0 0.0 0 0
+~ 500 user 0 -4 28 29
+~ 501 furni 102 100 28 28
+room 2 0000000000/0000000000/0000000000/000011x000/0000111000/0000111000/0000000000/00000x0000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 7 1 3 0.0 0 0
+item 102 13 3 7 0.0 2 2
+item 103 5 5 0 0.0 2 0
+item 104 13 4 5 1.0 6 1
+item 105 3 0 0 0.0 2 0
+item 106 11 2 1 0.0 2 0
+item 107 7 4 3 1.0 0 1
+item 108 4 2 3 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 4 0.0 {"variableName":"x_y0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 4 0.5 {"variableName":"Punti_1","hasValue":true,"availability":10}
+box 502 wf_var_user 9 5 0.0 {"variableName":"v2","hasValue":true,"availability":10}
+box 503 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 504 wf_act_change_var_val 9 0 0.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":117,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 505 wf_act_change_var_val 9 0 1.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":0,"referenceMode":0,"referenceConstantValue":5,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":11,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 506 wf_xtra_filter_furni_by_var 9 0 1.5 {"sortBy":2,"amountMode":0,"amountConstantValue":1,"referenceTargetType":2,"referenceUserSource":0,"referenceFurniSource":0,"variableToken":"","variableItemId":0,"referenceVariableToken":"internal:@event.habbicon","referenceVariableItemId":0,"selectedItemIds":[]}
+box 507 wf_act_give_var 9 0 2.0 {"fromVariable":true,"referenceVariableId":500,"referenceTarget":1,"sameHolder":true,"variableItemId":502,"targetType":0,"overrideExisting":true,"initialValue":7,"userSource":0,"furniSource":0,"delay":3,"selectedFurniIds":[]}
+box 508 wf_act_give_var 9 0 2.5 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":-4,"userSource":0,"furniSource":100,"delay":2,"selectedFurniIds":[106]}
+box 509 wf_act_change_var_val 9 0 3.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":11,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[104,105],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 510 wf_act_change_var_val 9 0 3.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":110,"referenceMode":0,"referenceConstantValue":5,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":11,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[101],"delay":0,"referenceSameHolder":false}
+box 511 wf_xtra_exec_in_order 9 0 4.0 {}
+box 512 wf_act_change_var_val 9 0 4.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":150,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[104,105],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 513 wf_act_give_var 9 0 5.0 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":2,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 514 wf_act_call_stacks 9 0 5.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 515 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 516 wf_xtra_mov_curve 9 2 0.5 {"curveType":7,"intensity":50,"strength":-300,"strengthMode":0,"variableTarget":0,"variableUserSource":0,"variableFurniSource":0,"variableToken":"custom:500","variableFurniIds":[]}
+box 517 wf_xtra_rotate_to_dir 9 2 1.0 {"version":3,"params":[1,1,1,1,500,0,1,0,1,20,0,0,0,1,1,0,4,1,200,11,201,0,0,0],"itemIds":[],"timeToken":"internal:@is_trading","distanceToken":"internal:@can_sit_on"}
+box 518 wf_act_give_var 9 2 1.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":2,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[102]}
+box 519 wf_slc_furni_with_var 9 2 2.0 {"selectByValue":true,"comparison":4,"referenceMode":1,"referenceConstantValue":1,"referenceTargetType":0,"referenceUserSource":11,"referenceFurniSource":200,"filterExisting":true,"sameHolder":true,"invert":false,"variableToken":"internal:@position_y","variableItemId":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"selectedItemIds":[],"delay":0}
+box 520 wf_act_rel_mov 9 2 2.5 {"horizontalDirection":0,"horizontalDistance":0,"verticalDirection":1,"verticalDistance":2,"delay":0,"itemIds":[],"furniSource":0}
+box 521 wf_act_send_signal 9 2 3.0 {"delay":0,"itemIds":[],"forwardItemIds":[107],"antennaSource":0,"furniForward":100,"userForward":0,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 522 wf_act_give_var 9 2 3.5 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":32,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 523 wf_act_toggle_state 9 2 4.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 524 wf_act_change_var_val 9 2 4.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":1,"referenceMode":1,"referenceConstantValue":2,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[108],"referenceSelectedFurniIds":[107,108],"delay":0,"referenceSameHolder":false}
+box 525 wf_act_remove_var 9 2 5.0 {"internalVariableKey":"@has_rights","variableItemId":0,"targetType":0,"userSource":200,"furniSource":100,"delay":0,"selectedFurniIds":[107,105]}
+box 526 wf_trg_var_changed 9 4 1.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":false,"increasedEnabled":false,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 527 wf_act_call_stacks 9 4 1.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 528 wf_act_give_var 9 4 2.0 {"internalVariableKey":"@has_rights","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":2,"userSource":0,"furniSource":201,"delay":0,"selectedFurniIds":[]}
+box 529 wf_act_change_var_val 9 4 2.5 {"destinationTargetType":0,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":1,"referenceMode":1,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":200,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[101],"delay":2,"referenceSameHolder":false}
+box 530 wf_act_toggle_state 9 4 3.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 531 wf_act_show_message 9 4 3.5 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 532 wf_act_send_signal 9 4 4.0 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":201,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 533 wf_act_change_var_val 9 4 4.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":113,"referenceMode":1,"referenceConstantValue":3,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":11,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[102],"delay":0,"referenceSameHolder":false}
+box 534 wf_act_change_var_val 9 4 5.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":1,"referenceMode":1,"referenceConstantValue":130,"referenceTargetType":0,"referenceVariableToken":"internal:@is_owner","referenceVariableItemId":0,"destinationUserSource":200,"destinationFurniSource":0,"referenceUserSource":201,"referenceFurniSource":201,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 535 wf_trg_var_changed 9 6 0.0 {"variableToken":"custom:502","variableItemId":502,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 536 wf_act_call_stacks 9 6 0.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 537 wf_act_neg_show_message 9 6 1.0 {"message":"not 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 538 wf_act_give_var 9 6 1.5 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":31,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[104]}
+box 539 wf_cnd_var_age_match 9 6 2.0 {"itemIds":[],"targetType":0,"variableToken":"custom:502","variableItemId":502,"userSource":0,"furniSource":0,"quantifier":0,"compareValue":1,"comparison":2,"durationAmount":10,"durationUnit":1,"fromVariable":false,"durationVariableId":0,"durationTarget":1}
+box 540 wf_act_give_var 9 6 2.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":1,"overrideExisting":true,"initialValue":0,"userSource":0,"furniSource":200,"delay":3,"selectedFurniIds":[]}
+box 541 wf_xtra_exec_in_order 9 6 3.0 {}
+> walk 0 1 3 10
+> walk 1 3 3 11
+* 1640 1 3 3 0.0 1 1 /flatctrl 0
+> click 1 107
+* 1453 500,1 501,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 537,1 541,1
+* 3999 1 4 5 4 5 1.0 1.5 104 6 500 0 0 0 ; 1 0 0 0 0 0.0 1.5 105 2 500 0 0 0
+* 558 00,00,409 00,01,409 01,00,409 01,01,409 04,05,435
+1 2704 1 not 2
+= 104 4 5 1.5 6 1
+= 105 0 0 1.5 2 0
+~ 500 user 1 2 11 11
+> click 1 104
+* 1453 500,0 501,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 537,0 541,0
+* 3776 104
+* 3776 105
+* 558 00,00,409 00,01,409 01,00,409 01,01,409 04,05,435
+1 2704 1 not 2
+> show 1 28
+* 9410 1 28
++ 5110 0 6 100 0 104,105
++ 3999 1 4 5 4 5 1.5 1.0 104 6 279 0 0 0 ; 1 0 0 0 0 1.5 0.0 105 2 351 0 0 0
++ 558 00,00,25 00,01,25 01,00,25 01,01,25 04,05,307
+= 104 4 5 1.0 6 1
+= 105 0 0 0.0 2 0
+> click 0 103
+0 2704 0 not 2
+* 1453 500,1 501,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 537,1 541,1
+* 3999 1 4 5 4 5 1.0 1.5 104 6 500 0 0 0 ; 1 0 0 0 0 0.0 1.5 105 2 500 0 0 0
+* 558 00,00,409 00,01,409 01,00,409 01,01,409 04,05,435
++ 1453 502,6 535,1
+1 2704 1 not 2
+= 104 4 5 1.5 6 1
+= 105 0 0 1.5 2 0
+~ 500 user 0 2 12 12
+~ 502 user 1 2 13 13
+> click 0 105
+0 2704 0 not 2
+* 1453 500,0 501,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 537,0 541,0
+* 3776 104
+* 3776 105
+* 558 00,00,409 00,01,409 01,00,409 01,01,409 04,05,435
++ 1453 502,7
++ 5110 0 6 100 0 104,105
++ 3999 1 4 5 4 5 1.5 1.0 104 6 279 0 0 0 ; 1 0 0 0 0 1.5 0.0 105 2 351 0 0 0
++ 558 00,00,25 00,01,25 01,00,25 01,01,25 04,05,307
+= 104 4 5 1.0 6 1
+= 105 0 0 0.0 2 0
+> use 1 80
+> click 1 101
+* 1453 500,1 501,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 537,1 541,1
+* 3999 1 4 5 4 5 1.0 1.5 104 6 500 0 0 0 ; 1 0 0 0 0 0.0 1.5 105 2 500 0 0 0
+* 558 00,00,409 00,01,409 01,00,409 01,01,409 04,05,435
+1 2704 1 not 2
+0 2704 0 not 2
++ 1453 502,6 535,0
+= 104 4 5 1.5 6 1
+= 105 0 0 1.5 2 0
+~ 502 user 0 2 14 14
+> click 0 108
+0 2704 0 not 2
+* 1453 500,0 501,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 537,0 541,0
+* 3776 104
+* 3776 105
+* 558 00,00,409 00,01,409 01,00,409 01,01,409 04,05,435
++ 1453 502,7
++ 5110 0 6 100 0 104,105
++ 3999 1 4 5 4 5 1.5 1.0 104 6 279 0 0 0 ; 1 0 0 0 0 1.5 0.0 105 2 351 0 0 0
++ 558 00,00,25 00,01,25 01,00,25 01,01,25 04,05,307
+= 104 4 5 1.0 6 1
+= 105 0 0 0.0 2 0
+~ 502 user 0 2 15 15
+> show 1 61
+* 9410 1 61
+> show 0 28
+* 9410 0 28
++ 1453 502,6
+~ 502 user 1 2 16 16
+> show 1 28
+* 9410 1 28
++ 1453 502,7
+~ 502 user 0 2 16 16
+> show 0 61
+* 9410 0 61
+room 3 00000x0000/0111000000/0111000000/011x000000/0000000000/0000x00000/0000000000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 3 5 6 0.0 4 0
+item 102 7 1 4 0.0 0 0
+item 103 13 4 2 0.0 0 3
+item 104 4 2 5 0.0 2 2
+item 105 3 0 6 0.0 0 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 3 0.0 {"variableName":"Punti_0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 1 0.0 {"variableName":"v1","hasValue":true,"availability":10}
+box 502 wf_var_user 9 5 0.0 {"variableName":"ORO2","hasValue":true,"availability":0}
+box 503 wf_var_room 9 5 0.5 {"variableName":"v3","availability":10}
+box 504 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 505 wf_act_move_rotate 9 0 0.5 {"direction":1,"rotation":2,"delay":0,"itemIds":[],"furniSource":200}
+box 506 wf_xtra_anim_time 9 0 1.0 {"durationMs":1600}
+box 507 wf_act_change_var_val 9 0 1.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":-1,"referenceTargetType":0,"referenceVariableToken":"internal:@is_idle","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[105],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 508 wf_xtra_mov_curve 9 0 2.0 {"curveType":3,"intensity":50,"strength":200,"strengthMode":1,"variableTarget":1,"variableUserSource":0,"variableFurniSource":0,"variableToken":"internal:@type","variableFurniIds":[]}
+box 509 wf_act_change_var_val 9 0 2.5 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":115,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":11,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[105,102],"referenceSelectedFurniIds":[102,103],"delay":0,"referenceSameHolder":false}
+box 510 wf_act_change_var_val 9 0 3.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":113,"referenceMode":1,"referenceConstantValue":-4,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[103],"delay":0,"referenceSameHolder":false}
+box 511 wf_act_send_signal 9 0 3.5 {"delay":0,"itemIds":[80,81],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 512 wf_xtra_filter_users 9 0 4.0 {"amount":2,"amountFromVariable":true,"amountTarget":0,"amountVariableId":501,"randomPick":true}
+box 513 wf_xtra_exec_in_order 9 0 4.5 {}
+box 514 wf_act_give_var 9 0 5.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":61,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 515 wf_act_change_var_val 9 0 5.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":3,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[103],"delay":0,"referenceSameHolder":false}
+box 516 wf_act_give_var 9 0 6.0 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":-1,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 517 wf_act_change_var_val 9 0 6.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":61,"referenceTargetType":1,"referenceVariableToken":"internal:@can_move_freely","referenceVariableItemId":0,"destinationUserSource":200,"destinationFurniSource":0,"referenceUserSource":201,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 518 wf_act_change_var_val 9 0 7.0 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":6,"referenceMode":0,"referenceConstantValue":2,"referenceTargetType":0,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":11,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[101,102],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 519 wf_slc_users_with_var 9 0 7.5 {"selectByValue":true,"comparison":4,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":201,"filterExisting":false,"sameHolder":false,"invert":true,"variableToken":"internal:@habbicon","variableItemId":0,"referenceVariableToken":"internal:@position_x","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 520 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 521 wf_act_change_var_val 9 2 0.5 {"destinationTargetType":0,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":104,"referenceMode":1,"referenceConstantValue":3,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":200,"referenceFurniSource":201,"destinationSelectedFurniIds":[103],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 522 wf_act_remove_var 9 2 1.0 {"internalVariableKey":"@habbicon","variableItemId":0,"targetType":0,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[101]}
+box 523 wf_cnd_var_val_match 9 2 1.5 {"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":0,"furniSource":100,"quantifier":1,"comparison":5,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"referenceUserSource":201,"referenceFurniSource":101,"selectedItemIds":[103,104],"referenceSelectedItemIds":[103],"sameHolder":false}
+box 524 wf_act_call_stacks 9 2 2.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 525 wf_xtra_filter_furni_by_var 9 2 2.5 {"sortBy":3,"amountMode":0,"amountConstantValue":1,"referenceTargetType":0,"referenceUserSource":201,"referenceFurniSource":0,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"selectedItemIds":[]}
+box 526 wf_cnd_var_val_match 9 2 3.0 {"targetType":1,"variableToken":"internal:@position","variableItemId":0,"userSource":0,"furniSource":0,"quantifier":1,"comparison":2,"referenceMode":1,"referenceConstantValue":5,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"referenceUserSource":0,"referenceFurniSource":101,"selectedItemIds":[],"referenceSelectedItemIds":[101,105],"sameHolder":true}
+box 527 wf_cnd_has_var 9 2 3.5 {"itemIds":[102],"targetType":1,"variableToken":"custom:501","variableItemId":501,"userSource":0,"furniSource":100,"quantifier":1}
+box 528 wf_act_give_var 9 2 4.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":5,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 529 wf_xtra_exec_in_order 9 2 4.5 {}
+box 530 wf_act_toggle_state 9 2 5.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 531 wf_act_show_message 9 2 5.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 532 wf_xtra_or_eval 9 2 6.0 {}
+box 533 wf_trg_var_changed 9 4 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 534 wf_act_give_var 9 4 0.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":61,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[101,105]}
+box 535 wf_act_remove_var 9 4 1.0 {"variableItemId":500,"targetType":0,"userSource":200,"furniSource":200,"delay":1,"selectedFurniIds":[]}
+box 536 wf_act_neg_show_message 9 4 1.5 {"message":"not 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 537 wf_act_call_stacks 9 4 2.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 538 wf_slc_users_with_var 9 4 2.5 {"selectByValue":true,"comparison":4,"referenceMode":0,"referenceConstantValue":2,"referenceTargetType":0,"referenceUserSource":200,"referenceFurniSource":100,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"custom:500","variableItemId":500,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"selectedItemIds":[101],"delay":0}
+box 539 wf_cnd_has_var 9 4 3.0 {"itemIds":[],"targetType":0,"variableToken":"custom:502","variableItemId":502,"userSource":200,"furniSource":0,"quantifier":0}
+box 540 wf_trg_var_changed 9 6 0.0 {"variableToken":"custom:500","variableItemId":500,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":false,"deletedEnabled":true}
+box 541 wf_act_change_var_val 9 6 0.5 {"destinationTargetType":0,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":118,"referenceMode":1,"referenceConstantValue":1,"referenceTargetType":0,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":true}
+box 542 wf_act_give_var 9 6 1.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":62,"userSource":0,"furniSource":100,"delay":3,"selectedFurniIds":[104]}
+box 543 wf_act_move_rotate 9 6 1.5 {"direction":10,"rotation":1,"delay":0,"itemIds":[101,105,102,104],"furniSource":100}
+box 544 wf_act_change_var_val 9 6 2.0 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":2,"referenceVariableToken":"internal:@event.variable_update.difference","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":201,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 545 wf_slc_users_byname 9 6 2.5 {"namesText":"bot","filterExisting":false,"invert":false,"delay":0}
+box 546 wf_slc_furni_with_var 9 6 3.0 {"selectByValue":false,"comparison":0,"referenceMode":0,"referenceConstantValue":0,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":200,"filterExisting":true,"sameHolder":false,"invert":false,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"selectedItemIds":[],"delay":0}
+box 547 wf_slc_furni_bytype 9 6 3.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 548 wf_act_show_message 9 6 4.0 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 549 wf_xtra_exec_in_order 9 6 4.5 {}
+bot 9 6 5.0
+> walk 0 2 5 11
+> walk 1 4 2 10
+* 1640 1 4 2 0.2 2 2 /flatctrl 0
+> click 0 103
+0 2704 0 say 3
+0 2704 0 not 2
+* 9410 0 0
+* 9410 0 61
+* 1453 500,1 501,4 502,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1 540,1 541,1 542,1 543,1 544,1 545,1 546,4 547,1 548,1 549,1
+* 3776 102
+* 3776 104
+* 1453 533,1 536,1 538,1
+* 558 00,03,256 01,04,256 02,05,0
+= 102 0 3 0.0 2 0
+= 104 1 4 0.0 3 2
+~ 500 user 0 -1 11 11
+~ 503 room room 0 0 11
+> click 1 105
+* 9410 1 0
+* 9410 1 61
+* 1453 500,0 501,5 502,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 515,0 516,0 517,0 518,0 519,2 540,0 541,0 542,0 543,0 544,0 545,2 546,5 547,2 548,0 549,0
+* 3776 104
+* 1453 533,0 536,0 538,2
+* 558 00,03,512 01,04,0
+1 2704 1 say 3
+1 2704 1 not 2
+= 104 0 3 1.0 4 2
+~ 500 user 1 -1 11 11
+> click 0 105
+0 2704 0 say 3
+0 2704 0 not 2
+* 9410 0 0
+* 9410 0 61
+* 1453 500,1 501,4 502,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1 540,1 541,1 542,1 543,1 544,1 545,1 546,4 547,1 548,1 549,1
+* 1453 533,1 536,1 538,1
+~ 500 user 0 -100 11 12
+> show 1 28
+* 9410 1 28
+* 1453 533,0 536,0 538,2
+1 2704 1 not 2
+0 2704 0 not 2
++ 9410 0 62
+> click 1 102
+* 9410 1 0
+* 9410 1 61
+* 1453 500,0 501,5 502,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 515,0 516,0 517,0 518,0 519,2 540,0 541,0 542,0 543,0 544,0 545,2 546,5 547,2 548,0 549,0
+* 1453 533,1 536,1 538,1
+1 2704 1 say 3
+1 2704 1 not 2
++ 9410 1 62
+1 2704 1 not 2
+~ 500 user 1 -100 11 13
+> show 0 61
+0 2704 0 not 2
+* 9410 0 61
+* 1453 533,0 536,0 538,2
+0 2704 0 not 2
++ 9410 0 62
+> click 1 101
+* 9410 1 0
+* 9410 1 61
+* 1453 500,2 501,2 502,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1 540,1 541,1 542,1 543,1 544,1 545,1 546,4 547,1 548,1 549,1
+* 1453 533,1 536,1 538,1
+1 2704 1 say 3
+1 2704 1 not 2
+~ 500 user 1 -100 11 14
+> show 0 28
+0 2704 0 not 2
+* 9410 0 28
+* 1453 533,0 536,0 538,2
++ 9410 1 62
+1 2704 1 not 2
+room 4 0000000000/0001110000/0001110000/0001110000/0000000000/0000000000/0000000000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 3 1 1 0.0 6 0
+item 102 11 3 0 1.0 0 0
+item 103 1 4 1 1.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 5 0.0 {"variableName":"ORO0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 2 0.0 {"variableName":"x_y1","hasValue":true,"availability":10}
+box 502 wf_var_context 9 1 0.0 {"variableName":"ORO2","hasValue":true}
+box 503 wf_var_user 9 0 0.0 {"variableName":"Punti_3","hasValue":false,"availability":0}
+box 504 wf_var_room 9 4 0.0 {"variableName":"x_y4","availability":10}
+box 505 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103],"furniSource":100}
+box 506 wf_act_change_var_val 9 0 1.0 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":105,"referenceMode":1,"referenceConstantValue":2,"referenceTargetType":2,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 507 wf_cnd_neg_has_var 9 0 1.5 {"itemIds":[101],"targetType":0,"variableToken":"internal:@has_rights","variableItemId":0,"userSource":11,"furniSource":100,"quantifier":1}
+box 508 wf_act_change_var_val 9 0 2.0 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":40,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":201,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 509 wf_act_send_signal 9 0 2.5 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 510 wf_act_rel_mov 9 0 3.0 {"horizontalDirection":1,"horizontalDistance":1,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[101],"furniSource":100}
+box 511 wf_xtra_exec_in_order 9 0 3.5 {}
+box 512 wf_xtra_anim_time 9 0 4.0 {"durationMs":300}
+box 513 wf_act_show_message 9 0 4.5 {"message":"say 1","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 514 wf_act_give_var 9 0 5.0 {"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":3,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 515 wf_act_change_var_val 9 0 5.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":40,"referenceMode":0,"referenceConstantValue":1000000,"referenceTargetType":1,"referenceVariableToken":"internal:@gravity","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 516 wf_act_give_var 9 0 6.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-20,"sameHolder":false,"variableItemId":503,"targetType":0,"overrideExisting":false,"initialValue":31,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 517 wf_act_change_var_val 9 0 6.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@position_x","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":2,"referenceTargetType":3,"referenceVariableToken":"internal:@current_time.year","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[102,101],"delay":3,"referenceSameHolder":true}
+box 518 wf_xtra_rotate_to_dir 9 0 7.0 {"version":3,"params":[1,1,1,1,500,1,1,1,0,20,0,0,0,0,1,0,-4,0,0,0,0,200,100,0],"itemIds":[],"timeToken":"internal:@position_y","distanceToken":"custom:500"}
+box 519 wf_act_change_var_val 9 0 7.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[102],"referenceSelectedFurniIds":[101],"delay":3,"referenceSameHolder":false}
+box 520 wf_act_change_var_val 9 0 8.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":150,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[102],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 521 wf_trg_recv_signal 9 2 0.5 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 522 wf_act_send_signal 9 2 1.0 {"delay":0,"itemIds":[],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":200,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 523 wf_cnd_var_val_match 9 2 1.5 {"targetType":1,"variableToken":"custom:501","variableItemId":501,"userSource":200,"furniSource":100,"quantifier":1,"comparison":2,"referenceMode":1,"referenceConstantValue":7,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"referenceUserSource":0,"referenceFurniSource":0,"selectedItemIds":[102,101],"referenceSelectedItemIds":[],"sameHolder":false}
+box 524 wf_act_change_var_val 9 2 2.0 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":104,"referenceMode":0,"referenceConstantValue":2147483647,"referenceTargetType":3,"referenceVariableToken":"custom:504","referenceVariableItemId":504,"destinationUserSource":201,"destinationFurniSource":201,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[102,103],"delay":1,"referenceSameHolder":false}
+box 525 wf_act_change_var_val 9 2 2.5 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":119,"referenceMode":1,"referenceConstantValue":-2147483647,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[103],"referenceSelectedFurniIds":[102,101],"delay":0,"referenceSameHolder":false}
+box 526 wf_trg_var_changed 9 4 0.5 {"variableToken":"custom:501","variableItemId":501,"targetType":1,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 527 wf_act_change_var_val 9 4 1.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":150,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":1,"referenceSameHolder":false}
+box 528 wf_act_give_var 9 4 1.5 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":503,"targetType":0,"overrideExisting":true,"initialValue":3,"userSource":0,"furniSource":201,"delay":0,"selectedFurniIds":[]}
+box 529 wf_act_change_var_val 9 4 2.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1000001,"referenceTargetType":1,"referenceVariableToken":"internal:@gravity","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":201,"referenceUserSource":11,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[103,101],"delay":0,"referenceSameHolder":false}
+box 530 wf_act_change_var_val 9 4 2.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":101,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":11,"destinationFurniSource":100,"referenceUserSource":201,"referenceFurniSource":101,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[102,103],"delay":0,"referenceSameHolder":false}
+box 531 wf_act_toggle_state 9 4 3.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 532 wf_act_remove_var 9 4 3.5 {"internalVariableKey":"@habbicon","variableItemId":0,"targetType":0,"userSource":200,"furniSource":100,"delay":1,"selectedFurniIds":[103,101]}
+box 533 wf_xtra_rotate_to_dir 9 4 4.0 {"version":3,"params":[1,2,1,0,250,1,1,0,0,20,0,0,0,0,2,1,-2,3,200,0,0,0,100,0],"itemIds":[102],"timeToken":"internal:@owner_id","distanceToken":"internal:@current_time.minute_of_hour"}
+box 534 wf_act_change_var_val 9 4 4.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 535 wf_cnd_neg_has_var 9 4 5.0 {"itemIds":[103],"targetType":3,"variableToken":"custom:504","variableItemId":504,"userSource":0,"furniSource":100,"quantifier":0}
+box 536 wf_act_give_var 9 4 5.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":2,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[101]}
+box 537 wf_act_call_stacks 9 4 6.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 538 wf_act_rel_mov 9 4 6.5 {"horizontalDirection":1,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":0,"delay":0,"itemIds":[103,101],"furniSource":100}
+box 539 wf_act_show_message 9 4 7.0 {"message":"say 2","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 540 wf_trg_var_changed 9 6 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":false,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":false}
+box 541 wf_xtra_filter_furni_by_var 9 6 0.5 {"sortBy":3,"amountMode":0,"amountConstantValue":1,"referenceTargetType":0,"referenceUserSource":0,"referenceFurniSource":200,"variableToken":"internal:@position","variableItemId":0,"referenceVariableToken":"internal:@has_rights","referenceVariableItemId":0,"selectedItemIds":[]}
+box 542 wf_act_send_signal 9 6 1.0 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 543 wf_act_show_message 9 6 1.5 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 544 wf_act_change_var_val 9 6 2.0 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":1,"referenceMode":0,"referenceConstantValue":3,"referenceTargetType":2,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":201,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 545 wf_act_give_var 9 6 2.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":-20,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":-1,"userSource":200,"furniSource":201,"delay":0,"selectedFurniIds":[]}
+> walk 0 3 7 11
+* 1640 0 3 7 0.0 3 3 /flatctrl 5
+> walk 1 4 1 12
+* 1640 1 4 1 1.0 6 6 /flatctrl 0/sit 1.0
+> click 1 101
+* 1453 81,1 501,6 503,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1 520,1 526,1
+* 5110 0 0 0 -4 102
+* 3999 1 3 0 3 0 1.0 1.5 102 0 50 0 0 0
+* 1453 521,1 522,1 523,1 524,1 525,1
+* 558 03,00,-32768 03,01,-32768 03,02,-32768 08,03,128
+= 102 3 0 1.5 0 0
+~ 501 furni 101 3 12 12
+> click 0 101
+* 1453 81,0 503,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 515,0 516,0 517,0 518,0 519,0 520,0
+* 5110 0 0 0 -4 102
+* 3999 1 3 0 3 0 1.5 1.5 102 0 50 0 0 0
+* 1453 501,1 521,0 522,0 523,0 524,0 525,0
+* 558 03,00,-32768 03,01,-32768 03,02,-32768 08,03,128
+> show 0 28
+0 2704 0 say 3
+* 9410 0 28
+* 1453 80,1 540,1 541,1 542,1 543,1 544,1 545,1
+* 1453 501,0 521,1 522,1 523,1 524,1 525,1
+* 558 08,01,128
++ 9410 1 1000000
++ 1453 503,6 511,1 512,1 518,1
+1 2704 1 say 3
+> click 1 103
+* 1453 81,1 501,6 505,1 506,1 507,1 508,1 509,1 510,1 513,1 514,1 515,1 516,1 517,1 519,1 520,1 526,0
+* 5110 0 0 0 -4 102
+* 3999 1 3 0 3 0 1.5 1.5 102 0 50 0 0 0
+* 1453 521,0 522,0 523,0 524,0 525,0
+* 558 03,00,-32768 03,01,-32768 03,02,-32768 08,03,128
+0 2704 0 say 3
++ 9410 0 1000000
++ 1453 80,0 540,0 541,0 542,0 543,0 544,0 545,0
++ 5110 0 6 100 0 102
++ 3999 1 3 0 3 0 1.5 1.0 102 0 279 0 0 0
++ 558 03,00,-32768 03,01,-32768 03,02,-32768 08,01,128
+= 102 3 0 1.0 0 0
+~ 501 furni 103 3 13 13
+> walk 0 1 1 10
+* 9410 1 1000000
+* 1453 80,1 540,1 541,1 542,1 543,1 544,1 545,1
+* 1453 501,1 521,1 522,1 523,1 524,1 525,1
+* 558 08,01,128
+* 1640 0 1 1 0.1 0 0 /flatctrl 5
+1 2704 1 say 3
+> show 1 61
+* 9410 1 61
+* 1453 80,0 540,0 541,0 542,0 543,0 544,0 545,0
+* 1453 501,0 521,0 522,0 523,0 524,0 525,0
+* 558 08,01,128
+1 2704 1 say 3
+> use 0 80
+* 2376 80 1
+* 1453 501,1 521,1 522,1 523,1 524,1 525,1
+* 558 08,01,128
+> click 0 101
+* 1453 81,0 503,1 505,0 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 515,0 516,0 517,0 518,0 519,0 520,0
+* 5110 0 0 0 -4 102
+* 3999 1 3 0 3 0 1.0 1.5 102 0 50 0 0 0
+* 1453 501,0 521,0 522,0 523,0 524,0 525,0
+* 558 03,00,-32768 03,01,-32768 03,02,-32768 08,03,128
++ 5110 0 6 100 0 102
++ 3999 1 3 0 3 0 1.5 1.0 102 0 279 0 0 0
++ 558 03,00,-32768 03,01,-32768 03,02,-32768
+room 5 0000111000/0000111000/0000111000/00x0000000/0000000000/0000000000/0000000000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 1 0 2 0.0 0 0
+item 102 1 5 0 1.0 0 0
+item 103 1 3 4 0.0 0 0
+item 104 7 6 3 0.0 0 0
+item 105 13 1 1 0.0 0 1
+item 106 13 6 7 0.0 2 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 4 0.0 {"variableName":"x_y0","hasValue":false,"availability":10}
+box 501 wf_var_furni 9 0 0.0 {"variableName":"Punti_1","hasValue":false,"availability":10}
+box 502 wf_var_room 9 5 0.0 {"variableName":"ORO2","availability":10}
+box 503 wf_var_room 9 2 0.0 {"variableName":"Punti_3","availability":10}
+box 504 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 505 wf_act_give_var 9 0 1.0 {"internalVariableKey":"@handitem_id","fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":61,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 506 wf_act_neg_show_message 9 0 1.5 {"message":"not 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 507 wf_cnd_has_var 9 0 2.0 {"itemIds":[105,103],"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":0,"furniSource":100,"quantifier":1}
+box 508 wf_act_give_var 9 0 2.5 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":1,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 509 wf_act_give_var 9 0 3.0 {"variableItemId":500,"targetType":0,"overrideExisting":true,"initialValue":5,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 510 wf_xtra_exec_in_order 9 0 3.5 {}
+box 511 wf_act_change_var_val 9 0 4.0 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":4,"referenceMode":0,"referenceConstantValue":-1,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":200,"destinationFurniSource":0,"referenceUserSource":201,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[101],"delay":0,"referenceSameHolder":false}
+box 512 wf_slc_furni_with_var 9 0 4.5 {"selectByValue":true,"comparison":4,"referenceMode":0,"referenceConstantValue":3,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":200,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"internal:@occupation","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 513 wf_act_change_var_val 9 0 5.0 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":102,"referenceMode":0,"referenceConstantValue":32,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":201,"referenceFurniSource":200,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 514 wf_cnd_has_var 9 0 5.5 {"itemIds":[],"targetType":0,"variableToken":"internal:@direction","variableItemId":0,"userSource":0,"furniSource":0,"quantifier":0}
+box 515 wf_cnd_has_var 9 0 6.0 {"itemIds":[],"targetType":1,"variableToken":"custom:501","variableItemId":501,"userSource":200,"furniSource":0,"quantifier":0}
+box 516 wf_trg_recv_signal 9 2 0.5 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 517 wf_act_show_message 9 2 1.0 {"message":"say 2","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 518 wf_cnd_has_var 9 2 1.5 {"itemIds":[],"targetType":3,"variableToken":"custom:503","variableItemId":503,"userSource":0,"furniSource":201,"quantifier":1}
+box 519 wf_slc_furni_with_var 9 2 2.0 {"selectByValue":false,"comparison":0,"referenceMode":0,"referenceConstantValue":2,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":100,"filterExisting":false,"sameHolder":false,"invert":true,"variableToken":"internal:@occupation","variableItemId":0,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"selectedItemIds":[102,101],"delay":0}
+box 520 wf_act_give_var 9 2 2.5 {"fromVariable":true,"referenceVariableId":502,"referenceTarget":-10,"sameHolder":false,"variableItemId":501,"targetType":1,"overrideExisting":true,"initialValue":2,"userSource":11,"furniSource":100,"delay":0,"selectedFurniIds":[106]}
+box 521 wf_slc_users_onfurni 9 2 3.0 {"furniSource":200,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 522 wf_act_change_var_val 9 2 3.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":1,"referenceVariableToken":"internal:@height","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[103],"referenceSelectedFurniIds":[],"delay":1,"referenceSameHolder":false}
+box 523 wf_act_remove_var 9 2 4.0 {"internalVariableKey":"@habbicon","variableItemId":0,"targetType":0,"userSource":0,"furniSource":200,"delay":0,"selectedFurniIds":[]}
+box 524 wf_act_give_var 9 2 4.5 {"fromVariable":true,"referenceVariableId":502,"referenceTarget":-10,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":true,"initialValue":32,"userSource":0,"furniSource":100,"delay":2,"selectedFurniIds":[105,104]}
+box 525 wf_cnd_var_val_match 9 2 5.0 {"targetType":2,"variableToken":"internal:@chat_style","variableItemId":0,"userSource":0,"furniSource":200,"quantifier":0,"comparison":3,"referenceMode":1,"referenceConstantValue":1,"referenceTargetType":0,"referenceVariableToken":"internal:@achievement_score","referenceVariableItemId":0,"referenceUserSource":0,"referenceFurniSource":101,"selectedItemIds":[],"referenceSelectedItemIds":[101,104],"sameHolder":false}
+box 526 wf_act_change_var_val 9 2 5.5 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":104,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":3,"referenceVariableToken":"internal:@furni_count","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":200,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[101,104],"delay":1,"referenceSameHolder":false}
+box 527 wf_trg_var_changed 9 4 0.5 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 528 wf_act_change_var_val 9 4 1.0 {"destinationTargetType":3,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":1,"referenceMode":1,"referenceConstantValue":100,"referenceTargetType":3,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":true}
+box 529 wf_act_change_var_val 9 4 1.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 530 wf_act_give_var 9 4 2.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":-1,"userSource":200,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 531 wf_act_toggle_state 9 4 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 532 wf_trg_var_changed 9 6 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":false}
+box 533 wf_act_send_signal 9 6 0.5 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 534 wf_act_show_message 9 6 1.0 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 535 wf_act_change_var_val 9 6 1.5 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":7,"referenceMode":1,"referenceConstantValue":31,"referenceTargetType":3,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 536 wf_act_change_var_val 9 6 2.0 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[105,102],"delay":2,"referenceSameHolder":false}
+> walk 0 3 4 13
+* 1640 0 3 4 0.0 0 0 /flatctrl 5/sit 1.0
+> walk 1 5 0 11
+* 1640 1 5 0 1.0 0 0 /flatctrl 0/sit 1.0
+> click 1 101
+* 1453 501,1 504,1 506,1 510,1 512,1 514,1
+> click 0 105
+* 1453 501,0 504,0 506,0 510,0 512,2 514,0
+> show 0 62
+* 9410 0 62
+* 9410 0 0
+* 1453 81,1 500,1 503,1 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1
+* 1453 501,6 510,1 516,1 517,1 518,1 519,1 520,1 521,1 522,1 523,1 524,1 525,1 526,1
+* 558 08,03,128
+~ 501 furni 106 - 13 13
+~ 503 room room 0 0 13
+> click 0 104
+* 1453 501,1 504,1 506,1 510,0 512,1 514,1
++ 1453 503,0
+> show 0 62
+* 9410 0 62
+* 9410 0 0
+* 1453 81,0 500,0 527,0 528,0 529,0 530,0 531,0 532,0 533,0 534,0 535,0 536,0
+* 1453 501,6 510,1 516,0 517,0 518,0 519,2 520,0 521,2 522,0 523,0 524,0 525,0 526,0
+* 558 08,03,128
++ 1453 502,1 503,1
+~ 500 user 0 - 15 15
+~ 501 furni 106 - 14 14
+~ 502 room room 0 0 15
+> click 1 106
+* 1453 501,1 504,0 506,0 510,0 512,2 514,0 515,1
++ 1453 503,0
+> show 1 61
+* 9410 1 61
+* 9410 1 0
+* 1453 81,1 500,1 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1
+* 1453 501,6 510,1 516,1 517,1 518,1 519,1 520,1 521,1 522,1 523,1 524,1 525,1 526,1
+* 558 08,03,128
++ 1453 502,0 503,1
+~ 500 user 0 - 16 16
+~ 501 furni 106 - 15 15
+> click 1 102
+* 1453 501,1 504,1 506,1 510,0 512,1 514,1
++ 1453 503,0
+> click 1 103
+* 1453 501,0 504,0 506,0 510,1 512,2 514,0
++ 1453 500,6 502,1 503,1
+~ 500 user 1 - 17 17
+> click 1 106
+* 1474 1 61
+* 1453 501,1 504,1 505,1 507,1 508,1 509,1 510,0 511,1 512,1 513,1 514,1 515,0
+~ 503 room room 32 0 17
+> use 0 80
+* 2376 80 1
+* 1453 501,6 503,0 510,1 516,0 517,0 518,0 519,2 520,0 521,2 522,0 523,0 524,0 525,0 526,0
+* 558 08,01,128
++ 1453 500,7
+~ 500 user 1 - 18 18
+~ 501 furni 106 - 17 17
+room 6 000000x000/0000000000/0000000000/0000000000/0011000000/0111000000/01110x0000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 13 4 1 0.0 6 1
+item 102 7 2 6 1.0 6 0
+item 103 4 6 5 0.0 4 0
+item 104 2 6 3 0.0 3 0
+item 105 4 0 7 0.0 7 1
+item 106 7 6 1 0.0 4 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 1 0.0 {"variableName":"Punti_0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 0 0.0 {"variableName":"v1","hasValue":true,"availability":10}
+box 502 wf_var_context 9 4 0.0 {"variableName":"ORO2","hasValue":true}
+box 503 wf_var_user 9 5 0.0 {"variableName":"x_y3","hasValue":true,"availability":10}
+box 504 wf_var_user 9 2 0.0 {"variableName":"v4","hasValue":true,"availability":10}
+box 505 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 506 wf_act_remove_var 9 0 1.0 {"variableItemId":500,"targetType":0,"userSource":11,"furniSource":201,"delay":0,"selectedFurniIds":[]}
+box 507 wf_act_give_var 9 0 1.5 {"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":0,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 508 wf_act_change_var_val 9 0 2.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":1,"referenceVariableToken":"internal:~clock.state","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 509 wf_act_show_message 9 0 2.5 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 510 wf_act_give_var 9 0 3.0 {"fromVariable":true,"referenceVariableId":504,"referenceTarget":1,"sameHolder":false,"variableItemId":502,"targetType":2,"overrideExisting":true,"initialValue":1,"userSource":200,"furniSource":201,"delay":0,"selectedFurniIds":[]}
+box 511 wf_slc_furni_with_var 9 0 3.5 {"selectByValue":false,"comparison":1,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":200,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"selectedItemIds":[],"delay":0}
+box 512 wf_act_call_stacks 9 0 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 513 wf_act_change_var_val 9 0 4.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":112,"referenceMode":0,"referenceConstantValue":3,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":11,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[101,104],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 514 wf_slc_furni_onfurni 9 0 5.0 {"selectionType":1,"furniSource":200,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 515 wf_slc_furni_bytype 9 0 5.5 {"sourceType":1,"matchState":false,"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 516 wf_act_give_var 9 0 6.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":501,"targetType":2,"overrideExisting":true,"initialValue":100,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 517 wf_trg_recv_signal 9 2 0.5 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 518 wf_act_neg_show_message 9 2 1.0 {"message":"not 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 519 wf_act_give_var 9 2 1.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":62,"userSource":201,"furniSource":0,"delay":2,"selectedFurniIds":[]}
+box 520 wf_act_give_var 9 2 2.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":1,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[103,101]}
+box 521 wf_act_show_message 9 2 2.5 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_cnd_neg_has_var 9 2 3.0 {"itemIds":[106],"targetType":2,"variableToken":"custom:502","variableItemId":502,"userSource":0,"furniSource":100,"quantifier":0}
+box 523 wf_trg_var_changed 9 4 0.5 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":false,"valueChangedEnabled":true,"increasedEnabled":false,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":false}
+box 524 wf_act_change_var_val 9 4 1.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":300,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":200,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[106],"delay":0,"referenceSameHolder":false}
+box 525 wf_act_give_var 9 4 1.5 {"internalVariableKey":"@has_rights","fromVariable":false,"referenceVariableId":0,"referenceTarget":-20,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":-1,"userSource":0,"furniSource":0,"delay":3,"selectedFurniIds":[]}
+box 526 wf_act_show_message 9 4 2.0 {"message":"say 4","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 527 wf_act_change_var_val 9 4 2.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":61,"referenceTargetType":1,"referenceVariableToken":"internal:@position_y","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[106],"referenceSelectedFurniIds":[101,102],"delay":0,"referenceSameHolder":false}
+box 528 wf_act_change_var_val 9 4 3.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":4,"referenceMode":0,"referenceConstantValue":5,"referenceTargetType":0,"referenceVariableToken":"custom:504","referenceVariableItemId":504,"destinationUserSource":11,"destinationFurniSource":0,"referenceUserSource":200,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 529 wf_xtra_filter_furni_by_var 9 4 3.5 {"sortBy":4,"amountMode":0,"amountConstantValue":1,"referenceTargetType":0,"referenceUserSource":0,"referenceFurniSource":0,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"selectedItemIds":[]}
+box 530 wf_act_give_var 9 4 4.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-20,"sameHolder":false,"variableItemId":502,"targetType":2,"overrideExisting":true,"initialValue":-2147483647,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 531 wf_act_change_var_val 9 4 4.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 532 wf_trg_var_changed 9 6 0.0 {"variableToken":"custom:504","variableItemId":504,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 533 wf_act_change_var_val 9 6 0.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":28,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":11,"destinationFurniSource":0,"referenceUserSource":11,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[104,106],"delay":1,"referenceSameHolder":false}
+box 534 wf_act_give_var 9 6 1.0 {"internalVariableKey":"@has_rights","fromVariable":true,"referenceVariableId":502,"referenceTarget":-20,"sameHolder":true,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":61,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 535 wf_act_give_var 9 6 1.5 {"fromVariable":true,"referenceVariableId":502,"referenceTarget":-20,"sameHolder":false,"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":32,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[106]}
+box 536 wf_act_call_stacks 9 6 2.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 537 wf_act_toggle_state 9 6 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 538 wf_act_show_message 9 6 3.0 {"message":"say 5","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 539 wf_act_change_var_val 9 6 3.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":114,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[103],"delay":3,"referenceSameHolder":false}
+box 540 wf_act_remove_var 9 6 4.0 {"variableItemId":504,"targetType":0,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+> walk 0 3 3 11
+* 1640 0 3 3 0.0 2 2 /flatctrl 5
+> walk 1 4 1 1
+* 1640 1 0 4 0.0 1 1 /flatctrl 0/mv 1,3,0.0
+> walk 0 0 7 13
+* 1640 1 4 1 0.2 2 2 /flatctrl 0
+> click 1 103
+* 1453 501,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1
+1 2704 1 say 1
+> click 0 103
+0 2704 0 say 1
+* 1453 501,0 505,0 506,0 507,0 508,0 509,0 510,0 511,2 512,0 513,0 514,2 515,2 516,0 533,0 534,0 535,0 536,0 537,0 538,0 539,0 540,0
+~ 501 furni 103 0 14 14
+> show 0 28
+* 9410 0 28
++ 1453 501,4
+> show 1 61
+* 9410 1 61
++ 1453 500,4 501,5
+> show 0 62
+* 9410 0 62
++ 1453 500,5
+> click 1 104
+* 1453 103,1 501,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1
+* 558 06,05,256
+1 2704 1 say 1
+= 103 6 5 0.0 4 1
+> click 0 104
+0 2704 0 say 1
+* 1453 103,2 501,0 505,0 506,0 507,0 508,0 509,0 510,0 511,2 512,0 513,0 514,2 515,2 516,0 533,0 534,0 535,0 536,0 537,0 538,0 539,0 540,0
+* 558 06,05,256
+= 103 6 5 0.0 4 2
+~ 501 furni 104 0 16 16
+> click 1 103
+* 1453 103,0 501,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1
+* 558 06,05,256
+1 2704 1 say 1
+= 103 6 5 0.0 4 0
+~ 501 furni 104 -1 16 17
+> click 0 101
+0 2704 0 say 1
+* 1453 103,1 501,0 505,0 506,0 507,0 508,0 509,0 510,0 511,2 512,0 513,0 514,2 515,2 516,0 533,0 534,0 535,0 536,0 537,0 538,0 539,0 540,0
+* 558 06,05,256
++ 1453 500,4
+= 103 6 5 0.0 4 1
+~ 501 furni 104 3 16 17
+> click 1 103
+* 1453 103,2 501,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1
+* 558 06,05,256
+1 2704 1 say 1
++ 1453 500,5
+= 103 6 5 0.0 4 2
+~ 501 furni 101 0 18 18
+~ 501 furni 104 -1 16 18
+> click 0 103
+0 2704 0 say 1
+* 1453 101,2 103,0 501,0 505,0 506,0 507,0 508,0 509,0 510,0 511,2 512,0 513,0 514,2 515,2 516,0 533,0 534,0 535,0 536,0 537,0 538,0 539,0 540,0
+* 558 04,01,51 06,05,256
++ 1453 500,4
+= 101 4 1 0.0 6 2
+= 103 6 5 0.0 4 0
+~ 501 furni 101 -1 18 18
+~ 501 furni 104 3 16 18
+> walk 0 0 7 3
+* 1453 500,5 501,2
+* 1453 500,4 501,3
+* 1453 500,5
+~ 501 furni 101 -1 18 19
+~ 501 furni 104 3 16 19
+> click 1 104
+* 1453 101,3 103,1 501,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1
+* 558 04,01,51 06,05,256
+1 2704 1 say 1
+= 101 4 1 0.0 6 3
+= 103 6 5 0.0 4 1
+room 8 0111000000/0111000000/0111000000/0000000000/0000000000/000x000000/0000000000/0000x00000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 3 1 2 1.0 2 0
+item 102 1 1 7 0.0 2 0
+item 103 4 1 4 0.0 4 2
+item 104 1 1 5 0.0 0 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 2 0.0 {"variableName":"ORO0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 1 0.0 {"variableName":"ORO1","hasValue":false,"availability":10}
+box 502 wf_var_user 9 0 0.0 {"variableName":"ORO2","hasValue":true,"availability":10}
+box 503 wf_var_furni 9 5 0.0 {"variableName":"ORO3","hasValue":true,"availability":10}
+box 504 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103,104],"furniSource":100}
+box 505 wf_act_send_signal 9 0 1.0 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":0,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 506 wf_act_give_var 9 0 1.5 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":3,"userSource":0,"furniSource":0,"delay":2,"selectedFurniIds":[]}
+box 507 wf_act_remove_var 9 0 2.0 {"variableItemId":503,"targetType":1,"userSource":200,"furniSource":100,"delay":2,"selectedFurniIds":[102]}
+box 508 wf_act_remove_var 9 0 2.5 {"variableItemId":500,"targetType":0,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 509 wf_act_give_var 9 0 3.0 {"variableItemId":501,"targetType":1,"overrideExisting":true,"initialValue":-4,"userSource":0,"furniSource":0,"delay":3,"selectedFurniIds":[]}
+box 510 wf_slc_users_group 9 0 3.5 {"groupType":1,"selectedGroupId":0,"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_act_give_var 9 0 4.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":1,"overrideExisting":false,"initialValue":28,"userSource":0,"furniSource":100,"delay":1,"selectedFurniIds":[103]}
+box 512 wf_act_remove_var 9 0 4.5 {"variableItemId":500,"targetType":0,"userSource":0,"furniSource":200,"delay":0,"selectedFurniIds":[]}
+box 513 wf_xtra_exec_in_order 9 0 5.0 {}
+box 514 wf_act_remove_var 9 0 5.5 {"variableItemId":501,"targetType":1,"userSource":0,"furniSource":200,"delay":0,"selectedFurniIds":[]}
+box 515 wf_xtra_exec_in_order 9 0 6.0 {}
+box 516 wf_trg_recv_signal 9 2 0.5 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 517 wf_act_change_var_val 9 2 1.0 {"destinationTargetType":1,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":120,"referenceMode":0,"referenceConstantValue":0,"referenceTargetType":1,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":11,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 518 wf_cnd_var_val_match 9 2 1.5 {"targetType":1,"variableToken":"internal:@altitude","variableItemId":0,"userSource":0,"furniSource":200,"quantifier":1,"comparison":3,"referenceMode":1,"referenceConstantValue":1,"referenceTargetType":3,"referenceVariableToken":"internal:@current_time.seconds_of_minute","referenceVariableItemId":0,"referenceUserSource":0,"referenceFurniSource":200,"selectedItemIds":[],"referenceSelectedItemIds":[],"sameHolder":true}
+box 519 wf_xtra_mov_curve 9 2 2.0 {"curveType":7,"intensity":25,"strength":-300,"strengthMode":1,"variableTarget":1,"variableUserSource":201,"variableFurniSource":200,"variableToken":"internal:@position_x","variableFurniIds":[]}
+box 520 wf_act_rel_mov 9 2 2.5 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":1,"verticalDistance":2,"delay":0,"itemIds":[],"furniSource":0}
+box 521 wf_act_neg_show_message 9 2 3.0 {"message":"not 1","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_act_remove_var 9 2 3.5 {"internalVariableKey":"@habbicon","variableItemId":0,"targetType":0,"userSource":200,"furniSource":100,"delay":0,"selectedFurniIds":[104,101]}
+box 523 wf_act_show_message 9 2 4.0 {"message":"say 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 524 wf_slc_users_neighborhood 9 2 4.5 {"sourceType":3,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[1,-1],[0,-1],[2,0],[-2,0],[2,1],[-2,1]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 525 wf_act_change_var_val 9 2 5.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":1,"referenceVariableToken":"internal:@can_sit_on","referenceVariableItemId":0,"destinationUserSource":201,"destinationFurniSource":100,"referenceUserSource":200,"referenceFurniSource":101,"destinationSelectedFurniIds":[101,102],"referenceSelectedFurniIds":[101],"delay":2,"referenceSameHolder":false}
+box 526 wf_slc_users_with_var 9 2 5.5 {"selectByValue":false,"comparison":2,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":0,"referenceUserSource":11,"referenceFurniSource":0,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"internal:@habbicon","variableItemId":0,"referenceVariableToken":"internal:@is_trading","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 527 wf_slc_furni_picks 9 2 6.0 {"pickedFurniIds":[102,103,101],"filterExisting":false,"invert":false,"delay":0}
+box 528 wf_cnd_has_var 9 2 6.5 {"itemIds":[],"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":0,"furniSource":0,"quantifier":1}
+box 529 wf_xtra_exec_in_order 9 2 7.0 {}
+box 530 wf_act_call_stacks 9 2 7.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 531 wf_xtra_rotate_to_dir 9 2 8.0 {"version":3,"params":[1,3,1,1,1000,2,0,1,0,20,0,0,1,0,1,0,1,0,0,0,100,201,201,0],"itemIds":[],"timeToken":"internal:@event.habbicon","distanceToken":"internal:@sign"}
+box 532 wf_trg_var_changed 9 4 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 533 wf_slc_users_neighborhood 9 4 0.5 {"sourceType":5,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[1,0],[-1,-1],[1,-2],[0,-1],[-1,1],[1,-1],[-2,2]],"pickedFurniIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 534 wf_act_change_var_val 9 4 1.0 {"destinationTargetType":0,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[],"delay":1,"referenceSameHolder":false}
+box 535 wf_act_change_var_val 9 4 1.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[104],"referenceSelectedFurniIds":[102,101],"delay":0,"referenceSameHolder":false}
+box 536 wf_act_change_var_val 9 4 2.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":112,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":200,"destinationFurniSource":0,"referenceUserSource":11,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 537 wf_act_show_message 9 4 2.5 {"message":"say 3","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 538 wf_act_change_var_val 9 4 3.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":150,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[104],"referenceSelectedFurniIds":[],"delay":1,"referenceSameHolder":false}
+box 539 wf_slc_furni_with_var 9 4 3.5 {"selectByValue":true,"comparison":2,"referenceMode":0,"referenceConstantValue":1505,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":200,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"internal:@dimensions.y","variableItemId":0,"referenceVariableToken":"internal:@position_x","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 540 wf_act_change_var_val 9 4 4.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@position_x","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":7,"referenceTargetType":1,"referenceVariableToken":"internal:@position_y","referenceVariableItemId":0,"destinationUserSource":11,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":1,"referenceSameHolder":false}
+box 541 wf_trg_var_changed 9 6 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 542 wf_act_send_signal 9 6 0.5 {"delay":0,"itemIds":[81],"forwardItemIds":[102,103,101],"antennaSource":0,"furniForward":100,"userForward":0,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 543 wf_act_change_var_val 9 6 1.0 {"destinationTargetType":0,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":122,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[104,101],"referenceSelectedFurniIds":[101],"delay":0,"referenceSameHolder":false}
+box 544 wf_act_change_var_val 9 6 1.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":120,"referenceMode":0,"referenceConstantValue":2147483647,"referenceTargetType":0,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[102],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 545 wf_cnd_has_var 9 6 2.0 {"itemIds":[102,103],"targetType":1,"variableToken":"custom:503","variableItemId":503,"userSource":11,"furniSource":100,"quantifier":1}
+box 546 wf_act_show_message 9 6 2.5 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 547 wf_act_give_var 9 6 3.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":5,"userSource":11,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 548 wf_act_change_var_val 9 6 3.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@position_x","destinationVariableItemId":0,"operation":6,"referenceMode":0,"referenceConstantValue":2,"referenceTargetType":0,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[102,104],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 549 wf_cnd_var_val_match 9 6 4.0 {"targetType":2,"variableToken":"internal:@event.habbicon","variableItemId":0,"userSource":201,"furniSource":0,"quantifier":1,"comparison":3,"referenceMode":1,"referenceConstantValue":31,"referenceTargetType":3,"referenceVariableToken":"internal:@current_time.week_of_year","referenceVariableItemId":0,"referenceUserSource":200,"referenceFurniSource":101,"selectedItemIds":[],"referenceSelectedItemIds":[102,104],"sameHolder":false}
+bot 9 6 4.5
+> walk 0 1 7 12
+* 1640 0 1 7 0.0 2 2 /flatctrl 5/sit 1.0
+> walk 1 1 6 12
+* 1640 1 1 6 0.0 3 3 /flatctrl 0
+> show 1 62
+* 9410 1 62
+* 1453 532,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1 541,1
+> show 1 28
+* 9410 1 28
+* 1453 532,0 533,2 534,0 535,0 536,0 537,0 538,0 539,2 540,0 541,0
++ 3999 1 1 5 1 5 0.0 1.5 104 0 500 0 0 0
++ 1453 502,2 513,1 515,1
++ 558 01,05,-32768
+= 104 1 5 1.5 0 0
+> show 1 28
+* 9410 1 28
+* 1453 532,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1 541,1
++ 3776 104
++ 5110 0 6 100 0 104
++ 3999 1 1 5 1 5 1.5 0.0 104 0 351 0 0 0
++ 1453 502,3 513,0 515,0
++ 558 01,05,-32768
+= 104 1 5 0.0 0 0
+> click 1 102
+* 1453 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 514,1
++ 3999 1 1 5 1 5 0.0 1.5 104 0 500 0 0 0
++ 1453 502,2 513,1 515,1
++ 558 01,05,-32768
+= 104 1 5 1.5 0 0
+> click 0 101
+* 1453 504,0 505,0 506,0 507,0 508,0 509,0 510,2 511,0 512,0 514,0
++ 5110 0 6 100 0 104
++ 3999 1 1 5 1 5 1.5 0.0 104 0 351 0 0 0
++ 558 01,05,-32768
+= 104 1 5 0.0 0 0
+> show 1 28
+* 9410 1 28
+* 1453 532,0 533,2 534,0 535,0 536,0 537,0 538,0 539,2 540,0 541,0
++ 1453 500,6 519,1 529,1 531,1
+~ 500 user 1 3 15 15
+> click 1 103
+* 1453 502,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,0 514,1 515,0
++ 1453 501,6
++ 1453 500,7 519,0 529,0 531,0
++ 3999 1 1 5 1 5 0.0 1.5 104 0 500 0 0 0
++ 558 01,05,-32768
+= 104 1 5 1.5 0 0
+~ 500 user 0 3 16 16
+~ 500 user 1 gone
+~ 501 furni 102 - 16 16
+> click 1 103
+* 1453 502,0 504,0 505,0 506,0 507,0 508,0 509,0 510,2 511,0 512,0 513,1 514,0 515,1
++ 1453 501,7
++ 5110 0 6 100 0 104
++ 3999 1 1 5 1 5 1.5 0.0 104 0 351 0 0 0
++ 558 01,05,-32768
+= 104 1 5 0.0 0 0
+~ 501 furni 101 - 16 16
+> click 0 104
+* 1453 500,8 502,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,0 514,1 515,0 519,1 529,1 531,1
+~ 500 user 0 gone
+> click 1 102
+* 1453 502,0 504,0 505,0 506,0 507,0 508,0 509,0 510,2 511,0 512,0 513,1 514,0 515,1
++ 1453 501,6
++ 1453 500,6 519,0 529,0 531,0
+~ 500 user 1 3 17 17
+~ 501 furni 103 - 17 17
+> show 1 61
+* 9410 1 61
+* 1453 532,1 533,1 534,1 535,1 536,1 537,1 538,1 539,1 540,1 541,1
++ 1453 501,7
++ 1453 500,7 519,1 529,1 531,1
+~ 500 user 0 3 18 18
+~ 500 user 1 gone
+~ 501 furni 103 - 18 18
+room 10 0000000000/00x0000000/0000000000/0011100000/0011100000/0011100000/000000x000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 13 4 5 1.0 6 1
+item 102 11 2 4 1.0 2 0
+item 103 13 1 4 0.0 2 0
+item 104 1 1 1 0.0 6 0
+item 105 13 6 4 0.0 0 3
+item 106 4 0 3 0.0 6 1
+item 107 5 2 6 0.0 2 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 4 0.0 {"variableName":"ORO0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 5 0.0 {"variableName":"Punti_1","hasValue":true,"availability":10}
+box 502 wf_var_room 9 2 0.0 {"variableName":"ORO2","availability":10}
+box 503 wf_var_user 9 2 0.5 {"variableName":"x_y3","hasValue":false,"availability":10}
+box 504 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 505 wf_xtra_exec_in_order 9 0 0.5 {}
+box 506 wf_act_give_var 9 0 1.0 {"variableItemId":500,"targetType":0,"overrideExisting":true,"initialValue":5,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 507 wf_act_change_var_val 9 0 1.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@position_y","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"internal:@is_invisible","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 508 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 509 wf_act_call_stacks 9 0 2.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 510 wf_act_toggle_state 9 0 3.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 511 wf_act_give_var 9 0 3.5 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":-4,"userSource":0,"furniSource":200,"delay":0,"selectedFurniIds":[]}
+box 512 wf_trg_recv_signal 9 2 1.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 513 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 514 wf_act_change_var_val 9 2 2.0 {"destinationTargetType":3,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":101,"referenceMode":1,"referenceConstantValue":2147483647,"referenceTargetType":3,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 515 wf_cnd_var_age_match 9 2 2.5 {"itemIds":[],"targetType":3,"variableToken":"custom:502","variableItemId":502,"userSource":0,"furniSource":201,"quantifier":0,"compareValue":1,"comparison":0,"durationAmount":8000,"durationUnit":0,"fromVariable":false,"durationVariableId":0,"durationTarget":0}
+box 516 wf_xtra_filter_furni 9 2 3.0 {"amount":1,"amountFromVariable":true,"amountTarget":-10,"amountVariableId":502,"randomPick":false}
+box 517 wf_slc_users_neighborhood 9 2 3.5 {"sourceType":3,"targetOffsetX":1,"targetOffsetY":0,"tileOffsets":[[-2,2],[2,-1],[2,2],[-2,-1]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_slc_remote 9 2 4.0 {"intersect":true,"pickCount":0,"pickedFurniIds":[102],"filterExisting":false,"invert":true,"delay":0}
+box 519 wf_trg_var_changed 9 4 0.5 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":false,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":false,"unchangedEnabled":true,"deletedEnabled":false}
+box 520 wf_act_neg_show_message 9 4 1.0 {"message":"not 2","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 521 wf_act_remove_var 9 4 1.5 {"variableItemId":503,"targetType":0,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[101]}
+box 522 wf_act_change_var_val 9 4 2.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1000001,"referenceTargetType":0,"referenceVariableToken":"internal:@is_hc","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 523 wf_cnd_has_var 9 4 2.5 {"itemIds":[107,105],"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":11,"furniSource":100,"quantifier":1}
+box 524 wf_slc_users_byname 9 4 3.0 {"namesText":"","filterExisting":false,"invert":false,"delay":0}
+box 525 wf_xtra_filter_users_by_var 9 4 3.5 {"sortBy":5,"amountMode":1,"amountConstantValue":3,"referenceTargetType":2,"referenceUserSource":0,"referenceFurniSource":0,"variableToken":"custom:503","variableItemId":503,"referenceVariableToken":"internal:@chat_style","referenceVariableItemId":0,"selectedItemIds":[]}
+box 526 wf_act_send_signal 9 4 4.0 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":201,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 527 wf_act_toggle_state 9 4 4.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 528 wf_act_change_var_val 9 4 5.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@team_type","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":201,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 529 wf_act_show_message 9 4 5.5 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 530 wf_trg_var_changed 9 6 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":false,"decreasedEnabled":false,"unchangedEnabled":false,"deletedEnabled":true}
+box 531 wf_act_change_var_val 9 6 0.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":3,"referenceMode":0,"referenceConstantValue":-4,"referenceTargetType":0,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"destinationUserSource":200,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[103,101],"referenceSelectedFurniIds":[105,106],"delay":0,"referenceSameHolder":false}
+box 532 wf_cnd_var_val_match 9 6 1.0 {"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":0,"furniSource":100,"quantifier":1,"comparison":5,"referenceMode":1,"referenceConstantValue":2,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"referenceUserSource":0,"referenceFurniSource":101,"selectedItemIds":[106],"referenceSelectedItemIds":[107,103],"sameHolder":true}
+box 533 wf_slc_users_with_var 9 6 1.5 {"selectByValue":false,"comparison":1,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":0,"referenceUserSource":201,"referenceFurniSource":201,"filterExisting":true,"sameHolder":false,"invert":false,"variableToken":"custom:503","variableItemId":503,"referenceVariableToken":"internal:@altitude","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 534 wf_xtra_filter_furni 9 6 2.0 {"amount":2,"amountFromVariable":true,"amountTarget":-10,"amountVariableId":502,"randomPick":false}
+box 535 wf_act_show_message 9 6 2.5 {"message":"say 5","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 536 wf_act_change_var_val 9 6 3.0 {"destinationTargetType":3,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":5,"referenceMode":1,"referenceConstantValue":7,"referenceTargetType":3,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":200,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 537 wf_act_neg_show_message 9 6 3.5 {"message":"not 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 538 wf_xtra_exec_in_order 9 6 4.0 {}
+box 539 wf_act_give_var 9 6 4.5 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":-10,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":0,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+bot 1 1 0.0
+> walk 0 1 2 11
+* 1640 0 1 2 0.0 0 0 /flatctrl 5
+> walk 1 0 4 13
+> use 0 80
+* 2376 80 1
+* 1453 512,1
+* 558 08,01,128
+> click 0 102
+0 2704 0 say 1
+0 2704 0 say 5
+* 9410 0 0
+* 1453 500,6 501,1 502,2 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 516,1 525,1 531,1 532,1 534,1 535,1 536,1 538,1 539,1
+* 1453 519,1 520,1 524,1
+~ 500 user 0 5 13 13
+~ 502 room room 1 0 13
+> walk 1 2 6 3
+> click 1 101
+* 9410 1 0
+* 3999 0 0 4 0 1 0.0 0.0 u1 1 2 2 500
+* 1453 101,2 500,7 501,0 502,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 516,0 525,0 531,0 532,0 534,0 535,0 536,0 538,0 539,0
+* 1453 519,0 520,0 524,2
+* 558 04,05,307
+1 2704 1 say 1
+1 2704 1 say 5
+= 101 4 5 1.0 6 2
+~ 500 user 1 5 15 15
+> show 0 61
+* 9410 0 61
+* 1453 500,1 519,1 520,1 524,1 525,1
++ 1640 1 0 1 0.0 2 2 /flatctrl 0
+> click 1 107
+* 9410 1 0
+* 3999 0 0 1 0 1 0.0 0.0 u1 1 2 2 500
+* 1453 107,0 500,6 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 516,1 525,0 531,1 532,1 534,1 535,1 536,1 538,1 539,1
+* 1453 519,0 520,0 524,2
+* 558 02,06,204 02,07,204
+1 2704 1 say 1
+1 2704 1 say 5
+= 107 2 6 0.0 2 0
+~ 500 user 1 5 16 16
+> click 0 107
+0 2704 0 say 1
+0 2704 0 say 5
+* 1453 107,1 500,7 501,0 502,0 503,0 504,0 505,0 506,0 507,0 508,0 509,0 510,0 511,0 516,0 525,1 531,0 532,0 534,0 535,0 536,0 538,0 539,0
+* 558 02,06,204 02,07,204
++ 1640 1 0 1 0.0 2 2 /flatctrl 0
+= 107 2 6 0.0 2 1
+~ 500 user 0 5 16 16
+room 11 0000000000/0000000000/00011x0000/0001110000/000111x000/0000000000/0000000000/00x0000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 7 3 0 0.0 6 1
+item 102 13 5 4 1.0 0 0
+item 103 7 5 5 0.0 4 0
+item 104 3 5 6 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 3 0.0 {"variableName":"v0","hasValue":true,"availability":10}
+box 501 wf_var_furni 9 5 0.0 {"variableName":"ORO1","hasValue":true,"availability":10}
+box 502 wf_var_furni 9 5 0.5 {"variableName":"Punti_2","hasValue":true,"availability":10}
+box 503 wf_var_furni 9 0 0.0 {"variableName":"Punti_3","hasValue":true,"availability":10}
+box 504 wf_trg_click_furni 9 0 0.5 {"itemIds":[101,102,103,104],"furniSource":100}
+box 505 wf_slc_users_with_var 9 0 1.0 {"selectByValue":true,"comparison":3,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":0,"referenceUserSource":201,"referenceFurniSource":0,"filterExisting":true,"sameHolder":false,"invert":false,"variableToken":"custom:500","variableItemId":500,"referenceVariableToken":"custom:500","referenceVariableItemId":500,"selectedItemIds":[],"delay":0}
+box 506 wf_act_give_var 9 0 1.5 {"variableItemId":501,"targetType":1,"overrideExisting":true,"initialValue":32,"userSource":0,"furniSource":100,"delay":2,"selectedFurniIds":[103,102]}
+box 507 wf_xtra_mov_curve 9 0 2.0 {"curveType":7,"intensity":50,"strength":-300,"strengthMode":1,"variableTarget":0,"variableUserSource":0,"variableFurniSource":0,"variableToken":"custom:500","variableFurniIds":[]}
+box 508 wf_xtra_rotate_to_dir 9 0 2.5 {"version":3,"params":[1,2,1,0,1000,0,0,0,0,20,0,0,1,1,2,0,2,0,200,0,0,0,0,0],"itemIds":[102],"timeToken":"internal:@user_id","distanceToken":"internal:@habbicon"}
+box 509 wf_xtra_anim_time 9 0 3.0 {"durationMs":300}
+box 510 wf_act_move_furni_as_group 9 0 3.5 {"targetIsUser":false,"offsetX":1,"offsetY":3,"targetFurniSource":0,"userSource":0,"delay":0,"itemIds":[],"furniSource":0}
+box 511 wf_act_give_var 9 0 4.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":501,"targetType":1,"overrideExisting":true,"initialValue":7,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 512 wf_act_show_message 9 0 4.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_act_call_stacks 9 0 5.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 514 wf_act_change_var_val 9 0 5.5 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":0,"referenceVariableToken":"internal:@team_type","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":201,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[101,102],"delay":3,"referenceSameHolder":false}
+box 515 wf_act_give_var 9 0 6.0 {"internalVariableKey":"@has_rights","fromVariable":true,"referenceVariableId":500,"referenceTarget":1,"sameHolder":true,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":62,"userSource":0,"furniSource":100,"delay":3,"selectedFurniIds":[103,104]}
+box 516 wf_act_give_var 9 0 6.5 {"variableItemId":501,"targetType":1,"overrideExisting":false,"initialValue":100,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 517 wf_act_give_var 9 0 7.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":502,"targetType":1,"overrideExisting":true,"initialValue":2,"userSource":201,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 518 wf_act_send_signal 9 0 7.5 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":1,"furniForward":200,"userForward":0,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 519 wf_act_toggle_state 9 0 8.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 520 wf_act_change_var_val 9 0 8.5 {"destinationTargetType":1,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":100,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 521 wf_act_change_var_val 9 0 9.0 {"destinationTargetType":1,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":105,"referenceMode":1,"referenceConstantValue":3,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":201,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[101,102],"delay":2,"referenceSameHolder":false}
+box 522 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 523 wf_act_show_message 9 2 0.5 {"message":"say 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 524 wf_slc_users_neighborhood 9 2 1.0 {"sourceType":4,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[0,1],[-2,-2],[0,-2],[-2,1],[2,0]],"pickedFurniIds":[103,101],"filterExisting":false,"invert":false,"delay":0}
+box 525 wf_slc_users_with_var 9 2 1.5 {"selectByValue":true,"comparison":1,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":0,"referenceUserSource":0,"referenceFurniSource":0,"filterExisting":true,"sameHolder":false,"invert":false,"variableToken":"internal:@habbicon","variableItemId":0,"referenceVariableToken":"internal:@habbicon","referenceVariableItemId":0,"selectedItemIds":[],"delay":0}
+box 526 wf_act_change_var_val 9 2 2.0 {"destinationTargetType":0,"destinationVariableToken":"custom:500","destinationVariableItemId":500,"operation":7,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":1,"referenceVariableToken":"internal:@occupation","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[101],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 527 wf_act_change_var_val 9 2 2.5 {"destinationTargetType":1,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":115,"referenceMode":1,"referenceConstantValue":100,"referenceTargetType":1,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":11,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":true}
+box 528 wf_cnd_neg_has_var 9 2 3.0 {"itemIds":[],"targetType":1,"variableToken":"custom:503","variableItemId":503,"userSource":11,"furniSource":200,"quantifier":1}
+box 529 wf_act_call_stacks 9 2 3.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 530 wf_act_give_var 9 2 4.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":0,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":false,"initialValue":1,"userSource":0,"furniSource":100,"delay":1,"selectedFurniIds":[101]}
+box 531 wf_xtra_filter_furni 9 2 4.5 {"amount":1,"amountFromVariable":true,"amountTarget":0,"amountVariableId":502,"randomPick":false}
+box 532 wf_trg_var_changed 9 4 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":false,"increasedEnabled":true,"decreasedEnabled":false,"unchangedEnabled":true,"deletedEnabled":false}
+box 533 wf_act_call_stacks 9 4 0.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 534 wf_act_give_var 9 4 1.0 {"fromVariable":false,"referenceVariableId":0,"referenceTarget":1,"sameHolder":false,"variableItemId":503,"targetType":1,"overrideExisting":true,"initialValue":100,"userSource":0,"furniSource":100,"delay":3,"selectedFurniIds":[101]}
+box 535 wf_act_send_signal 9 4 1.5 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 536 wf_act_change_var_val 9 4 2.0 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":-1,"referenceTargetType":0,"referenceVariableToken":"internal:@gender","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 537 wf_trg_var_changed 9 6 0.0 {"variableToken":"custom:502","variableItemId":502,"targetType":1,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 538 wf_act_change_var_val 9 6 0.5 {"destinationTargetType":1,"destinationVariableToken":"custom:501","destinationVariableItemId":501,"operation":103,"referenceMode":1,"referenceConstantValue":3,"referenceTargetType":1,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":201,"referenceUserSource":201,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 539 wf_act_give_var 9 6 1.0 {"fromVariable":true,"referenceVariableId":501,"referenceTarget":0,"sameHolder":false,"variableItemId":502,"targetType":1,"overrideExisting":false,"initialValue":1,"userSource":201,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 540 wf_act_change_var_val 9 6 1.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":200,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":200,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 541 wf_slc_users_with_var 9 6 2.0 {"selectByValue":true,"comparison":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":0,"referenceUserSource":0,"referenceFurniSource":100,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"custom:500","variableItemId":500,"referenceVariableToken":"internal:@team_type","referenceVariableItemId":0,"selectedItemIds":[101],"delay":0}
+box 542 wf_act_show_message 9 6 2.5 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 543 wf_slc_users_group 9 6 3.0 {"groupType":0,"selectedGroupId":6,"filterExisting":false,"invert":false,"delay":0}
+box 544 wf_xtra_filter_furni 9 6 3.5 {"amount":1,"amountFromVariable":true,"amountTarget":1,"amountVariableId":500,"randomPick":false}
+box 545 wf_act_change_var_val 9 6 4.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":200,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":2,"referenceSameHolder":false}
+box 546 wf_act_change_var_val 9 6 4.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":3,"referenceMode":0,"referenceConstantValue":130,"referenceTargetType":0,"referenceVariableToken":"internal:@is_hc","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":201,"referenceUserSource":11,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[104],"delay":2,"referenceSameHolder":false}
+> walk 0 5 1 11
+* 1640 0 5 1 0.0 2 2 /flatctrl 5
+> walk 1 2 5 4
+* 1640 1 2 5 0.0 2 2 /flatctrl 0
+> use 0 80
+* 2376 80 1
+* 1453 522,1
+* 558 08,01,128
+> show 0 28
+* 9410 0 28
+> use 1 80
+> show 0 28
+* 9410 0 28
+> click 0 104
+0 2704 0 say 3
+* 1453 501,6 502,1 503,1 504,1 505,4 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1 520,1 521,1 538,1 539,1 540,1 542,1 544,1 545,1 546,1
+* 3999 1 9 6 9 6 0.0 2.0 537 0 500 0 0 0 ; 1 9 6 9 6 4.5 6.5 546 0 500 0 0 0 ; 1 9 6 9 6 4.0 6.0 545 0 500 0 0 0 ; 1 9 6 9 6 3.5 5.5 544 0 500 0 0 0 ; 1 9 6 9 6 3.0 5.0 543 0 500 0 0 0 ; 1 9 6 9 6 2.5 4.5 542 0 500 0 0 0 ; 1 9 6 9 6 2.0 4.0 541 0 500 0 0 0 ; 1 9 6 9 6 1.5 3.5 540 0 500 0 0 0 ; 1 9 6 9 6 1.0 3.0 539 0 500 0 0 0 ; 1 9 6 9 6 0.5 2.5 538 0 500 0 0 0
+* 558 09,06,1792
+~ 501 furni 104 7 10 10
+> click 1 103
+* 1453 501,7 502,0 503,0 504,0 505,5 506,0 507,0 508,0 509,0 510,0 511,0 512,0 513,0 514,0 515,0 516,0 517,0 518,0 519,0 520,0 521,0 538,0 539,0 540,0 542,0 544,0 545,0 546,0
+* 3776 537
+* 558 09,06,1792
+1 2704 1 say 3
++ 1453 537,1 541,1 543,1
++ 3999 1 5 6 5 6 0.0 2.0 104 4 500 0 0 0
++ 558 05,06,537 05,07,537 06,06,537 06,07,537
+= 104 5 6 2.0 4 0
+~ 501 furni 103 7 10 10
+~ 502 furni 104 2 11 11
+room 12 0000000000/0000000000/0111000000/0111000000/0011000000/0000000000/0000000000/0000000000 4
+person 0 M 1505 1 0
+person 1 F 1866 0 0
+item 101 5 6 6 0.0 2 0
+item 102 2 4 6 0.0 3 0
+item 103 4 5 6 0.0 1 2
+item 104 13 6 2 0.0 0 0
+item 105 10 0 5 0.0 0 0
+item 106 13 5 7 0.0 2 2
+item 107 7 2 2 1.0 6 1
+item 108 13 6 5 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_var_user 9 3 0.0 {"variableName":"Punti_0","hasValue":false,"availability":10}
+box 501 wf_var_furni 9 2 0.0 {"variableName":"v1","hasValue":false,"availability":10}
+box 502 wf_var_context 9 3 0.5 {"variableName":"ORO2","hasValue":true}
+box 503 wf_var_room 9 3 1.0 {"variableName":"ORO3","availability":10}
+box 504 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 505 wf_act_give_var 9 0 0.5 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":-1,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 506 wf_act_send_signal 9 0 1.0 {"delay":0,"itemIds":[80],"forwardItemIds":[103,104,107],"antennaSource":0,"furniForward":100,"userForward":200,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 507 wf_slc_furni_bytype 9 0 1.5 {"sourceType":2,"matchState":true,"pickedFurniIds":[],"filterExisting":false,"invert":true,"delay":0}
+box 508 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 509 wf_act_give_var 9 0 2.5 {"variableItemId":500,"targetType":0,"overrideExisting":false,"initialValue":31,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[103]}
+box 510 wf_act_give_var 9 0 3.0 {"internalVariableKey":"@habbicon","fromVariable":false,"referenceVariableId":0,"referenceTarget":-20,"sameHolder":false,"variableItemId":0,"targetType":0,"overrideExisting":true,"initialValue":5,"userSource":0,"furniSource":100,"delay":0,"selectedFurniIds":[102,105]}
+box 511 wf_act_change_var_val 9 0 3.5 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":111,"referenceMode":0,"referenceConstantValue":3,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 512 wf_act_change_var_val 9 0 4.0 {"destinationTargetType":3,"destinationVariableToken":"custom:503","destinationVariableItemId":503,"operation":120,"referenceMode":1,"referenceConstantValue":31,"referenceTargetType":3,"referenceVariableToken":"custom:503","referenceVariableItemId":503,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":200,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[102],"delay":3,"referenceSameHolder":false}
+box 513 wf_act_change_var_val 9 0 4.5 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":0,"referenceMode":0,"referenceConstantValue":3,"referenceTargetType":2,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":201,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[103],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 514 wf_act_call_stacks 9 0 5.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 515 wf_trg_recv_signal 9 2 0.5 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 516 wf_cnd_has_var 9 2 1.0 {"itemIds":[],"targetType":1,"variableToken":"custom:501","variableItemId":501,"userSource":0,"furniSource":200,"quantifier":0}
+box 517 wf_slc_furni_with_var 9 2 1.5 {"selectByValue":true,"comparison":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":100,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"custom:501","variableItemId":501,"referenceVariableToken":"internal:@is_stackable","referenceVariableItemId":0,"selectedItemIds":[104],"delay":0}
+box 518 wf_act_change_var_val 9 2 2.0 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":0,"referenceMode":1,"referenceConstantValue":0,"referenceTargetType":1,"referenceVariableToken":"custom:501","referenceVariableItemId":501,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":11,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 519 wf_act_neg_show_message 9 2 2.5 {"message":"not 2","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 520 wf_act_remove_var 9 2 3.0 {"variableItemId":501,"targetType":1,"userSource":0,"furniSource":0,"delay":0,"selectedFurniIds":[]}
+box 521 wf_act_toggle_state 9 2 3.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 522 wf_xtra_exec_in_order 9 2 4.0 {}
+box 523 wf_slc_furni_onfurni 9 2 4.5 {"selectionType":0,"furniSource":100,"itemIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 524 wf_act_send_signal 9 2 5.0 {"delay":0,"itemIds":[],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":201,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 525 wf_slc_remote 9 2 5.5 {"intersect":true,"pickCount":0,"pickedFurniIds":[108],"filterExisting":false,"invert":false,"delay":0}
+box 526 wf_cnd_var_age_match 9 2 6.0 {"itemIds":[],"targetType":0,"variableToken":"custom:500","variableItemId":500,"userSource":0,"furniSource":200,"quantifier":0,"compareValue":1,"comparison":2,"durationAmount":10,"durationUnit":1,"fromVariable":false,"durationVariableId":0,"durationTarget":-10}
+box 527 wf_trg_var_changed 9 4 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 528 wf_act_change_var_val 9 4 0.5 {"destinationTargetType":0,"destinationVariableToken":"internal:@habbicon","destinationVariableItemId":0,"operation":0,"referenceMode":1,"referenceConstantValue":28,"referenceTargetType":1,"referenceVariableToken":"internal:@position_y","referenceVariableItemId":0,"destinationUserSource":11,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[103,101],"delay":0,"referenceSameHolder":false}
+box 529 wf_slc_furni_with_var 9 4 1.0 {"selectByValue":false,"comparison":4,"referenceMode":0,"referenceConstantValue":0,"referenceTargetType":1,"referenceUserSource":0,"referenceFurniSource":100,"filterExisting":false,"sameHolder":false,"invert":false,"variableToken":"internal:@altitude","variableItemId":0,"referenceVariableToken":"internal:@state","referenceVariableItemId":0,"selectedItemIds":[105,101],"delay":0}
+box 530 wf_act_change_var_val 9 4 1.5 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":119,"referenceMode":0,"referenceConstantValue":-2147483647,"referenceTargetType":2,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[107],"referenceSelectedFurniIds":[],"delay":3,"referenceSameHolder":false}
+box 531 wf_slc_furni_onfurni 9 4 2.0 {"selectionType":3,"furniSource":201,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 532 wf_slc_furni_bytype 9 4 2.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[108],"filterExisting":false,"invert":true,"delay":0}
+box 533 wf_act_change_var_val 9 4 3.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":201,"destinationSelectedFurniIds":[101,104],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+box 534 wf_act_change_var_val 9 4 3.5 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":100,"referenceUserSource":0,"referenceFurniSource":101,"destinationSelectedFurniIds":[101,104],"referenceSelectedFurniIds":[102,105],"delay":1,"referenceSameHolder":false}
+box 535 wf_act_show_message 9 4 4.0 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 536 wf_xtra_exec_in_order 9 4 4.5 {}
+box 537 wf_act_remove_var 9 4 5.0 {"variableItemId":500,"targetType":0,"userSource":0,"furniSource":0,"delay":1,"selectedFurniIds":[]}
+box 538 wf_trg_var_changed 9 6 0.0 {"variableToken":"internal:@habbicon","variableItemId":0,"targetType":0,"createdEnabled":true,"valueChangedEnabled":true,"increasedEnabled":true,"decreasedEnabled":true,"unchangedEnabled":true,"deletedEnabled":true}
+box 539 wf_act_change_var_val 9 6 0.5 {"destinationTargetType":2,"destinationVariableToken":"custom:502","destinationVariableItemId":502,"operation":119,"referenceMode":1,"referenceConstantValue":2147483647,"referenceTargetType":2,"referenceVariableToken":"custom:502","referenceVariableItemId":502,"destinationUserSource":11,"destinationFurniSource":0,"referenceUserSource":200,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[102,106],"delay":3,"referenceSameHolder":false}
+box 540 wf_act_change_var_val 9 6 1.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@altitude","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":100,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":11,"referenceFurniSource":101,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[108],"delay":0,"referenceSameHolder":false}
+box 541 wf_act_call_stacks 9 6 1.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 542 wf_act_change_var_val 9 6 2.0 {"destinationTargetType":1,"destinationVariableToken":"internal:@gravity","destinationVariableItemId":0,"operation":0,"referenceMode":0,"referenceConstantValue":1,"referenceTargetType":1,"referenceVariableToken":"","referenceVariableItemId":0,"destinationUserSource":0,"destinationFurniSource":0,"referenceUserSource":0,"referenceFurniSource":0,"destinationSelectedFurniIds":[],"referenceSelectedFurniIds":[],"delay":0,"referenceSameHolder":false}
+> walk 0 6 5 10
+* 1640 0 6 5 0.2 2 2 /flatctrl 5
+> walk 1 6 5 11
+* 1640 1 5 4 0.0 2 2 /flatctrl 0
+> click 1 101
+* 9410 1 5
+* 1453 500,6 502,1 503,1 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 539,1 540,1 541,1 542,1
+* 3999 1 9 6 9 6 0.0 1.0 538 0 500 0 0 0 ; 1 9 6 9 6 2.0 3.0 542 0 500 0 0 0 ; 1 9 6 9 6 1.5 2.5 541 0 500 0 0 0 ; 1 9 6 9 6 1.0 2.0 540 0 500 0 0 0 ; 1 9 6 9 6 0.5 1.5 539 0 500 0 0 0
+* 1453 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1 537,1 538,1
+* 3999 1 6 6 6 6 0.0 1.0 101 2 500 0 0 0 ; 1 6 2 6 2 0.0 1.0 104 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
+1 2704 1 say 1
+1 2704 1 say 3
++ 5110 0 6 100 0 538
++ 3999 1 9 6 9 6 1.0 0.0 538 0 320 0 0 0
++ 558 09,06,896
+= 101 6 6 1.0 2 0
+= 104 6 2 1.0 0 0
+~ 500 user 1 - 11 11
+> click 0 101
+0 2704 0 say 1
+0 2704 0 say 3
+* 9410 0 5
+* 1453 500,7 502,0 503,0 504,0 505,0 506,0 507,2 508,0 509,0 510,0 511,0 512,0 513,0 514,0 539,0 540,0 541,0 542,0
+* 3999 1 9 6 9 6 0.0 1.0 538 0 500 0 0 0
+* 1453 527,0 528,0 529,2 530,0 531,2 532,2 533,0 534,0 535,0 536,0 537,0 538,0
+* 3776 101
+* 3776 104
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
++ 5110 0 6 100 0 101,104
++ 3999 1 6 6 6 6 1.0 0.0 101 2 320 0 0 0 ; 1 6 2 6 2 1.0 0.0 104 0 320 0 0 0
++ 558 06,02,51 06,06,204 06,07,204
+= 101 6 6 0.0 2 0
+= 104 6 2 0.0 0 0
+~ 500 user 0 - 11 11
+~ 500 user 1 gone
+> click 0 107
+0 2704 0 say 1
+0 2704 0 say 3
+* 9410 0 5
+* 1453 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 539,1 540,1 541,1 542,1
+* 3776 538
+* 1453 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1 537,1 538,1
+* 3999 1 6 6 6 6 0.0 1.0 101 2 500 0 0 0 ; 1 6 2 6 2 0.0 1.0 104 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
++ 1453 500,8 502,1 503,1
++ 5110 0 6 100 0 538
++ 3999 1 9 6 9 6 1.0 0.0 538 0 320 0 0 0
++ 558 09,06,896
+= 101 6 6 1.0 2 0
+= 104 6 2 1.0 0 0
+~ 500 user 0 gone
+> show 0 61
+0 2704 0 say 3
+* 9410 0 61
+* 1453 527,0 528,0 529,2 530,0 531,2 532,2 533,0 534,0 535,0 536,0 537,0 538,0 539,0 540,0 541,0 542,0
+* 3776 101
+* 3776 104
+* 3999 1 9 6 9 6 0.0 1.0 538 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
++ 1453 500,1 502,0 503,4
++ 5110 0 6 100 0 101,104
++ 3999 1 6 6 6 6 1.0 0.0 101 2 320 0 0 0 ; 1 6 2 6 2 1.0 0.0 104 0 320 0 0 0
++ 558 06,02,51 06,06,204 06,07,204
+= 101 6 6 0.0 2 0
+= 104 6 2 0.0 0 0
+~ 503 room room -1 0 13
+> click 1 105
+* 9410 1 5
+* 1453 504,0 505,0 506,0 507,2 508,0 509,0 510,0 511,0 512,0 513,0 514,0 539,1 540,1 541,1 542,1
+* 3776 538
+* 1453 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1 537,1 538,1
+* 3999 1 6 6 6 6 0.0 1.0 101 2 500 0 0 0 ; 1 6 2 6 2 0.0 1.0 104 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
+1 2704 1 say 1
+1 2704 1 say 3
++ 1453 500,0 502,1 503,2
++ 5110 0 6 100 0 538
++ 3999 1 9 6 9 6 1.0 0.0 538 0 320 0 0 0
++ 558 09,06,896
+= 101 6 6 1.0 2 0
+= 104 6 2 1.0 0 0
+~ 500 user 1 - 13 13
+~ 503 room room 0 0 13
+> click 1 106
+* 9410 1 5
+* 1453 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 539,0 540,0 541,0 542,0
+* 3999 1 9 6 9 6 0.0 1.0 538 0 500 0 0 0
+* 1453 527,0 528,0 529,2 530,0 531,2 532,2 533,0 534,0 535,0 536,0 537,0 538,0
+* 3776 101
+* 3776 104
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
+1 2704 1 say 1
+1 2704 1 say 3
++ 1453 500,1 502,0 503,4
++ 5110 0 6 100 0 101,104
++ 3999 1 6 6 6 6 1.0 0.0 101 2 320 0 0 0 ; 1 6 2 6 2 1.0 0.0 104 0 320 0 0 0
++ 558 06,02,51 06,06,204 06,07,204
+= 101 6 6 0.0 2 0
+= 104 6 2 0.0 0 0
+~ 500 user 1 gone
+~ 503 room room -1 0 14
+> click 1 103
+* 9410 1 5
+* 1453 504,0 505,0 506,0 507,2 508,0 509,0 510,0 511,0 512,0 513,0 514,0 539,1 540,1 541,1 542,1
+* 3776 538
+* 1453 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1 537,1 538,1
+* 3999 1 6 6 6 6 0.0 1.0 101 2 500 0 0 0 ; 1 6 2 6 2 0.0 1.0 104 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
+1 2704 1 say 1
+1 2704 1 say 3
++ 1453 500,8 502,1 503,1
++ 5110 0 6 100 0 538
++ 3999 1 9 6 9 6 1.0 0.0 538 0 320 0 0 0
++ 558 09,06,896
+= 101 6 6 1.0 2 0
+= 104 6 2 1.0 0 0
+> show 1 62
+* 9410 1 62
+* 1453 527,0 528,0 529,2 530,0 531,2 532,2 533,0 534,0 535,0 536,0 537,0 538,0 539,0 540,0 541,0 542,0
+* 3776 101
+* 3776 104
+* 3999 1 9 6 9 6 0.0 1.0 538 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
+1 2704 1 say 3
++ 1453 500,1 502,0 503,2
++ 5110 0 6 100 0 101,104
++ 3999 1 6 6 6 6 1.0 0.0 101 2 320 0 0 0 ; 1 6 2 6 2 1.0 0.0 104 0 320 0 0 0
++ 558 06,02,51 06,06,204 06,07,204
+= 101 6 6 0.0 2 0
+= 104 6 2 0.0 0 0
+~ 503 room room 0 0 15
+> walk 1 6 6 2
+* 1453 500,0 502,1 503,4
+* 5110 0 6 100 0 538
+* 3999 1 9 6 9 6 1.0 0.0 538 0 320 0 0 0
+* 1453 500,1 502,0 503,2
+* 558 09,06,896
+~ 503 room room 0 0 16
+> click 0 101
+0 2704 0 say 1
+0 2704 0 say 3
+* 9410 0 5
+* 1453 504,1 505,1 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 539,1 540,1 541,1 542,1
+* 3999 1 9 6 9 6 0.0 1.0 538 0 500 0 0 0
+* 1453 527,1 528,1 529,1 530,1 531,1 532,1 533,1 534,1 535,1 536,1 537,1 538,1
+* 3999 1 6 6 6 6 0.0 1.0 101 2 500 0 0 0 ; 1 6 2 6 2 0.0 1.0 104 0 500 0 0 0
+* 558 06,02,307 06,06,460 06,07,460 09,06,896
+= 101 6 6 1.0 2 0
+= 104 6 2 1.0 0 0
+~ 500 user 0 - 16 16
+> walk 0 5 7 1
+* 1453 500,8 502,1 503,1
+* 5110 0 6 100 0 101,104,538
+* 3999 1 6 6 6 6 1.0 0.0 101 2 320 0 0 0 ; 1 6 2 6 2 1.0 0.0 104 0 320 0 0 0 ; 1 9 6 9 6 1.0 0.0 538 0 320 0 0 0
+* 558 06,02,51 06,06,204 06,07,204 09,06,896
+* 1640 0 6 5 0.2 6 6 /flatctrl 5/mv 5,5,0.0
+= 101 6 6 0.0 2 0
+= 104 6 2 0.0 0 0
+~ 500 user 0 gone

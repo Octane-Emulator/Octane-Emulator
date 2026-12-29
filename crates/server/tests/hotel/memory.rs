@@ -721,6 +721,7 @@ impl Store for Memory {
         };
         tables.returning.spent.insert(account.id, account.clone());
         account.badges = crate::handout_memory::badges(&tables, account.id);
+        account.icons = Some(Box::new(tables.album_of(account.id)));
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {
@@ -1119,9 +1120,12 @@ impl Store for Memory {
                 return Ok(Outcome::Refused(Refusal::HasBadge));
             }
             if let Good::Habbicon { id, is_sold } = good
-                && tables.album_of(order.user).gift(*id, *is_sold).is_err()
+                && let Err(why) = tables.album_of(order.user).gift(*id, *is_sold)
             {
-                return Ok(Outcome::Refused(Refusal::Impossible));
+                return Ok(Outcome::Refused(match why {
+                    polaris_server::habbicon::Refusal::Already => Refusal::HasHabbicon,
+                    _ => Refusal::Impossible,
+                }));
             }
         }
         let (credits, points) = order.charge();

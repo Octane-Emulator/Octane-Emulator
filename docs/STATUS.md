@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3629 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3666 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -63,7 +63,7 @@ There are 3629 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Polls | asking them in a room, answers, badges, `:setpoll`, and `:wordquiz` for a whole room | |
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
 | ✅ | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like, reading things again, housekeeping, typing commands, events, texts and icons for names, habbicons | |
-| ✅ | Habbicons | collecting, buying, claiming and liking them, holding them up, sending them to friends, and as prizes | what wired makes of them |
+| ✅ | Habbicons | collecting, buying, claiming and liking them, holding them up, sending them to friends, as prizes, and what wired makes of them | |
 | ✅ | Guides and guardians | going on duty, helping newcomers, talking to them, judging bullies | |
 | ✅ | Competitions between rooms | entering a room, voting for one you visit, the list of those taking part | |
 | ✅ | Making songs, the hub of games | buying, changing and removing songs of your own with their discs; hopping to any of the hotel's rooms | |

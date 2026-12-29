@@ -231,6 +231,8 @@ pub enum Refusal {
     HasEffect,
     /// There is only a bubble to talk in in it, and they have that.
     HasBubble,
+    /// It is a habbicon, and they have that or can claim it.
+    HasHabbicon,
     /// They have as many boxes that let programs at a room as they can.
     EnoughBoxes(Enough),
     /// They have bought this many copies of editions today, and may not buy more.

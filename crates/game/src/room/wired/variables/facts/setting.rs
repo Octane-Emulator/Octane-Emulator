@@ -6,6 +6,7 @@ use crate::floor::{Direction, Position};
 use crate::furniture::wired::{Holder, Moments, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
+use crate::room::goal::Goal;
 use crate::room::ledger::Entry;
 use crate::room::rights::Rights;
 use crate::room::visitor::{Client, VisitId};
@@ -236,6 +237,7 @@ impl<C: Client> Room<C> {
         let before = self.fact_of_somebody(who, HABBICON);
         if self.set_habbicon(who, icon) {
             self.tell_of_fact(Some(who), None, HABBICON, before, Some(icon));
+            self.strive(visit, Goal::UseHabbicon);
         }
     }
 
