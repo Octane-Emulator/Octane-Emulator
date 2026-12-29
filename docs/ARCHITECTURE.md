@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1485 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1499 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -633,6 +633,38 @@ comes of it. What somebody who buys something is told is held to the emulator's 
 
 Not here yet: clothes that are worn at once, icons of
 one's own and boxes that belong to somebody's web API, all of which are refused.
+
+### Changing the shop from within it
+
+Whoever has `acc_catalogfurni` changes the shop in their client: a page or an offer at a time (10050 to 10066), or all of it at once as SQL in what the
+client calls the studio (10067 to 10080). Both are in [`studio/`](../crates/server/src/studio/mod.rs). A request is looked at without the database first
+(`wish.rs`), and is then done in one transaction (`work.rs`; `overhaul.rs` for documents and taking back). What the rules of the shop are is in `judge.rs`.
+
+Everybody works on the same count of changes. A client says at which count it last looked, and is refused when somebody changed the same thing since. Every
+change is written down in `catalog_manager_history` with what was there before, so that it can be taken back. Something that is asked twice under the same
+name is done once.
+
+The SQL that is accepted is not SQL that is run: `sql.rs` reads the few statements an export is made of, and refuses anything else.
+
+What is saved about an offer is in the shop at once. Of a page only whether it is listed and can be opened is: another name, another place, a new page or one
+that is gone show after `:update_catalogue`. Both are the emulator's.
+
+A text of a page may have some HTML. The emulator has it cleaned by Jsoup; [`html.rs`](../crates/server/src/studio/html.rs) does the same on top of
+`html5ever`, which reads HTML as browsers do. Of 100 142 random texts 7 came out otherwise.
+
+It is held to the emulator in two ways, both by hand until their files are in place: `studio.txt` has what the emulator's own handlers told, left in the
+database and had in their shop after each of some thousand requests, over both structures; `html.txt` has what Jsoup keeps of some thousand texts.
+
+| | The emulator | Here |
+|---|---|---|
+| A limited offer that was deleted and is brought back | has no numbers left until the shop is read again | has them at once |
+| Offers on the same place of a page, after a change | go by where its lists put them | may go in another order until the shop is read again |
+| Half of a surrogate in a text (`&#xD800;`) | is kept | becomes `�` |
+| `\r` within an attribute | is kept | becomes `\n` |
+| Scripts within `<svg>`, a doctype within a table, `<noscript>`, more than 512 tags within each other | are read as Jsoup does | are read as a browser does |
+| Packed documents | are packed by Java | have other bytes, and the same content |
+
+Answers here may be longer than the 417 792 bytes of other packets, up to 16 MiB. Not tried in a real client.
 
 ## The club and vouchers
 

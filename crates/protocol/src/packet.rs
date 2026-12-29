@@ -30,6 +30,20 @@ impl Packet {
         })
     }
 
+    /// Seals what may be longer than other packets, up to `most` bytes: something few people ask for, such as
+    /// everything a shop has.
+    ///
+    /// # Errors
+    ///
+    /// [`WriteError`] when it is longer than that.
+    pub fn seal_long(writer: PacketWriter, most: usize) -> Result<Self, WriteError> {
+        let header = writer.header();
+        Ok(Self {
+            header,
+            frame: writer.finish_within(most)?.into(),
+        })
+    }
+
     /// Which packet it is.
     #[must_use]
     pub const fn header(&self) -> Header {
@@ -74,6 +88,17 @@ mod tests {
         assert_eq!(packet.header(), Header::new(4));
         assert_eq!(packet.frame(), [0, 0, 0, 6, 0, 4, 0, 0, 0, 7]);
         assert_eq!(packet.as_ref(), packet.frame());
+    }
+
+    #[test]
+    fn a_long_one_is_as_long_as_it_may_be() {
+        let mut writer = PacketWriter::new(Header::new(4));
+        writer.write_raw(&vec![0; crate::MAX_FRAME_LENGTH]);
+
+        assert!(Packet::seal(writer.clone()).is_err());
+        assert!(Packet::seal_long(writer.clone(), crate::MAX_FRAME_LENGTH).is_err());
+        let packet = Packet::seal_long(writer, crate::MAX_FRAME_LENGTH + 6).unwrap();
+        assert_eq!(packet.frame().first_chunk(), Some(&[0, 6, 0x60, 2]));
     }
 
     #[test]

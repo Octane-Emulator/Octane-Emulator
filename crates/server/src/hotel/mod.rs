@@ -92,6 +92,7 @@ mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod studio;
 mod sundry;
 mod talents;
 mod tasks;
@@ -1241,6 +1242,7 @@ impl Hotel {
             Window::Contest(question) => self.attend_contest(id, question, now),
             Window::Raid(request) => self.attend_raid(id, &request, now),
             Window::Lending(request) => self.attend_lending(id, request, now),
+            Window::Studio(request) => self.attend_studio(id, *request),
             Window::Sundry(request) => self.attend_sundry(id, request, now),
         }
     }

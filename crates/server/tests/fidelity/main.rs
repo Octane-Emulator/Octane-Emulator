@@ -59,6 +59,7 @@ mod regime;
 mod screen;
 mod settings;
 mod soundboard;
+mod studio;
 mod sundry;
 mod talents;
 mod talk;

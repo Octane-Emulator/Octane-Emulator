@@ -100,6 +100,7 @@ pub mod session;
 pub mod shop;
 pub mod soundboard;
 pub mod store;
+pub mod studio;
 pub mod sundry;
 pub mod talent;
 pub mod task;

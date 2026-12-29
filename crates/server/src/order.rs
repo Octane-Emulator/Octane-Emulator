@@ -28,6 +28,18 @@ pub(crate) fn copied(numbers: Vec<i32>) -> Vec<i32> {
     numbers
 }
 
+/// In which order the emulator comes by things that it has these numbers for, of which some can be the same.
+/// What comes out is the place of each in what was given.
+pub(crate) fn places_of(hashes: Vec<i32>) -> Vec<usize> {
+    let mut places = 16_usize;
+    while hashes.len().saturating_mul(4) > places.saturating_mul(3) {
+        places = places.saturating_mul(2);
+    }
+    let mut all: Vec<(usize, i32)> = hashes.into_iter().enumerate().collect();
+    all.sort_by_key(|&(_, hash)| place(hash, places));
+    all.into_iter().map(|(at, _)| at).collect()
+}
+
 /// Where a map with so many places has a number.
 fn place(number: i32, places: usize) -> usize {
     let bits = number.cast_unsigned();

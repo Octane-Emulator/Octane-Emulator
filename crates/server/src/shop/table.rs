@@ -2,16 +2,18 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row};
 use polaris_persistence::Prepared;
 
 use super::{
     Assortment, Deal, Dealings, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage,
-    Wrapping,
+    Wing, Wrapping,
 };
 use crate::bundle::table as bundles;
 use crate::club::table as club;
 use crate::store::{Columns, StoreError};
+use crate::studio::Edition;
 
 type Conn = Prepared<PooledConn>;
 
@@ -20,16 +22,21 @@ const MOST_RECENT: i32 = 50;
 /// How many numbers of an edition are written down at once.
 const AT_ONCE: usize = 500;
 
+/// Everything that is sold.
+const OFFERS: &str = "SELECT id, item_ids, page_id, catalog_name, cost_credits, cost_points, points_type, \
+     amount, limited_stack, limited_sells, extradata, club_only, have_offer, offer_id, order_number, \
+     rent_days, habbicon_id FROM catalog_items";
+
+/// The same of what builders have on loan.
+const BUILDERS_OFFERS: &str = "SELECT id, item_ids, page_id, catalog_name, 0 AS cost_credits, \
+     0 AS cost_points, 0 AS points_type, 1 AS amount, 0 AS limited_stack, 0 AS limited_sells, extradata, \
+     '0' AS club_only, '1' AS have_offer, id AS offer_id, order_number, 0 AS rent_days, 0 AS habbicon_id \
+     FROM catalog_items_bc";
+
 /// Everything about the shop. What cannot be read is reported, and is not in it.
 pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
     let mut offers = read(
-        conn.exec(
-            "SELECT id, item_ids, page_id, catalog_name, cost_credits, cost_points, points_type, \
-                 amount, limited_stack, limited_sells, extradata, club_only, have_offer, offer_id, \
-                 order_number, rent_days, habbicon_id \
-             FROM catalog_items ORDER BY id",
-            (),
-        )?,
+        conn.exec(format!("{OFFERS} ORDER BY id"), ())?,
         "an offer",
         offer,
     );
@@ -62,14 +69,7 @@ pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
             page,
         ),
         builders_offers: read(
-            conn.exec(
-                "SELECT id, item_ids, page_id, catalog_name, 0 AS cost_credits, 0 AS cost_points, \
-                     0 AS points_type, 1 AS amount, 0 AS limited_stack, 0 AS limited_sells, \
-                     extradata, '0' AS club_only, '1' AS have_offer, id AS offer_id, order_number, \
-                     0 AS rent_days, 0 AS habbicon_id \
-                 FROM catalog_items_bc ORDER BY id",
-                (),
-            )?,
+            conn.exec(format!("{BUILDERS_OFFERS} ORDER BY id"), ())?,
             "a builders' offer",
             offer,
         ),
@@ -231,20 +231,59 @@ fn editions(
         let edition = editions.entry(offer.id).or_default();
         // The new ones follow the last that was made.
         let new: Vec<i32> = (edition.total.saturating_add(1)..=offer.edition).collect();
-        for some in new.chunks(AT_ONCE) {
-            let places = vec!["(?, ?)"; some.len()].join(", ");
-            let values: Vec<i32> = some.iter().flat_map(|&number| [offer.id, number]).collect();
-            conn.exec_drop(
-                format!(
-                    "INSERT INTO catalog_items_limited (catalog_item_id, number) VALUES {places}"
-                ),
-                values,
-            )?;
-        }
+        number(conn, offer.id, &new)?;
         edition.total = edition.total.max(offer.edition);
         edition.left.extend(new);
     }
     Ok(editions)
+}
+
+/// Has there be so many more of an offer, with these numbers.
+fn number<C: Queryable>(conn: &mut Prepared<C>, offer: i32, new: &[i32]) -> Result<(), StoreError> {
+    for some in new.chunks(AT_ONCE) {
+        let places = vec!["(?, ?)"; some.len()].join(", ");
+        let values: Vec<i32> = some.iter().flat_map(|&number| [offer, number]).collect();
+        conn.exec_drop(
+            format!("INSERT INTO catalog_items_limited (catalog_item_id, number) VALUES {places}"),
+            values,
+        )?;
+    }
+    Ok(())
+}
+
+/// One offer, if it is there.
+pub(crate) fn offer_of<C: Queryable>(
+    conn: &mut Prepared<C>,
+    wing: Wing,
+    id: i32,
+) -> Result<Option<StoredOffer>, StoreError> {
+    let offers = match wing {
+        Wing::Normal => OFFERS,
+        Wing::Builders => BUILDERS_OFFERS,
+    };
+    let row: Option<Row> = conn.exec_first(format!("{offers} WHERE id = ?"), (id,))?;
+    row.map(|row| offer(&mut Columns(row))).transpose()
+}
+
+/// What there is of an offer that there is an end to, once there are this many.
+pub(crate) fn topped_up<C: Queryable>(
+    conn: &mut Prepared<C>,
+    offer: i32,
+    most: i32,
+) -> Result<Edition, StoreError> {
+    let rows: Vec<(i32, i32)> = conn.exec(
+        "SELECT number, user_id FROM catalog_items_limited WHERE catalog_item_id = ? ORDER BY number",
+        (offer,),
+    )?;
+    let made = i32::try_from(rows.len()).unwrap_or(i32::MAX);
+    let new: Vec<i32> = (made.saturating_add(1)..=most).collect();
+    number(conn, offer, &new)?;
+    let left = rows.into_iter().filter(|&(_, user)| user == 0);
+    Ok(Edition {
+        total: made.max(most),
+        left: left.map(|(number, _)| number).collect(),
+        new,
+    })
 }
 
 /// The offers somebody has bought from last, the latest first.

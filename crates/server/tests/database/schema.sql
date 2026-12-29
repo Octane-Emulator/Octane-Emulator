@@ -2632,3 +2632,37 @@ CREATE TABLE `users_soundtracks` (
   UNIQUE KEY `idx_users_soundtracks_soundtrack` (`soundtrack_id`),
   KEY `idx_users_soundtracks_user_id` (`user_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
+
+CREATE TABLE `catalog_id_sequences` (
+  `entity_type` enum('PAGE','OFFER') NOT NULL,
+  `catalog_type` enum('NORMAL','BUILDER') NOT NULL,
+  `next_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`entity_type`,`catalog_type`),
+  CONSTRAINT `chk_catalog_id_sequences_positive` CHECK (`next_id` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `catalog_manager_history` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `revision` bigint(20) NOT NULL,
+  `actor_id` int(11) NOT NULL,
+  `operation_id` varchar(96) DEFAULT NULL,
+  `request_fingerprint` char(64) DEFAULT NULL,
+  `summary` varchar(255) NOT NULL,
+  `source` enum('UI','JSONC','SQL','RESTORE','UNDO') NOT NULL,
+  `changes_json` longtext NOT NULL,
+  `created_at` timestamp(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_catalog_manager_history_revision` (`revision`),
+  UNIQUE KEY `uq_catalog_manager_history_operation` (`actor_id`,`operation_id`),
+  KEY `idx_catalog_manager_history_created` (`created_at`,`id`),
+  CONSTRAINT `chk_catalog_manager_history_changes_json` CHECK (json_valid(`changes_json`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `catalog_manager_state` (
+  `singleton_id` tinyint(4) NOT NULL,
+  `revision` bigint(20) NOT NULL DEFAULT 0,
+  `updated_at` timestamp(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  PRIMARY KEY (`singleton_id`),
+  CONSTRAINT `chk_catalog_manager_state_singleton` CHECK (`singleton_id` = 1),
+  CONSTRAINT `chk_catalog_manager_state_revision` CHECK (`revision` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

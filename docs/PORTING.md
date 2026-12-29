@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**624 of 719** headers a client may send are read.
+**647 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -25,7 +25,7 @@ for, such as wired, games and what happens by the clock.
 | collectibles | 23 | 23 |  |
 | rooms/pets | 21 | 21 |  |
 | catalog/marketplace | 17 | 17 |  |
-| catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
+| catalog/catalogadmin | 16 | 16 |  |
 | hotelview | 14 | 14 |  |
 | quests | 14 | 14 |  |
 | guilds/forums | 12 | 12 |  |
@@ -36,7 +36,7 @@ for, such as wired, games and what happens by the clock.
 | gamecenter | 8 | 8 |  |
 | habbicons | 8 | 8 |  |
 | rooms/competition | 8 | 8 |  |
-| catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
+| catalog/catalogadmin/studio | 7 | 7 |  |
 | communitygoals | 7 | 7 |  |
 | handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
 | quests/admin | 7 | 7 |  |

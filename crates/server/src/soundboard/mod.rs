@@ -345,7 +345,7 @@ pub const fn pause_of(rank: &Rank) -> i32 {
 }
 
 /// A text without the blanks and control characters around it.
-fn trim(text: &str) -> &str {
+pub(crate) fn trim(text: &str) -> &str {
     text.trim_matches(|sign| sign <= ' ')
 }
 

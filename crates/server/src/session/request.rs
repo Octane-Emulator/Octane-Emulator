@@ -55,6 +55,7 @@ use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
 use super::soundboard::{self, SoundRequest};
+use super::studio::StudioRequest;
 use super::sundry::{self, SundryRequest};
 use super::talents::{self, TalentRequest};
 use super::tracks::{self, TrackRequest};
@@ -214,6 +215,8 @@ pub enum Window {
     Sundry(SundryRequest),
     /// The builders' club.
     Lending(LendingRequest),
+    /// Something about changing the shop.
+    Studio(Box<StudioRequest>),
 }
 
 impl Window {
@@ -244,6 +247,9 @@ impl Window {
         }
         if let Some(request) = ComposerRequest::read(header, body)? {
             return Ok(Some(Self::Composer(request)));
+        }
+        if let Some(request) = StudioRequest::read(header, body) {
+            return Ok(Some(Self::Studio(Box::new(request))));
         }
         if let Some(request) = LendingRequest::read(header, body)? {
             return Ok(Some(Self::Lending(request)));

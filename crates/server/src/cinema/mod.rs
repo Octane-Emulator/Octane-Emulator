@@ -28,7 +28,7 @@ pub struct Showing {
 }
 
 /// A text as long as there is room for it. Of a sign that is cut in two a question mark is left.
-fn cut(text: &str, longest: usize) -> String {
+pub(crate) fn cut(text: &str, longest: usize) -> String {
     let short = shorten(text, longest);
     let is_halved = short.len() < text.len() && short.encode_utf16().count() < longest;
     format!("{short}{}", if is_halved { "?" } else { "" })

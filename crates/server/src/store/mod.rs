@@ -100,6 +100,7 @@ use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
 use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound};
+use crate::studio::records::StudioRecords;
 use crate::sundry::records::SundryRecords;
 use crate::talent::{Climb, Rewards, StoredLevel};
 use crate::task::{Effort, OnDay, Task};
@@ -173,6 +174,7 @@ pub trait Store:
     + SundryRecords
     + LoanRecords
     + ComposerRecords
+    + StudioRecords
     + ContestRecords
     + GuideRecords
     + RaidRecords

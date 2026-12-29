@@ -16,6 +16,7 @@ pub mod packet;
 mod page;
 mod parcel;
 mod purchase;
+mod reshelving;
 pub(crate) mod table;
 pub(crate) mod till;
 
@@ -255,8 +256,10 @@ impl Shop {
         let (club_offers, offers): (Vec<_>, Vec<_>) = offers
             .into_iter()
             .partition(|offer| offer.name.contains(FOR_THE_CLUB));
-        let normal = Shelves::new(pages, offers, catalogue, care);
-        let builders = Shelves::new(builders_pages, builders_offers, catalogue, care);
+        let normal = Shelves::new(pages, offers, None, catalogue, care);
+        // An offer of theirs that names another means one of everybody's.
+        let builders = (builders_pages, builders_offers);
+        let builders = Shelves::new(builders.0, builders.1, Some(&normal), catalogue, care);
         let club_offers = club_offers
             .into_iter()
             .map(|record| {
@@ -452,6 +455,12 @@ impl Shop {
         })
     }
 
+    /// Whether anything is known of how many there are of an offer.
+    #[must_use]
+    pub fn has_edition(&self, offer: i32) -> bool {
+        self.editions.contains_key(&offer)
+    }
+
     /// How many of an offer are left, if there is an end to them.
     #[must_use]
     pub fn left_of(&self, offer: i32) -> i32 {
@@ -637,12 +646,13 @@ impl Shelves {
     fn new(
         pages: Vec<StoredPage>,
         offers: Vec<StoredOffer>,
+        named: Option<&Self>,
         catalogue: &Catalogue,
         care: &ShopCare,
     ) -> Self {
         let mut shelves = Self::default();
         let order = shelves.put_up(pages, care);
-        let mut on_pages = shelves.fill(offers, catalogue);
+        let mut on_pages = shelves.fill(offers, named, catalogue);
 
         for &id in &order {
             let Some(page) = shelves.pages.get(&id) else {
@@ -737,8 +747,14 @@ impl Shelves {
         order
     }
 
-    /// Takes in the offers, and says which are on which page.
-    fn fill(&mut self, offers: Vec<StoredOffer>, catalogue: &Catalogue) -> HashMap<i32, Slots> {
+    /// Takes in the offers, and says which are on which page. Those they name are among `named`, or else among
+    /// themselves.
+    fn fill(
+        &mut self,
+        offers: Vec<StoredOffer>,
+        named: Option<&Self>,
+        catalogue: &Catalogue,
+    ) -> HashMap<i32, Slots> {
         let mut on_pages: HashMap<i32, Slots> = HashMap::new();
         let mut sold: BTreeMap<i32, StoredOffer> = BTreeMap::new();
         for offer in offers {
@@ -754,7 +770,13 @@ impl Shelves {
             .values()
             .map(|offer| {
                 Contents::read((&offer.contents, offer.amount), |other| {
-                    let other = sold.get(&other).filter(|other| other.id != offer.id)?;
+                    if other == offer.id {
+                        return None;
+                    }
+                    if let Some(named) = named {
+                        return named.written(other);
+                    }
+                    let other = sold.get(&other)?;
                     Some((other.contents.as_str(), other.amount))
                 })
             })

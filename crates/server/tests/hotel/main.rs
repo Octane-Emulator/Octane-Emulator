@@ -133,6 +133,8 @@ mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod studio;
+mod studio_memory;
 mod sundry;
 mod sundry_memory;
 mod talk;

@@ -128,5 +128,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   neither is "tried in a client". Write down which it is.
 - **After a packet for whoever comes into a room, run all of `--test hotel`.** What is told at the door is compared packet by packet in tests of
   other subjects, which a run of the new tests alone does not show.
+- **A recorder has to fail when it does not compile.** `javac … | grep … || true` hid an error, and the class of the last time answered on. Look at
+  `${PIPESTATUS[0]}`.
+- **Random requests in long rows find what chosen ones do not.** The shop was changed some thousand times in both, and compared after every one: what was told,
+  what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
+- **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
+  stand in another order. Name columns, also in a test.
 - **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
   linked in one order is gone through in another. Look at which map is read, not at which one is filled.

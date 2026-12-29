@@ -20,7 +20,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Three packets at the login that were missing: the commands a client offers whoever types a colon (4050), whether it is the first time that day (793), and
+Changing the shop from within it (`studio/`, `session/studio.rs`, `hotel/studio.rs`, `shop/reshelving.rs`); "Changing the shop from within it" in
+ARCHITECTURE.md says how it works. Replaying the emulator's shop beside this one also showed that `@n` in the contents of an offer of the builders' club means an offer
+of the ordinary shop, which was wrong here.
+
+Before that three packets at the login that were missing: the commands a client offers whoever types a colon (4050), whether it is the first time that day (793), and
 whether the account is locked for safety (1243). They were read from the Java and tested, not recorded.
 
 Before that the builders' club (`lending/`, `hotel/lending.rs`, `room/lending.rs` in `game`); see its section in ARCHITECTURE.md.
@@ -192,6 +196,8 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `studio.txt`: `POLARIS_STUDIO_GOLDEN`, for `--test database studio_golden -- --ignored`, with a database.
+- `html.txt`: `POLARIS_HTML_GOLDEN`, for `--test fidelity studio -- --ignored`.
 - `guides.txt`: `POLARIS_GUIDES_GOLDEN`, for `--test fidelity guides -- --ignored`.
 - `contests.txt`: `POLARIS_CONTESTS_GOLDEN`, for `--test database contests -- --ignored`.
 - `composing.txt`: `POLARIS_COMPOSING_GOLDEN`, for `--test database composing -- --ignored`.

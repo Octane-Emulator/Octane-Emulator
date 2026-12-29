@@ -288,6 +288,7 @@ pub(crate) struct Tables {
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
     pub(crate) loans: crate::lending_memory::Loans,
+    pub(crate) studio: crate::studio_memory::Catalogue,
     pub(crate) raids: crate::raid_memory::Raids,
     /// People who are not in the hotel, to be named.
     pub(crate) absent: Vec<(i32, String)>,
