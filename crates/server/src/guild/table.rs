@@ -245,6 +245,15 @@ impl GuildRecords for MySqlStore {
         of(&mut self.conn()?, user)
     }
 
+    fn guilds_owned_by(&self, owner: i32) -> Result<Vec<Guild>, StoreError> {
+        let mut conn = self.conn()?;
+        let guilds: Vec<i32> = conn.exec(
+            "SELECT id FROM guilds WHERE user_id = ? ORDER BY id",
+            (owner,),
+        )?;
+        several(&mut conn, &guilds)
+    }
+
     fn count_guilds_of(&self, user: i32) -> Result<i32, StoreError> {
         let count: Option<i32> = self.conn()?.exec_first(
             "SELECT COUNT(*) FROM guilds_members WHERE user_id = ? AND level_id < 3",

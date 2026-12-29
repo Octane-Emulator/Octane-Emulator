@@ -1,7 +1,8 @@
 //! Variables that are worked out of another.
 //!
 //! Nothing has one of these by itself. Extras that lie with a box that makes a variable say which there are:
-//! how far somebody gets [with their points](super::Levels), or what a time [says](super::Calendar). Whatever
+//! how far somebody gets [with their points](super::Levels) or [to some goal](crate::furniture::wired::Pursuit), or what a
+//! time [says](super::Calendar). Whatever
 //! has the variable has them with it. Everything knows one as if a box made it whose number has that of the
 //! box in it, and which part it is.
 
@@ -9,6 +10,7 @@ use jiff::tz::TimeZone;
 
 use super::{Calendar, Captions, Held, Holder, Levels, Naming, Standing};
 use crate::furniture::wired::gauge::Gauge;
+use crate::furniture::wired::pursuit::Pursuit;
 use crate::furniture::wired::setup::{Extra, Setup};
 use crate::furniture::wired::shared::{Lent, Offers, Ticks};
 use crate::furniture::wired::table::Layout;
@@ -94,6 +96,7 @@ pub(crate) struct Part<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MadeBy<'a> {
     Levels(&'a Levels),
+    Goal(&'a Pursuit),
     Times(Calendar),
 }
 
@@ -102,6 +105,7 @@ impl Part<'_> {
     fn name(self) -> String {
         match self.made_by {
             MadeBy::Levels(_) => Levels::name(self.number).to_owned(),
+            MadeBy::Goal(goal) => goal.part(self.number).to_owned(),
             MadeBy::Times(calendar) => calendar.name(self.number),
         }
     }
@@ -115,6 +119,7 @@ impl Part<'_> {
     pub(crate) fn can_be_set(self) -> bool {
         match self.made_by {
             MadeBy::Levels(_) => Levels::can_be_set(self.number),
+            MadeBy::Goal(_) => false,
             MadeBy::Times(calendar) => calendar.can_be_set(self.number),
         }
     }
@@ -123,6 +128,7 @@ impl Part<'_> {
     pub(crate) fn value(self, held: &Held, zone: &TimeZone) -> Option<i32> {
         match self.made_by {
             MadeBy::Levels(levels) => levels.value(self.number, held.number?),
+            MadeBy::Goal(goal) => Some(goal.value(self.number, held.number?)),
             MadeBy::Times(calendar) => calendar.value(self.number, held, zone),
         }
     }
@@ -131,6 +137,7 @@ impl Part<'_> {
     pub(crate) fn whole(self, number: i32, to: i32, zone: &TimeZone) -> Option<i32> {
         match self.made_by {
             MadeBy::Levels(levels) => Levels::can_be_set(self.number).then(|| levels.limited(to)),
+            MadeBy::Goal(_) => None,
             MadeBy::Times(calendar) => calendar.moved(self.number, number, to, zone),
         }
     }
@@ -144,6 +151,8 @@ pub(crate) struct Trimmings<'a> {
     /// All that say so, be it of the variable itself or of a column if it is a table.
     pub(super) captions: Vec<&'a Captions>,
     levels: Option<&'a Levels>,
+    /// The goal of its counter, if the box that says so lies below any that has levels: there are only the parts of one.
+    goal: Option<&'a Pursuit>,
     calendar: Option<Calendar>,
     /// What shows it in the room it is of, if it is another's and that counts here.
     pub(crate) gauges: &'a [(ItemId, Gauge)],
@@ -178,6 +187,7 @@ impl<'a> Trimmings<'a> {
             gauges: gauges.map_or(&[], |lent| &lent.gauges),
             naming: Naming::of(captions.iter().copied()),
             captions,
+            goal: goal_beside(lies, arrangement, &setup),
             levels: own
                 .levels
                 .or_else(|| lent.and_then(|lent| lent.levels.as_ref())),
@@ -230,13 +240,21 @@ impl<'a> Trimmings<'a> {
 
     /// The parts of levels there are of a variable, by their numbers. There are none of what has no number.
     fn of_levels(&self, has_number: bool) -> impl Iterator<Item = Part<'a>> {
-        let levels = self.levels.filter(|_| has_number);
-        levels.into_iter().flat_map(|levels| {
+        let goal = self.goal.filter(|_| has_number);
+        let levels = self.levels.filter(|_| has_number && self.goal.is_none());
+        let of_goal = goal.into_iter().flat_map(|goal| {
+            goal.numbers().map(move |number| Part {
+                made_by: MadeBy::Goal(goal),
+                number,
+            })
+        });
+        let of_levels = levels.into_iter().flat_map(|levels| {
             levels.numbers().map(move |number| Part {
                 made_by: MadeBy::Levels(levels),
                 number,
             })
-        })
+        });
+        of_goal.chain(of_levels)
     }
 
     /// The same of times. When something was got is known of what has no number as well.
@@ -312,6 +330,21 @@ pub(crate) fn setups_beside<'a>(
     setups.collect()
 }
 
+/// The goal of a counter on the square of the box that makes it, unless levels lie below that.
+fn goal_beside<'a>(
+    lies: &FloorItem,
+    arrangement: &Arrangement,
+    setup: impl Fn(ItemId) -> Option<&'a Setup>,
+) -> Option<&'a Pursuit> {
+    let beside = setups_beside(lies, arrangement, setup).into_iter();
+    let mut makers = beside.filter_map(|(_, setup)| match setup {
+        Setup::Pursuit(goal) => Some(Some(goal)),
+        Setup::Extra(Extra::Levels(_)) => Some(None),
+        _ => None,
+    });
+    makers.next().flatten()
+}
+
 /// The extras among them.
 fn extras_beside<'a>(
     lies: &FloorItem,
@@ -362,7 +395,7 @@ impl Part<'_> {
     /// The number it goes by as a part of a variable, if there is one for it.
     fn id(self, of: ItemId, holder: Holder) -> Option<ItemId> {
         let sort = match self.made_by {
-            MadeBy::Levels(_) => Sort::Levels,
+            MadeBy::Levels(_) | MadeBy::Goal(_) => Sort::Levels,
             MadeBy::Times(_) => Sort::Times,
         };
         let id = PartId {

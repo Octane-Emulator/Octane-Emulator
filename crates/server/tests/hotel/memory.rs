@@ -1,6 +1,6 @@
 //! A database that is not one.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -268,6 +268,8 @@ pub(crate) struct Tables {
     pub(crate) chests: crate::chest_memory::Chests,
     /// The respect and the points for what they have achieved that users got.
     pub(crate) praise: Vec<(i32, i32, i32)>,
+    /// How many points for the best people of the hotel somebody was given.
+    pub(crate) fame: BTreeMap<i32, i32>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,
@@ -298,6 +300,8 @@ pub(crate) struct Tables {
     pub(crate) guilds: BTreeMap<i32, Guild>,
     /// What users are to them, by group and user, and since when.
     pub(crate) ties: BTreeMap<(i32, i32), (Tie, i64)>,
+    /// The users of whom nobody can say what they are to any.
+    pub(crate) out_of_reach: BTreeSet<i32>,
     /// What there is in their forums.
     pub(crate) threads: BTreeMap<i32, Thread>,
     /// What is written there, by thread and number.

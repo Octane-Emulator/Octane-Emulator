@@ -33,6 +33,7 @@ use super::snares::Gear;
 use super::spending::{End, Unpacked};
 use super::sticking::Writing;
 use super::survey::Question;
+use super::syllabus::Headway;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
@@ -63,6 +64,8 @@ pub struct Arrival<C> {
     pub understands: Understanding,
     /// What they have in their pocket, which the hotel goes on counting.
     pub pocket: Arc<Pocket>,
+    /// How far they are with quests and the tasks of the day, which the room is told of when that changes.
+    pub headway: Headway,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
     /// How many seconds it lasts yet, or zero for as long as they have no other.

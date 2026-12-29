@@ -718,7 +718,11 @@ pub(super) fn write(setup: &Setup) -> Option<String> {
         },
         Setup::Extra(Extra::Rank(ranking)) => serde_json::to_string(&RankingText::of(ranking)),
         Setup::Extra(extra) => wording::write(extra)?,
-        Setup::Reference(_) | Setup::Echo(_) | Setup::Pointer(_) | Setup::Trigger(_) => {
+        Setup::Reference(_)
+        | Setup::Echo(_)
+        | Setup::Pointer(_)
+        | Setup::Pursuit(_)
+        | Setup::Trigger(_) => {
             return None;
         }
     };

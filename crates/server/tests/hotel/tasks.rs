@@ -1,6 +1,6 @@
 //! The tasks of the day over a connection: doing them, and taking what there is for that.
 
-use polaris_game::Goal;
+use polaris_game::{Goal, OpenTo};
 use polaris_protocol::PacketReader;
 use polaris_server::club::Membership;
 use polaris_server::prize::Reward;
@@ -28,7 +28,7 @@ pub(crate) fn reward(kind: &str, extra: &str, amount: i32) -> Reward {
     }
 }
 
-fn task(id: i32, goal: Goal, needed: i32, reward: Reward) -> Task {
+pub(crate) fn task(id: i32, goal: Goal, needed: i32, reward: Reward) -> Task {
     Task {
         id,
         code: format!("task{id}"),
@@ -39,6 +39,7 @@ fn task(id: i32, goal: Goal, needed: i32, reward: Reward) -> Task {
         page: String::new(),
         image: "1".to_owned(),
         order: 0,
+        open_to: OpenTo::None,
     }
 }
 
@@ -81,7 +82,7 @@ fn shown(body: &[u8]) -> Vec<(i32, i32, u8, bool)> {
 }
 
 /// Which task somebody is further with, how often they have done it, and what there is still to do.
-async fn moved(client: &mut Client) -> (i32, i32, u8) {
+pub(crate) async fn moved(client: &mut Client) -> (i32, i32, u8) {
     let body = client.until(MOVED).await;
     let mut body = PacketReader::new(&body);
     body.read_i32().unwrap();
@@ -199,6 +200,28 @@ async fn whoever_cannot_be_paid_can_take_it_later() {
     one.say(4100, |_| {}).await;
     let status = shown(&one.until(LIST).await)[0].2;
     assert_eq!(status, 1);
+}
+
+#[tokio::test]
+async fn a_task_that_asks_for_less_now_is_completed_by_the_next_time() {
+    if left(now()) < 20 {
+        return;
+    }
+    let world = World::with(|tables| {
+        rooms(tables);
+        tables.tasks.all = vec![task(1, Goal::VisitRoom, 3, reward("credits", "", 5))];
+        with(tables, 1, |account| {
+            let effort = Effort {
+                repeats: 3,
+                status: Status::Open,
+            };
+            account.efforts.0.insert((day(now()), 1), effort);
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(2).await;
+    assert_eq!(moved(&mut one).await, (1, 3, 1));
 }
 
 #[tokio::test]

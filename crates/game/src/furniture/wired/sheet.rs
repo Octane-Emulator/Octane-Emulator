@@ -13,6 +13,7 @@ mod link;
 mod look;
 mod person;
 mod place;
+mod progress;
 mod shared;
 mod style;
 mod table;
@@ -23,6 +24,7 @@ use std::collections::BTreeSet;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::ActKind;
+use super::enrolling::OwnGuild;
 use super::form::Fault;
 use super::game::Play;
 use super::kind::Traits;
@@ -32,8 +34,8 @@ use super::person::PersonKind;
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Matching, Patrol, Physics, Quantifier, Setup, Snapshot,
-    Trigger,
+    Aspects, Beat, Check, Deed, Effect, Extra, Matching, Patrol, Physics, Quantifier, Setup,
+    Snapshot, Trigger,
 };
 use super::shared::Neighbour;
 use super::signal::Signal;
@@ -41,7 +43,8 @@ use super::source::{FurniSource, Picks, Source, UserSource};
 use super::style::{StyleKind, Wardrobe};
 use super::table::{Survey, TableLimits};
 use super::variable::{
-    Age, Described, Holder, Listed, Moments, Naming, Operand, Subject, Variable, VariableWatch,
+    Age, Described, Holder, Listed, Moments, Naming, Operand, Ranking, Subject, Variable,
+    VariableWatch,
 };
 use super::wording::SAID;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
@@ -60,6 +63,8 @@ const MAKER: Header = Header::new(2955);
 /// to be put in its place.
 const PLACES: i32 = 7;
 
+/// The number of the part that lists the groups that can be chosen.
+const GUILDS: i32 = 9;
 /// The number of the part that lists the effects people can be had to wear.
 const EFFECTS: i32 = 13;
 
@@ -112,6 +117,8 @@ pub struct Around<'a> {
     most_picks: Option<usize>,
     /// What the other rooms of the owner offer.
     neighbours: &'a [Neighbour],
+    /// The groups of whoever has the box.
+    guilds: &'a [OwnGuild],
     /// The effects the hotel lets boxes have people wear.
     wardrobe: Option<&'a Wardrobe>,
     /// The variables there are in the room, and how much there may be of tables.
@@ -168,6 +175,7 @@ impl<'a> Around<'a> {
             holders: Vec::new(),
             most_picks: None,
             neighbours: &[],
+            guilds: &[],
             wardrobe: None,
             known: Vec::new(),
             tables: TableLimits::default(),
@@ -194,6 +202,12 @@ impl<'a> Around<'a> {
     #[must_use]
     pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
         Self { neighbours, ..self }
+    }
+
+    /// The same where whoever has the box has these groups.
+    #[must_use]
+    pub fn with_guilds(self, guilds: &'a [OwnGuild]) -> Self {
+        Self { guilds, ..self }
     }
 
     /// The same where the hotel lets boxes have people wear these effects.
@@ -301,7 +315,8 @@ pub fn sheet(
         | Setup::Maker(_)
         | Setup::Reference(_)
         | Setup::Echo(_)
-        | Setup::Pointer(_) => {}
+        | Setup::Pointer(_)
+        | Setup::Pursuit(_) => {}
     }
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
@@ -310,25 +325,42 @@ pub fn sheet(
         packet.write_u8(traits.quantifier);
         packet.write_bool(is_negated && traits.quantifier != 0 && what.says_opposite());
     }
+    appendix(&mut packet, shown.item.id, setup, around, arrangement)?;
+    numbers(&mut packet, traits.numbers);
+    Packet::seal(packet)
+}
+
+/// What the form of a box has at its end: what there is to choose from, or what the box makes.
+fn appendix(
+    packet: &mut PacketWriter,
+    id: ItemId,
+    setup: &Setup,
+    around: &Around<'_>,
+    arrangement: &Arrangement,
+) -> Result<(), WriteError> {
+    let kind = setup.kind();
     match setup {
         Setup::Maker(maker) if maker.is_named() => {
-            let made = Described::made(shown.item.id, maker, around.naming.clone());
-            has_made(&mut packet, &Listed::made(made), &around.holders)?;
+            let made = Described::made(id, maker, around.naming.clone());
+            has_made(packet, &Listed::made(made), &around.holders)?;
         }
         Setup::Reference(reference) => {
-            shared::choices(&mut packet, reference, around.neighbours)?;
+            shared::choices(packet, reference, around.neighbours)?;
         }
+        Setup::Effect(Effect {
+            deed: Deed::Enrol(_),
+            ..
+        }) => list_guilds(packet, around.guilds)?,
         _ if names_effects(kind) => {
             let nothing = Wardrobe::default();
             let wardrobe = around.wardrobe.unwrap_or(&nothing);
             packet.write_i32(1);
             packet.write_i32(EFFECTS);
-            numbers(&mut packet, &wardrobe.in_room(arrangement));
+            numbers(packet, &wardrobe.in_room(arrangement));
         }
-        _ => places(&mut packet, kind, around)?,
+        _ => places(packet, kind, around)?,
     }
-    numbers(&mut packet, traits.numbers);
-    Packet::seal(packet)
+    Ok(())
 }
 
 /// A box has been set as somebody asked.
@@ -432,6 +464,18 @@ fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Resu
     Ok(())
 }
 
+/// The groups that can be chosen for a box.
+fn list_guilds(packet: &mut PacketWriter, guilds: &[OwnGuild]) -> Result<(), WriteError> {
+    packet.write_i32(1);
+    packet.write_i32(GUILDS);
+    packet.write_i32(length(guilds.len()));
+    for guild in guilds {
+        packet.write_i32(guild.id);
+        packet.write_string(&guild.name)?;
+    }
+    Ok(())
+}
+
 /// The variable a box makes, and what has it.
 fn has_made(
     packet: &mut PacketWriter,
@@ -486,6 +530,7 @@ impl Sheet {
             Setup::Reference(reference) => Self::of_reference(reference),
             Setup::Echo(echo) => Self::of_echo(echo),
             Setup::Pointer(pointer) => Self::of_pointer(pointer),
+            Setup::Pursuit(pursuit) => Self::of_pursuit(pursuit),
             Setup::Maker(maker) => {
                 let has_value = i32::from(maker.is_in_numbers());
                 let lasts = maker.availability();
@@ -610,6 +655,8 @@ impl Sheet {
                 Self::with(&rescission.contracts).and(&[rescission.is_any.into()])
             }
             Deed::Play(play) => Self::of_play(play),
+            Deed::Progress(progress) => Self::of_progress(progress),
+            Deed::Enrol(enrolling) => Self::of_enrolling(enrolling),
             Deed::Look(look) => Self::of_look(look),
             Deed::Tune(tuning) => Self::of_tuning(tuning),
             Deed::Style(style) => Self::of_style(style),
@@ -1133,6 +1180,17 @@ impl Sheet {
         ])
     }
 
+    fn of_ranking(ranking: &Ranking) -> Self {
+        let amount = &ranking.amount;
+        let variable = ranking.variable.as_ref();
+        Self::of_choice((ranking.of, variable), amount, amount.is_variable).and(&[
+            amount.number,
+            ranking.rank.number(),
+            amount.is_variable.into(),
+            amount.what.holder.on_the_wire(),
+        ])
+    }
+
     fn of_extra(extra: &Extra) -> Self {
         match extra {
             Extra::Random { pick, skip } => {
@@ -1190,16 +1248,7 @@ impl Sheet {
                     is_random.into(),
                 ])
             }
-            Extra::Rank(ranking) => {
-                let amount = &ranking.amount;
-                let variable = ranking.variable.as_ref();
-                Self::of_choice((ranking.of, variable), amount, amount.is_variable).and(&[
-                    amount.number,
-                    ranking.rank.number(),
-                    amount.is_variable.into(),
-                    amount.what.holder.on_the_wire(),
-                ])
-            }
+            Extra::Rank(ranking) => Self::of_ranking(ranking),
             Extra::Insert(insert) => Self::of_insert(insert),
             Extra::Stocktaking(stocktaking) => Self::of_stocktaking(stocktaking),
             Extra::Contract(contract) => Self::of_contract(contract),
@@ -1216,6 +1265,7 @@ impl Sheet {
             Extra::Notice(notice) => Self::of_notice(notice, &[]),
             Extra::Share(ticks) | Extra::Import(ticks) => Self::of_ticks(*ticks),
             Extra::Gauge(gauge) => Self::of_gauge(gauge),
+            Extra::Achievements(names) => Self::written(&names.join("\n")),
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
             Extra::Calendar(calendar) => Self::of_calendar(*calendar),

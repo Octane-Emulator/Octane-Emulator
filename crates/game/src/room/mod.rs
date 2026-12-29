@@ -83,6 +83,7 @@ mod snares;
 mod spending;
 mod sticking;
 mod survey;
+mod syllabus;
 mod testing;
 mod timetable;
 mod tread;
@@ -139,12 +140,15 @@ pub use snares::Gear;
 pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
+pub use syllabus::{
+    Assignment, Exercise, Headway, OpenTo, PursuitDeed, QuestHeadway, Syllabus, TaskHeadway,
+};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
-    About, Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan,
-    LogLevel, LogQuery, LookLimits, Monitor, MonitorRules, MonitorWish, Needs, SharedNews,
-    Shipment, Sway, TableEntry, Told, Trouble, Understanding, VariableEntry, Who, WiredCommand,
-    WiredPass, WiredRules,
+    About, Advancement, Census, Delivery, Errand, Gain, Held, Keeper, LinkRules, LinkStanding,
+    LinkWish, Loan, LogLevel, LogQuery, LookLimits, Monitor, MonitorRules, MonitorWish, Needs,
+    SharedNews, Shipment, Sway, TableEntry, Told, Trouble, Understanding, VariableEntry, Who,
+    WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -435,6 +439,8 @@ impl<C: Client> Room<C> {
             colours_at: 0,
             understands: arrival.understands,
             pocket: arrival.pocket,
+            headway: arrival.headway,
+            expects: 0,
             ration: Ration::default(),
             tools: building::Tools::default(),
             leaps: false,
@@ -584,8 +590,10 @@ impl<C: Client> Room<C> {
         for packet in floor.into_iter().flatten() {
             newcomer.client.send(&packet);
         }
-        self.warn_of_repeats(newcomer.visit);
+        let visit = newcomer.visit;
+        self.warn_of_repeats(visit);
         self.explain_rules();
+        self.describe_wired_to(visit);
         self.describe_looks();
     }
 

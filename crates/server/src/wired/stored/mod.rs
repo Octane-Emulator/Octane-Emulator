@@ -20,6 +20,7 @@ mod log;
 mod look;
 mod person;
 mod place;
+mod progress;
 mod pushing;
 mod shared;
 mod signal;
@@ -396,7 +397,9 @@ struct Was {
 /// if nobody has set it, or if the text cannot be read.
 #[must_use]
 pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setup> {
-    let is_broken = |text| game::is_broken(kind, text) || log::is_broken(kind, text);
+    let is_broken = |text| {
+        game::is_broken(kind, text) || progress::is_broken(kind, text) || log::is_broken(kind, text)
+    };
     if text.is_empty() || (!text.starts_with('{') && is_broken(text)) {
         return None;
     }
@@ -409,6 +412,8 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
             .then(|| {
                 if shared::has_own_text(kind) {
                     Ok(Text::default())
+                } else if progress::has_own_text(kind) {
+                    progress::common(kind, text)
                 } else if game::has_own_text(kind) {
                     game::fields(kind, text)
                 } else if place::has_own_text(kind) {
@@ -453,6 +458,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         BoxKind::Reference => Setup::Reference(source.reference()),
         BoxKind::Echo => Setup::Echo(source.echo()),
         BoxKind::Pointer => Setup::Pointer(source.pointer()),
+        BoxKind::Pursuit(aim) => Setup::Pursuit(source.pursuit(aim)),
     })
 }
 
@@ -484,6 +490,7 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| chest::write(setup));
     let own = own.or_else(|| contract::write(setup));
     let own = own.or_else(|| game::write(setup));
+    let own = own.or_else(|| progress::write(setup));
     let own = own.or_else(|| place::write(setup));
     let own = own.or_else(|| look::write(setup));
     let own = own.or_else(|| person::write(setup));
@@ -500,7 +507,11 @@ pub fn write(setup: &Setup) -> String {
         Setup::Condition(condition) => Text::of_check(&condition.check),
         Setup::Extra(extra) => Text::of_extra(extra),
         Setup::Selector(selector) => Text::of_selector(selector),
-        Setup::Maker(_) | Setup::Reference(_) | Setup::Echo(_) | Setup::Pointer(_) => {
+        Setup::Maker(_)
+        | Setup::Reference(_)
+        | Setup::Echo(_)
+        | Setup::Pointer(_)
+        | Setup::Pursuit(_) => {
             return String::new();
         }
     };
@@ -755,9 +766,11 @@ impl Source<'_> {
             | EffectKind::Pay(_)
             | EffectKind::Deal
             | EffectKind::Rescind
+            | EffectKind::Enrol(_)
             | EffectKind::Look(_)
             | EffectKind::Tune(_)
             | EffectKind::Frame => ("", 0),
+            EffectKind::Progress(kind) => (progress::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Grant(_) | EffectKind::Raffle => {
                 (gift::old_delay(kind, self.old), LONGEST_DELAY)
@@ -914,12 +927,16 @@ impl Source<'_> {
         }
     }
 
+    fn toggled(&self) -> Deed {
+        Deed::Toggle {
+            picks: self.effect_picks(),
+            backwards: self.field(|text| &text.toggle_type) == Some(1),
+        }
+    }
+
     fn effect(&self, kind: EffectKind) -> Effect {
         let deed = match kind {
-            EffectKind::Toggle => Deed::Toggle {
-                picks: self.effect_picks(),
-                backwards: self.field(|text| &text.toggle_type) == Some(1),
-            },
+            EffectKind::Toggle => self.toggled(),
             EffectKind::Shuffle => Deed::Shuffle(self.effect_picks()),
             EffectKind::Give => self.give(),
             EffectKind::Take => self.take(),
@@ -935,6 +952,8 @@ impl Source<'_> {
             EffectKind::Deal => Deed::Deal(Box::new(self.dealing())),
             EffectKind::Rescind => Deed::Rescind(self.rescission()),
             EffectKind::Play(kind) => Deed::Play(self.game_play(kind)),
+            EffectKind::Progress(kind) => Deed::Progress(Box::new(self.progress(kind))),
+            EffectKind::Enrol(kind) => Deed::Enrol(self.enrolling(kind)),
             EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind))),
             EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
             EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind))),
@@ -1376,6 +1395,7 @@ impl Source<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind))),
+            ExtraKind::Achievements => Extra::Achievements(self.achievements()),
         }
     }
 
@@ -1655,12 +1675,16 @@ impl Text {
         }
     }
 
+    fn toggling(picks: &Picks, is_backwards: bool) -> Self {
+        Self {
+            toggle_type: Some(is_backwards.into()),
+            ..Self::with(picks)
+        }
+    }
+
     fn of_deed(deed: &Deed) -> Self {
         match deed {
-            Deed::Toggle { picks, backwards } => Self {
-                toggle_type: Some((*backwards).into()),
-                ..Self::with(picks)
-            },
+            Deed::Toggle { picks, backwards } => Self::toggling(picks, *backwards),
             Deed::Shuffle(picks)
             | Deed::Call { picks, .. }
             | Deed::Chase(picks)
@@ -1679,6 +1703,8 @@ impl Text {
             | Deed::Pay(_)
             | Deed::Deal(_)
             | Deed::Rescind(_)
+            | Deed::Progress(_)
+            | Deed::Enrol(_)
             | Deed::Note(_)
             | Deed::Play(_)
             | Deed::Look(_)
@@ -1927,7 +1953,8 @@ impl Text {
             | Extra::Notice(_)
             | Extra::Share(_)
             | Extra::Import(_)
-            | Extra::Gauge(_) => Self::default(),
+            | Extra::Gauge(_)
+            | Extra::Achievements(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

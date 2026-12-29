@@ -290,6 +290,7 @@ fn a_newcomer_is_told_of_the_pets_before_the_people() {
             "0 at 3,1 facing 2 /; 1 at 0,1 facing 2 /; 2 at 0,1 facing 2 /",
             "things on the walls",
             "things on the floor",
+            "wired here: ",
         ]
     );
 }

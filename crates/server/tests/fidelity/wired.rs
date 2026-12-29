@@ -15,6 +15,7 @@
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
 //! another room with its owner and what it is called, and `there` a box in one of those, as the database has it.
+//! `guild` is a group, with its owner and what it is called.
 //! `wired_games.txt` and `wired_highscores.txt` are for games, `wired_places.txt` for conditions about the time and about
 //! where furniture is and how, and `wired_looks.txt` for effects that change how things look and what a room does by
 //! itself.
@@ -33,8 +34,8 @@ use polaris_game::furniture::chest::{Chest, Inside, Seeds};
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
     Bounty, BoxKind, Check, Condition, Deed, Described, EffectKind, Fault, FormLimits, Holder,
-    Holdings, Lastings, Maker, Neighbour, Offer, Offers, PersonCheck, PlaceCheck, Setup, Tailor,
-    Terms, Trigger, Wardrobe,
+    Holdings, Lastings, Maker, Neighbour, Offer, Offers, OwnGuild, PersonCheck, PlaceCheck, Setup,
+    Tailor, Terms, Trigger, Wardrobe,
 };
 use polaris_game::furniture::{
     Arrangement, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
@@ -66,6 +67,7 @@ const CHESTS: &str = include_str!("../golden/wired_chests.txt");
 const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
 const GAMES: &str = include_str!("../golden/wired_games.txt");
 const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
+const PROGRESS: &str = include_str!("../golden/wired_progress.txt");
 const PLACES: &str = include_str!("../golden/wired_places.txt");
 const LOOKS: &str = include_str!("../golden/wired_looks.txt");
 const TIMES: &str = include_str!("../golden/wired_times.txt");
@@ -339,6 +341,20 @@ fn neighbours(golden: &'static str) -> Vec<Neighbour> {
     neighbours.collect()
 }
 
+/// The groups of whoever has the boxes.
+fn guilds(golden: &'static str) -> Vec<OwnGuild> {
+    let guilds = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("guild "));
+    let guilds = guilds.map(|line| line.splitn(3, ' ').collect::<Vec<_>>());
+    let guilds = guilds.filter(|words| words[1] == "2");
+    let guilds = guilds.map(|words| OwnGuild {
+        id: words[0].parse().unwrap(),
+        name: words[2].to_owned(),
+    });
+    guilds.collect()
+}
+
 pub(crate) fn arrangement(boxes: &[Box]) -> Arrangement {
     let floor = FLOOR.map(|(id, article, behaviour, state, square, z, rotation)| {
         floor_item(
@@ -381,6 +397,8 @@ struct Bench {
     boxes: HashMap<ItemId, Setup>,
     /// What the other rooms of the owner offer.
     neighbours: Vec<Neighbour>,
+    /// The groups of whoever has the box.
+    guilds: Vec<OwnGuild>,
     behaviour: &'static str,
     shown: FloorItem,
     setup: Setup,
@@ -435,6 +453,7 @@ impl Bench {
             author: author(),
             boxes: boxes.collect(),
             neighbours: neighbours(golden),
+            guilds: guilds(golden),
             arrangement,
             behaviour: "",
             shown: floor_item(any, (3, 3), 0.0, 0),
@@ -490,6 +509,11 @@ impl Bench {
         } else {
             theirs
         };
+        // It keeps what is on the form of an effect about a group and has nothing to do with that.
+        let is_padded = self.behaviour.ends_with("_group") && {
+            let bare = [r#""text":"""#, r#""itemIds":[]"#, r#""itemIds2":[]"#];
+            !bare.iter().all(|bare| theirs.contains(bare))
+        };
         // It forgets that it was set before anybody could say who is to stop.
         let theirs = if self.behaviour.contains("cancel") && !ours.contains("matchCriteria") {
             theirs.replace(r#""matchCriteria":0,"#, "")
@@ -510,9 +534,11 @@ impl Bench {
             _ => theirs,
         };
         let theirs = in_order(&theirs, is_a_set);
-        self.compare(line, &ours, &theirs);
+        if !is_padded {
+            self.compare(line, &ours, &theirs);
+        }
         // The emulator shows such a box with what is not there, or there twice.
-        self.is_apart = is_stray || has_it_twice || has_strays;
+        self.is_apart = is_stray || has_it_twice || has_strays || is_padded;
     }
 
     fn kind(&self) -> BoxKind {
@@ -544,7 +570,8 @@ impl Bench {
         let is_alone = ["wf_act_send_message", "wf_act_give_effect"].contains(&self.behaviour);
         let beside = (!is_alone).then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
-        let around = around.among(&self.neighbours).offering(&self.wardrobe);
+        let around = around.among(&self.neighbours).with_guilds(&self.guilds);
+        let around = around.offering(&self.wardrobe);
         let around = around.knowing(self.known(), self.limits.tables);
         // What has the variable of a box in the hotel the file is from: one piece of furniture, one of the people, or
         // the room.
@@ -600,7 +627,7 @@ impl Bench {
         ];
         let gives = matches!(
             self.kind(),
-            BoxKind::Effect(EffectKind::Grant(_) | EffectKind::Raffle)
+            BoxKind::Effect(EffectKind::Grant(_) | EffectKind::Raffle | EffectKind::Progress(_))
         );
         // Those of an old text it keeps as well, however long they are.
         let keeps_any_delay = [
@@ -625,8 +652,9 @@ impl Bench {
                     .any(|odd| text.contains(odd) && !text.contains(r#"Sources":[101]"#)))
             || (self.behaviour.ends_with("give_effect") && text.contains("-50"))
             || (self.behaviour.ends_with("_tag") && text.contains(r#""delay":4000"#))
-            // These two keep any number for a source, and then go by what set them off.
-            || (is_group && text.contains("Source\":77"))
+            // These keep any number for a source, and then go by what set them off.
+            || (is_group && (text.contains("Source\":77") || text.contains("Sources\":[77]")))
+            || (self.behaviour.ends_with("_achievement") && text.contains("Source\":77"))
             || ((gives || keeps_negative_delay.contains(&self.behaviour))
                 && text.contains(r#""delay":-4"#))
             || (keeps_any_delay.contains(&self.behaviour)
@@ -673,7 +701,7 @@ impl Bench {
             let stacked = self.arrangement.at(self.shown.position);
             let stacked = stacked.filter_map(|item| self.boxes.get(&item.item.id));
             let terms = terms.stacked_with(stacked).holding(self.holdings);
-            let terms = terms.among(&self.neighbours);
+            let terms = terms.among(&self.neighbours).with_guilds(&self.guilds);
             form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
@@ -1015,6 +1043,11 @@ fn boxes_about_boards_for_the_best_scores_are_too() {
 }
 
 #[test]
+fn boxes_that_get_people_further_in_the_hotel_are_too() {
+    replay(PROGRESS);
+}
+
+#[test]
 fn boxes_about_the_time_and_where_furniture_is_are_too() {
     replay(PLACES);
 }
@@ -1066,7 +1099,7 @@ fn replay(golden: &'static str) {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" | "lies" | "near" | "there" | "chest" | "fx" | "allowed" | "blocked" => {}
+            "#" | "lies" | "near" | "there" | "chest" | "guild" | "fx" | "allowed" | "blocked" => {}
             "rank" => bench.rank = rest.parse().unwrap(),
             "look" => {
                 let (id, has) = rest.split_once(' ').unwrap();

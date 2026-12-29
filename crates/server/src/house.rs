@@ -51,6 +51,7 @@ use crate::trade::TradeCare;
 use crate::video::YouTube;
 use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
+use crate::wired::progress::Policy;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
 #[derive(Debug, Clone, Default)]
@@ -934,6 +935,18 @@ fn wired_care(settings: &Settings) -> WiredCare {
                 .collect(),
         }),
         anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
+        achievements: Policy::new(
+            settings.flag("hotel.wired.achievements.enabled", false),
+            &settings.text("hotel.wired.achievements.allowed", ""),
+            settings.number("hotel.wired.achievements.max_per_window", 50),
+            settings.number("hotel.wired.achievements.window_seconds", 3_600),
+        ),
+        tracks: Policy::new(
+            settings.flag("hotel.wired.reward_tracks.enabled", false),
+            &settings.text("hotel.wired.reward_tracks.allowed", ""),
+            settings.number("hotel.wired.reward_tracks.max_per_window", 50),
+            settings.number("hotel.wired.reward_tracks.window_seconds", 3_600),
+        ),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
         monitor: monitor_rules(settings),
         held: at_most_held(settings),

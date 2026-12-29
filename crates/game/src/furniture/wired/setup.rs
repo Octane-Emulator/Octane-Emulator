@@ -7,6 +7,7 @@ use super::bot::{Cast, Cue};
 use super::catching::Catcher;
 use super::chest::{Payout, Stocktaking, Stored};
 use super::contract::{Contract, Dealing, Rescission};
+use super::enrolling::Enrolling;
 use super::flight::{Curve, Throw};
 use super::form::FormLimits;
 use super::game::{GameCheck, Play, Reading as ClockReading, Side};
@@ -20,6 +21,8 @@ use super::look::Look;
 use super::path::{Detour, Heading, Turn};
 use super::person::PersonCheck;
 use super::place::PlaceCheck;
+use super::progress::Progress;
+use super::pursuit::Pursuit;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Action, Comparison, Filter, Selector, Sought};
 use super::shared::{Notice, Reference, Ticks};
@@ -57,6 +60,8 @@ pub enum Setup {
     Echo(Echo),
     /// A box that stands for whichever variable is called for.
     Pointer(Pointer),
+    /// A box that has quests or tasks of the day be variables.
+    Pursuit(Pursuit),
 }
 
 /// What a trigger waits for.
@@ -498,6 +503,10 @@ pub enum Deed {
     Rescind(Rescission),
     /// Something is done in the games of the room.
     Play(Play),
+    /// People get further with something they achieve, or on a reward track.
+    Progress(Box<Progress>),
+    /// They are asked to join a group, or put out of one.
+    Enrol(Enrolling),
     /// Furniture or people come to look otherwise.
     Look(Box<Look>),
     /// Something about the room is adjusted.
@@ -1033,6 +1042,8 @@ pub enum Extra {
     Import(Ticks),
     /// What the variable is that lies with it is drawn beside whoever has it.
     Gauge(Box<Gauge>),
+    /// Boxes of the room can get people further with these achievements, if the hotel lets them.
+    Achievements(Vec<String>),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1197,6 +1208,7 @@ impl Setup {
             BoxKind::Reference => Self::Reference(Reference::unset()),
             BoxKind::Echo => Self::Echo(Echo::unset()),
             BoxKind::Pointer => Self::Pointer(Pointer::unset()),
+            BoxKind::Pursuit(aim) => Self::Pursuit(Pursuit::fresh(aim)),
         }
     }
 
@@ -1216,6 +1228,7 @@ impl Setup {
             Self::Reference(_) => BoxKind::Reference,
             Self::Echo(_) => BoxKind::Echo,
             Self::Pointer(_) => BoxKind::Pointer,
+            Self::Pursuit(pursuit) => BoxKind::Pursuit(pursuit.of),
         }
     }
 
@@ -1282,7 +1295,11 @@ impl Setup {
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
-            Self::Maker(_) | Self::Reference(_) | Self::Echo(_) | Self::Pointer(_) => false,
+            Self::Maker(_)
+            | Self::Reference(_)
+            | Self::Echo(_)
+            | Self::Pointer(_)
+            | Self::Pursuit(_) => false,
         }
     }
 
@@ -1372,7 +1389,11 @@ impl Setup {
                     drop_from(picks);
                 }
             }
-            Self::Maker(_) | Self::Reference(_) | Self::Echo(_) | Self::Pointer(_) => {}
+            Self::Maker(_)
+            | Self::Reference(_)
+            | Self::Echo(_)
+            | Self::Pointer(_)
+            | Self::Pursuit(_) => {}
         }
     }
 }
@@ -1518,6 +1539,14 @@ impl Deed {
         }
     }
 
+    fn move_nothing() -> Self {
+        Self::Move {
+            picks: Picks::default(),
+            heading: Heading::default(),
+            turn: Turn::default(),
+        }
+    }
+
     fn fresh(kind: EffectKind) -> Self {
         let picks = Picks::default();
         let users = UserSource::Trigger;
@@ -1547,11 +1576,7 @@ impl Deed {
                 is_negative: kind == EffectKind::CallOtherwise,
             },
             EffectKind::Restore => Self::Restore(Snapshot::default()),
-            EffectKind::Move => Self::Move {
-                picks,
-                heading: Heading::default(),
-                turn: Turn::default(),
-            },
+            EffectKind::Move => Self::move_nothing(),
             EffectKind::Chase => Self::Chase(picks),
             EffectKind::Flee => Self::Flee(picks),
             EffectKind::Patrol => Self::Patrol(Patrol::default()),
@@ -1609,6 +1634,8 @@ impl Deed {
             EffectKind::Deal => Self::Deal(Box::default()),
             EffectKind::Rescind => Self::Rescind(Rescission::default()),
             EffectKind::Play(kind) => Self::Play(Play::fresh(kind)),
+            EffectKind::Progress(kind) => Self::Progress(Box::new(Progress::fresh(kind))),
+            EffectKind::Enrol(kind) => Self::Enrol(Enrolling::fresh(kind)),
             EffectKind::Look(kind) => Self::Look(Box::new(Look::fresh(kind))),
             EffectKind::Tune(kind) => Self::Tune(Tuning::fresh(kind)),
             EffectKind::Style(kind) => Self::Style(Box::new(Style::fresh(kind))),
@@ -1679,6 +1706,8 @@ impl Deed {
             Self::Deal(_) => EffectKind::Deal,
             Self::Rescind(_) => EffectKind::Rescind,
             Self::Play(play) => EffectKind::Play(play.kind()),
+            Self::Progress(progress) => EffectKind::Progress(progress.kind()),
+            Self::Enrol(enrolling) => EffectKind::Enrol(enrolling.kind()),
             Self::Look(look) => EffectKind::Look(look.kind()),
             Self::Tune(tuning) => EffectKind::Tune(tuning.kind()),
             Self::Style(style) => EffectKind::Style(style.kind()),
@@ -1745,6 +1774,8 @@ impl Deed {
             Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
             Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
             Self::Play(play) => play.needs_somebody(),
+            Self::Progress(progress) => progress.needs_somebody(),
+            Self::Enrol(enrolling) => matches!(enrolling.users, UserSource::Trigger),
             Self::Look(look) => look.needs_somebody(),
             Self::Style(style) => style.needs_somebody(),
             _ => false,
@@ -1840,6 +1871,8 @@ impl Deed {
             | Self::Freeze { .. }
             | Self::Grant(_)
             | Self::Raffle(_)
+            | Self::Progress(_)
+            | Self::Enrol(_)
             | Self::Thaw(_) => false,
         }
     }
@@ -1929,6 +1962,8 @@ impl Deed {
             | Self::Freeze { .. }
             | Self::Grant(_)
             | Self::Raffle(_)
+            | Self::Progress(_)
+            | Self::Enrol(_)
             | Self::Thaw(_) => {}
         }
     }
@@ -2157,6 +2192,7 @@ impl Extra {
             ExtraKind::Share => Self::Share(Ticks::default()),
             ExtraKind::Import => Self::Import(Ticks::default()),
             ExtraKind::Gauge(kind) => Self::Gauge(Box::new(Gauge::unset(kind))),
+            ExtraKind::Achievements => Self::Achievements(Vec::new()),
         }
     }
 
@@ -2196,6 +2232,7 @@ impl Extra {
             Self::Share(_) => ExtraKind::Share,
             Self::Import(_) => ExtraKind::Import,
             Self::Gauge(gauge) => ExtraKind::Gauge(gauge.kind),
+            Self::Achievements(_) => ExtraKind::Achievements,
         }
     }
 

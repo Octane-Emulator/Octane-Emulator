@@ -13,6 +13,10 @@ const REST_OF_ASKED: Duration = Duration::from_secs(30);
 const PER_INVITER: usize = 20;
 /// For how long an invitation counts against whoever has asked.
 const REST_OF_INVITER: Duration = Duration::from_secs(60);
+/// How often the wired of a room may ask somebody in [`REST_OF_WIRED`], whichever group that is for.
+const PER_WIRED: usize = 10;
+/// For how long that counts.
+const REST_OF_WIRED: Duration = Duration::from_secs(60);
 /// How many people and groups are kept before those are forgotten that do not matter any more.
 const MOST_KEPT: usize = 10_000;
 
@@ -22,6 +26,7 @@ pub struct Throttle {
     asked: HashMap<i32, VecDeque<Instant>>,
     asked_for: HashMap<(i32, i32), Instant>,
     inviters: HashMap<i32, VecDeque<Instant>>,
+    by_wired: HashMap<(i32, i32), VecDeque<Instant>>,
 }
 
 impl Throttle {
@@ -33,7 +38,23 @@ impl Throttle {
             && recent(&mut self.inviters, &inviter, now, REST_OF_INVITER) < PER_INVITER
     }
 
-    /// Notes that somebody has asked somebody.
+    /// Whether the wired of a room may ask somebody once more. That it has tried counts either way, so if it goes on all the
+    /// time it never may again.
+    pub fn allows_wired(&mut self, room: i32, user: i32, now: Instant) -> bool {
+        if self.by_wired.len() > MOST_KEPT {
+            self.by_wired
+                .retain(|_, times| count(times, now, REST_OF_WIRED) > 0);
+        }
+        let times = self.by_wired.entry((room, user)).or_default();
+        let is_allowed = count(times, now, REST_OF_WIRED) < PER_WIRED;
+        if !is_allowed {
+            times.pop_front();
+        }
+        times.push_back(now);
+        is_allowed
+    }
+
+    /// Notes that somebody has asked somebody. Wired is nobody, and is told apart by the number 0.
     pub fn note(&mut self, inviter: i32, user: i32, guild: i32, now: Instant) {
         if self.asked_for.len() > MOST_KEPT {
             self.asked_for
@@ -45,7 +66,9 @@ impl Throttle {
         }
         self.asked_for.insert((user, guild), now);
         self.asked.entry(user).or_default().push_back(now);
-        self.inviters.entry(inviter).or_default().push_back(now);
+        if inviter > 0 {
+            self.inviters.entry(inviter).or_default().push_back(now);
+        }
     }
 }
 
@@ -72,6 +95,32 @@ fn count(times: &mut VecDeque<Instant>, now: Instant, rest: Duration) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wired_that_goes_on_trying_never_may_again() {
+        let mut throttle = Throttle::default();
+        let start = Instant::now();
+        let mut allows = |room, seconds| {
+            let at = start + Duration::from_secs(seconds);
+            throttle.allows_wired(room, 7, at)
+        };
+        assert!((0..10).all(|second| allows(1, second)));
+        assert!(allows(2, 10), "another room has tried nothing");
+        assert!(!(10..300).any(|second| allows(1, second)));
+        assert!(allows(1, 359), "it has let them be for a while");
+    }
+
+    #[test]
+    fn what_wired_asks_counts_for_whoever_is_asked_alone() {
+        let mut throttle = Throttle::default();
+        let now = Instant::now();
+        for user in 0..30 {
+            throttle.note(0, user, 1, now);
+        }
+        assert!(!throttle.allows(9, 7, 1, now));
+        assert!(throttle.allows(9, 7, 2, now));
+        assert!(throttle.allows(0, 70, 2, now));
+    }
 
     #[test]
     fn nobody_is_asked_too_often() {

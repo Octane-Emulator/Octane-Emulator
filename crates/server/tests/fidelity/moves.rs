@@ -1154,6 +1154,7 @@ impl Stage {
                 ..WiredPass::default()
             },
             pocket: pocket(who),
+            headway: polaris_game::Headway::default(),
             understands: Understanding {
                 bends: true,
                 jumps: who == 0,

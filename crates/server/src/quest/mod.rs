@@ -12,7 +12,7 @@ pub(crate) mod table;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::Goal;
+use polaris_game::{Assignment, Goal, OpenTo, QuestHeadway};
 
 use crate::purse::{Booked, Booking, Currency};
 use crate::shop::NewBadge;
@@ -56,6 +56,8 @@ pub struct Quest {
     pub starts_at: i64,
     /// From when it no longer can, or 0.
     pub ends_at: i64,
+    /// The rooms in which wired may get people further with it.
+    pub open_to: OpenTo,
 }
 
 impl Quest {
@@ -69,6 +71,23 @@ impl Quest {
     #[must_use]
     pub const fn has_ended(&self, now: i64) -> bool {
         self.ends_at > 0 && now >= self.ends_at
+    }
+
+    /// What a room has to know of it.
+    #[must_use]
+    pub fn assignment(&self) -> Assignment {
+        Assignment {
+            id: self.id,
+            campaign: self.campaign.clone(),
+            code: self.code.clone(),
+            chain: self.chain.clone(),
+            order: self.order,
+            is_daily: self.is_daily,
+            needed: self.needed,
+            starts_at: self.starts_at,
+            ends_at: self.ends_at,
+            open_to: self.open_to.clone(),
+        }
     }
 
     /// Whether it can be taken.
@@ -100,6 +119,17 @@ pub struct Pursuit {
 }
 
 impl Pursuit {
+    /// What a room has to know of it.
+    #[must_use]
+    pub const fn headway(self) -> QuestHeadway {
+        QuestHeadway {
+            progress: self.progress,
+            is_accepted: self.is_accepted,
+            accepted_at: self.accepted_at,
+            completed_at: self.completed_at,
+        }
+    }
+
     /// Whether they have completed it.
     #[must_use]
     pub const fn is_completed(self) -> bool {
@@ -196,6 +226,11 @@ impl Quests {
     #[must_use]
     pub fn get(&self, id: i32) -> Option<&Arc<Quest>> {
         self.all.get(&id)
+    }
+
+    /// What rooms have to know of all of them.
+    pub fn assignments(&self) -> impl Iterator<Item = Assignment> {
+        self.all.values().map(|quest| quest.assignment())
     }
 
     fn chain(&self, campaign: &str) -> &[Arc<Quest>] {
@@ -354,7 +389,7 @@ pub struct Rewards {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::Goal;
+    use polaris_game::{Goal, OpenTo};
 
     use super::{Pursuit, Pursuits, Quest, Quests};
     use crate::purse::Currency;
@@ -378,6 +413,7 @@ mod tests {
             image: "1".to_owned(),
             starts_at: 0,
             ends_at: 0,
+            open_to: OpenTo::None,
         }
     }
 

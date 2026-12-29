@@ -60,7 +60,7 @@ hear of the same goals.
 Before that achievements, with what counts for them, citizens and helpers (`talent/`), and promises on statues (`promise/`). "Achievements" in
 ARCHITECTURE.md says how it works and what does not count yet. `Hotel::achieve(user, name, step)` counts what somebody has done, and a
 room says it by an `Entry::Feat`: whatever is ported next calls these where the emulator calls
-`AchievementManager.progressAchievement`. The boxes of wired that give achievements are for whoever does wired.
+`AchievementManager.progressAchievement`.
 
 Before that games: clocks, Battle Banzai, Freeze, football and tag (`room/games/` in `game`), and rooms that are woken between their cycles
 (`room/timetable.rs`, `Room::due` and `Room::reach` in `runtime`). "Games" in ARCHITECTURE.md says how it works.
@@ -77,6 +77,9 @@ All of these were read from the Java and tested, not compared with the emulator'
 with a real client. How each earlier piece was checked is in the older versions of this file and in the commits.
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
+
+What came last are the boxes of wired that get people further with what the whole hotel counts, and those about groups (`room/wired/progress.rs`,
+`room/wired/variables/pursuits.rs` and `room/syllabus.rs` in `game`, `hotel/progress.rs`, `hotel/enrolling.rs` and `wired/progress.rs` in `server`).
 
 Beside that, the boxes of wired that ask who people are, that let them by only so often, and that give them effects and tags
 (`person.rs` and `style.rs` in `furniture/wired/`, `persons.rs`, `passes.rs` and `styling.rs` in `room/wired/`), with what people do by
@@ -178,6 +181,15 @@ Whoever is at a counter is so for a chest or by a `Proposal` (`Aim` in `chest/co
 What boxes give people goes through `Hotel::endow_from_box` and the `Handouts`, and prizes through `Store::draw_prize`, which gives and writes down in one
 transaction. Anything new that somebody can have and wired can ask for belongs in the `Pocket`. Furniture gets there by itself, as every
 `Inventory` counts what comes and goes; badges when `Guest::gain_badge` and `Guest::lose_badge` are used.
+
+What boxes get people further with is an `Entry` that the hotel sees to in `hotel/progress.rs`, and never something the room does.
+Whatever changes how far somebody is with quests or tasks has to call `Hotel::tell_headway`, or variables of those go by what was. If a box
+has asked for it that says during which visit, and it is the answer the room waits for. Whoever is on another visit by now only has
+that room told how far they are, for it has asked for something else, if for anything.
+Every `Entry::Pursued` has to be answered with a `Headway` that says so, for the room counts how many it still waits for.
+
+What clients are told of the wired in a room when they come in is `Environment` in `room/wired/environment.rs`. Boxes that wait for clicks on people, open
+windows or put something on a menu set its other fields there, and are to be named in `is_told_of`, so that clients hear when one comes or goes.
 
 Anything new that has a bot say something goes through `speak_up`, or `utter_as_bot` for what wired has already heard. A bot
 that brings something or goes after somebody is a `Job` that plans the next look itself. Going after somebody ends when

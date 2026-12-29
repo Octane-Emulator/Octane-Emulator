@@ -1,0 +1,231 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/suite/room/wired/environment_fidelity.rs.
+> 1 50 a b,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+gives a b
+gives xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 00000054015b00000000020040787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878780003612062000000000000
+> 1 1 
+names Skate_9\ta b\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ta b\t  
+< 0000000d015b0000000000000000000000
+> 1 50 a b;Tag
+gives   
+names 
+< 0000000d015b0000000000000000000000
+> 0 50 Login,RoomEntry,Tag,RoomEntry
+< 0000000d015b0000000000000000000000
+> 1 0 Skate_9, Login, Tag
+gives Tag
+names 
+names è\tSkate_9\t  \t  \tRoomEntry
+< 00000012015b00000000010003546167000000000000
+> 1 1 
+names Skate_9\t
+names \tRoomEntry\tè\tè
+< 0000000d015b0000000000000000000000
+> 1 -1 Login   è
+names 
+< 0000000d015b0000000000000000000000
+> 1 50 a b, RoomEntry, Skate_9
+gives 
+names Skate_9\t  \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 00000016015b00000000010007536b6174655f39000000000000
+> 1 50 Login, Tag,   , 
+gives Login
+gives xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 00000056015b000000000200407878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800054c6f67696e000000000000
+> 1 0 è;;Login
+gives è
+names è\tRoomEntry
+< 00000011015b00000000010002c3a8000000000000
+> 1 1 a b;è
+< 0000000d015b0000000000000000000000
+> 1 0 
+names Tag\ta b\t\tTag
+names 
+< 0000000d015b0000000000000000000000
+> 1 1 RoomEntry,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,,
+names Tag\tLogin\tTag\tLogin\tLogin
+< 0000000d015b0000000000000000000000
+> 1 -1 
+gives RoomEntry
+gives Login
+names RoomEntry\ta b
+< 0000001f015b000000000200054c6f67696e0009526f6f6d456e747279000000000000
+> 1 -1 Login xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx RoomEntry
+gives Tag
+gives   
+< 00000012015b00000000010003546167000000000000
+> 0 1 Tag, è, a b
+gives   
+gives Login
+< 00000014015b000000000100054c6f67696e000000000000
+> 0 1 ;Tag;RoomEntry;
+gives RoomEntry
+< 00000018015b00000000010009526f6f6d456e747279000000000000
+> 1 0 a b Tag
+names a b\tSkate_9\ta b\tLogin
+< 0000000d015b0000000000000000000000
+> 0 50    Login Skate_9
+gives 
+gives RoomEntry
+names Skate_9\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names Login\t  \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\tLogin\tLogin
+< 00000018015b00000000010009526f6f6d456e747279000000000000
+> 1 1 a b RoomEntry RoomEntry
+names xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\tTag\ta b
+< 0000000d015b0000000000000000000000
+> 1 0 
+gives   
+names è
+< 0000000d015b0000000000000000000000
+> 1 0 
+names xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\t
+names RoomEntry\tSkate_9\tSkate_9
+< 0000000d015b0000000000000000000000
+> 1 0 , RoomEntry,   , Skate_9
+gives è
+gives Login
+names Login\tSkate_9
+< 00000018015b00000000020002c3a800054c6f67696e000000000000
+> 1 50 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 0000000d015b0000000000000000000000
+> 1 0 Login Login    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+gives a b
+< 00000012015b00000000010003612062000000000000
+> 1 0 
+gives Skate_9
+< 00000016015b00000000010007536b6174655f39000000000000
+> 1 0 
+gives 
+gives a b
+names 
+names 
+< 00000012015b00000000010003612062000000000000
+> 1 0  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 
+gives   
+gives   
+< 0000000d015b0000000000000000000000
+> 1 50 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names 
+names   \tSkate_9\tSkate_9
+< 0000000d015b0000000000000000000000
+> 0 -1 Tag;Tag
+gives 
+names Tag\tTag\ta b\t  
+names 
+< 0000000d015b0000000000000000000000
+> 1 1 a b Tag
+names Login\t  \tRoomEntry\tTag\tRoomEntry
+names   \tè\tTag
+< 00000012015b00000000010003546167000000000000
+> 0 50 a b;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx;è
+gives RoomEntry
+< 00000018015b00000000010009526f6f6d456e747279000000000000
+> 1 -1 RoomEntry;Tag
+gives è
+gives Login
+names RoomEntry\tLogin\ta b
+< 00000018015b00000000020002c3a800054c6f67696e000000000000
+> 1 50 a b,Tag,Tag
+gives 
+names 
+names Login\t\t  \tLogin\tTag
+< 00000012015b00000000010003546167000000000000
+> 1 0 Tag, a b
+gives Skate_9
+< 00000016015b00000000010007536b6174655f39000000000000
+> 1 0   ;;;RoomEntry
+gives Tag
+gives Login
+names RoomEntry\tTag
+names xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 00000019015b000000000200054c6f67696e0003546167000000000000
+> 1 1 a b Tag
+gives RoomEntry
+gives xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names Skate_9\t\tLogin\tSkate_9
+names 
+< 0000005a015b00000000020009526f6f6d456e747279004078787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000
+> 1 50 a b;è;Login;Login
+names xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\tTag\t\tSkate_9
+< 0000000d015b0000000000000000000000
+> 1 -1 
+gives Login
+names \t\ta b
+names Skate_9\t  
+< 00000014015b000000000100054c6f67696e000000000000
+> 1 1 è;a b;
+gives 
+gives xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 0000004f015b0000000001004078787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000
+> 1 -1 Tag;;a b
+names è\tè\t  \tRoomEntry
+names RoomEntry
+< 0000000d015b0000000000000000000000
+> 1 0 Login;  ;
+gives Login
+names Login\tRoomEntry
+names è
+< 00000014015b000000000100054c6f67696e000000000000
+> 1 1 ,a b
+< 0000000d015b0000000000000000000000
+> 1 50 Login,Tag,Login
+gives Skate_9
+names xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 00000016015b00000000010007536b6174655f39000000000000
+> 1 0 
+gives Login
+names è\tTag\tRoomEntry
+names RoomEntry\t  
+< 00000014015b000000000100054c6f67696e000000000000
+> 1 1 Login,Skate_9,,Tag
+gives 
+< 0000000d015b0000000000000000000000
+> 0 50 
+gives a b
+< 00000012015b00000000010003612062000000000000
+> 1 0 è;;RoomEntry
+gives   
+names Login\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\tTag\t\tTag\t  
+< 0000000d015b0000000000000000000000
+> 1 -1 è xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx Tag
+gives 
+names a b\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\t  
+names è\t  \tSkate_9\tTag\tRoomEntry
+< 0000000d015b0000000000000000000000
+> 1 -1 Skate_9
+gives è
+gives xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names a b\tSkate_9\tRoomEntry\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\tSkate_9
+< 00000053015b00000000020040787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878780002c3a8000000000000
+> 1 1 Tag,   , Tag, a b
+names \tLogin\tTag\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names Login\t  \tLogin\tLogin\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 00000012015b00000000010003546167000000000000
+> 1 1 Login;Tag;RoomEntry
+names è\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ta b\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 0000000d015b0000000000000000000000
+> 1 1 Tag xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx è
+gives Skate_9
+gives Login
+names Skate_9\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 0000005f015b000000000300054c6f67696e0007536b6174655f39004078787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000
+> 1 -1 Login, è
+< 0000000d015b0000000000000000000000
+> 1 0 Login       Login
+gives Skate_9
+< 00000016015b00000000010007536b6174655f39000000000000
+> 1 50 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+names Login\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\tLogin
+< 0000004f015b0000000001004078787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000
+> 0 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 0000000d015b0000000000000000000000
+> 1 0 ,  
+gives a b
+< 00000012015b00000000010003612062000000000000
+> 1 0 Tag a b Skate_9
+names a b\tLogin\t
+< 0000000d015b0000000000000000000000
+> 1 50 è Skate_9
+< 0000000d015b0000000000000000000000

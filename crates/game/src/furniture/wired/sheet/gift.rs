@@ -13,7 +13,8 @@ impl Sheet {
             | Boon::Duckets(amount)
             | Boon::Diamonds(amount)
             | Boon::Respect(amount)
-            | Boon::Score(amount) => Self::written(&amount.to_string()),
+            | Boon::Score(amount)
+            | Boon::Fame(amount) => Self::written(&amount.to_string()),
         };
         sheet.about(gift.users)
     }

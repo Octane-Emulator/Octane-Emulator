@@ -117,6 +117,9 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.put(placed.clone());
 
         self.wire(placed.item.id, None);
+        if self.is_told_of(placed.item.id) {
+            self.describe_wired();
+        }
         self.plug_in(placed.item.id);
         self.plant(placed.item.id);
         self.stir(&placed.item);
@@ -333,7 +336,7 @@ impl<C: Client> Room<C> {
         self.switch_off(id);
         self.uproot(id);
         self.drop_variables(id);
-        self.wired.forget(id);
+        self.unwire(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
         self.spending.retain(|&other| other != id);
@@ -421,7 +424,7 @@ impl<C: Client> Room<C> {
                 self.switch_off(id);
                 let is_withered = self.is_withered(id);
                 self.uproot(id);
-                self.wired.forget(id);
+                self.unwire(id);
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);
                 self.stop_work(id);

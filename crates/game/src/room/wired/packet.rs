@@ -2,12 +2,14 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::environment::Environment;
 use super::moves::Slide;
 use super::news::Ride;
 use crate::floor::{Direction, Position, height};
 use crate::furniture::ItemId;
 use crate::furniture::wired::Bend;
 
+const ENVIRONMENT: Header = Header::new(347);
 const MOVEMENTS: Header = Header::new(3999);
 const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
@@ -218,6 +220,25 @@ fn write_way(
     }
     packet.write_string(&height::text(from_z))?;
     packet.write_string(&height::text(to_z))
+}
+
+/// What clients have to know of the wired of a room.
+///
+/// # Errors
+///
+/// [`WriteError`] when an achievement has a name that is too long to send.
+pub(super) fn environment(environment: &Environment) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ENVIRONMENT, 64);
+    packet.write_bool(environment.hears_clicks_on_people);
+    for names in [&environment.achievements, &environment.inputs] {
+        packet.write_i32(i32::try_from(names.len()).unwrap_or(i32::MAX));
+        for name in names {
+            packet.write_string(name)?;
+        }
+    }
+    packet.write_bool(environment.has_windows);
+    packet.write_bool(environment.has_menus);
+    Packet::seal(packet)
 }
 
 #[cfg(test)]

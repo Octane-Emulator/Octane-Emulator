@@ -128,9 +128,9 @@ pub(super) const fn has_own_text(kind: BoxKind) -> bool {
 pub(super) fn old_delay(kind: EffectKind, old: &str) -> &str {
     let delay = match kind {
         EffectKind::Raffle => old.split(':').nth(5),
-        EffectKind::Grant(BoonKind::Badge | BoonKind::BadgeLost | BoonKind::Respect) => {
-            old_gift(old).map(|(delay, _)| delay)
-        }
+        EffectKind::Grant(
+            BoonKind::Badge | BoonKind::BadgeLost | BoonKind::Respect | BoonKind::Fame,
+        ) => old_gift(old).map(|(delay, _)| delay),
         _ => None,
     };
     delay.unwrap_or_default()
@@ -175,7 +175,7 @@ impl Source<'_> {
                 }
             }
             _ => {
-                let old = old.filter(|_| kind == BoonKind::Respect);
+                let old = old.filter(|_| matches!(kind, BoonKind::Respect | BoonKind::Fame));
                 let text = self.own_fields().unwrap_or_else(|| AmountText {
                     amount: old.and_then(|old| old.parse().ok()).unwrap_or_default(),
                     ..AmountText::default()
@@ -341,7 +341,8 @@ fn write_gift(gift: &Gift, delay: i32) -> serde_json::Result<String> {
         | Boon::Duckets(amount)
         | Boon::Diamonds(amount)
         | Boon::Respect(amount)
-        | Boon::Score(amount)) => serde_json::to_string(&AmountText {
+        | Boon::Score(amount)
+        | Boon::Fame(amount)) => serde_json::to_string(&AmountText {
             amount,
             delay,
             user_source,

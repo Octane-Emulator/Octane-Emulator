@@ -356,6 +356,7 @@ impl Stage {
             keys: Keys::default(),
             wired: WiredPass::default(),
             pocket: Arc::new(Pocket::new(5, 5)),
+            headway: polaris_game::Headway::default(),
             understands: Understanding::default(),
             muted_until: 0,
             effect: 0,

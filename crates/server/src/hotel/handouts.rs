@@ -58,6 +58,8 @@ pub enum Ware {
     Respect,
     /// Points for what they have achieved.
     Score,
+    /// Points for the best people of the hotel.
+    Fame,
 }
 
 /// What boxes are giving people that is not written down yet.
@@ -119,6 +121,7 @@ impl Ware {
             Boon::Points { of, amount } => (other(Currency::new(of)), amount),
             Boon::Respect(amount) => (Self::Respect, amount),
             Boon::Score(amount) => (Self::Score, amount),
+            Boon::Fame(amount) => (Self::Fame, amount),
         })
     }
 
@@ -136,6 +139,7 @@ impl Ware {
             }
             Self::Respect => store.add_respect(user, amount).map(|()| None),
             Self::Score => store.add_score(user, amount).map(|_| None),
+            Self::Fame => store.add_fame(user, amount).map(|()| None),
         }
     }
 }

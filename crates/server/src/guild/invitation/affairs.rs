@@ -250,6 +250,57 @@ fn write(
     Ok(Outcome::Done)
 }
 
+/// Those of some users whom wired can ask to join a group: who is not in it, and has not been asked already. Whoever the
+/// database cannot say that of is left out.
+#[must_use]
+pub fn askable(store: &dyn Store, guild: &Guild, mut users: Vec<i32>) -> Vec<i32> {
+    let is_askable = |user| {
+        let tie = store.tie(guild.id, user)?.map(|member| member.tie);
+        let is_in = matches!(tie, Some(Tie::Owner | Tie::Admin | Tie::Member));
+        Ok(!is_in && user != guild.owner && store.invitation_to(guild.id, user)?.is_none())
+    };
+    users.retain(|&user| {
+        let what = "nobody can say whether somebody can be asked to join";
+        or_say(is_askable(user), what, false)
+    });
+    users
+}
+
+/// Wired asks somebody to join a group, whatever they have said of who may ask them. Gives back the invitation with the group
+/// and how many they have now, unless something is in the way, which nobody is told.
+///
+/// # Errors
+///
+/// [`StoreError`] when the database does not take it.
+pub fn invite_by_wired(
+    store: &dyn Store,
+    (guild, room): (i32, i32),
+    user: i32,
+    now: i64,
+) -> Result<Option<(Invitation, Guild, i32)>, StoreError> {
+    let Some(guild) = store.guild(guild)? else {
+        return Ok(None);
+    };
+    // One that they have had since stays as it is.
+    if store.invitation_to(guild.id, user)?.is_some() {
+        return Ok(None);
+    }
+    let mut invitation = Invitation {
+        id: 0,
+        guild: guild.id,
+        user,
+        inviter: 0,
+        inviter_name: String::new(),
+        room,
+        since: now,
+    };
+    if write(store, &guild, &mut invitation)? != Outcome::Done {
+        return Ok(None);
+    }
+    let count = left(store, user).unwrap_or(-1);
+    Ok(Some((invitation, guild, count)))
+}
+
 /// Somebody does not want to join.
 #[must_use]
 pub fn reject(store: &dyn Store, invitation: i32, user: i32) -> Answered {

@@ -135,6 +135,7 @@ fn a_newcomer_is_told_of_the_bots_before_the_people() {
             "0 wears 5",
             "things on the walls",
             "things on the floor",
+            "wired here: ",
         ]
     );
 }

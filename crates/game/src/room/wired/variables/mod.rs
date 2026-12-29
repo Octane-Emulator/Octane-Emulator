@@ -25,6 +25,7 @@ pub(super) mod folds;
 mod known;
 mod listing;
 mod news;
+mod pursuits;
 pub(super) mod reading;
 pub(super) mod scopes;
 mod tables;
@@ -271,6 +272,7 @@ impl<C: Client> Room<C> {
         now: i64,
     ) -> Self {
         self.wired.values.opened_at = now;
+        self.wired.day = crate::room::syllabus::day(now.div_euclid(1_000));
         for (keeper, variable, held) in kept {
             let is_there = match keeper {
                 Keeper::Piece(id) => self.ground.arrangement.item(id).is_some(),
@@ -411,7 +413,8 @@ impl<C: Client> Room<C> {
                 Keeper::Piece(piece) => piece.get(),
                 Keeper::Room => 0,
             };
-            (number, held.number)
+            let today = self.kept_today((keeper, id));
+            (number, today.unwrap_or(held).number)
         });
         numbered.collect()
     }

@@ -26,6 +26,7 @@ fn a_newcomer_is_told_of_the_room_and_everybody_else_of_the_newcomer() {
             "0 at 0,1 facing 2 /; 1 at 0,1 facing 2 /",
             "things on the walls",
             "things on the floor",
+            "wired here: ",
         ]
     );
 }

@@ -134,6 +134,10 @@ impl Hotel {
                 self.chests_asked(room, visit, question, insight, now);
             }
             Entry::Raffled(visit, item, raffle) => self.raffled(visit, item, *raffle, now),
+            Entry::Advanced(_)
+            | Entry::Pursued(..)
+            | Entry::Enrolled(..)
+            | Entry::GuildsAsked(..) => self.asked_by_wired(room, entry, now),
             entry => self.furniture_entered(entry),
         }
     }
@@ -248,6 +252,10 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Proposed(..)
         | Entry::Withdrawn(..)
         | Entry::Raffled(..)
+        | Entry::Advanced(_)
+        | Entry::Pursued(..)
+        | Entry::Enrolled(..)
+        | Entry::GuildsAsked(..)
         | Entry::Chest(..)
         | Entry::ChestGave(..)
         | Entry::ChestsAsked(..)

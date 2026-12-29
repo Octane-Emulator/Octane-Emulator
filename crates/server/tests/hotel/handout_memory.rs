@@ -148,4 +148,9 @@ impl PrizeRecords for Memory {
         self.tables()?.praise.push((user, amount, 0));
         Ok(())
     }
+
+    fn add_fame(&self, user: i32, amount: i32) -> Result<(), StoreError> {
+        *self.tables()?.fame.entry(user).or_default() += amount;
+        Ok(())
+    }
 }

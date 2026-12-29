@@ -218,9 +218,11 @@ fn what_has_been_won_counts_for_everybody_until_it_is_forgotten() {
     assert!(matches!(win(2), Drawn::Won(_)));
 
     hotel.store.add_respect(1, 7).unwrap();
+    hotel.store.add_fame(1, 5).unwrap();
+    hotel.store.add_fame(1, i32::MAX).unwrap();
     hotel.store.add_score(1, i32::MAX).unwrap();
     hotel.store.add_score(1, 5).unwrap();
-    let praise = "SELECT CONCAT_WS(' ', respects_received, achievement_score) \
+    let praise = "SELECT CONCAT_WS(' ', respects_received, achievement_score, hof_points) \
                   FROM users_settings WHERE user_id = 1";
-    assert_eq!(hotel.ask(praise), "7 2147483647");
+    assert_eq!(hotel.ask(praise), "7 2147483647 2147483647");
 }

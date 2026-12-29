@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use polaris_game::Goal;
+use polaris_game::{Goal, OpenTo};
 use polaris_protocol::PacketReader;
 use polaris_server::House;
 use polaris_server::club::Membership;
@@ -45,6 +45,7 @@ pub(crate) fn quest(id: i32, campaign: &str, goal: Goal, needed: i32) -> Quest {
         image: "1".to_owned(),
         starts_at: 0,
         ends_at: 0,
+        open_to: OpenTo::None,
     }
 }
 
@@ -85,7 +86,7 @@ fn shown(body: &mut PacketReader<'_>) -> (i32, bool, i32) {
     (id, is_accepted, done)
 }
 
-async fn tracked(client: &mut Client) -> (i32, bool, i32) {
+pub(crate) async fn tracked(client: &mut Client) -> (i32, bool, i32) {
     shown(&mut PacketReader::new(&client.until(TRACKED).await))
 }
 

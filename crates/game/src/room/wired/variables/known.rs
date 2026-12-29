@@ -102,6 +102,9 @@ impl<C: Client> Room<C> {
                 is_fixed: !part.can_be_set() || is_read_only(of),
             });
         }
+        if holder == Holder::User && self.wired.is_pursuit(id) {
+            return Some(Known::PURSUIT);
+        }
         let maker = self.wired.maker(id, holder)?;
         Some(if self.wired.is_echo(id) {
             self.known_by_echo(id, holder)
@@ -149,7 +152,7 @@ impl<C: Client> Room<C> {
         let Some(WorkedOut { of, part }) = self.worked_out(variable, keeper.holder()) else {
             return self.kept_whole((keeper, variable));
         };
-        let held = self.wired.values.get((keeper, of)).copied()?;
+        let held = self.kept_today((keeper, of))?;
         let number = part.value(&held, &self.settings.wired.zone);
         (number.is_some() || !part.is_a_sign()).then_some(Held { number, ..held })
     }
@@ -159,6 +162,9 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.kept_by_echo(place);
         }
-        self.wired.values.get(place).copied()
+        if self.wired.is_pursuit(place.1) {
+            return self.pursued(place);
+        }
+        self.kept_today(place)
     }
 }

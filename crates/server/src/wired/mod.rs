@@ -5,6 +5,7 @@
 
 pub mod form;
 pub mod packet;
+pub mod progress;
 pub mod stored;
 
 pub(crate) mod table;
@@ -12,6 +13,7 @@ pub(crate) mod table;
 mod access;
 
 pub use access::{Access, Masks, place_of};
+use progress::Policy;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -73,6 +75,10 @@ pub struct WiredCare {
     pub wardrobe: Arc<Wardrobe>,
     /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
     pub anybody_gives: bool,
+    /// Which achievements it may get people further with.
+    pub achievements: Policy,
+    /// On which reward tracks it may, or with which of their tasks.
+    pub tracks: Policy,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,

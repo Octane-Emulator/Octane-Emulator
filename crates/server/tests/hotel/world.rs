@@ -71,7 +71,8 @@ impl World {
     pub(crate) async fn open(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {
         // These clients are no browsers, and name no page they come from.
         house.origins = Origins::parse("*");
-        Self::open_to_its_own(house, fill).await
+        // How a hotel is set is a lot to carry through one test after the other.
+        Box::pin(Self::open_to_its_own(house, fill)).await
     }
 
     /// A hotel only for the pages it says itself.
