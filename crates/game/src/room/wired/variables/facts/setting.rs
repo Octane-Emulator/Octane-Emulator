@@ -280,10 +280,14 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Changes something about a piece, and says whether it could. What hangs on a wall only has a state.
+    /// Changes something about a piece, and says whether it could. What hangs on a wall only has a state, and can be
+    /// seen less.
     fn set_piece_fact(&mut self, id: ItemId, name: &str, number: i32, manner: &Manner) -> bool {
         if name == "@state" {
             return self.set_state_fact(id, number);
+        }
+        if name == "@opacity" {
+            return self.set_opacity(id, number);
         }
         let Some(piece) = self.piece(id) else {
             return false;

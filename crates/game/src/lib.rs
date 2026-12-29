@@ -32,11 +32,11 @@ pub use room::{
     Emotion, Encounter, End, Endowment, Entry, Errand, ExactSpot, Feat, FeatRules, Force,
     FreezeRules, Gear, GiftReason, Goal, Handling, Held, IdleChoice, IdleRules, Invitation,
     Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding,
-    LinkWish, Loan, Moved, MusicOrder, MusicRules, Naming, Needs, Objection, Ongoing, Order, Pad,
-    Pair, Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket, Presence, Profile,
-    PromiseWish, Purpose, Question, Results, Rights, RollerRules, Room, Score, ScreenOrder,
-    Settings, SharedNews, Shipment, Shove, Space, Step, Survey, Sway, TableEntry, Talker, Told,
-    Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, Wanted, Who, WiredCommand,
-    WiredPass, WiredRules, Writing, mystery_colour,
+    LinkWish, Loan, LookLimits, Moved, MusicOrder, MusicRules, Naming, Needs, Objection, Ongoing,
+    Order, Pad, Pair, Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket, Presence,
+    Profile, PromiseWish, Purpose, Question, Results, Rights, RollerRules, Room, Score,
+    ScreenOrder, Settings, SharedNews, Shipment, Shove, Space, Step, Survey, Sway, TableEntry,
+    Talker, Told, Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, Wanted, Who,
+    WiredCommand, WiredPass, WiredRules, Writing, mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

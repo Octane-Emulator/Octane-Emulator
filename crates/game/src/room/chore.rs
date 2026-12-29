@@ -110,7 +110,7 @@ impl<C: Client> Room<C> {
 
     /// Whether a piece is busy with something.
     fn is_at_work(&self, id: ItemId) -> bool {
-        self.chores.iter().any(|chore| chore.item == id)
+        self.wired.is_rolling(id) || self.chores.iter().any(|chore| chore.item == id)
     }
 
     fn plan(&mut self, item: ItemId, task: Task, cycles: u32) {
@@ -197,6 +197,30 @@ impl<C: Client> Room<C> {
         self.show_state(id);
         self.plan(id, Task::ComeToRest, ROLLS_FOR);
         self.notice_change(visit, id);
+    }
+
+    /// Has a dice roll that wired throws. Nobody has to be near it, and wired sees to it that it comes to rest, for what
+    /// goes off at the very moment it does may throw it again.
+    pub(super) fn roll_by_wired(&mut self, id: ItemId) {
+        let arrangement = &self.ground.arrangement;
+        let dice = arrangement.floor_item(id);
+        let dice = dice.filter(|dice| dice.item.definition.kind.conduct == Conduct::Roll);
+        let Some(dice) = dice else {
+            return;
+        };
+        let is_limited = dice.item.limited.is_some();
+        let squares: Vec<Position> = dice.footprint().collect();
+        if arrangement.stops_dice() || self.is_at_work(id) {
+            return;
+        }
+        self.ground.arrangement.set_state(id, ROLLING.to_owned());
+        if is_limited {
+            self.show_state(id);
+        } else {
+            self.show_by_wired(id);
+            self.tell_heights(&squares);
+        }
+        self.wired.roll(id);
     }
 
     fn put_back(&mut self, visit: VisitId, id: ItemId) {
@@ -424,7 +448,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn come_to_rest(&mut self, id: ItemId) {
+    pub(super) fn come_to_rest(&mut self, id: ItemId) {
         let Some(item) = self.ground.arrangement.item(id) else {
             return;
         };

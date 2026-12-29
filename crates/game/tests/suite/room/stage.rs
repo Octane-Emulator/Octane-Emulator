@@ -47,8 +47,9 @@ impl Client for Ear {
             return;
         }
         let words = in_words(packet);
-        // Everybody who comes in is told which groups are shown there, which mostly is none.
-        if words != "groups:" {
+        // Everybody who comes in is told which groups are shown there, which mostly is none, and what looks otherwise than it
+        // is.
+        if words != "groups:" && !words.is_empty() {
             self.note(words);
         }
     }
@@ -623,7 +624,79 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
         1066 => "votes are counted".to_owned(),
         1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
         9319 | 9322 | 9323 | 9327 | 9335 | 9337 | 9338 | 9346 => of_chest(header, body),
+        1454 | 1684 | 1826 | 3664 | 5109 | 9468 => of_looks(header, body),
         other => of_gauges(other, body),
+    }
+}
+
+/// Packets about how much one sees of furniture and people, and how those shine. It is nothing if all is as usual for
+/// somebody who comes in.
+fn of_looks(header: u16, body: &mut PacketReader<'_>) -> String {
+    let veil = |body: &mut PacketReader<'_>| {
+        let hidden = body.read_i32().unwrap();
+        let through = if body.read_bool().unwrap() {
+            ", clicks go through"
+        } else {
+            ""
+        };
+        format!("{hidden}% unseen{through}, {}", body.read_i32().unwrap())
+    };
+    let glow = |body: &mut PacketReader<'_>| {
+        let numbers: [i32; 5] = std::array::from_fn(|_| body.read_i32().unwrap());
+        format!("shines {numbers:?}")
+    };
+    let of = if matches!(header, 1454 | 1684 | 3664) {
+        "people"
+    } else {
+        "furni"
+    };
+    match header {
+        5109 => {
+            assert_eq!(body.read_i32().unwrap(), 1);
+            body.read_i32().unwrap();
+            let seen = (0..body.read_i32().unwrap()).map(|_| {
+                let id = body.read_i32().unwrap();
+                let wall = if body.read_bool().unwrap() {
+                    " (wall)"
+                } else {
+                    ""
+                };
+                let opacity = body.read_i32().unwrap();
+                let through = if body.read_bool().unwrap() {
+                    " through"
+                } else {
+                    ""
+                };
+                let [easing, time] = std::array::from_fn(|_| body.read_i32().unwrap());
+                format!(" {id}{wall}={opacity}{through} by {easing} in {time}")
+            });
+            format!("seen:{}", seen.collect::<String>())
+        }
+        1454 | 1826 => {
+            let mut parts = Vec::new();
+            for is_glow in [false, true] {
+                for _ in 0..body.read_i32().unwrap() {
+                    let id = body.read_i32().unwrap();
+                    let how = if is_glow { glow(body) } else { veil(body) };
+                    parts.push(format!("{id} {how}"));
+                }
+            }
+            if parts.is_empty() {
+                return String::new();
+            }
+            format!("{of} as they look: {}", parts.join("; "))
+        }
+        _ => {
+            let ids: Vec<i32> = (0..body.read_i32().unwrap())
+                .map(|_| body.read_i32().unwrap())
+                .collect();
+            let how = if header == 3664 {
+                veil(body)
+            } else {
+                glow(body)
+            };
+            format!("{of} {ids:?} {how}")
+        }
     }
 }
 

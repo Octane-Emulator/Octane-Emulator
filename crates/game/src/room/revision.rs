@@ -35,6 +35,10 @@ impl<C: Client> Room<C> {
     pub(super) fn understand(&mut self, visit: VisitId, what: Understanding) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
             visitor.understands = what;
+            // One that has just understood it hears of it even if there is nothing.
+            if what.veils {
+                self.show_veils(visit);
+            }
         }
     }
 

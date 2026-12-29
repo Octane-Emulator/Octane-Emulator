@@ -147,6 +147,9 @@ A variable that a box makes is changed only through `room/wired/variables/change
 triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever
 loops over targets there must not hold on to anything of the room.
 
+What looks otherwise than it is belongs to the room alone (`room/wired/looks.rs`). Whatever tells a client of furniture or people it has
+not seen before has to call `describe_looks` after that, as coming in does. Something new that clients draw is one more `Layer`.
+
 `order.rs` has the rules for effects that wait for others beside them, but for those about scenes, whose boxes
 are not here yet.
 

@@ -59,6 +59,8 @@ mod gauges;
 mod gifts;
 mod gravity;
 mod links;
+mod look_packet;
+mod looks;
 mod memory;
 mod meter;
 mod movers;
@@ -66,6 +68,7 @@ mod moves;
 mod news;
 mod order;
 mod packet;
+mod places;
 mod pushing;
 mod riders;
 mod run;
@@ -77,6 +80,7 @@ mod sources;
 mod stack;
 mod teleport;
 mod triggers;
+mod tuning;
 mod variables;
 mod wording;
 
@@ -95,6 +99,8 @@ use gravity::Gravity;
 use jiff::tz::TimeZone;
 use links::Links;
 pub use links::{Delivery, Errand, LinkRules, LinkStanding, LinkWish, Shipment};
+pub use looks::LookLimits;
+use looks::Looks;
 use memory::Memory;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
@@ -124,6 +130,9 @@ use crate::walking::Unit;
 /// How many things may wait for their turn while others are seen to.
 const MOST_WAITING: usize = 1_000;
 
+/// How long dice roll that boxes throw, in thousandths of a second.
+const ROLLS_FOR: u32 = 1_500;
+
 /// How many effects may be planned for later.
 const MOST_PLANNED: usize = 1_000;
 
@@ -146,6 +155,8 @@ pub struct WiredRules {
     pub own_chests_only: bool,
     /// The furniture there is in the hotel, for contracts.
     pub wares: Arc<Wares>,
+    /// Of how much a room remembers that it looks otherwise than it is.
+    pub looks: LookLimits,
 }
 
 impl Default for WiredRules {
@@ -159,6 +170,7 @@ impl Default for WiredRules {
             gauges: gauges::USUAL_MOST,
             own_chests_only: false,
             wares: Arc::default(),
+            looks: LookLimits::default(),
         }
     }
 }
@@ -195,6 +207,8 @@ pub struct Understanding {
     pub bends: bool,
     /// That people jump.
     pub jumps: bool,
+    /// That one sees less of furniture than there is.
+    pub veils: bool,
 }
 
 /// How many people and rooms there are in the hotel, which messages can say.
@@ -290,6 +304,8 @@ enum Job {
     Deliver(Carrying),
     /// One that goes after somebody does.
     Tail(Tail),
+    /// A dice comes to rest that was to do so in this pulse, if it has not been picked up.
+    Settle(ItemId, u64),
 }
 
 /// What wired makes of something that is said.
@@ -361,6 +377,10 @@ pub(super) struct Wired {
     gauges: Gauges,
     /// Where people are to be once the effects are done that say so.
     strides: Strides,
+    /// How all looks that looks otherwise than it is.
+    looks: Looks,
+    /// The dice that roll because boxes have thrown them, and the pulses they come to rest in.
+    rolling: BTreeMap<ItemId, u64>,
 }
 
 impl Wired {
@@ -402,6 +422,8 @@ impl Wired {
             gravity: Gravity::default(),
             gauges: Gauges::default(),
             strides: Strides::default(),
+            looks: Looks::default(),
+            rolling: BTreeMap::new(),
         }
     }
 
@@ -419,6 +441,18 @@ impl Wired {
     /// the first of them began.
     pub(super) const fn seen(&self) -> u64 {
         self.clock.seen()
+    }
+
+    /// A dice has been thrown.
+    pub(super) fn roll(&mut self, id: ItemId) {
+        let due = self.clock.after(clock::pulses(ROLLS_FOR));
+        self.rolling.insert(id, due);
+        self.plan(due, Job::Settle(id, due));
+    }
+
+    /// Whether a dice rolls that a box has thrown.
+    pub(super) fn is_rolling(&self, id: ItemId) -> bool {
+        self.rolling.contains_key(&id)
     }
 
     /// The pulse this cycle began with.
@@ -465,6 +499,7 @@ impl Wired {
     pub(super) fn part_with(&mut self, visit: VisitId) {
         self.frozen.remove(&visit);
         self.deafened.remove(&visit);
+        self.looks.part_with(visit);
         let who = Who::Visitor(visit);
         self.followers.retain(|follower| follower.who != who);
     }
@@ -545,6 +580,8 @@ impl Wired {
         self.boxes.remove(&id);
         self.gravity.let_go(id);
         self.gauges.forget(id);
+        self.looks.forget(id);
+        self.rolling.remove(&id);
         self.stop_listening(id);
         self.followers
             .retain(|follower| follower.item != id && follower.effect != id);
@@ -893,6 +930,12 @@ impl<C: Client> Room<C> {
             Job::Thaw(visit) => self.thaw(visit),
             Job::Deliver(delivery) => self.go_on_delivering(delivery),
             Job::Tail(tail) => self.go_on_tailing(tail),
+            Job::Settle(id, due) => {
+                if self.wired.rolling.get(&id) == Some(&due) {
+                    self.wired.rolling.remove(&id);
+                    self.come_to_rest(id);
+                }
+            }
         }
     }
 

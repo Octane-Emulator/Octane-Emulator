@@ -283,20 +283,28 @@ const fn number_of(quantifier: Quantifier) -> i32 {
     }
 }
 
+/// The fields of a text, of which one that is there and empty is as good as not there.
+pub(super) fn fields_of<T: DeserializeOwned>(text: &str) -> serde_json::Result<T> {
+    let mut fields: Map<String, Value> = serde_json::from_str(text)?;
+    fields.retain(|_, value| !value.is_null());
+    T::deserialize(Value::Object(fields))
+}
+
 impl Source<'_> {
     /// The fields of a text that has any. Those that are of the wrong sort are none at all, and one that is
     /// there and empty is as good as not there.
     pub(super) fn own_fields<T: DeserializeOwned + Default>(&self) -> Option<T> {
         self.text.as_ref()?;
-        let fields: Result<Map<String, Value>, _> = serde_json::from_str(self.all);
-        let fields = fields.and_then(|mut fields| {
-            fields.retain(|_, value| !value.is_null());
-            T::deserialize(Value::Object(fields))
-        });
-        let fields = fields.inspect_err(|error| {
+        Some(self.sound_fields().unwrap_or_default())
+    }
+
+    /// The same, but nothing either if any of them is of the wrong sort.
+    pub(super) fn sound_fields<T: DeserializeOwned>(&self) -> Option<T> {
+        self.text.as_ref()?;
+        let fields = fields_of(self.all).inspect_err(|error| {
             tracing::warn!(%error, "a wired box cannot be read");
         });
-        Some(fields.unwrap_or_default())
+        fields.ok()
     }
 
     /// The box whose number is all there is of an old text.

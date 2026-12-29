@@ -4,7 +4,11 @@ use super::bot::{ActKind, CastSource};
 use super::contract::ContractKind;
 use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
+use super::hours::TimingKind;
+use super::look::LookKind;
+use super::place::PlaceCheckKind;
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
+use super::tuning::TuningKind;
 use super::variable::Holder;
 use crate::furniture::chest::Keeps;
 
@@ -216,6 +220,10 @@ pub enum EffectKind {
     Rescind,
     /// Something is done in the games of the room.
     Play(PlayKind),
+    /// Furniture or people come to look otherwise.
+    Look(LookKind),
+    /// Something about the room is adjusted.
+    Tune(TuningKind),
 }
 
 /// What a condition looks at.
@@ -271,6 +279,10 @@ pub enum CheckKind {
     },
     /// How the games of the room go.
     Game(GameCheckKind),
+    /// What time it is.
+    Timing(TimingKind),
+    /// Where furniture is, and how.
+    Place(PlaceCheckKind),
 }
 
 /// What an extra changes.
@@ -874,7 +886,8 @@ impl TriggerKind {
 impl EffectKind {
     const fn traits(self) -> Traits {
         match self {
-            Self::Toggle => Traits::of(0, PICKS),
+            // The client is shown the form of what toggles furniture for dice as well.
+            Self::Toggle | Self::Tune(TuningKind::Dice) => Traits::of(0, PICKS),
             Self::Shuffle => Traits::of(15, PICKS).about(ONE_LOT).and_walls(),
             // The client has no window for a dimmer, and is shown that for the timers.
             Self::ResetTimers | Self::Dim => Traits::of(1, IDLE_PICKS),
@@ -949,6 +962,43 @@ impl EffectKind {
                 .starting_with(&[0, 1, 0, -10, 0, 300]),
             Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
             Self::Play(play) => play.traits(),
+            Self::Look(LookKind::Veil) => Traits::of(61, PICKS),
+            Self::Look(LookKind::Glow) => Traits::of(62, PICKS),
+            Self::Tune(TuningKind::Height) => Traits::of(53, PICKS),
+            Self::Tune(TuningKind::Rollers) => Traits::of(1_088, 0),
+            Self::Tune(TuningKind::Music) => Traits::of(1_093, 0),
+        }
+    }
+}
+
+impl TimingKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Dates => Traits::of(24, IDLE_PICKS).starting_with(&[0; 2]),
+            Self::Hours => Traits::of(28, IDLE_PICKS).starting_with(&[0; 9]),
+            Self::Days => Traits::of(29, IDLE_PICKS).starting_with(&[0, 0, 127, 1, 1, 4_095, 0, 0]),
+        }
+    }
+}
+
+impl PlaceCheckKind {
+    const fn traits(self) -> Traits {
+        let (code, quantifier) = match self {
+            Self::Near => (1_012, 1),
+            Self::Level => (1_013, 1),
+            Self::High => (36, 1),
+            Self::Seen => (1_016, 0),
+            Self::Beside => (1_002, 0),
+            Self::Under => (1_001, 2),
+        };
+        let numbers: &'static [i32] = match self {
+            Self::High => &[0; 2],
+            _ => &[],
+        };
+        Traits {
+            numbers,
+            quantifier,
+            ..Traits::of(code, PICKS)
         }
     }
 }
@@ -1032,7 +1082,7 @@ impl CheckKind {
     pub(super) const fn says_opposite(self) -> bool {
         !matches!(
             self,
-            Self::Fund(_) | Self::Stock | Self::Game(GameCheckKind::HighScore)
+            Self::Fund(_) | Self::Stock | Self::Game(GameCheckKind::HighScore) | Self::Place(_)
         )
     }
 
@@ -1073,6 +1123,8 @@ impl CheckKind {
             (Self::Stored { is_by_sort: false }, _) => 45,
             (Self::Stored { is_by_sort: true }, _) => 46,
             (Self::Game(kind), is_negated) => kind.traits(is_negated).code,
+            (Self::Timing(kind), _) => kind.traits().code,
+            (Self::Place(kind), _) => kind.traits().code,
         }
     }
 
@@ -1134,6 +1186,8 @@ impl CheckKind {
                     .and_walls()
             },
             Self::Game(kind) => kind.traits(is_negated),
+            Self::Timing(kind) => kind.traits(),
+            Self::Place(kind) => kind.traits(),
             Self::Survey => Traits {
                 quantifier: 3,
                 ..Traits::of(code, PICKS)
@@ -1353,7 +1407,11 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "at_time_long" => TriggerKind::AtLong,
         "enter_room" => TriggerKind::Enters,
         "leave_room" | "user_exits_room" => TriggerKind::Leaves,
-        "collision" => TriggerKind::Collides,
+        "collision"
+        | "cnd_collision"
+        | "other_collides_user"
+        | "user_collides_bot"
+        | "user_collides_other" => TriggerKind::Collides,
         "bot_reached_stf" => TriggerKind::BotArrives,
         "bot_reached_avtr" => TriggerKind::BotMeets,
         "recv_signal" => TriggerKind::Signalled,
@@ -1388,12 +1446,20 @@ fn effect_named(name: &str) -> Option<EffectKind> {
             EffectKind::Call
         }
         "neg_call_stacks" | "neg_call_stack" => EffectKind::CallOtherwise,
-        "match_to_sshot" | "match_to_sshot_new" | "open_gates" | "set_state" | "set_trg_state" => {
-            EffectKind::Restore
-        }
-        "move_rotate" | "cnd_move_rotate" | "move_furni_from_stack" | "move_rotate_no_under" => {
-            EffectKind::Move
-        }
+        "match_to_sshot"
+        | "match_to_sshot_new"
+        | "match_to_sshot_height"
+        | "match_to_sshot_height_instant"
+        | "plus_match_furni_state"
+        | "open_gates"
+        | "set_state"
+        | "set_trg_state" => EffectKind::Restore,
+        "move_rotate"
+        | "cnd_move_rotate"
+        | "move_furni_from_stack"
+        | "move_rotate_no_under"
+        | "move_rotate_collide"
+        | "move_rotate_diagonal" => EffectKind::Move,
         "chase" => EffectKind::Chase,
         "flee" | "dont_chase" | "dont_chase_top" => EffectKind::Flee,
         "move_to_dir" | "allign_furni_stack" => EffectKind::Patrol,
@@ -1455,6 +1521,12 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "adjust_clock" => EffectKind::Play(PlayKind::ShiftClock),
         "give_points_highscore" => EffectKind::Play(PlayKind::RaiseHighScores),
         "reset_highscores" => EffectKind::Play(PlayKind::WipeHighScores),
+        "change_opacity" => EffectKind::Look(LookKind::Veil),
+        "set_highlight" => EffectKind::Look(LookKind::Glow),
+        "override_height" => EffectKind::Tune(TuningKind::Height),
+        "roller_speed" => EffectKind::Tune(TuningKind::Rollers),
+        "roll_dice" => EffectKind::Tune(TuningKind::Dice),
+        "quick_bopper" => EffectKind::Tune(TuningKind::Music),
         _ => return None,
     })
 }
@@ -1529,6 +1601,18 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "counter_time_matches" => (CheckKind::Game(GameCheckKind::Clocks), false),
         "x_points_leaderboard" => (CheckKind::Game(GameCheckKind::HighScore), false),
         "not_x_points_leaderboard" => (CheckKind::Game(GameCheckKind::HighScore), true),
+        "date_rng_active" => (CheckKind::Timing(TimingKind::Dates), false),
+        "match_time" => (CheckKind::Timing(TimingKind::Hours), false),
+        "match_date" => (CheckKind::Timing(TimingKind::Days), false),
+        "furni_in_range" => (CheckKind::Place(PlaceCheckKind::Near), false),
+        "furni_not_in_range" => (CheckKind::Place(PlaceCheckKind::Near), true),
+        "has_same_height" => (CheckKind::Place(PlaceCheckKind::Level), false),
+        "not_has_same_height" => (CheckKind::Place(PlaceCheckKind::Level), true),
+        "has_altitude" => (CheckKind::Place(PlaceCheckKind::High), false),
+        "furni_opacity_is" => (CheckKind::Place(PlaceCheckKind::Seen), false),
+        "not_furni_opacity_is" => (CheckKind::Place(PlaceCheckKind::Seen), true),
+        "trg_frn_adjacent_state" => (CheckKind::Place(PlaceCheckKind::Beside), false),
+        "user_on_furni_with_state" => (CheckKind::Place(PlaceCheckKind::Under), false),
         _ => return None,
     })
 }
@@ -1618,4 +1702,42 @@ fn holder_named(name: &str) -> Option<Holder> {
         "context" => Holder::Context,
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BoxKind;
+
+    #[test]
+    fn a_box_with_another_name_is_the_same_box() {
+        for (name, others) in [
+            (
+                "wf_act_match_to_sshot",
+                &[
+                    "wf_act_match_to_sshot_height",
+                    "wf_act_match_to_sshot_height_instant",
+                    "wf_act_plus_match_furni_state",
+                ][..],
+            ),
+            (
+                "wf_act_move_rotate",
+                &["wf_act_move_rotate_collide", "wf_act_move_rotate_diagonal"],
+            ),
+            (
+                "wf_trg_collision",
+                &[
+                    "wf_trg_cnd_collision",
+                    "wf_trg_other_collides_user",
+                    "wf_trg_user_collides_bot",
+                    "wf_trg_user_collides_other",
+                ],
+            ),
+        ] {
+            let kind = BoxKind::named(name);
+            assert!(kind.is_some(), "{name}");
+            for other in others {
+                assert_eq!(BoxKind::named(other), kind, "{other}");
+            }
+        }
+    }
 }

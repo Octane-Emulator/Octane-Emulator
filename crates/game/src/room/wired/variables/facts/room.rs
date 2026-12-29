@@ -4,6 +4,7 @@ use jiff::civil::Date;
 use jiff::{Timestamp, ZonedDateTime};
 
 use crate::furniture::TeamColour;
+use crate::furniture::wired::Timing;
 use crate::room::Room;
 use crate::room::visitor::Client;
 
@@ -34,6 +35,12 @@ impl<C: Client> Room<C> {
     fn clock_on_the_wall(&self) -> Option<ZonedDateTime> {
         let now = Timestamp::from_millisecond(self.wired.time()).ok()?;
         Some(now.to_zoned_datetime(self.settings.wired.zone.clone()))
+    }
+
+    /// Whether it is the time that a condition asks for.
+    pub(in crate::room::wired) fn is_time(&self, timing: &Timing) -> bool {
+        let now = Timestamp::from_millisecond(self.wired.time());
+        now.is_ok_and(|now| timing.holds(now, &self.settings.wired.zone))
     }
 
     /// The number of something about the room or the time.

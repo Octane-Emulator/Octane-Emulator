@@ -13,7 +13,7 @@ use polaris_game::furniture::wired::{FormLimits, GiftLimits, Lastings, TableLimi
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, MusicRules, PlantRules,
+    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, LookLimits, MusicRules, PlantRules,
     mystery_colour,
 };
 use polaris_net::{Origins, Proxies};
@@ -924,6 +924,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
         links: link_rules(settings),
         networks: at_most_networks(settings),
         gauges: at_most_gauges(settings),
+        looks: look_limits(settings),
         own_chests_only: settings.flag("wired.chests.own_chests_only", false),
         anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
@@ -957,6 +958,20 @@ fn at_most_networks(settings: &Settings) -> usize {
 fn at_most_gauges(settings: &Settings) -> usize {
     let most = settings.number("wired.variablefx.max.boxes", 25_i32);
     usize::try_from(most).unwrap_or_default()
+}
+
+/// Of how much a room remembers that it looks otherwise than it is, as far as anybody can say so.
+fn look_limits(settings: &Settings) -> LookLimits {
+    const MOST: i32 = 20_000;
+    let or = |usual: usize| i32::try_from(usual).unwrap_or(MOST);
+    let usual = LookLimits::default();
+    let veils = settings.number("wired.opacity.max_states_per_room", or(usual.veils));
+    let others = settings.number("wired.visualization.max_states_per_room", or(usual.others));
+    let within = |number: i32| usize::try_from(number.clamp(1, MOST)).unwrap_or(1);
+    LookLimits {
+        veils: within(veils),
+        others: within(others),
+    }
 }
 
 /// How much may go through the Links of a room, as far as anybody can say so.
@@ -1238,12 +1253,28 @@ mod tests {
     use super::{House, Settings};
     use crate::chat::OnFlood;
 
-    fn house(settings: &[(&str, &str)]) -> House {
+    fn settings_of(settings: &[(&str, &str)]) -> Settings {
         let settings = settings
             .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect();
-        House::new(&Settings::new(settings))
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+        Settings::new(settings.collect())
+    }
+
+    fn house(settings: &[(&str, &str)]) -> House {
+        House::new(&settings_of(settings))
+    }
+
+    #[test]
+    fn rooms_remember_as_many_looks_as_the_hotel_lets_them() {
+        let limits = |settings: &[(&str, &str)]| {
+            let limits = super::look_limits(&settings_of(settings));
+            (limits.veils, limits.others)
+        };
+        assert_eq!(limits(&[]), (5_000, 5_000));
+        let veils = "wired.opacity.max_states_per_room";
+        let others = "wired.visualization.max_states_per_room";
+        assert_eq!(limits(&[(veils, "0"), (others, "30000")]), (1, 20_000));
+        assert_eq!(limits(&[(veils, "7"), (others, "many")]), (7, 5_000));
     }
 
     #[test]

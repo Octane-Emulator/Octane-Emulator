@@ -270,6 +270,7 @@ impl Hotel {
             | Entry::Plays(..)
             | Entry::Scored(_)
             | Entry::HighScores(..)
+            | Entry::RollerSpeed(_)
             | Entry::Awake(..)
             | Entry::Identified(..)
             | Entry::Met(..)

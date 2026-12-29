@@ -3,15 +3,33 @@
 use std::fmt::Write;
 
 use jiff::Timestamp;
-use jiff::tz::{Offset, TimeZone};
+use jiff::tz::{Offset, TimeZone, TimeZoneDatabase};
 
 /// The clocks that go by some name: that of a place, such as `Europe/Rome`, or how far they are from UTC, such as `+02:00`
 /// or `GMT+2`, which is to the east. Those of a place nobody knows are set to UTC.
 #[must_use]
 pub fn zone(name: &str) -> TimeZone {
     let name = name.trim();
-    let zone = TimeZone::get(name).ok().or_else(|| offset(name));
+    let zone = place(name).or_else(|| offset(name));
     zone.unwrap_or(TimeZone::UTC)
+}
+
+/// The same for somebody who may be told that there is no such place. Capitals have to be right.
+#[must_use]
+pub fn known_zone(name: &str) -> Option<TimeZone> {
+    if matches!(name, "Z" | "UT") {
+        return Some(TimeZone::UTC);
+    }
+    let zone = place(name);
+    let zone = zone.filter(|zone| !zone.is_unknown() && zone.iana_name() == Some(name));
+    zone.or_else(|| offset(name))
+}
+
+/// The clocks of a place. Some systems leave out the names of old, such as `EST5EDT`, so whatever they do not know is looked up
+/// in the table that comes with the hotel.
+fn place(name: &str) -> Option<TimeZone> {
+    let zone = TimeZone::get(name).ok();
+    zone.or_else(|| TimeZoneDatabase::bundled().get(name).ok())
 }
 
 fn offset(name: &str) -> Option<TimeZone> {
@@ -22,6 +40,10 @@ fn offset(name: &str) -> Option<TimeZone> {
         Some(digits) => (true, digits),
         None => (false, written.strip_prefix('+')?),
     };
+    let has_whole_parts = |digits: &str| digits.split(':').all(|part| part.len() == 2);
+    if digits.contains(':') && !has_whole_parts(digits) {
+        return None;
+    }
     let digits = digits.replace(':', "");
     if !digits.bytes().all(|digit| digit.is_ascii_digit()) || digits.len() > 6 {
         return None;
@@ -129,7 +151,7 @@ impl DateFormat {
 mod tests {
     use jiff::Timestamp;
 
-    use super::{DateFormat, zone};
+    use super::{DateFormat, known_zone, zone};
 
     /// The fifth of July 2026, a quarter past nine and seven seconds in the evening, in London an
     /// hour later.
@@ -184,6 +206,36 @@ mod tests {
             "Middle-earth/Shire",
         ] {
             assert_eq!(away(name), 0, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_zone_is_only_known_by_its_right_name() {
+        for name in [
+            "EST5EDT",
+            "GMT0",
+            "US/Pacific",
+            "Europe/Rome",
+            "Z",
+            "UT",
+            "GMT",
+            "+05:30",
+            "UTC-3",
+            "+18",
+        ] {
+            assert!(known_zone(name).is_some(), "{name:?}");
+        }
+        for name in [
+            "",
+            "europe/rome",
+            " Europe/Rome",
+            "z",
+            "+0:200",
+            "+1:00",
+            "+19",
+            "Middle-earth/Shire",
+        ] {
+            assert!(known_zone(name).is_none(), "{name:?}");
         }
     }
 

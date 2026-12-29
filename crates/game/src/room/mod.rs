@@ -137,9 +137,9 @@ pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
-    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, Needs,
-    SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, Who, WiredCommand,
-    WiredPass, WiredRules,
+    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, LookLimits,
+    Needs, SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, Who,
+    WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -573,6 +573,7 @@ impl<C: Client> Room<C> {
         }
         self.warn_of_repeats(newcomer.visit);
         self.explain_rules();
+        self.describe_looks();
     }
 
     /// Somebody has their own words for what pets can do.

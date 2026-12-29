@@ -107,6 +107,7 @@ fn variables(body: &mut PacketReader<'_>) -> Result<Vec<(String, i32)>, ReadErro
 /// What a client understands of what wired does: the version of what it goes by, which is none if that is
 /// below one, and a bit for each thing.
 fn understanding(body: &mut PacketReader<'_>) -> Result<Understanding, ReadError> {
+    const VEILS: i32 = 1;
     const BENDS: i32 = 2;
     const JUMPS: i32 = 4;
     let (version, things) = (body.read_i32()?, body.read_i32()?);
@@ -114,5 +115,6 @@ fn understanding(body: &mut PacketReader<'_>) -> Result<Understanding, ReadError
     Ok(Understanding {
         bends: has(BENDS),
         jumps: has(JUMPS),
+        veils: has(VEILS),
     })
 }

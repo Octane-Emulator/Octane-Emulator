@@ -12,15 +12,19 @@ use super::form::FormLimits;
 use super::game::{GameCheck, Play, Reading as ClockReading, Side};
 use super::gauge::Gauge;
 use super::gift::{Gift, Raffle, Stock, Wealth};
+use super::hours::Timing;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
+use super::look::Look;
 use super::path::{Detour, Heading, Turn};
+use super::place::PlaceCheck;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
 use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
 use super::table::{Bookmark, Survey, Upkeep};
+use super::tuning::Tuning;
 use super::variable::{
     Age, Calendar, Captions, Echo, Holder, Levels, Maker, Operand, Operation, Order, Pointer,
     Ranking, Subject, VariableWatch,
@@ -487,6 +491,10 @@ pub enum Deed {
     Rescind(Rescission),
     /// Something is done in the games of the room.
     Play(Play),
+    /// Furniture or people come to look otherwise.
+    Look(Box<Look>),
+    /// Something about the room is adjusted.
+    Tune(Tuning),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -866,6 +874,10 @@ pub enum Check {
     Stored(Box<Stored>),
     /// Something is so of the games of the room.
     Game(GameCheck),
+    /// It is some time.
+    Timing(Timing),
+    /// Something is so of furniture.
+    Place(PlaceCheck),
 }
 
 /// Whether something has to be so for all or for any.
@@ -1232,8 +1244,10 @@ impl Setup {
                 Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
                 Check::Aged(age) => has(&age.what.furni),
                 Check::Survey(survey) => survey.items.contains(&id),
+                Check::Place(check) => check.items().contains(&id),
                 Check::Before(_)
                 | Check::After(_)
+                | Check::Timing(_)
                 | Check::Crowd { .. }
                 | Check::Wealth { .. }
                 | Check::People { .. } => false,
@@ -1305,8 +1319,10 @@ impl Setup {
                     drop_from(&mut age.time.what.furni);
                 }
                 Check::Survey(survey) => survey.items.retain(|item| *item != id),
+                Check::Place(check) => check.items_mut().retain(|item| *item != id),
                 Check::Before(_)
                 | Check::After(_)
+                | Check::Timing(_)
                 | Check::Crowd { .. }
                 | Check::Wealth { .. }
                 | Check::People { .. } => {}
@@ -1456,6 +1472,14 @@ impl Deed {
         }
     }
 
+    fn push_by_one() -> Self {
+        Self::PushFar {
+            users: UserSource::Trigger,
+            push: Push::default(),
+            squares: 1,
+        }
+    }
+
     fn shift_nowhere() -> Self {
         Self::Shift {
             picks: Picks::default(),
@@ -1530,11 +1554,7 @@ impl Deed {
                 users,
                 push: Push::default(),
             },
-            EffectKind::PushFar => Self::PushFar {
-                users,
-                push: Push::default(),
-                squares: 1,
-            },
+            EffectKind::PushFar => Self::push_by_one(),
             EffectKind::Freeze => Self::Freeze {
                 users,
                 freeze: Freeze::default(),
@@ -1559,6 +1579,8 @@ impl Deed {
             EffectKind::Deal => Self::Deal(Box::default()),
             EffectKind::Rescind => Self::Rescind(Rescission::default()),
             EffectKind::Play(kind) => Self::Play(Play::fresh(kind)),
+            EffectKind::Look(kind) => Self::Look(Box::new(Look::fresh(kind))),
+            EffectKind::Tune(kind) => Self::Tune(Tuning::fresh(kind)),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1622,6 +1644,8 @@ impl Deed {
             Self::Deal(_) => EffectKind::Deal,
             Self::Rescind(_) => EffectKind::Rescind,
             Self::Play(play) => EffectKind::Play(play.kind()),
+            Self::Look(look) => EffectKind::Look(look.kind()),
+            Self::Tune(tuning) => EffectKind::Tune(tuning.kind()),
         }
     }
 
@@ -1682,6 +1706,7 @@ impl Deed {
             Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
             Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
             Self::Play(play) => play.needs_somebody(),
+            Self::Look(look) => look.needs_somebody(),
             _ => false,
         }
     }
@@ -1742,6 +1767,11 @@ impl Deed {
             Self::Rescind(rescission) => rescission.contracts.items.contains(&id),
             Self::Play(play) => {
                 let picks = play.picks();
+                picks.is_some_and(|picks| picks.items.contains(&id))
+            }
+            Self::Look(look) => look.furni.items.contains(&id),
+            Self::Tune(tuning) => {
+                let picks = tuning.picks();
                 picks.is_some_and(|picks| picks.items.contains(&id))
             }
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
@@ -1825,6 +1855,12 @@ impl Deed {
             }
             Self::Play(play) => {
                 if let Some(picks) = play.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Look(look) => look.furni.items.retain(|item| *item != id),
+            Self::Tune(tuning) => {
+                if let Some(picks) = tuning.picks_mut() {
                     picks.items.retain(|item| *item != id);
                 }
             }
@@ -1921,6 +1957,8 @@ impl Check {
             }),
             CheckKind::Matches => Self::Matches(Snapshot::default()),
             CheckKind::Game(kind) => Self::Game(GameCheck::fresh(kind)),
+            CheckKind::Timing(kind) => Self::Timing(Timing::fresh(kind)),
+            CheckKind::Place(kind) => Self::Place(PlaceCheck::fresh(kind)),
             CheckKind::Stands => Self::Stands {
                 picks,
                 users: UserSource::Trigger,
@@ -1974,6 +2012,8 @@ impl Check {
         match self {
             Self::Matches(_) => CheckKind::Matches,
             Self::Game(check) => CheckKind::Game(check.kind()),
+            Self::Timing(timing) => CheckKind::Timing(timing.kind()),
+            Self::Place(check) => CheckKind::Place(check.kind()),
             Self::Stands { .. } => CheckKind::Stands,
             Self::Occupied { .. } => CheckKind::Occupied,
             Self::Covered { .. } => CheckKind::Covered,

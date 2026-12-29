@@ -10,6 +10,8 @@ mod game;
 mod gauge;
 mod gift;
 mod link;
+mod look;
+mod place;
 mod shared;
 mod table;
 mod wording;
@@ -567,6 +569,8 @@ impl Sheet {
                 Self::with(&rescission.contracts).and(&[rescission.is_any.into()])
             }
             Deed::Play(play) => Self::of_play(play),
+            Deed::Look(look) => Self::of_look(look),
+            Deed::Tune(tuning) => Self::of_tuning(tuning),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -826,6 +830,8 @@ impl Sheet {
             } => Self::of_wealth(has, *users).for_all(*quantifier),
             Check::Stock(stock) => Self::of_stock(stock),
             Check::Game(check) => Self::of_game_check(check),
+            Check::Timing(timing) => Self::of_timing(timing),
+            Check::Place(check) => Self::of_place(check),
             Check::Stored(stored) => Self::of_stored(stored),
             Check::Has {
                 what, quantifier, ..
@@ -904,19 +910,19 @@ impl Sheet {
                 are,
                 users,
                 quantifier,
-            } => {
-                let number = match *are {
-                    Being::Frozen(number) | Being::Wearing(number) | Being::Holding(number) => {
-                        number.into()
-                    }
-                    Being::Facing(ways) => ways.into(),
-                };
-                Self::default()
-                    .about(*users)
-                    .for_all(*quantifier)
-                    .and(&[number])
-            }
+            } => Self::of_being(*are).about(*users).for_all(*quantifier),
         }
+    }
+
+    /// Of a box that asks what people are.
+    fn of_being(are: Being) -> Self {
+        let number = match are {
+            Being::Frozen(number) | Being::Wearing(number) | Being::Holding(number) => {
+                number.into()
+            }
+            Being::Facing(ways) => ways.into(),
+        };
+        Self::default().and(&[number])
     }
 
     fn of_survey(survey: &Survey) -> Self {
