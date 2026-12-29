@@ -78,9 +78,9 @@ impl Price {
         self.credits <= 0 && self.points <= 0
     }
 
-    /// What is written in the books when somebody pays it.
+    /// What is written in the books when somebody pays it, all of it under this name.
     #[must_use]
-    pub fn bookings(&self, user: i32) -> Vec<Booking> {
+    pub fn bookings(&self, user: i32, name: &str) -> Vec<Booking> {
         [
             (Currency::CREDITS, self.credits),
             (Currency::new(self.currency), self.points),
@@ -88,8 +88,9 @@ impl Price {
         .into_iter()
         .filter(|(_, amount)| *amount > 0)
         .map(|(currency, amount)| Booking {
-            name: Name::New(format!("habbicon:{user}"), format!(":{}", currency.get())),
+            name: Name::Only(format!("{name}:{}", currency.get())),
             what: "habbicon_purchase",
+            note: name.to_owned(),
             ..Booking::grant(user, currency, amount.saturating_neg(), "habbicon.purchase")
         })
         .collect()
@@ -407,5 +408,151 @@ impl Album {
             .filter(|&(id, standing)| standing == Standing::Claimable && was_out_of_reach(id))
             .map(|(id, _)| id)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Album, Collection, Deed, Found, Icon, Name, Price, Refusal, Standing};
+
+    const PRICE: Price = Price {
+        credits: 5,
+        points: 0,
+        currency: 0,
+    };
+
+    fn found(id: i32, kept: Option<Standing>) -> Found {
+        Found {
+            icon: Icon {
+                id,
+                name: format!("icon-{id}"),
+                collection: 1,
+                standing: Standing::Missing,
+                price: PRICE,
+            },
+            kept,
+            is_everybodys: false,
+            is_available: true,
+            is_unseen: false,
+        }
+    }
+
+    /// Three of a collection, the last of which is for those who have the others.
+    fn album(kept: [Option<Standing>; 3]) -> Album {
+        let of = |(id, kept)| found(id, kept);
+        let collection = Collection {
+            id: 1,
+            name: "one".to_owned(),
+            reward: 3,
+            price: PRICE,
+            is_complete: false,
+            reward_standing: Standing::Unavailable,
+            icons: Vec::new(),
+        };
+        Album::assemble(
+            [1, 2, 3].into_iter().zip(kept).map(of).collect(),
+            vec![collection],
+            vec![2, 9],
+        )
+    }
+
+    #[test]
+    fn whoever_has_all_of_a_collection_can_claim_what_there_is_for_it() {
+        let standings = |kept| {
+            let album = album(kept);
+            let set = album.collections.first();
+            let of_set = set.map(|set| (set.is_complete, set.reward_standing));
+            let of_itself = album.icon(3).map(|reward| reward.standing);
+            assert_eq!(of_set.map(|(_, standing)| standing), of_itself);
+            of_set
+        };
+        let owned = Some(Standing::Owned);
+        assert_eq!(
+            standings([owned, None, None]),
+            Some((false, Standing::Reward))
+        );
+        assert_eq!(
+            standings([owned, owned, None]),
+            Some((true, Standing::Claimable))
+        );
+        let claimable = Some(Standing::Claimable);
+        assert_eq!(
+            standings([owned, claimable, owned]),
+            Some((true, Standing::Owned))
+        );
+    }
+
+    #[test]
+    fn a_habbicon_nobody_has_written_anything_of_is_how_the_hotel_has_it() {
+        let standing = |change: fn(&mut Found)| {
+            let mut one = found(7, None);
+            change(&mut one);
+            let album = Album::assemble(vec![one], Vec::new(), Vec::new());
+            album.icon(7).map(|one| one.standing)
+        };
+        assert_eq!(standing(|_| ()), Some(Standing::Missing));
+        assert_eq!(
+            standing(|one| one.is_available = false),
+            Some(Standing::Unavailable)
+        );
+        assert_eq!(
+            standing(|one| one.icon.price = Price::default()),
+            Some(Standing::Claimable)
+        );
+        let everybodys = |one: &mut Found| {
+            (one.is_everybodys, one.is_available) = (true, false);
+        };
+        assert_eq!(standing(everybodys), Some(Standing::Owned));
+    }
+
+    #[test]
+    fn nothing_is_had_twice_and_nothing_that_is_not_there() {
+        let half = album([Some(Standing::Owned), None, None]);
+        let why = |deed, id| half.plan(deed, id).err();
+        assert_eq!(why(Deed::Buy, 1), Some(Refusal::Already));
+        assert_eq!(why(Deed::Buy, 3), Some(Refusal::Impossible));
+        assert_eq!(why(Deed::Buy, 9), Some(Refusal::Impossible));
+        assert_eq!(why(Deed::BuyCollection, 9), Some(Refusal::Impossible));
+        assert_eq!(why(Deed::Claim, 3), Some(Refusal::Already));
+        assert_eq!(why(Deed::Like, 2), Some(Refusal::Already));
+        assert_eq!(half.recent, [2]);
+        let all = album([Some(Standing::Owned), Some(Standing::Favourite), None]);
+        assert_eq!(all.plan(Deed::BuyCollection, 1), Err(Refusal::Already));
+        assert!(all.plan(Deed::Claim, 3).is_ok());
+    }
+
+    #[test]
+    fn the_shop_sells_what_is_missing_and_a_prize_may_be_any_they_do_not_have() {
+        let half = album([Some(Standing::Owned), None, None]);
+        let why = |id, is_sold| half.gift(id, is_sold).err();
+        assert_eq!(
+            [1, 2, 3, 9].map(|id| why(id, true)),
+            [
+                Some(Refusal::Already),
+                None,
+                Some(Refusal::Impossible),
+                Some(Refusal::Impossible),
+            ]
+        );
+        assert_eq!(
+            [1, 2, 3, 9].map(|id| why(id, false)),
+            [
+                Some(Refusal::Already),
+                None,
+                None,
+                Some(Refusal::Impossible),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_collection_is_bought_for_its_own_price_and_only_what_is_missing() {
+        let half = album([Some(Standing::Favourite), None, None]);
+        let plan = half.plan(Deed::BuyCollection, 1).ok();
+        let bought = plan.map(|plan| (plan.price, plan.icons, plan.standing, plan.are_new));
+        assert_eq!(bought, Some((PRICE, vec![2], Standing::Owned, true)));
+        let paid = PRICE.bookings(7, "it");
+        let paid: Vec<_> = paid.iter().map(|part| (&part.name, part.amount)).collect();
+        assert_eq!(paid, [(&Name::Only("it:-1".to_owned()), -5)]);
     }
 }

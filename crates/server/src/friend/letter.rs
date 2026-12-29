@@ -343,7 +343,7 @@ pub fn read_all_with(store: &dyn Store, user: i32, other: i32) -> Result<Option<
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressee, Draft, Unsent};
+    use super::{Addressee, Draft, PICTURE, Unsent};
 
     #[test]
     fn numbers_mean_somebody_or_nobody() {
@@ -373,5 +373,23 @@ mod tests {
         assert_eq!(fit(" \n ", 0), Err(Unsent::Unfit));
         assert!(fit(&"é".repeat(255), 0).is_ok());
         assert_eq!(fit(&"😀".repeat(128), 0), Err(Unsent::Unfit));
+    }
+
+    #[test]
+    fn a_picture_is_a_number_and_nothing_else() {
+        let fit = |text: &str, extra: &str| {
+            let draft = Draft {
+                from: 1,
+                kind: PICTURE,
+                text: text.to_owned(),
+                extra: Some(extra.to_owned()),
+            };
+            draft.fit().is_ok()
+        };
+        assert!(fit("61", "") && fit("999999999", ""));
+        for odd in ["061", "+61", "-61", "1000000000", "6a", "0"] {
+            assert!(!fit(odd, ""), "{odd}");
+        }
+        assert!(!fit("61", "more"));
     }
 }

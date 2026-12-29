@@ -9,7 +9,7 @@ use super::{BadLuck, Claim, Draw, Drawn, Stake, Winnings};
 use crate::badge::is_code;
 use crate::furniture::table as furniture;
 use crate::pet::Fauna;
-use crate::purse::table::book_within;
+use crate::purse::table::{book_within, hold};
 use crate::purse::{Booking, Verdict};
 use crate::shop::{Outcome, Receipt, till};
 use crate::store::{MySqlStore, StoreError};
@@ -53,6 +53,8 @@ impl PrizeRecords for MySqlStore {
 
 fn draw_within(work: &mut Work<'_>, draw: &Draw, fauna: &Fauna) -> Result<Drawn, StoreError> {
     let (box_id, raffle) = (draw.item.get(), &draw.raffle);
+    // Before anything is looked at, for what they win goes by what they have.
+    hold(work, draw.user)?;
     let before: Vec<(i32, i64)> = work.exec(
         "SELECT reward_id, timestamp FROM wired_rewards_given \
          WHERE user_id = ? AND wired_item = ? ORDER BY timestamp DESC LIMIT ?",

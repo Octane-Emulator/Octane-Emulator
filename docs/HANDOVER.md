@@ -45,6 +45,8 @@ What was built on, and has to be used by whatever comes next:
 - `Hotel::strive(user, goal, now)` and `Entry::Strove` are for what the emulator tells `QuestProgressEvents`; `Hotel::achieve(user, name, step)` and `Entry::Feat` for
   `AchievementManager.progressAchievement`. Tasks and tracks hear of the same goals.
 - `prize/` gives somebody what they have earned, in the transaction of whoever calls it.
+- Whatever gives somebody a habbicon gives a `Good::Habbicon`, or asks for `HabbiconRecords::give_icon` and tells them by `Hotel::publish_icons`.
+- `hold` in `purse/table.rs` locks somebody before anything of theirs is read. What gives somebody something they can have only once begins with it.
 - An order of RCON goes into `rcon/order.rs` (and `Order::KEYS`) and `hotel/rcon/`. Another page for the website goes into `pages.rs`.
 - Games are in `room/games/`; a room is woken between its cycles by `room/timetable.rs`.
 - In a test of the hotel, `settle_in` goes to a room and reads all that is said of it. Whoever listens for the next few packets after that needs it, and not `go_to`.
@@ -130,6 +132,9 @@ network, so trading and giving away need not.
 
 An effect goes off once for the same `Errand`, which says where and when it all began. What comes from another room brings its own
 along.
+
+What an effect has wired hear waits until the stack is done, and signals until all else is (`see_to` in `room/wired/mod.rs`). If time had the stack go off, or the effect has waited, both are heard at once (`is_prompt`). Which
+events are meant is for `Cause::is_put_off` to say.
 
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.

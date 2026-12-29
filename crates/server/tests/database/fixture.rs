@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
-use polaris_persistence::{Database, DatabaseConfig};
+use polaris_persistence::{Database, DatabaseConfig, Isolation};
 use polaris_server::store::MySqlStore;
 
 /// The tables as the emulator's migrations leave them.
@@ -99,7 +99,13 @@ impl Fixture {
 
     /// Another way to the same database, for a hotel of its own.
     pub(crate) fn another_store(&self) -> MySqlStore {
+        self.store_that_sees(Isolation::default())
+    }
+
+    /// The same for a hotel whose transactions see this much of others.
+    pub(crate) fn store_that_sees(&self, isolation: Isolation) -> MySqlStore {
         let config = DatabaseConfig {
+            isolation,
             database: self.name.clone(),
             ..self.server.clone()
         };
