@@ -3,11 +3,13 @@
 //! A stack may light up a dozen boxes and turn as many lamps on. They are told of all of it in one packet,
 //! and read the messages after they have seen it.
 
+use std::collections::BTreeMap;
+
 use polaris_protocol::Packet;
 
 use super::moves::{Manner, Move, Slide};
 use super::{Wired, packet as wired_packet, selection};
-use crate::floor::{Direction, Position};
+use crate::floor::{Direction, Position, Tile};
 use crate::furniture::placing::Refusal;
 use crate::furniture::wired::{Bend, Extra};
 use crate::furniture::{FloorItem, ItemId, Nature, packet};
@@ -15,6 +17,10 @@ use crate::room::Room;
 use crate::room::bot::BotId;
 use crate::room::building::Tools;
 use crate::room::visitor::{Client, VisitId};
+
+/// How much is told in one go when a pulse is told of together. What is new is looked for in what there is already, so more
+/// would take longer rather than shorter.
+const TOLD_AT: usize = 500;
 
 /// What there is to tell, and when.
 #[derive(Debug, Default)]
@@ -35,6 +41,10 @@ pub(super) struct News {
     /// and put back again.
     stacks: Vec<Option<u32>>,
     last_stack: u32,
+    /// Whether everything that is done in a pulse is told of together, and so are the heights that come of it.
+    gathers: bool,
+    /// How high squares have become meanwhile.
+    heights: BTreeMap<Position, Tile>,
 }
 
 /// What is told together.
@@ -133,6 +143,22 @@ impl News {
         }
     }
 
+    /// Keeps everything that happens from now on, to be told of together.
+    pub(super) const fn gather(&mut self) {
+        self.open();
+        self.gathers = true;
+    }
+
+    /// Does not keep how high squares become any more.
+    pub(super) const fn tells_again(&mut self) {
+        self.gathers = false;
+    }
+
+    /// Whether everything is kept for now.
+    pub(super) const fn gathers(&self) -> bool {
+        self.gathers
+    }
+
     /// Something is about to be seen to.
     pub(super) const fn open(&mut self) {
         self.open += 1;
@@ -176,6 +202,14 @@ impl News {
         if !bend.is_plain() && !self.batch.bends.contains(&(what, bend)) {
             self.batch.bends.push((what, bend));
         }
+    }
+
+    /// Whether there is so much to tell that it is better told now, although there is more to come.
+    pub(super) fn is_much(&self) -> bool {
+        let batch = &self.batch;
+        let furniture = self.flashes.len() + batch.states.len() + batch.redrawn.len();
+        let moving = batch.slides.len() + batch.rides.len() + batch.turns.len();
+        furniture + moving + self.heights.len() + batch.bends.len() + batch.lines.len() >= TOLD_AT
     }
 
     /// How many pieces slide somewhere so far.
@@ -355,6 +389,10 @@ impl<C: Client> Room<C> {
         }
         self.tell_states(&batch.states);
         self.tell_moves(&batch);
+        let heights = std::mem::take(&mut self.wired.news.heights);
+        if !heights.is_empty() {
+            self.tell_tiles(&heights.into_values().collect::<Vec<_>>());
+        }
         self.tell_words(batch.lines);
     }
 
@@ -475,10 +513,20 @@ impl<C: Client> Room<C> {
 }
 
 impl Wired {
+    /// Keeps how high some squares have become for when everything is told of, if it is to be.
+    pub(in crate::room) fn keeps_heights(&mut self, tiles: &[Tile]) -> bool {
+        if self.news.gathers {
+            let by_place = tiles.iter().map(|tile| (tile.position(), *tile));
+            self.news.heights.extend(by_place);
+        }
+        self.news.gathers
+    }
+
     /// Whether there is anything to tell.
-    pub(super) const fn has_news(&self) -> bool {
+    pub(super) fn has_news(&self) -> bool {
         let batch = &self.news.batch;
         self.news.is_lit
+            || !self.news.heights.is_empty()
             || !(batch.states.is_empty()
                 && batch.redrawn.is_empty()
                 && batch.bends.is_empty()

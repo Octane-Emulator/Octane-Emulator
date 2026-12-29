@@ -444,6 +444,8 @@ mod tests {
             let mut house = House::new(&settings);
             // A client is told no address unless one is set, whatever the camera makes of that.
             house.customs.photos.clear();
+            // What a box of wired gives is something else than what is shown, unless it is set.
+            house.front.bonus.given = House::default().front.bonus.given;
             let house = format!("{house:#?}");
             assert_eq!(house, format!("{:#?}", House::default()));
         }

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use super::event::Cause;
+use super::monitor::MonitorRules;
 use crate::room::visitor::VisitId;
 
 /// How many cycles are counted together: a second.
@@ -14,11 +15,9 @@ const SECOND_IN_PULSES: u64 = 20;
 /// How many things of one sort one person may set wired off with in a second.
 const BY_ONE_PERSON: u32 = 5;
 
-/// How many signals and calls of its own may set it off in a second, with what becomes of variables.
-pub(super) const BY_WIRED: u32 = 1_000;
-
-/// How many times it may be set off by time in a second.
-pub(super) const BY_TIME: u32 = 200;
+/// What people have done is gone through for what counts no more once there is this much of it, or twice as much as was
+/// left then.
+const LOOKED_THROUGH_AT: usize = 64;
 
 /// How much work it is to call a stack.
 pub(super) const CALL: u32 = 10;
@@ -87,6 +86,8 @@ pub(super) struct Meter {
     since: u64,
     /// What people have done, by the pulse that the second of each began in.
     by_person: BTreeMap<(VisitId, Cause), (u64, u32)>,
+    /// How much of that there is when it is gone through again.
+    looked_through_at: usize,
     by_wired: Count,
     by_time: Count,
     /// The cycle in which the while began that things of one sort are counted for.
@@ -112,27 +113,34 @@ impl Meter {
     /// Whether somebody may set wired off with something of this sort in a pulse. A second begins for them when they
     /// do so.
     pub(super) fn admits_person(&mut self, (visit, cause): (VisitId, Cause), now: u64) -> bool {
-        self.by_person
-            .retain(|_, (since, _)| now < *since + SECOND_IN_PULSES);
-        let (_, so_far) = self.by_person.entry((visit, cause)).or_insert((now, 0));
+        let counts = |since: u64| now < since + SECOND_IN_PULSES;
+        // Not every time: in a full room there are thousands of steps in every cycle, and thousands of these.
+        if self.by_person.len() >= self.looked_through_at.max(LOOKED_THROUGH_AT) {
+            self.by_person.retain(|_, (since, _)| counts(*since));
+            self.looked_through_at = self.by_person.len().saturating_mul(2);
+        }
+        let (since, so_far) = self.by_person.entry((visit, cause)).or_insert((now, 0));
+        if !counts(*since) {
+            (*since, *so_far) = (now, 0);
+        }
         count(so_far, 1, BY_ONE_PERSON)
     }
 
-    /// Whether something of this sort may set it off, of which there may be so many. Nobody is told of it if there are too
+    /// Whether something of this sort may set it off, of which there may be as many as the rules say. Nobody is told of it if there are too
     /// many because of what `somebody` does.
     pub(super) fn admits(
         &mut self,
         cause: Cause,
         (is_by_wired, is_by_somebody): (bool, bool),
-        most: u32,
+        rules: &MonitorRules,
     ) -> Admission {
         match cause {
-            Cause::Time => self.by_time.admits(BY_TIME, |_| Excess::ByTime),
-            _ if is_by_wired && cause.is_of_wired() => self.admits_call(),
+            Cause::Time => self.by_time.admits(rules.timers, |_| Excess::ByTime),
+            _ if is_by_wired && cause.is_of_wired() => self.admits_call(rules),
             _ => {
                 let count = self.by_sort.entry(cause).or_default();
                 let was_known = count.is_known;
-                let admission = count.admits(most, Excess::OfOneSort);
+                let admission = count.admits(rules.events, Excess::OfOneSort);
                 if is_by_somebody && !was_known && !admission.is_granted() {
                     count.is_known = false;
                     return Admission::RefusedAgain;
@@ -143,8 +151,8 @@ impl Meter {
     }
 
     /// Whether it may call a stack.
-    pub(super) fn admits_call(&mut self) -> Admission {
-        self.by_wired.admits(BY_WIRED, |_| Excess::ByWired)
+    pub(super) fn admits_call(&mut self, rules: &MonitorRules) -> Admission {
+        self.by_wired.admits(rules.signals, |_| Excess::ByWired)
     }
 }
 
@@ -233,9 +241,30 @@ impl Ration {
 
 #[cfg(test)]
 mod tests {
-    use super::{Admission, BY_WIRED, Excess, Meter, Ration};
+    use super::{Admission, Excess, Meter, Ration};
     use crate::room::visitor::VisitId;
     use crate::room::wired::event::Cause;
+    use crate::room::wired::monitor::MonitorRules;
+
+    /// There may be so many things of one sort.
+    fn at_most(events: u32) -> MonitorRules {
+        MonitorRules {
+            events,
+            ..MonitorRules::default()
+        }
+    }
+
+    #[test]
+    fn everybody_in_a_full_room_is_counted_for_themselves() {
+        let mut meter = Meter::default();
+        let mut step =
+            |visit, now| meter.admits_person((VisitId::new(visit), Cause::WalkedOn), now);
+        for now in 0..60 {
+            // The second of each begins with their first step in it, and of its twenty five are heard.
+            let heard = (1..=300).filter(|&visit| step(visit, now)).count();
+            assert_eq!(heard, if now % 20 < 5 { 300 } else { 0 }, "{now}");
+        }
+    }
 
     #[test]
     fn one_person_sets_off_no_more_than_five_a_second() {
@@ -256,7 +285,7 @@ mod tests {
     fn too_much_of_one_sort_is_known_once_and_not_because_of_somebody() {
         let mut meter = Meter::default();
         let walk = |meter: &mut Meter, is_by_somebody| {
-            meter.admits(Cause::WalkedOn, (false, is_by_somebody), 2)
+            meter.admits(Cause::WalkedOn, (false, is_by_somebody), &at_most(2))
         };
         assert!(walk(&mut meter, true).is_granted());
         assert!(walk(&mut meter, false).is_granted());
@@ -274,18 +303,25 @@ mod tests {
     #[test]
     fn signals_and_calls_are_counted_together_and_apart_from_all_else() {
         let mut meter = Meter::default();
-        for _ in 0..BY_WIRED {
+        let rules = MonitorRules {
+            signals: 7,
+            ..at_most(5)
+        };
+        for _ in 0..7 {
             assert!(
                 meter
-                    .admits(Cause::Signalled, (true, false), 5)
+                    .admits(Cause::Signalled, (true, false), &rules)
                     .is_granted()
             );
         }
-        assert_eq!(meter.admits_call(), Admission::Refused(Excess::ByWired));
-        let collided = meter.admits(Cause::Collided, (true, false), 5);
+        assert_eq!(
+            meter.admits_call(&rules),
+            Admission::Refused(Excess::ByWired)
+        );
+        let collided = meter.admits(Cause::Collided, (true, false), &rules);
         assert!(collided.is_granted());
         meter.come_to(2, 2);
-        assert!(meter.admits_call().is_granted());
+        assert!(meter.admits_call(&rules).is_granted());
     }
 
     #[test]

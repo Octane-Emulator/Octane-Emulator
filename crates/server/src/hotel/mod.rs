@@ -1016,9 +1016,8 @@ impl Hotel {
                     ..
                 } => {
                     if let Some(visit) = self.visits.get(&visit) {
-                        let diamonds = self.house.money.diamonds;
-                        self.handouts
-                            .give_last(&self.desk, visit.user, boon, diamonds);
+                        let meant = self.gift_money();
+                        self.handouts.give_last(&self.desk, visit.user, boon, meant);
                     }
                 }
                 Message::Entered {

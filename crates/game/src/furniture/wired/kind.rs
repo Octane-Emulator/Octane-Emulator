@@ -1937,6 +1937,7 @@ fn effect_of_an_area_named(name: &str) -> Option<EffectKind> {
         "give_points_highscore" => EffectKind::Play(PlayKind::RaiseHighScores),
         "reset_highscores" => EffectKind::Play(PlayKind::WipeHighScores),
         "give_hotelview_hof_points" => EffectKind::Grant(BoonKind::Fame),
+        "give_hotelview_bonus_rare_points" => EffectKind::Grant(BoonKind::Rare),
         "give_achievement" => EffectKind::Progress(ProgressKind::Achieve),
         "progress_achievement" => EffectKind::Progress(ProgressKind::Advance),
         "progress_reward_track" => EffectKind::Progress(ProgressKind::Track),

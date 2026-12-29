@@ -90,13 +90,13 @@ impl Purse {
         }
     }
 
-    /// What a room goes by to say how much is in it, now and as long as they are there. By points and by
-    /// diamonds it means these currencies.
-    pub fn pocket(&mut self, points: Currency, diamonds: Currency) -> Arc<Pocket> {
+    /// What a room goes by to say how much is in it, now and as long as they are there. By points, by
+    /// diamonds and by what the rare thing at the front is for it means these currencies.
+    pub fn pocket(&mut self, [points, diamonds, rare]: [Currency; 3]) -> Arc<Pocket> {
         if let Some(pocket) = &self.pocket {
             return Arc::clone(pocket);
         }
-        let pocket = Arc::new(Pocket::new(points.get(), diamonds.get()));
+        let pocket = Arc::new(Pocket::new(points.get(), diamonds.get()).with_rare(rare.get()));
         for (currency, balance) in &self.balances {
             pocket.count(currency.get(), balance.amount);
         }
@@ -403,7 +403,7 @@ mod tests {
     fn a_pocket_has_in_it_what_the_purse_has_now() {
         let amounts = [(Currency::CREDITS, 10), (Currency::DIAMONDS, 3)];
         let mut purse = Purse::new(amounts);
-        let pocket = purse.pocket(Currency::DUCKETS, Currency::DIAMONDS);
+        let pocket = purse.pocket([Currency::DUCKETS, Currency::DIAMONDS, Currency::DIAMONDS]);
         let there = || (pocket.credits(), pocket.points(), pocket.diamonds());
         assert_eq!(there(), (10, 0, 3));
 

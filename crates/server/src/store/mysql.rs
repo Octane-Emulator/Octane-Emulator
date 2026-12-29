@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
-use ::mysql::PooledConn;
+use ::mysql::{PooledConn, TxOpts};
 use polaris_game::furniture::highscore::Marking;
 use polaris_game::furniture::wired::{SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
@@ -14,7 +14,7 @@ use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_persistence::{Database, PoolUse, Prepared};
 use polaris_session::Ticket;
 
-use super::{Caller, Login, Store, StoreError};
+use super::{Caller, Change, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
 use crate::achievement::{Achievement, Advance, Due, Step, table as achievements};
 use crate::bot::{Visitor, table as bots};
@@ -89,6 +89,9 @@ pub struct MySqlStore {
     file: Option<PathBuf>,
 }
 
+/// How many changes are written down in one transaction. Others wait for the rows of these for as long.
+const CHANGES_AT_ONCE: usize = 500;
+
 fn is_of_wired(name: &str) -> bool {
     name.starts_with("wired.") || name.starts_with("hotel.wired.")
 }
@@ -109,6 +112,19 @@ impl MySqlStore {
     pub fn beside(mut self, file: Option<PathBuf>) -> Self {
         self.file = file;
         self
+    }
+
+    /// Notes some changes, all of them or none.
+    fn keep_together(&self, changes: &[Change]) -> Result<(), StoreError> {
+        let mut conn = self.database.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        for change in changes {
+            match change {
+                Change::Furniture(room, record) => furniture::put(&mut work, *room, record)?,
+                Change::Variable(room, entry) => wired::note_value(&mut work, *room, entry)?,
+            }
+        }
+        Ok(work.commit()?)
     }
 
     /// A connection to it.
@@ -882,6 +898,25 @@ impl Store for MySqlStore {
 
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError> {
         furniture::put(&mut self.database.conn()?, room, record)
+    }
+
+    fn keep_up(&self, changes: Vec<Change>) -> Result<(), StoreError> {
+        let mut outcome = Ok(());
+        for some in changes.chunks(CHANGES_AT_ONCE) {
+            // One at a time has the database write to its disk for each, which is what takes long.
+            let are_whole = some.iter().all(Change::is_whole);
+            if some.len() > 1 && are_whole && self.keep_together(some).is_ok() {
+                continue;
+            }
+            // One that it does not take is no reason to lose the others.
+            for change in some {
+                outcome = outcome.and(match change {
+                    Change::Furniture(room, record) => self.put(*room, record),
+                    Change::Variable(room, entry) => self.note_variable(*room, entry.clone()),
+                });
+            }
+        }
+        outcome
     }
 
     fn change_colour(&self, room: i32, item: ItemId, article: i32) -> Result<(), StoreError> {

@@ -11,6 +11,7 @@ cargo test --all-targets                 # everything that needs no database (ab
 cargo clippy --all-targets -- -D warnings
 cargo fmt
 .claude/skills/check/check.sh            # everything CI's first job runs; use before a push
+cargo run --release -p polaris-game --example load -- wired 7000 free   # what rooms carry; see "Without a hotel"
 .claude/skills/check/test-db.sh          # the database tests, against a throwaway MariaDB in Docker
 ```
 

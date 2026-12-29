@@ -17,6 +17,7 @@ use polaris_protocol::Packet;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use tokio::sync::watch;
+use tokio::time::error::Elapsed;
 use tokio::time::timeout;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::http::{HeaderValue, StatusCode};
@@ -25,7 +26,9 @@ use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role, WebSocketConfig
 use tokio_tungstenite::tungstenite::{Bytes, Error, Message, handshake::server as handshake};
 
 use crate::cipher::{Cipher, Half, PER_WAY};
-use crate::connection::{CloseReason, ConnectionEvent, ConnectionId, Outbound, Queue, Source};
+use crate::connection::{
+    AT_ONCE, CloseReason, ConnectionEvent, ConnectionId, Outbound, Queue, Source,
+};
 use crate::keepalive::{Action, Keepalive};
 use crate::policy::{self, CROSS_DOMAIN_POLICY, FirstByte};
 use crate::rate_limit::{GlobalLimit, RateLimiter, UnixSeconds, Verdict};
@@ -267,6 +270,8 @@ struct Conversation<'a, E> {
     /// What everything is sealed with, if it is.
     cipher: Option<Cipher>,
     queue: Queue,
+    /// What has been taken out of it to go out next.
+    leaving: Vec<Packet>,
     packets: Packets,
     /// Whether the first byte has been looked at; see [`policy`].
     is_probed: bool,
@@ -295,6 +300,7 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             incoming,
             cipher,
             queue,
+            leaving: Vec::new(),
             packets: Packets::new(),
             is_probed: false,
             limiter: RateLimiter::new(unix_now(), config.rate_limit),
@@ -324,10 +330,11 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
         tokio::select! {
             reason = self.queue.ending.asked() => Err(reason),
             () = deadline(due) => self.check_pulse().await,
-            packet = self.queue.packets.recv() => match packet {
-                Some(packet) => self.write(packet).await,
+            more = self.queue.packets.recv_many(&mut self.leaving, AT_ONCE) => if more > 0 {
+                self.write_waiting().await
+            } else {
                 // Every handle has gone, which may have been right after one asked to close.
-                None => Err(self.queue.ending.reason()),
+                Err(self.queue.ending.reason())
             },
             message = self.incoming.next() => match message {
                 Some(Ok(Message::Binary(payload))) => match self.cipher.as_mut() {
@@ -355,7 +362,10 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
         match keepalive.poll(Instant::now()) {
             Action::Nothing => Ok(()),
             Action::Close => Err(CloseReason::PongTimeout),
-            Action::SendPing => self.write(ping.packet.clone()).await,
+            Action::SendPing => {
+                self.write(ping.packet.clone()).await?;
+                self.flush().await
+            }
         }
     }
 
@@ -369,6 +379,7 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             if policy::classify(first) == FirstByte::PolicyRequest {
                 self.write_bytes(Bytes::from_static(CROSS_DOMAIN_POLICY))
                     .await?;
+                self.flush().await?;
                 return Err(CloseReason::PolicyRequest);
             }
         }
@@ -427,6 +438,18 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             .map_err(|_| CloseReason::Abandoned)
     }
 
+    /// Writes what has been taken out of the queue, and hands it to the client all at once: each time that is done costs
+    /// more than what is in most packets.
+    async fn write_waiting(&mut self) -> Result<(), CloseReason> {
+        self.queue.let_go(&self.leaving);
+        let mut leaving = std::mem::take(&mut self.leaving);
+        for packet in leaving.drain(..) {
+            self.write(packet).await?;
+        }
+        self.leaving = leaving;
+        self.flush().await
+    }
+
     async fn write(&mut self, packet: Packet) -> Result<(), CloseReason> {
         let bytes = Bytes::from_owner(packet);
         self.config.traffic.went(bytes.len());
@@ -442,9 +465,21 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
         self.write_message(Message::Binary(bytes)).await
     }
 
-    /// Writes to the socket, for as long as a client that reads at all could need.
+    /// Writes something that goes out with the next [flush](Self::flush), or before if it is a lot.
     async fn write_message(&mut self, message: Message) -> Result<(), CloseReason> {
-        match timeout(self.config.patience, self.outgoing.send(message)).await {
+        let written = timeout(self.config.patience, self.outgoing.feed(message)).await;
+        self.went(written)
+    }
+
+    /// Has the client get what is written.
+    async fn flush(&mut self) -> Result<(), CloseReason> {
+        let flushed = timeout(self.config.patience, self.outgoing.flush()).await;
+        self.went(flushed)
+    }
+
+    /// Whether something has gone out within as long as a client that reads at all could need.
+    fn went(&self, written: Result<Result<(), Error>, Elapsed>) -> Result<(), CloseReason> {
+        match written {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => Err(self.failed(&error)),
             Err(_) => Err(CloseReason::Backlogged),
@@ -464,8 +499,14 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
             drop(self.outgoing.close().await);
         }
         if reason == CloseReason::Requested {
-            while let Some(packet) = self.queue.packets.recv().await {
-                if self.write(packet).await.is_err() {
+            while self
+                .queue
+                .packets
+                .recv_many(&mut self.leaving, AT_ONCE)
+                .await
+                > 0
+            {
+                if self.write_waiting().await.is_err() {
                     return;
                 }
             }

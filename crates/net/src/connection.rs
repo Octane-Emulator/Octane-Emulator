@@ -8,6 +8,7 @@
 
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -151,21 +152,32 @@ pub enum SendError {
 #[derive(Debug, Clone)]
 pub struct Outbound {
     id: ConnectionId,
-    writes: mpsc::Sender<Packet>,
+    writes: mpsc::UnboundedSender<Packet>,
+    waiting: Arc<Waiting>,
     ending: Arc<Ending>,
 }
 
 impl Outbound {
     /// A handle and the end of it that the connection's own task keeps.
-    pub(crate) fn new(id: ConnectionId, capacity: usize) -> (Self, Queue) {
-        // A queue of none cannot be made, and one of one is as small as it gets.
-        let (writes, packets) = mpsc::channel(capacity.max(1));
+    pub(crate) fn new(id: ConnectionId, most: usize) -> (Self, Queue) {
+        let (writes, packets) = mpsc::unbounded_channel();
         let ending = Arc::new(Ending::default());
+        let waiting = Arc::new(Waiting {
+            bytes: AtomicUsize::new(0),
+            most,
+        });
         let queue = Queue {
             packets,
+            waiting: Arc::clone(&waiting),
             ending: Arc::clone(&ending),
         };
-        (Self { id, writes, ending }, queue)
+        let outbound = Self {
+            id,
+            writes,
+            waiting,
+            ending,
+        };
+        (outbound, queue)
     }
 
     /// Which connection this writes to.
@@ -181,16 +193,18 @@ impl Outbound {
     /// [`SendError::Closed`] if the connection has gone, or [`SendError::Backlogged`] if the client
     /// is too far behind — in which case the connection has also been asked to close.
     pub fn send(&self, packet: &Packet) -> Result<(), SendError> {
-        match self.writes.try_send(packet.clone()) {
-            Ok(()) => Ok(()),
-            Err(mpsc::error::TrySendError::Closed(_)) => Err(SendError::Closed),
-            Err(mpsc::error::TrySendError::Full(_)) => {
-                // Asking to close here, rather than leaving it to the caller, is deliberate: a
-                // caller that ignored the error would leave a wedged connection holding a session.
-                self.ending.ask(CloseReason::Backlogged);
-                Err(SendError::Backlogged)
-            }
+        if self.writes.is_closed() {
+            return Err(SendError::Closed);
         }
+        if !self.waiting.takes(packet) {
+            // Asking to close here, rather than leaving it to the caller, is deliberate: a
+            // caller that ignored the error would leave a wedged connection holding a session.
+            self.ending.ask(CloseReason::Backlogged);
+            return Err(SendError::Backlogged);
+        }
+        self.writes
+            .send(packet.clone())
+            .map_err(|_| SendError::Closed)
     }
 
     /// Asks for the connection to be closed once what is already queued has gone out.
@@ -209,9 +223,50 @@ impl Outbound {
 #[derive(Debug)]
 pub(crate) struct Queue {
     /// What is waiting to go out.
-    pub(crate) packets: mpsc::Receiver<Packet>,
+    pub(crate) packets: mpsc::UnboundedReceiver<Packet>,
+    waiting: Arc<Waiting>,
     /// Whether the server wants the connection closed.
     pub(crate) ending: Arc<Ending>,
+}
+
+/// How many packets are taken out of a queue at once.
+pub(crate) const AT_ONCE: usize = 256;
+
+impl Queue {
+    /// These have gone out, or are about to.
+    pub(crate) fn let_go(&self, packets: &[Packet]) {
+        let bytes = packets.iter().map(weight).sum();
+        self.waiting.bytes.fetch_sub(bytes, Ordering::Relaxed);
+    }
+}
+
+/// How much there is for a client that it has not been sent yet.
+///
+/// It is bytes that are counted and not packets. In a full room hundreds of small ones come within a moment, which is
+/// no sign of a client that is behind.
+#[derive(Debug)]
+struct Waiting {
+    bytes: AtomicUsize,
+    most: usize,
+}
+
+impl Waiting {
+    /// Counts one more packet, unless there is too much already. One that is larger than that by itself still goes to
+    /// a client that has nothing waiting.
+    fn takes(&self, packet: &Packet) -> bool {
+        let more = weight(packet);
+        let before = self.bytes.fetch_add(more, Ordering::Relaxed);
+        let fits = before == 0 || before.saturating_add(more) <= self.most;
+        if !fits {
+            self.bytes.fetch_sub(more, Ordering::Relaxed);
+        }
+        fits
+    }
+}
+
+/// How much of the room in a queue a packet takes: its bytes, and what it takes to keep it there at all.
+fn weight(packet: &Packet) -> usize {
+    packet.frame().len().saturating_add(size_of::<Packet>())
 }
 
 /// Word from the server that a connection is to end. What was asked first stands.

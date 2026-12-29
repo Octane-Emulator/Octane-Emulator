@@ -440,7 +440,11 @@ pub(crate) fn relink(conn: &mut Conn, one: i32, other: i32) -> Result<Vec<i32>, 
 }
 
 /// Writes down where in a room a copy is, and its state.
-pub(crate) fn put(conn: &mut Conn, room: i32, record: &Record) -> Result<(), StoreError> {
+pub(crate) fn put<C: Queryable>(
+    conn: &mut Prepared<C>,
+    room: i32,
+    record: &Record,
+) -> Result<(), StoreError> {
     let (square, facing, z, wall) = match &record.spot {
         Spot::Floor {
             position,

@@ -22,6 +22,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
 
+- what a hotel carries: queues to clients that are counted in bytes and written together (`connection.rs` and `socket.rs` in `net`), changes that are written down once (`store/change.rs`), limits of wired that can be set, and the programs that measure
+  it (`examples/` in `game` and `net`; "Without a hotel" in ARCHITECTURE.md has the numbers)
+- the box that gets people nearer to the bonus rare, the one kind of wired that was missing (`Boon::Rare`)
 - why nothing has come of a deal, in the monitor, also where the hotel turns it down (`NoteNoDeal`)
 - colours of what is on loan (`furniture/hues.rs` in `game`, `mix_colours` in `hotel/refit.rs`), and loans by the client's numbers in everything a client asks of wired (`know_boxes` in `room/lending.rs`)
 - chests that give back what they hold when they are thrown away or used up, and the question before a box that remembers something is picked up
