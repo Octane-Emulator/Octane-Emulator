@@ -10,6 +10,7 @@ use super::robot::Turnstile;
 use super::signet::SealingCare;
 use crate::house::Settings;
 use crate::whisper::WhisperCare;
+use crate::wired::api::ApiCare;
 
 /// Something nobody may read in a log.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -48,6 +49,8 @@ pub struct Welcome {
 pub struct ReceptionCare {
     /// How many requests are answered at a time.
     pub at_a_time: usize,
+    /// What holds for programs that want the variables of rooms.
+    pub programs: ApiCare,
     /// How many seconds a page is remembered after it was last here.
     pub remembers_for: i64,
     /// What that is signed with. When there is nothing, something is made up and written down.
@@ -107,6 +110,7 @@ impl ReceptionCare {
         });
         let number = |name, default| settings.number(name, default);
         Self {
+            programs: ApiCare::new(settings),
             at_a_time: match settings.number("auth.http.pool.size", 16) {
                 0 => 16,
                 size => size,

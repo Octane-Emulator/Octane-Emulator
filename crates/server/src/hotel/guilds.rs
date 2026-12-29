@@ -5,11 +5,11 @@ use std::time::Duration;
 
 use polaris_game::furniture::{Crest, CrestLook};
 use polaris_game::room::profile::{Group, GroupRole};
-use polaris_game::{Command, Rights};
+use polaris_game::{Command, Rights, WiredCommand};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
-use super::{Hotel, Message, Moment, buying, invitations};
+use super::{Hotel, Message, Moment, buying, enrolling, invitations};
 use crate::friend::Whom;
 use crate::guild::affairs::{
     self, Change, Changed, Declined, Deleted, Joined, LetIn, Look, Page, Ranked, Removed, Setback,
@@ -46,12 +46,16 @@ pub enum News {
     Look(Look, bool),
     /// Somebody looks at those they are in.
     Own(Vec<Guild>),
+    /// The same, to choose one for a wired box.
+    ForBoxes(Vec<Guild>),
     /// Somebody looks at who is in one.
     Members(Page),
     /// Something has come of what somebody asked about joining one.
     Invitations(invitations::News),
     /// Something has come of what somebody asked about a forum.
     Forum(Vec<Told>),
+    /// Something has come of what a box does about one.
+    Enrolling(enrolling::News),
     /// Somebody is about to change one.
     Managed(Look),
     /// One is otherwise.
@@ -103,7 +107,8 @@ impl Hotel {
             GuildRequest::Info { guild, in_window } => self.at_guilds(id, move |store| {
                 Ok(affairs::look(store, guild, user)?.map(|look| News::Look(look, in_window)))
             }),
-            GuildRequest::Own => self.list_guilds(id),
+            GuildRequest::Own => self.list_guilds(id, News::Own),
+            GuildRequest::ForBoxes => self.list_guilds(id, News::ForBoxes),
             GuildRequest::Members(guild, leaf) => self.at_guilds(id, move |store| {
                 Ok(affairs::members(store, guild, leaf, actor)?.map(News::Members))
             }),
@@ -185,11 +190,11 @@ impl Hotel {
             .is_some_and(|guest| guest.account.guilds.contains(&guild))
     }
 
-    fn list_guilds(&self, id: ConnectionId) {
+    fn list_guilds(&self, id: ConnectionId, news: fn(Vec<Guild>) -> News) {
         let Some(guilds) = self.guest(id).map(|guest| guest.account.guilds.clone()) else {
             return;
         };
-        self.at_guilds(id, move |store| Ok(Some(News::Own(store.guilds(&guilds)?))));
+        self.at_guilds(id, move |store| Ok(Some(news(store.guilds(&guilds)?))));
     }
 
     fn look_at_guild_of(&self, id: ConnectionId, item: i32, guild: i32) {
@@ -381,8 +386,17 @@ impl Hotel {
                     .map_or(0, |guest| guest.account.shown_guild());
                 self.tell(id, packet::listed(&guilds, shown, &self.guild_parts));
             }
+            News::ForBoxes(mut guilds) => {
+                guilds.sort_by_key(|guild| guild.id);
+                let shown = self
+                    .guest(id)
+                    .map_or(0, |guest| guest.account.shown_guild());
+                let packet = packet::listed_for_boxes(&guilds, shown, &self.guild_parts);
+                self.tell(id, packet);
+            }
             News::Members(page) => self.show_members(id, &page),
             News::Forum(told) => self.forum_moved(id, &told, now),
+            News::Enrolling(news) => self.enrolling_moved(news, now),
             News::Invitations(news) => self.invitation_moved(id, news, now),
             News::Managed(look) => {
                 let actor = self.actor(id);
@@ -688,6 +702,7 @@ impl Hotel {
             self.enrol(id, guild.id);
         }
         self.show_to(id, guild, tie, now);
+        self.tell_boxes_of_group(id, guild.id, false);
     }
 
     /// Shows somebody a group, and looks at their rights again if they are in its room.
@@ -737,7 +752,17 @@ impl Hotel {
         }
         for &user in &let_in.who {
             self.is_let_in_as(user, guild, Tie::Member, now);
+            if let Some(&whom) = self.connections.get(&user) {
+                self.tell_boxes_of_group(whom, guild.id, false);
+            }
         }
+    }
+
+    /// Lets the wired of the room somebody is in know that they have come to be in a group, or are not in it any more.
+    fn tell_boxes_of_group(&self, id: ConnectionId, guild: i32, has_left: bool) {
+        self.act(id, |visit| {
+            WiredCommand::ChangeGroup(visit, guild, has_left).into()
+        });
     }
 
     /// Somebody has come to be in a group without asking for it just now. They only see it in its room.
@@ -776,11 +801,16 @@ impl Hotel {
 
     /// Somebody is not in a group any more.
     fn guild_left(&mut self, id: ConnectionId, removed: &Removed, now: Moment) {
+        if self.connections.get(&removed.user) != Some(&id) {
+            self.tell(id, packet::list_changed(removed.guild.id));
+        }
+        self.is_out_of_guild(removed, now);
+    }
+
+    /// The same, whoever has seen to it.
+    pub(super) fn is_out_of_guild(&mut self, removed: &Removed, now: Moment) {
         let (guild, user) = (&removed.guild, removed.user);
         let whom = self.connections.get(&user).copied();
-        if whom != Some(id) {
-            self.tell(id, packet::list_changed(guild.id));
-        }
         self.is_in_now(user, guild, None, now);
         if let Some(whom) = whom {
             let shown = self.guest(whom).map(|guest| guest.account.shown_guild());
@@ -792,6 +822,10 @@ impl Hotel {
             }
             self.tell_guild(whom, guild, None, false);
             self.enrol(whom, guild.id);
+            // Whoever had only asked was never in it.
+            if removed.was_in {
+                self.tell_boxes_of_group(whom, guild.id, true);
+            }
         }
         if let Some(room) = self.room_of_guild(guild.id) {
             self.tell_room(room, Command::ReturnTo(user));

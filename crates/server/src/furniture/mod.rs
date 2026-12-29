@@ -8,6 +8,7 @@ pub mod drawing;
 pub mod letting;
 pub mod packet;
 pub mod rental;
+pub mod window;
 
 mod catalogue;
 mod category;

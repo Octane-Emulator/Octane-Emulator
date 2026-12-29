@@ -3,12 +3,19 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::Kind;
-use polaris_game::furniture::wired::{Description, Holder, Layout, SharedId, StoredRows, Table};
-use polaris_game::{Definition, Held, ItemId, Keeper, TableEntry, VariableEntry};
+use polaris_game::furniture::window::{Body, Dialog, Window, WindowKind};
+use polaris_game::furniture::wired::{
+    BoxKind, Check, Condition, Description, Holder, Layout, Once, PersonCheck, Setup, SharedId,
+    StoredRows, Table,
+};
+use polaris_game::{
+    Arrangement, Definition, Held, Item, ItemId, Keeper, TableEntry, VariableEntry,
+};
+use polaris_server::furniture::window;
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::sample;
 use polaris_server::store::Store;
-use polaris_server::wired::Masks;
+use polaris_server::wired::{Masks, stored};
 
 use super::NOW;
 use super::fixture::Fixture;
@@ -55,18 +62,91 @@ fn what_a_box_is_set_to_is_kept_until_it_is_taken_away() {
 }
 
 #[test]
+fn what_is_in_a_window_goes_along_with_its_furniture() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO items_base (id, item_name, interaction_type) VALUES (1, 'w', 'wf_ui_warning');\n\
+         INSERT INTO items (id, user_id, room_id, item_id, wired_data) VALUES (10, 7, 1, 1, '');\n",
+    );
+    let kind = WindowKind::Warning;
+    let shown = Window {
+        title: "Così, ☃".to_owned(),
+        body: Body::Dialog(Dialog {
+            kind,
+            text: "\"x\"\n\\".repeat(300),
+            first: "<Sì>".to_owned(),
+            second: Some("No".to_owned()),
+        }),
+        ..Window::new(kind)
+    };
+    let id = ItemId::new(10);
+    hotel.store.wire(id, &window::write(&shown)).unwrap();
+    let item = Item {
+        definition: Arc::new(Definition {
+            kind: Kind::named("wf_ui_warning"),
+            ..(*sample::article(1).definition).clone()
+        }),
+        ..sample::item(10, 7)
+    };
+    let stored = hotel.store.furniture_in(1).unwrap();
+    assert_eq!(window::read(kind, &stored[0].setup), shown);
+    hotel.store.put_away(&item).unwrap();
+    let left = hotel.store.furniture_in(1).unwrap();
+    assert!(left.is_empty(), "{left:?}");
+    let held = hotel.store.furniture_of(7).unwrap();
+    assert_eq!(window::read(kind, &held[0].setup), shown);
+}
+
+#[test]
 fn a_room_says_whom_its_owner_lets_at_its_boxes_and_what_clocks_they_go_by() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(ROOMS);
     let room = |room| hotel.store.room(room, 7, NOW).unwrap().unwrap().0;
     let masks = |id| room(id).wired;
     assert_eq!(masks(1), None);
+    // Whoever runs a group is in it as well.
     let said = Masks {
-        inspect: 7,
+        inspect: 15,
         modify: 2,
     };
     assert_eq!(masks(2), Some(said));
     assert_eq!([1, 2].map(|id| room(id).timezone), ["", "Asia/Tokyo"]);
+}
+
+#[test]
+fn the_owner_of_a_room_says_who_may_do_what_with_its_boxes() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(ROOMS);
+    let masks = |inspect, modify| Masks { inspect, modify };
+    let rules = |room| {
+        let room = hotel.store.room(room, 7, NOW).unwrap().unwrap().0;
+        (room.wired, room.timezone)
+    };
+    assert_eq!(rules(1), (None, String::new()), "nobody has said");
+    hotel.store.set_wired_rules(1, masks(3, 2), "").unwrap();
+    assert_eq!(rules(1), (Some(masks(3, 2)), String::new()));
+
+    hotel
+        .store
+        .set_wired_rules(2, masks(0, 0), "Europe/Rome")
+        .unwrap();
+    assert_eq!(rules(2), (Some(masks(0, 0)), "Europe/Rome".to_owned()));
+}
+
+#[test]
+fn how_somebody_likes_the_creator_tools_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run("INSERT INTO users_settings (user_id) VALUES (7), (8);\n");
+    let liked = |user: i32| {
+        hotel.ask(&format!(
+            "SELECT CONCAT(wired_menu_preferences, ' ', wired_whisper_disabled) \
+             FROM users_settings WHERE user_id = {user}"
+        ))
+    };
+    hotel.store.keep_menu(7, "1,0,1,1,volter", true).unwrap();
+    assert_eq!(liked(7), "1,0,1,1,volter 1");
+    hotel.store.keep_menu(7, "0,0,0,0,", false).unwrap();
+    assert_eq!([liked(7), liked(8)], ["0,0,0,0, 0", " 0"]);
 }
 
 #[test]
@@ -394,4 +474,23 @@ fn what_has_a_shared_variable_is_people_and_the_room_but_no_pets() {
     ];
     assert_eq!(shared(1, other), both);
     assert_eq!(shared(2, other), []);
+}
+
+#[test]
+fn whom_a_box_has_let_by_comes_back_with_it() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(BOXES);
+    let kind = BoxKind::named("wf_cnd_daily_trg").unwrap();
+    let days = Once::Daily(vec![(9, 20_000), (7, 19_998)]);
+    let check = Check::Person(Box::new(PersonCheck::Once(days)));
+    let set = Setup::Condition(Condition {
+        is_negated: false,
+        check,
+    });
+    let text = stored::write(&set);
+    hotel.store.wire(ItemId::new(10), &text).unwrap();
+    let mut furniture = hotel.store.furniture_in(1).unwrap().into_iter();
+    let read = furniture.find(|item| item.id == 10).unwrap().setup;
+    let around = Arrangement::new([], [], false);
+    assert_eq!(stored::read(kind, &read, &around), Some(set));
 }

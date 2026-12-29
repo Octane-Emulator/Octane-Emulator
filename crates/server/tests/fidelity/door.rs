@@ -117,7 +117,6 @@ impl Day {
 }
 
 #[test]
-#[ignore = "tests/golden/door.txt is still to be put there"]
 fn people_wait_in_line_as_they_do_there() {
     let now = Instant::now() + Duration::from_secs(60);
     let mut day = Day::new();
@@ -147,7 +146,6 @@ fn people_wait_in_line_as_they_do_there() {
 }
 
 #[test]
-#[ignore = "tests/golden/door.txt is still to be put there"]
 fn the_bell_sounds_the_same() {
     let golden = golden();
     let mut seen = 0;

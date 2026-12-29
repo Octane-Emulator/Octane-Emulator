@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row, TxOpts, Value, params};
 use polaris_game::furniture::wired::{Holder, Rows, StoredRows};
-use polaris_game::{Held, ItemId, Keeper, TableEntry, VariableEntry};
+use polaris_game::{Face, Held, ItemId, Keeper, TableEntry, VariableEntry};
 use polaris_persistence::Prepared;
 
-use super::{Remembered, RememberedTable};
+use super::{Masks, Remembered, RememberedTable};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -23,6 +23,45 @@ const VARIABLES: &str = "\
     SELECT 2, 0, variable_item_id, value, created_at, updated_at \
         FROM room_wired_variables WHERE room_id = :room \
     ORDER BY sort, keeper, variable_item_id";
+
+/// Writes down who may do what with the boxes in a room, and by which clocks they go.
+pub(crate) fn set_rules(
+    conn: &mut Conn,
+    room: i32,
+    masks: Masks,
+    timezone: &str,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "INSERT INTO room_wired_settings (room_id, inspect_mask, modify_mask, timezone) \
+         VALUES (?, ?, ?, ?) \
+         ON DUPLICATE KEY UPDATE inspect_mask = VALUES(inspect_mask), \
+             modify_mask = VALUES(modify_mask), timezone = VALUES(timezone)",
+        (room, masks.inspect, masks.modify, timezone),
+    )?)
+}
+
+/// How many people are looked up at once.
+const PEOPLE_AT_ONCE: usize = 300;
+
+/// Who some users are.
+pub(crate) fn faces(conn: &mut Conn, users: &[i32]) -> Result<Vec<Face>, StoreError> {
+    let mut faces = Vec::new();
+    for users in users.chunks(PEOPLE_AT_ONCE) {
+        let places = vec!["?"; users.len()].join(", ");
+        let query = format!("SELECT id, username, look FROM users WHERE id IN ({places})");
+        let users: Vec<Value> = users.iter().map(|&user| user.into()).collect();
+        let found: Vec<Row> = conn.exec(query, users)?;
+        for row in found {
+            let mut row = Columns(row);
+            faces.push(Face {
+                user: row.get("id")?,
+                name: row.get("username")?,
+                figure: row.get::<Option<String>>("look")?.unwrap_or_default(),
+            });
+        }
+    }
+    Ok(faces)
+}
 
 /// Everything in a room that has a variable for good, and what it is for it.
 pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<Remembered>, StoreError> {

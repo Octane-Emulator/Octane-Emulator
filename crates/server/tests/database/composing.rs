@@ -197,7 +197,6 @@ fn chrono_like(now: i64) -> String {
 }
 
 #[test]
-#[ignore = "composing.txt is made, and is still to be put into tests/golden by hand"]
 fn songs_are_made_as_the_emulator_makes_them() {
     let Some(hotel) = Fixture::new() else {
         return;

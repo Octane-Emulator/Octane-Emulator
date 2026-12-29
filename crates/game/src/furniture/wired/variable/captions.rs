@@ -145,6 +145,13 @@ impl<'a> Naming<'a> {
         name.unwrap_or_else(|| number.to_string())
     }
 
+    /// The name of a number, or that of all others, if it has either.
+    pub(crate) fn label(&self, number: i32) -> Option<String> {
+        let own = self.names().into_iter().find(|&(other, _)| other == number);
+        let own = own.map(|(_, name)| name.to_owned());
+        own.or_else(|| self.name_of_others())
+    }
+
     /// The number that is called something.
     pub(crate) fn number_of(&self, name: &str) -> Option<i32> {
         let name = softened(name);

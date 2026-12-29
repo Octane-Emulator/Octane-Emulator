@@ -102,8 +102,8 @@ impl Hotel {
         let Some(open) = self.open.get_mut(&by.room) else {
             return;
         };
-        open.hides_wired = !open.hides_wired;
-        let (room, are_hidden) = (by.room, open.hides_wired);
+        open.record.hides_wired = !open.record.hides_wired;
+        let (room, are_hidden) = (by.room, open.record.hides_wired);
         self.tell_room(room, Command::HideWired(are_hidden));
         self.desk
             .note(key(room), "whether wired is hidden", move |store| {

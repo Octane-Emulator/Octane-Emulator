@@ -30,6 +30,17 @@ pub enum News {
     },
 }
 
+/// What somebody gets something out of the shop for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Means {
+    /// Money.
+    Money,
+    /// A code, or whatever else they have paid for it by.
+    Code,
+    /// Nothing: they have won it.
+    Luck,
+}
+
 impl Hotel {
     /// Somebody hands in a code.
     pub(super) fn hand_in(&mut self, id: ConnectionId, code: String, now: Moment) {
@@ -93,7 +104,7 @@ impl Hotel {
         let mut order = None;
         // One that is used up only has to be thrown away.
         if standing == Validity::Good && voucher.offer > 0 {
-            order = self.order_for(id, voucher.offer, now);
+            order = self.order_for(id, voucher.offer, Means::Code, now);
             if order.is_none() {
                 return;
             }
@@ -190,8 +201,14 @@ impl Hotel {
 
     /// Something out of the shop that somebody has paid for some other way. `None` when they cannot
     /// have it, and have been told.
-    pub(super) fn order_for(&mut self, id: ConnectionId, offer: i32, now: Moment) -> Option<Order> {
-        let mut order = self.made_out(id, offer, (1, ""), true, now)?;
+    pub(super) fn order_for(
+        &mut self,
+        id: ConnectionId,
+        offer: i32,
+        by: Means,
+        now: Moment,
+    ) -> Option<Order> {
+        let mut order = self.made_out(id, offer, (1, ""), by, now)?;
         if !self.takes_copy(&mut order) {
             self.tell(id, notice::sold_out());
             return None;
@@ -200,7 +217,7 @@ impl Hotel {
             self.tell(id, notice::setback(Setback::Failure));
             return None;
         };
-        guest.is_buying = true;
+        guest.is_buying |= by != Means::Luck;
         Some(order)
     }
 }

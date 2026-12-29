@@ -45,12 +45,14 @@ const FAST: Course = Course {
 pub(super) const GLOW: i32 = 4;
 
 /// Somebody who is being taken somewhere, or has been a moment ago.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Traveller {
-    /// The pulse from which on they are taken nowhere else until they have landed.
-    is_bound_from: u64,
+    /// Whether they are about to land, and are taken nowhere else until they have.
+    is_bound: bool,
     /// The pulse they glow until.
     glows_until: u64,
+    /// The gate they have gone through ahead of getting to it, and where that is.
+    gate: Option<(ItemId, Position)>,
 }
 
 impl<C: Client> Room<C> {
@@ -74,13 +76,9 @@ impl<C: Client> Room<C> {
     }
 
     pub(super) fn send_off(&mut self, who: Who, to: Position, is_fast: bool) {
-        let now = self.wired.clock.now();
-        let bound = self
-            .wired
-            .travellers
-            .get(&who)
-            .map(|traveller| traveller.is_bound_from);
-        if bound.is_some_and(|from| from <= now) || self.unit_of(who).is_none() {
+        let traveller = self.wired.travellers.get(&who);
+        let is_bound = traveller.is_some_and(|traveller| traveller.is_bound);
+        if is_bound || self.unit_of(who).is_none() {
             return;
         }
         self.wake(who);
@@ -92,15 +90,14 @@ impl<C: Client> Room<C> {
             unit.stay();
         }
         let land = start + course.land;
-        if let Some(traveller) = self.wired.travellers.get_mut(&who) {
-            traveller.is_bound_from = traveller.is_bound_from.min(land - PULSES);
-        }
         let to = self.landing(to);
         let halt = start + course.halt;
         self.wired.plan(halt, Job::Halt(who));
         if !is_fast {
             self.wired.plan(halt, Job::WalkAhead(who, to));
         }
+        // What comes of their being as good as there may still have them taken somewhere else.
+        self.wired.plan(land - PULSES, Job::Bind(who));
         self.wired.plan(land, Job::Land(who, to, is_fast));
     }
 
@@ -110,10 +107,7 @@ impl<C: Client> Room<C> {
         let Some(unit) = self.unit_of(who).map(Unit::id) else {
             return;
         };
-        let traveller = self.wired.travellers.entry(who).or_insert(Traveller {
-            is_bound_from: u64::MAX,
-            glows_until: 0,
-        });
+        let traveller = self.wired.travellers.entry(who).or_default();
         if traveller.glows_until <= now {
             traveller.glows_until = until;
             self.wired.plan(until, Job::Fade(who));
@@ -121,10 +115,15 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Somebody is about to land.
+    pub(super) fn bind(&mut self, who: Who) {
+        self.wired.travellers.entry(who).or_default().is_bound = true;
+    }
+
     /// Somebody glows no more, and wears again what they wore.
     pub(super) fn fade(&mut self, who: Who) {
-        let is_bound = |traveller: &Traveller| traveller.is_bound_from != u64::MAX;
-        if !self.wired.travellers.get(&who).is_some_and(is_bound) {
+        let traveller = self.wired.travellers.get(&who);
+        if !traveller.is_some_and(|traveller| traveller.is_bound) {
             self.wired.travellers.remove(&who);
         }
         if let Some(unit) = self.unit_of(who).map(Unit::id) {
@@ -144,16 +143,24 @@ impl<C: Client> Room<C> {
         if let Some(item) = number(to).filter(|_| from != to)
             && Some(item) != number(from)
         {
+            if self.is_team_gate(item) {
+                self.change_footing(who, from, None, Some(item));
+                self.wired.travellers.entry(who).or_default().gate = Some((item, to));
+            }
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+            self.notice_entry(who, item);
         }
     }
 
     /// Puts somebody where they have been taken. If they walk onto what is there only now, they do so even
     /// if they were on it before.
     pub(super) fn land(&mut self, who: Who, to: Position, walks_on: bool) {
-        if let Some(traveller) = self.wired.travellers.get_mut(&who) {
-            traveller.is_bound_from = u64::MAX;
-        }
+        let traveller = self.wired.travellers.get_mut(&who);
+        let passed = traveller.and_then(|traveller| {
+            traveller.is_bound = false;
+            let gate = &mut traveller.gate;
+            gate.take_if(|(_, at)| !walks_on && *at == to)
+        });
         if self.is_stepping_out(who) {
             return;
         }
@@ -183,11 +190,33 @@ impl<C: Client> Room<C> {
         let is_there = self.unit_of(who).map(Unit::position) == Some(to);
         let there = self.ground.arrangement.top(to, None);
         let there = there.filter(|_| is_there);
-        if let Some(item) = there.map(|item| item.item.id).filter(|_| walks_on) {
-            self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+        let there = there.map(|item| item.item.id);
+        let is_gate = there.is_some_and(|item| self.is_team_gate(item));
+        if is_gate {
+            let passed = passed.map(|(gate, _)| gate);
+            self.pass_or_have_passed(who, (from, to), passed);
         }
-        self.tread(who, from, to);
+        if let Some(item) = there.filter(|_| walks_on) {
+            self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+            self.notice_entry(who, item);
+        }
+        if !is_gate {
+            self.tread(who, from, to);
+        }
         self.bring_horses_at_once();
+    }
+
+    /// Somebody lands on a gate. They go through it, even if they were on it before, unless they did ahead of that.
+    fn pass_or_have_passed(
+        &mut self,
+        who: Who,
+        (from, to): (Position, Position),
+        passed: Option<ItemId>,
+    ) {
+        let number = |at| Some(self.ground.arrangement.top(at, None)?.item.id);
+        let (left, entered) = (number(from), number(to));
+        let left = left.filter(|_| left != entered);
+        self.change_footing(who, from, left, entered.filter(|_| passed != entered));
     }
 
     /// The square somebody gets to who is taken to another: that, or one beside it if there is no standing

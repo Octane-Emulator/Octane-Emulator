@@ -96,13 +96,14 @@ fn answer(
 }
 
 #[test]
-#[ignore = "needs the emulator's answers in POLARIS_TREASURE_GOLDEN"]
 fn treasure_is_found_as_the_emulator_has_it() {
     let Some(hotel) = Fixture::new() else {
         return;
     };
     hotel.run(PEOPLE);
-    let golden = std::env::var("POLARIS_TREASURE_GOLDEN").unwrap();
+    let golden = std::env::var("POLARIS_TREASURE_GOLDEN").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/treasure.txt").to_owned()
+    });
     let golden = std::fs::read_to_string(golden).unwrap();
     let people = people();
     let mut clicks = 0;

@@ -239,6 +239,14 @@ impl<C: Client> Room<C> {
         Some((item.position, height, facing))
     }
 
+    /// Where somebody stands who comes to be where a teleporter is without coming out of it.
+    pub(super) fn landing_at(&self, id: ItemId) -> Option<(Position, f64, Direction)> {
+        let item = self.ground.arrangement.floor_item(id)?;
+        teleporter(item)?;
+        let height = self.ground.layout.tile(item.position)?.stack_height();
+        Some((item.position, height, item.rotation))
+    }
+
     /// A teleporter flashes, for somebody comes in by it. They step out of it if it is no arrow.
     pub(super) fn come_out(&mut self, visit: VisitId, id: ItemId) {
         if self.is_hopper(id) {

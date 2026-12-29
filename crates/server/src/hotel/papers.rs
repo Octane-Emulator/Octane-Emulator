@@ -61,7 +61,7 @@ impl Hotel {
     pub(super) fn hang_paper(&mut self, id: ConnectionId, item: ItemId) {
         let tries_out = self
             .guest(id)
-            .is_some_and(|guest| guest.account.tries_out());
+            .is_some_and(|guest| guest.account.builds_nothing());
         let Some(room) = self.decorates(id).filter(|_| !tries_out) else {
             return;
         };
@@ -69,6 +69,9 @@ impl Hotel {
             return;
         };
         let Some(guest) = session.guest() else { return };
+        if guest.account.builds_nothing() {
+            return;
+        }
         let Some(paper) = guest.furniture.get(item) else {
             if guest.furniture.is_known() {
                 session.send(item_removed(item.get()));

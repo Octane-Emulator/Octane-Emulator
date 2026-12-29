@@ -228,7 +228,7 @@ INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, du
     assert!(!store.forbid_trading(9, "Scam", NOW + 60).unwrap());
     let club = store.end_club(1, NOW).unwrap();
     assert_eq!(club.until, NOW);
-    store.give_items(1, 12, 3).unwrap();
+    assert_eq!(store.give_items(1, 12, 3).unwrap(), Ok(()));
     assert_eq!(
         hotel.ask("SELECT COUNT(*) FROM items WHERE user_id = 1 AND item_id = 12 AND room_id = 0"),
         "3"

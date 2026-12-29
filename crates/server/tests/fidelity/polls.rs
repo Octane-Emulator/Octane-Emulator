@@ -90,13 +90,17 @@ impl Stage {
             keys: Keys::default(),
             wired: WiredPass::default(),
             understands: Understanding::default(),
+            pocket: Arc::default(),
+            headway: polaris_game::Headway::default(),
             muted_until: 0,
+            silenced_until: 0,
             effect: 0,
             effect_for: 0,
             pace: Pace::Walk,
             welcome: Vec::new(),
             poll: None,
             afterword: Vec::new(),
+            sent: None,
             client: ear.clone(),
         })));
         (visit, ear)
@@ -104,7 +108,6 @@ impl Stage {
 }
 
 #[test]
-#[ignore = "polls.txt is made, and is still to be put into tests/golden by hand"]
 fn a_room_is_asked_and_answers_as_in_the_emulator() {
     let path = std::env::var("POLARIS_POLLS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/polls.txt").into());

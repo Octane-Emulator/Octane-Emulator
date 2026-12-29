@@ -3,7 +3,7 @@
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Insignia;
-use crate::shop::notice::rarity;
+use crate::badge::packet::rarity;
 
 const ALL: Header = Header::new(717);
 const ONE: Header = Header::new(3228);

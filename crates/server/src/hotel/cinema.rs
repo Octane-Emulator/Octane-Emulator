@@ -17,7 +17,7 @@ pub(super) fn on_entry(open: &OpenRoom) -> impl Iterator<Item = Packet> + use<> 
     let packets = [
         Some(packet::may_show(open.record.shows_videos)),
         showing.is_on().then(|| packet::showing(showing)),
-        (!cinema.watchers().is_empty()).then(|| packet::watchers(cinema)),
+        (!cinema.watchers().is_empty()).then(|| packet::watchers(&cinema.watchers())),
     ];
     packets.into_iter().flatten().filter_map(Result::ok)
 }
@@ -47,7 +47,7 @@ impl Hotel {
             }
             CinemaRequest::Watch(looks) => {
                 if open.cinema.watch(user, *looks) {
-                    let watchers = packet::watchers(&open.cinema);
+                    let watchers = packet::watchers(&open.cinema.watchers());
                     self.tell_people_in(room, watchers);
                 }
             }
@@ -78,6 +78,21 @@ impl Hotel {
         }
     }
 
+    /// A box puts a video on, or ends what is on. It does so in the name of whoever owns the room.
+    pub(super) fn show_video(&mut self, room: i32, video: Option<&str>) {
+        let Some(open) = self.open.get_mut(&room) else {
+            return;
+        };
+        if !open.record.shows_videos {
+            return;
+        }
+        let owner = &open.record.owner_name;
+        let showing = video.map(|video| Showing::new(video, owner, &[]));
+        let showing = showing.unwrap_or_default();
+        open.cinema.show(&showing);
+        self.tell_people_in(room, packet::showing(&showing));
+    }
+
     /// Somebody leaves a room, or has left it.
     pub(super) fn stop_watching(&mut self, id: ConnectionId, room: i32) {
         let Some(guest) = self.guest(id) else {
@@ -88,7 +103,7 @@ impl Hotel {
             return;
         };
         let (was_theirs, was_watching) = open.cinema.leave(user, &name);
-        let watchers = was_watching.then(|| packet::watchers(&open.cinema));
+        let watchers = was_watching.then(|| packet::watchers(&open.cinema.watchers()));
         if was_theirs {
             self.tell_people_in(room, packet::showing(&Showing::default()));
         }

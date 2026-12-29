@@ -5,6 +5,7 @@ use polaris_game::room::Revision;
 use polaris_game::{Command, Rights};
 use polaris_net::ConnectionId;
 
+use super::creator::Regulations;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::house::House;
@@ -25,6 +26,8 @@ pub enum Change {
     },
     /// Everything its owner can set in its window.
     Settings(Box<Revised>),
+    /// Who may do what with its wired boxes, and by which clocks they go.
+    Wired(Regulations),
 }
 
 impl Hotel {
@@ -105,6 +108,7 @@ impl Hotel {
         let room = match &change {
             Change::Listing { room, .. } => *room,
             Change::Settings(revised) => revised.room.id,
+            Change::Wired(rules) => rules.room,
         };
         self.desk
             .ask(key(room), write, move |written| Message::RoomChanged {
@@ -124,9 +128,14 @@ impl Hotel {
     ) {
         if let Err(error) = written {
             tracing::error!(%error, "a room could not be changed");
+            if matches!(change, Change::Wired(_)) {
+                // The menu waits for what is so now.
+                self.show_wired_rules(id);
+            }
             return;
         }
         match change {
+            Change::Wired(rules) => self.wired_rules_changed(&rules),
             Change::Listing { room, category } => {
                 self.reclassify(room, category);
                 self.tell_each(self.people_in(room), &estate::packet::changed(room));

@@ -13,9 +13,7 @@ use super::visitor::{Client, VisitId, Visitor};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::details::{Details, Settings, Toner, Values};
 use crate::furniture::placing::Refusal;
-use crate::furniture::{
-    Definition, FloorItem, Item, ItemId, Nature, Owner, Rule, Shown, Stage, packet,
-};
+use crate::furniture::{Definition, FloorItem, Item, ItemId, Nature, Owner, Rule, Shown, packet};
 
 /// How many cycles the signs stay that show how far an area reaches.
 const SIGNS_STAY: u32 = 6;
@@ -57,8 +55,11 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.rules(rule)
     }
 
-    /// Whether somebody is not heard where they are.
+    /// Whether somebody is not heard where they are, or says nothing at all as wired shows their view around.
     pub(super) fn is_silenced(&self, speaker: &Visitor<C>, voice: Voice) -> bool {
+        if !speaker.view.may_talk() {
+            return true;
+        }
         let may_whisper =
             matches!(voice, Voice::Whisper(_)) && self.settings.chat.whispers_pass_silence;
         if speaker.presence.is_always_heard || may_whisper {
@@ -278,7 +279,8 @@ impl<C: Client> Room<C> {
     }
 
     /// Tells whoever has just come in what rules the room.
-    pub(super) fn explain_rules(&self) {
+    pub(super) fn explain_rules(&mut self) {
+        let environment = self.note_environment();
         let Some(newcomer) = self.visitors.last() else {
             return;
         };
@@ -291,12 +293,14 @@ impl<C: Client> Room<C> {
         let packets = std::iter::once(self.unseen()).chain(hidden).chain([
             room_packet::hands_are_tied(self.id.get(), self.rules(Rule::HandItems)),
             self.rules_for(newcomer),
+            environment,
         ]);
         for packet in packets {
             if let Some(packet) = self.sound(packet) {
                 newcomer.client.send(&packet);
             }
         }
+        self.describe_labels(newcomer.visit);
         // The hotel does not know until the first is in.
         if self.visitors.len() == 1 {
             if self.rules(Rule::KickWars) {
@@ -333,23 +337,9 @@ fn hidden_area(
 
 /// A sign that is nobody's and stands nowhere.
 fn signpost(id: ItemId, sign: &Arc<Definition>) -> Item {
-    Item {
-        id,
-        definition: Arc::clone(sign),
-        owner: Owner {
-            id: -1,
-            name: "System".into(),
-        },
-        borrower: None,
-        state: "1".to_owned(),
-        limited: None,
-        rented_for: -1,
-        allows_underpass: false,
-        stage: Stage::default(),
-        leads_to: None,
-        crest: None,
-        colour: None,
-        video: None,
-        growth: None,
-    }
+    let owner = Owner {
+        id: -1,
+        name: "System".into(),
+    };
+    Item::plain(id, Arc::clone(sign), owner, "1".to_owned())
 }

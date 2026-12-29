@@ -26,7 +26,6 @@ fn badges(written: &str) -> Vec<Insignia> {
 }
 
 #[test]
-#[ignore = "badges.txt is made, and is still to be put into tests/golden by hand"]
 fn badges_are_worn_as_in_the_emulator() {
     let path = std::env::var("POLARIS_BADGES_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/badges.txt").into());

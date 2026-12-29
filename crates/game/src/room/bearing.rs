@@ -13,6 +13,8 @@ pub(super) struct Bearing {
     item: i32,
     /// For how many cycles they have held it.
     held_for: u32,
+    /// The effect a box has last had them wear, and how much it matters. It says nothing once they wear another.
+    by_box: Option<(i32, u8)>,
     /// For how many more cycles they wear the effect, or `None` for as long as they get no other.
     worn_for: Option<u32>,
     /// What they wore when their line dropped.
@@ -75,6 +77,27 @@ impl Bearing {
 
     pub(super) const fn effect(self) -> i32 {
         self.effect
+    }
+
+    /// How much the effect matters that they wear, if a box has them do so.
+    pub(super) fn priority(self) -> Option<u8> {
+        let (effect, priority) = self.by_box?;
+        (effect != 0 && effect == self.effect).then_some(priority)
+    }
+
+    /// The effect a box has them wear. Zero is none, whatever else they wear.
+    pub(super) fn worn_by_box(self) -> i32 {
+        self.priority().map_or(0, |_| self.effect)
+    }
+
+    /// It is a box that has them wear what they do, and it matters so much.
+    pub(super) const fn mark(&mut self, priority: u8) {
+        self.by_box = Some((self.effect, priority));
+    }
+
+    /// It is no box any more that has them wear what they do.
+    pub(super) const fn unmark(&mut self) {
+        self.by_box = None;
     }
 
     /// Has them wear an effect the room is told of some other time.
@@ -166,6 +189,12 @@ impl Bearing {
         self.item = item;
         self.held_for = 0;
         packet::hand_item(unit, item)
+    }
+
+    /// Empties their hand, which the room is told of some other time.
+    pub(super) const fn put_away(&mut self) {
+        self.item = 0;
+        self.held_for = 0;
     }
 
     /// Lets some cycles go by. What they hold is gone once they have held it for longer than people

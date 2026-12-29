@@ -1,7 +1,7 @@
 //! Quests in the database.
 
 use mysql::{PooledConn, Row, TxOpts};
-use polaris_game::Goal;
+use polaris_game::{Goal, OpenTo};
 use polaris_persistence::Prepared;
 
 use super::{Completion, Pursuit, Pursuits, Quest, Rewards};
@@ -40,6 +40,11 @@ fn read(row: &mut Columns) -> Result<Option<Quest>, StoreError> {
         );
         return Ok(None);
     };
+    // Only those that are there for wired say what rooms may do something about them.
+    let open_to = match goal {
+        Goal::Wired => OpenTo::named(&row.get_or("goal_data", String::new())?),
+        _ => OpenTo::None,
+    };
     let mut time = |column| {
         if row.has(column) {
             row.get_or(column, 0_i64)
@@ -66,6 +71,7 @@ fn read(row: &mut Columns) -> Result<Option<Quest>, StoreError> {
         image: row.get_or("image_version", String::new())?,
         starts_at,
         ends_at,
+        open_to,
     }))
 }
 

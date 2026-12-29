@@ -24,7 +24,6 @@ fn packet(hex: &str) -> Packet {
 }
 
 #[test]
-#[ignore = "livecam.txt is made, and is still to be put into tests/golden by hand"]
 fn nobody_outside_can_read_what_is_said() {
     let path = std::env::var("POLARIS_LIVECAM_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/livecam.txt").into()

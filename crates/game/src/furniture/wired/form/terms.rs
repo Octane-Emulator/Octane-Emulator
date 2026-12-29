@@ -1,13 +1,33 @@
 //! What a form goes by that is not on it.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use super::{Fault, FormLimits, Holdings};
-use crate::furniture::ItemId;
-use crate::furniture::wired::setup::{Extra, Setup};
+use crate::furniture::wired::enrolling::OwnGuild;
+use crate::furniture::wired::gift::Bounty;
+use crate::furniture::wired::media::SoundPack;
+use crate::furniture::wired::menu::Button;
+use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
+use crate::furniture::wired::style::Tailor;
 use crate::furniture::wired::table::Layout;
 use crate::furniture::wired::variable::{Described, Holder, Maker, Naming, Subject, Variable};
+use crate::furniture::{Articles, ItemId};
+
+/// Looks up the variable that something of some sort has by a number, if there is one.
+type Lookup<'a> = &'a dyn Fn(ItemId, Holder) -> Option<Described<'a>>;
+
+/// The variables there are in a room, each of which is worked out when somebody asks for it.
+#[derive(Clone, Copy, Default)]
+struct Known<'a>(Option<Lookup<'a>>);
+
+impl fmt::Debug for Known<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Known").field(&self.0.is_some()).finish()
+    }
+}
 
 /// What holds for somebody who sets a box in a room.
 #[derive(Debug, Clone, Default)]
@@ -16,6 +36,16 @@ pub struct Terms<'a> {
     pub(super) limits: FormLimits,
     /// Whether they may say who has rights in the room.
     may_give_rights: bool,
+    /// What they may have boxes give people.
+    pub(super) bounty: Bounty,
+    /// What they may have people wear.
+    pub(super) tailor: Tailor<'a>,
+    /// The box, whose it is, and who sets it.
+    pub(super) own: Option<ItemId>,
+    pub(super) owner: i32,
+    pub(super) asker: i32,
+    /// The groups they have. They are only known for forms that go by that.
+    pub(super) guilds: &'a [OwnGuild],
     /// The other boxes that make variables, and what those are.
     makers: Vec<&'a Maker>,
     /// What the variables of all other boxes are called, whoever makes them.
@@ -29,30 +59,97 @@ pub struct Terms<'a> {
     /// What the other rooms of the owner offer. It is only known for forms that go by that.
     pub(super) neighbours: &'a [Neighbour],
     /// The variables there are in the room.
-    known: Vec<Described<'a>>,
+    known: Known<'a>,
     /// The boxes that lie on the same square.
     stacked: Vec<&'a Setup>,
+    /// The buttons that the other boxes of the room are.
+    buttons: Vec<&'a Button>,
     /// What there is of the variable the box makes, if it makes one.
     pub(super) holdings: Holdings,
+    /// The furniture there is in the hotel.
+    pub(super) articles: Articles,
+    /// The packs of sounds that the songs in the jukebox of the room are made of.
+    pub(super) packs: BTreeSet<SoundPack>,
 }
 
 impl<'a> Terms<'a> {
     /// What holds where people may go this far, for somebody who may say who has rights in the room or may not.
     #[must_use]
-    pub const fn new(limits: FormLimits, may_give_rights: bool) -> Self {
+    pub fn new(limits: FormLimits, may_give_rights: bool) -> Self {
         Self {
             limits,
             may_give_rights,
+            bounty: Bounty::Nothing,
+            tailor: Tailor {
+                wardrobe: None,
+                reserved: None,
+                rank: 0,
+            },
+            own: None,
+            owner: 0,
+            asker: 0,
+            guilds: &[],
             makers: Vec::new(),
             names: Vec::new(),
             references: Vec::new(),
             echoes: BTreeSet::new(),
             pointers: BTreeSet::new(),
             neighbours: &[],
-            known: Vec::new(),
+            known: Known::default(),
             stacked: Vec::new(),
+            buttons: Vec::new(),
             holdings: Holdings::NONE,
+            articles: Articles::default(),
+            packs: BTreeSet::new(),
         }
+    }
+
+    /// The same where there is this furniture in the hotel.
+    #[must_use]
+    pub fn furnished_from(self, articles: Articles) -> Self {
+        Self { articles, ..self }
+    }
+
+    /// The same where the songs in the jukebox are made of these packs of sounds.
+    #[must_use]
+    pub fn hearing(self, packs: BTreeSet<SoundPack>) -> Self {
+        Self { packs, ..self }
+    }
+
+    /// Whether a number goes with a variable that furniture can have, if it can be given to any.
+    pub(super) fn can_be_had_by_furniture(&self, variable: ItemId) -> Option<bool> {
+        let known = self.described(Holder::Furni, &Variable::Made(variable))?;
+        (!known.is_fixed()).then(|| known.has_number())
+    }
+
+    /// The same for somebody who may have boxes give people this.
+    #[must_use]
+    pub fn giving(self, bounty: Bounty) -> Self {
+        Self { bounty, ..self }
+    }
+
+    /// The same for somebody who may have people wear this.
+    #[must_use]
+    pub fn dressing(self, tailor: Tailor<'a>) -> Self {
+        Self { tailor, ..self }
+    }
+
+    /// The same where the box is this user's.
+    #[must_use]
+    pub fn owned_by(self, owner: i32) -> Self {
+        Self { owner, ..self }
+    }
+
+    /// The same where this user sets it.
+    #[must_use]
+    pub fn asked_by(self, asker: i32) -> Self {
+        Self { asker, ..self }
+    }
+
+    /// The same where whoever has the box has these groups.
+    #[must_use]
+    pub fn with_guilds(self, guilds: &'a [OwnGuild]) -> Self {
+        Self { guilds, ..self }
     }
 
     /// The same with what the boxes of the room are set to, `own` being the one that is to be set.
@@ -62,6 +159,7 @@ impl<'a> Terms<'a> {
         own: ItemId,
         boxes: impl IntoIterator<Item = (ItemId, &'a Setup)>,
     ) -> Self {
+        self.own = Some(own);
         for (id, setup) in boxes {
             match setup {
                 Setup::Echo(_) => {
@@ -80,6 +178,7 @@ impl<'a> Terms<'a> {
             match setup {
                 Setup::Maker(maker) => self.makers.push(maker),
                 Setup::Reference(reference) => self.references.push(reference),
+                Setup::Extra(Extra::Button(button)) => self.buttons.push(button),
                 _ => {}
             }
         }
@@ -104,14 +203,14 @@ impl<'a> Terms<'a> {
     }
 
     /// What a variable is called that is a number, if there is such a one.
-    pub(super) fn called<'b>(&'b self, of: Holder, variable: &'b Variable) -> Option<&'b str> {
+    pub(super) fn called<'b>(&'b self, of: Holder, variable: &'b Variable) -> Option<Cow<'b, str>> {
         match variable {
-            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(name),
+            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(name.into()),
             Variable::Made(_) => {
                 let known = self.described(of, variable);
                 known
-                    .filter(|known| known.has_number())
-                    .map(Described::name)
+                    .filter(Described::has_number)
+                    .map(Described::into_name)
             }
         }
     }
@@ -136,14 +235,34 @@ impl<'a> Terms<'a> {
         self.may_give_rights
     }
 
+    /// Whether a trigger on the same square waits for a bot to get to somebody.
+    pub(super) fn has_met(&self) -> bool {
+        let mut stacked = self.stacked.iter();
+        stacked.any(|setup| matches!(setup, Setup::Trigger(Trigger::BotMeets(_))))
+    }
+
+    /// Whether a trigger on the same square waits for somebody to be clicked.
+    pub(super) fn has_somebody_clicked(&self) -> bool {
+        let mut stacked = self.stacked.iter();
+        stacked.any(|setup| {
+            matches!(setup, Setup::Trigger(Trigger::Happens(happening)) if happening.has_somebody_clicked())
+        })
+    }
+
+    /// The buttons that the other boxes of the room are.
+    pub(super) fn buttons(&self) -> impl Iterator<Item = &Button> {
+        self.buttons.iter().copied()
+    }
+
     /// Whether another box has this variable be one of the room.
     pub(super) fn refers_to(&self, id: SharedId) -> bool {
         self.references.iter().any(|reference| reference.of == id)
     }
 
-    /// The same with the variables there are, whichever box makes them.
+    /// The same where the variables there are, whichever box makes them, are looked up like this.
     #[must_use]
-    pub fn knowing(self, known: Vec<Described<'a>>) -> Self {
+    pub fn knowing(self, lookup: &'a dyn Fn(ItemId, Holder) -> Option<Described<'a>>) -> Self {
+        let known = Known(Some(lookup));
         Self { known, ..self }
     }
 
@@ -181,7 +300,7 @@ impl<'a> Terms<'a> {
     }
 
     /// How a variable that something of some sort has is laid out, if it is a table.
-    pub(super) fn table(&self, of: Holder, variable: &Variable) -> Option<&Layout> {
+    pub(super) fn table(&self, of: Holder, variable: &Variable) -> Option<&'a Layout> {
         self.described(of, variable)?.table()
     }
 
@@ -200,13 +319,35 @@ impl<'a> Terms<'a> {
         }
     }
 
-    /// Whether the numbers of one that a box makes are called something, or those in some column if it is a table.
+    /// Whether the numbers of a variable are called something, or those in some column if it is a table.
     pub(super) fn has_names(&self, of: Holder, variable: &Variable, column: Option<i32>) -> bool {
+        if let Variable::BuiltIn(name) = variable {
+            return of.has_names(name);
+        }
         let known = self.described(of, variable);
         known.is_some_and(|known| match column {
             Some(column) => known.has_names_in(column),
             None => known.has_names(),
         })
+    }
+
+    /// Whether something of some sort can be asked for a variable at any time, and not only while a stack goes off, and if so
+    /// whether it is a number.
+    pub(super) fn is_number_at_any_time(&self, of: Holder, variable: &Variable) -> Option<bool> {
+        match variable {
+            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(true),
+            Variable::Made(_) => {
+                let known = self.described(of, variable)?;
+                let is_lasting = of != Holder::Context && !known.is_pointer();
+                is_lasting.then(|| known.has_number() && known.table().is_none())
+            }
+        }
+    }
+
+    /// Whether people can have a variable that a box makes, and its number can be changed.
+    pub(super) fn can_be_set_for_people(&self, variable: ItemId) -> bool {
+        let known = self.described(Holder::User, &Variable::Made(variable));
+        known.is_some_and(|known| known.has_number() && !known.is_fixed())
     }
 
     /// Whether a box makes this variable for something of some sort, with a number, and it is not just worked out of
@@ -216,11 +357,11 @@ impl<'a> Terms<'a> {
         known.is_some_and(|known| known.has_number() && known.is_its_own())
     }
 
-    fn described(&self, of: Holder, variable: &Variable) -> Option<&Described<'a>> {
+    fn described(&self, of: Holder, variable: &Variable) -> Option<Described<'a>> {
         let Variable::Made(id) = variable else {
             return None;
         };
-        self.known.iter().find(|known| known.is(*id, of))
+        self.known.0?(*id, of)
     }
 
     /// Whether the room remembers as many variables of some sort for good as it may.

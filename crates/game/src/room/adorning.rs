@@ -185,7 +185,7 @@ impl<C: Client> Room<C> {
             }
             Details::Votes if has_rights => {
                 let state = Votes::read(&item.state).switched().state();
-                self.voted.remove(&id);
+                self.voters.remove(&id);
                 self.adorn_with(id, state);
             }
             Details::Values(values @ (Values::MuteArea | Values::HiddenArea))
@@ -266,10 +266,11 @@ impl<C: Client> Room<C> {
                 kits.state()
             }
             (Details::Mannequin, Adorning::Name(name)) => {
+                let clothes = clothes_of(&visitor.profile.figure);
                 let mut worn = Mannequin::read(&item.state);
                 if worn.name.is_none() {
                     worn.gender = visitor.profile.gender.letter();
-                    worn.figure = &visitor.profile.figure;
+                    worn.figure = &clothes;
                 }
                 worn.name = Some(&name);
                 worn.state()
@@ -326,6 +327,7 @@ impl<C: Client> Room<C> {
             is_worn: !self.settings.fitted.mannequins,
         };
         self.try_on(visit, &outfit);
+        self.forget_own_look(visit);
         self.ledger.enter(Entry::Dressed(visit, outfit));
     }
 
@@ -349,6 +351,7 @@ impl<C: Client> Room<C> {
         visitor.profile.gender = gender;
         let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
         self.tell(looks);
+        self.forget_own_look(visit);
     }
 
     /// Something about somebody is different from now on, and everybody sees it.
@@ -374,6 +377,7 @@ impl<C: Client> Room<C> {
         if let Some(style) = news.name_style {
             profile.name_style = style;
         }
+        let is_dressed_anew = news.figure.is_some() && !news.is_costume;
         for (known, new) in [
             (&mut profile.motto, news.motto),
             (&mut profile.figure, news.figure),
@@ -385,6 +389,9 @@ impl<C: Client> Room<C> {
         let looks = is_seen.then(|| room_packet::looks(&visitor.profile, visitor.unit.id()));
         for packet in [renamed, looks].into_iter().flatten() {
             self.tell(packet);
+        }
+        if is_dressed_anew {
+            self.forget_own_look(visit);
         }
     }
 

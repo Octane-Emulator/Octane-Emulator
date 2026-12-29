@@ -7,17 +7,18 @@ use std::sync::{Arc, Mutex};
 use polaris_game::furniture::{
     Definition, Drawing, FloorItem, Item, ItemId, Kind, Mount, Owner, Service, Stage as Look,
 };
+use polaris_game::room::packet;
 use polaris_game::room::pet::Words;
 use polaris_game::room::profile::GroupRole;
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Departure, Direction, Ears, Entry, Gear, Gesture, Keys,
-    Layout, Ledger, Pace, Position, Presence, Rights, Room, Settings, Stage, Understanding,
-    VisitId, WiredPass,
+    Arrangement, Arrival, Client, Command, Departure, Direction, Ears, Entry, Gear, Gesture,
+    Headway, Keys, Layout, Ledger, Pace, Position, Presence, Rights, Room, Settings, Stage,
+    Understanding, VisitId, WiredPass,
 };
 use polaris_protocol::Packet;
 use polaris_runtime::{Room as _, RoomId, Tick};
 use polaris_server::respect::{
-    is_action, is_action_of_club, is_dance, is_dance_of_club, packet, stages,
+    is_action, is_action_of_club, is_dance, is_dance_of_club, stages, tags_of,
 };
 use polaris_server::sample;
 
@@ -73,6 +74,9 @@ impl Ledger for Pages {
 fn item(id: i32, name: &str, state: &str, position: Position) -> FloorItem {
     let item = Item {
         borrower: None,
+        chest: None,
+        scores: None,
+        window: None,
         id: ItemId::new(id),
         definition: Arc::new(Definition {
             id: 1,
@@ -188,6 +192,9 @@ impl Hall {
         self.room.apply(Command::Enter(Box::new(Arrival {
             by: None,
             visit: visit(user),
+            pocket: Arc::default(),
+            sent: None,
+            headway: Headway::default(),
             profile: sample::account(user).profile(GroupRole::None),
             rights,
             presence: Presence::default(),
@@ -197,6 +204,7 @@ impl Hall {
             wired: WiredPass::default(),
             understands: Understanding::default(),
             muted_until: 0,
+            silenced_until: 0,
             effect: 0,
             effect_for: 0,
             pace: Pace::Walk,
@@ -281,7 +289,6 @@ fn golden() -> String {
 }
 
 #[test]
-#[ignore = "gestures.txt is made, and is still to be put into tests/golden by hand"]
 fn who_may_do_what_and_what_a_stage_is_are_as_in_the_emulator() {
     let mut compared = 0;
     for whole in golden().lines() {
@@ -303,7 +310,7 @@ fn who_may_do_what_and_what_a_stage_is_are_as_in_the_emulator() {
                 assert!(stages(&text(list)).into_iter().eq(theirs), "{whole}");
             }
             ["tags", unit, tags, sent] => {
-                let ours = packet::tags(number(unit), &text(tags)).unwrap();
+                let ours = packet::tags(number(unit), &tags_of(&text(tags))).unwrap();
                 assert_eq!(super::hex(&ours), sent, "{whole}");
             }
             _ => continue,
@@ -314,7 +321,6 @@ fn who_may_do_what_and_what_a_stage_is_are_as_in_the_emulator() {
 }
 
 #[test]
-#[ignore = "gestures.txt is made, and is still to be put into tests/golden by hand"]
 fn people_dance_wave_vote_and_respect_as_in_the_emulator() {
     let golden = golden();
     let (mut plan, mut hall) = (Plan::default(), None);

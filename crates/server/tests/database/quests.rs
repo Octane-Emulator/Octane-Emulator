@@ -1,6 +1,6 @@
 //! Quests, and how far people are with them.
 
-use polaris_game::Goal;
+use polaris_game::{Goal, OpenTo};
 use polaris_server::purse::{Booking, Currency};
 use polaris_server::quest::{Completion, Pursuit};
 use polaris_server::store::Store as _;
@@ -18,6 +18,13 @@ INSERT INTO quests (id, campaign_code, code, sort_order, goal_type, goal_count, 
     (3, 'chat', 'c', 3, 'fly', 3, 0, 0, '', 1, 0, 0, 1),
     (4, 'away', 'd', 4, 'WAVE', 3, 0, 0, '', 1, 0, 0, 0),
     (5, 'a day', 'e', 5, 'WAVE', 3, 0, 0, '', 1, 1, 0, 1);
+";
+
+/// Two that wired gets people further with, in two rooms and in none.
+const FOR_WIRED: &str = "
+UPDATE quests SET goal_data = '7' WHERE id = 2;
+INSERT INTO quests (id, campaign_code, code, sort_order, goal_type, goal_data, goal_count) VALUES
+    (6, 'wired', 'f', 6, 'WIRED', ' 7, x;8', 3), (7, 'wired', 'g', 7, 'wired', '', 3);
 ";
 
 #[test]
@@ -38,6 +45,24 @@ fn quests_are_read_that_are_on_and_that_somebody_knows() {
     assert_eq!((first.currency, first.reward), (Currency::CREDITS, 5));
     assert_eq!((first.lasts, first.is_easy), (60, false));
     assert_eq!((first.starts_at, first.ends_at), (0, 0));
+}
+
+#[test]
+fn some_quests_are_there_for_wired() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(QUESTS);
+    hotel.run(FOR_WIRED);
+    let quests = hotel.store.quests().unwrap();
+    let open_to = |id| {
+        let quest = quests.iter().find(|quest| quest.id == id).unwrap();
+        (quest.goal, quest.open_to.clone())
+    };
+    assert_eq!(open_to(2), (Goal::UseFurniture, OpenTo::None));
+    assert_eq!(open_to(6), (Goal::Wired, OpenTo::named(" 7, x;8")));
+    assert_ne!(open_to(6).1, OpenTo::None);
+    assert_eq!(open_to(7), (Goal::Wired, OpenTo::named("")));
 }
 
 #[test]

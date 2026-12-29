@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::achievement::{Progress, table as achievements};
+use crate::badge::{Badge, table as badges};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
@@ -144,6 +145,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32, now: i64) -> Result<Option<Accoun
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
+    let badges = badges::of(conn, user, rank.id)?;
     let wardrobe = Wardrobe {
         clothing: clothing::of(conn, user)?,
         parts: collectibles::parts(conn, user)?,
@@ -162,6 +164,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32, now: i64) -> Result<Option<Accoun
         own,
         favourites,
         wardrobe,
+        badges,
         recipes: crafts::found_by(conn, user)?,
         navigator,
         chat,
@@ -273,6 +276,14 @@ pub(crate) fn ranks(conn: &mut Conn) -> Result<Ranks, StoreError> {
     Ok(Ranks::new(ranks, effects.into_iter().collect()))
 }
 
+/// Writes down the tags somebody has.
+pub(crate) fn keep_tags(conn: &mut Conn, user: i32, tags: &[String]) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET tags = ? WHERE user_id = ?",
+        (tags.join(";"), user),
+    )?)
+}
+
 /// Writes down whether somebody wants to be told what the hotel tells everybody.
 pub(crate) fn block_alerts(
     conn: &mut Conn,
@@ -282,6 +293,20 @@ pub(crate) fn block_alerts(
     Ok(conn.exec_drop(
         "UPDATE users_settings SET block_alerts = ? WHERE user_id = ?",
         (if are_blocked { "1" } else { "0" }, user),
+    )?)
+}
+
+/// Writes down how somebody likes the creator tools, and whether whispers from wired furniture are off.
+pub(crate) fn keep_menu(
+    conn: &mut Conn,
+    user: i32,
+    menu: &str,
+    are_whispers_off: bool,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET wired_menu_preferences = ?, wired_whisper_disabled = ? \
+         WHERE user_id = ?",
+        (menu, if are_whispers_off { "1" } else { "0" }, user),
     )?)
 }
 
@@ -324,6 +349,8 @@ struct Known {
     rank: Rank,
     own: Vec<Own>,
     favourites: Vec<i32>,
+    /// The clothing they have that is sold, and their effects.
+    badges: Vec<Badge>,
     wardrobe: Wardrobe,
     /// The recipes they have found out.
     recipes: Vec<i32>,
@@ -350,6 +377,7 @@ fn account(
         rank,
         own,
         favourites,
+        badges,
         wardrobe:
             Wardrobe {
                 clothing,
@@ -375,6 +403,7 @@ fn account(
         id: row.get("id")?,
         name: row.get("username")?,
         motto: row.get("motto")?,
+        tags: crate::respect::tags_of(&row.get::<String>("tags")?),
         figure: row.get("look")?,
         gender: if row.get::<String>("gender")? == "F" {
             Gender::Female
@@ -389,6 +418,7 @@ fn account(
         collected_parts,
         recipes,
         effects,
+        badges,
         icons: None,
         tour: Tour::left(
             row.flag("nux")?,

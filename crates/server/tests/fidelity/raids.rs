@@ -204,7 +204,6 @@ fn valid(row: &[&str]) -> bool {
 }
 
 #[test]
-#[ignore = "raids.txt is made, and is still to be put into tests/golden by hand"]
 fn raiders_are_kept_out_as_the_emulator_keeps_them_out() {
     let path = std::env::var("POLARIS_RAIDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/raids.txt").into());

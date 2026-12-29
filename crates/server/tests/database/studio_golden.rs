@@ -265,7 +265,6 @@ fn described(offer: &Offer) -> String {
 }
 
 #[test]
-#[ignore = "studio.txt is made, and is still to be put into tests/golden by hand"]
 fn the_shop_is_changed_as_the_emulator_changes_it() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_STUDIO_GOLDEN")

@@ -12,6 +12,7 @@ use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::shop::till::{Price, id_of, take};
 use crate::store::{Columns, StoreError};
+use crate::wired::api::boxes;
 
 type Conn = Prepared<PooledConn>;
 type Work<'a> = Prepared<Transaction<'a>>;
@@ -308,6 +309,9 @@ pub(crate) fn give(
     }
     let mut given = Vec::new();
     for article in &choice.articles {
+        if !boxes::may_have(&mut work, choice.user, *article)? {
+            continue;
+        }
         let item = id_of(&work.exec_iter(
             "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
             (choice.user, article),

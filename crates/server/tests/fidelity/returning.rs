@@ -26,9 +26,10 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 #[test]
-#[ignore = "needs the emulator's answers in POLARIS_RETURNING_GOLDEN"]
 fn coming_back_is_judged_as_the_emulator_does() {
-    let file = std::env::var("POLARIS_RETURNING_GOLDEN").unwrap();
+    let file = std::env::var("POLARIS_RETURNING_GOLDEN").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/returning.txt").to_owned()
+    });
     let mut lines = 0;
     for line in fs::read_to_string(file).unwrap().lines() {
         let line: Value = serde_json::from_str(line).unwrap();

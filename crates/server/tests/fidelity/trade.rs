@@ -118,7 +118,6 @@ fn answer(what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn who_trades_is_told_the_same() {
     let golden = golden();
     let mut count = 0;

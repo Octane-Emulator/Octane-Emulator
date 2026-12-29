@@ -221,7 +221,6 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon.txt, which its owner uploads"]
 async fn a_website_is_answered_as_the_emulator_answers_it() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_GOLDEN", "rcon.txt");
@@ -231,7 +230,6 @@ async fn a_website_is_answered_as_the_emulator_answers_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_gifts.txt, which its owner uploads"]
 async fn a_website_gives_people_what_the_emulator_gives_them() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_GIFTS_GOLDEN", "rcon_gifts.txt");
@@ -250,7 +248,6 @@ async fn a_website_gives_people_what_the_emulator_gives_them() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_things.txt, which its owner uploads"]
 async fn a_website_gives_people_things_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_THINGS_GOLDEN", "rcon_things.txt");
@@ -270,7 +267,6 @@ async fn a_website_gives_people_things_as_the_emulator_does() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_homes.txt, which its owner uploads"]
 async fn a_website_gives_people_rooms_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_HOMES_GOLDEN", "rcon_homes.txt");
@@ -279,7 +275,6 @@ async fn a_website_gives_people_rooms_as_the_emulator_does() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_desk.txt, which its owner uploads"]
 async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_DESK_GOLDEN", "rcon_desk.txt");
@@ -288,7 +283,6 @@ async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "waits for the emulator's answers in golden/rcon_events.txt, which its owner uploads"]
 async fn a_website_has_events_in_rooms_as_with_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let golden = golden("POLARIS_RCON_EVENTS_GOLDEN", "rcon_events.txt");

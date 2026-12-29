@@ -1,10 +1,10 @@
-//! Telling triggers what has become of a variable, and of all that is worked out of it.
+//! Overviews triggers what has become of a variable, and of all that is worked out of it.
 
 use super::changes::Sign;
 use super::known::WorkedOut;
 use super::{Held, Keeper, Place, Varied};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Holder, Moments, Origins, Part, Variable};
+use crate::furniture::wired::{Holder, Moments, Part, Variable};
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event};
@@ -93,7 +93,7 @@ impl<C: Client> Room<C> {
             holder: keeper.holder(),
             became,
             numbers: (before.unwrap_or_default(), after.unwrap_or_default()),
-            origin: Origins::WIRED,
+            origin: self.wired.values.origin(),
         };
         let event = Event::new(Cause::Varied, self.who_is(keeper));
         let item = match keeper {
@@ -109,7 +109,7 @@ impl<C: Client> Room<C> {
 
     /// The same of what levels make of a number, where it is not what it was. The emulator tells of these with the
     /// variable, and then once more with all that is worked out of it.
-    fn tell_of_levels(
+    pub(super) fn tell_of_levels(
         &mut self,
         (keeper, variable): Place,
         became: Moments,

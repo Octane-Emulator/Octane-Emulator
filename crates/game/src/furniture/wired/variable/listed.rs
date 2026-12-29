@@ -121,7 +121,10 @@ impl Uses {
         Self {
             is_always_there,
             is_given: !is_always_there
-                && matches!(variable.origin, Origin::Written | Origin::Pointed),
+                && matches!(
+                    variable.origin,
+                    Origin::Written | Origin::Pointed | Origin::Pursued
+                ),
             has_number: variable.has_number,
             is_set: variable.is_set,
             is_awaited: is_lasting && !is_pointer,
@@ -156,7 +159,7 @@ impl<'a> Listed<'a> {
             id: Variable::Made(variable.id).on_the_wire(variable.of),
             sort: if variable.is_worked_out() { PART } else { MADE },
             uses: Uses::of_made(&variable),
-            texts: if variable.is_pointer() {
+            texts: if variable.is_unnamed() {
                 Texts::beside(&variable.naming)
             } else {
                 Texts::of(&variable.naming)

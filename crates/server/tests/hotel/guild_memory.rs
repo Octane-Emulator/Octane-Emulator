@@ -68,12 +68,27 @@ impl GuildRecords for Memory {
         Ok(ties.map(|(&(guild, _), _)| guild).collect())
     }
 
+    fn guilds_owned_by(&self, owner: i32) -> Result<Vec<Guild>, StoreError> {
+        let tables = self.tables()?;
+        let guilds = tables.guilds.values().filter(|guild| guild.owner == owner);
+        let mut guilds: Vec<i32> = guilds.map(|guild| guild.id).collect();
+        guilds.sort_unstable();
+        Ok(guilds
+            .into_iter()
+            .filter_map(|id| guild(&tables, id))
+            .collect())
+    }
+
     fn count_guilds_of(&self, user: i32) -> Result<i32, StoreError> {
         Ok(i32::try_from(self.guilds_of(user)?.len()).unwrap())
     }
 
     fn tie(&self, guild: i32, user: i32) -> Result<Option<Member>, StoreError> {
-        Ok(member(&*self.tables()?, guild, user))
+        let tables = self.tables()?;
+        if tables.out_of_reach.contains(&user) {
+            return Err(StoreError::Panicked);
+        }
+        Ok(member(&tables, guild, user))
     }
 
     fn guild_members(&self, guild: i32, leaf: &Leaf) -> Result<(Vec<Member>, i32), StoreError> {

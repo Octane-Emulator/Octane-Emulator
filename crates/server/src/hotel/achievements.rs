@@ -15,10 +15,11 @@ use super::talents::Climbed;
 use super::{Hotel, Message, Moment, promises, quests, tasks, tracks};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Advance, Badge, Due, packet};
+use crate::badge;
 use crate::earnings::Category;
 use crate::friend::packet as friend_packet;
 use crate::furniture::packet::{BADGE, things_are_new};
-use crate::shop::{NewBadge, notice};
+use crate::shop::NewBadge;
 use crate::store::StoreError;
 
 /// How often it is counted how long people have been here.
@@ -184,6 +185,7 @@ impl Hotel {
             achievement,
             came_to,
         } = achieved;
+        self.gains.settle(user, &achievement.name);
         let advance = match came_to {
             Ok(Some(advance)) => advance,
             Ok(None) => return,
@@ -239,8 +241,16 @@ impl Hotel {
             owners: badge.owners,
         };
         let points = achievement_score(&guest.account);
+        // They wear it where they wore the one of the level before.
+        let mut worn = badge.worn.iter();
+        let slot = worn.find(|worn| worn.code == badge.code);
+        let pinned = badge::Badge {
+            slot: slot.map_or(0, |worn| worn.slot),
+            ..(&new).into()
+        };
+        guest.replace_badges(pinned, |code| achievement.level_of(code).is_some());
         self.tell_of_step(user, Category::Achievements, (before, score));
-        self.tell(id, notice::badge(&new));
+        self.tell(id, badge::packet::new(&new));
         self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
         self.tell(id, points);
         for level in &advance.levels {

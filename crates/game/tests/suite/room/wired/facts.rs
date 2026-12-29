@@ -1,16 +1,25 @@
 //! What boxes make of what there is to know of everything without a box having made a variable of it, and of
 //! variables that choose something or say how far it goes.
 
+use std::sync::Arc;
+
 use jiff::tz::TimeZone;
+use polaris_game::furniture::FloorItem;
 use polaris_game::furniture::wired::{
     Check, Deed, Extra, FurniSource, Having, Holder, Lasting, Maker, Operand, Operation, Order,
     Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, UserSource, Variable,
+    Wardrobe,
 };
-use polaris_game::{Command, Entry, Held, ItemId, Keeper, Rights, WiredPass, WiredRules};
+use polaris_game::{
+    Command, Entry, Gear, Held, ItemId, Keeper, Position, Rights, Settings, VisitId, WiredCommand,
+    WiredPass, WiredRules,
+};
 use polaris_runtime::Room as _;
 
-use super::super::stage::enter;
-use super::{CARPET, LAMP, Stage, after, effect, news, picked, says, tells, wants};
+use super::super::stage::{Ear, enter};
+use super::{
+    CARPET, FURNITURE, LAMP, Stage, after, effect, news, owner, picked, piece, says, tells, wants,
+};
 
 /// What is so of the lamp, or of whoever set the stack off.
 pub(super) fn fact(holder: Holder, name: &str) -> Subject {
@@ -50,7 +59,7 @@ pub(super) fn is(what: Subject, order: Order, with: i32) -> Setup {
     )
 }
 
-fn has(what: Subject) -> Setup {
+pub(super) fn has(what: Subject) -> Setup {
     wants(
         false,
         Check::Has {
@@ -310,7 +319,7 @@ fn whoever_may_say_nothing_is_muted_until_then_but_for_those_with_rights() {
 fn boxes_go_by_the_clocks_of_the_place_the_room_is_in() {
     // It is eight in the morning there where nobody has moved the clocks.
     const EIGHT: i64 = 1_800_000_000_000;
-    let hour = |zone: &str, hour| {
+    let at_the_hour = |zone: &str, hour| {
         let rules = WiredRules {
             zone: TimeZone::get(zone).unwrap(),
             ..WiredRules::default()
@@ -319,9 +328,197 @@ fn boxes_go_by_the_clocks_of_the_place_the_room_is_in() {
         let stack = if_so(is(now, Order::Same, hour));
         let mut stage = Stage::by(rules, Vec::new(), &[&stack]);
         stage.room = stage.room.with_variables([], EIGHT);
-        is_so(&mut stage)
+        stage
     };
+    let hour = |zone: &str, hour| is_so(&mut at_the_hour(zone, hour));
     assert!(hour("UTC", 8));
     assert!(hour("Europe/Rome", 9));
     assert!(!hour("Europe/Rome", 8));
+
+    // Its owner may have them go by others from now on.
+    let mut stage = at_the_hour("UTC", 9);
+    let rome = TimeZone::get("Europe/Rome").unwrap();
+    stage.room.apply(WiredCommand::KeepTime(rome).into());
+    assert!(is_so(&mut stage));
+}
+
+/// What hears of an effect somebody has on, once a word is said.
+fn worn(stage: &mut Stage, visit: VisitId, word: &str, ear: &Ear) -> Vec<String> {
+    stage.ticks(4, ear);
+    stage.say(visit, word);
+    let mut heard = news(ear);
+    heard.retain(|line| line.contains("wears") || line.contains("whispers"));
+    heard
+}
+
+/// A hotel where boxes may have people wear the effects 4 and 5, of which the second is not for everybody.
+fn dresses() -> Settings {
+    let wardrobe = Wardrobe {
+        offered: vec![4, 5],
+        ..Wardrobe::default()
+    };
+    let gear = Gear {
+        reserved: [(5, 7)].into(),
+        ..Gear::default()
+    };
+    Settings {
+        owner: owner(),
+        gear: Arc::new(gear),
+        wired: WiredRules {
+            wardrobe: Arc::new(wardrobe),
+            ..WiredRules::default()
+        },
+        ..Settings::default()
+    }
+}
+
+#[test]
+fn a_variable_has_people_wear_what_boxes_offer_and_takes_only_that_off() {
+    let effect_on = |number| becomes(fact(Holder::User, "@wired_effect"), number);
+    let added = effect(Deed::Change {
+        what: fact(Holder::User, "@wired_effect"),
+        operation: Operation::Add,
+        by: number(1),
+    });
+    let is_on = is(fact(Holder::User, "@wired_effect"), Order::Same, 4);
+    let nothing: [&str; 0] = [];
+
+    for (word, change) in [("other", effect_on(6)), ("kept", effect_on(5))] {
+        let mut stage = Stage::opened(dresses(), Vec::new(), &[&[says(word), change]]);
+        let (visit, ear) = enter(&mut stage.room, 2);
+        assert_eq!(worn(&mut stage, visit, word, &ear), nothing, "{word}");
+    }
+
+    let stacks: [&[Setup]; 4] = [
+        &[says("on"), effect_on(4)],
+        &[says("off"), effect_on(0)],
+        &[says("more"), added],
+        &if_so(is_on),
+    ];
+    let mut stage = Stage::opened(dresses(), Vec::new(), &stacks);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    assert_eq!(worn(&mut stage, visit, "off", &ear), nothing);
+    assert_eq!(worn(&mut stage, visit, "on", &ear), ["0 wears 4"]);
+    assert_eq!(worn(&mut stage, visit, "so?", &ear), ["0 whispers yes"]);
+    // It can only be put on them, and is no number to reckon with.
+    assert_eq!(worn(&mut stage, visit, "more", &ear), nothing);
+    // What they put on themselves is not of a box, and is left to them.
+    let own = Command::Order(visit, polaris_game::Order::Wear(4));
+    stage.room.apply(own);
+    assert_eq!(worn(&mut stage, visit, "so?", &ear), ["0 whispers yes"]);
+    let own = Command::Order(visit, polaris_game::Order::Wear(9));
+    stage.room.apply(own);
+    assert_eq!(worn(&mut stage, visit, "so?", &ear), nothing);
+    assert_eq!(worn(&mut stage, visit, "off", &ear), nothing);
+    assert_eq!(worn(&mut stage, visit, "on", &ear), ["0 wears 4"]);
+    assert_eq!(worn(&mut stage, visit, "off", &ear), ["0 wears 0"]);
+}
+
+/// Something that comes in red, in blue and in nearly black.
+pub(super) fn colourful(id: i32, at: Position) -> FloorItem {
+    let mut piece = piece(id, "recolorable", 1, at, 0.0);
+    let definition = Arc::make_mut(&mut piece.item.definition);
+    definition.service.colours = vec![[255, 0, 0], [0, 0, 255], [1, 2, 3]];
+    piece
+}
+
+#[test]
+fn furniture_gets_the_colour_nearest_to_the_one_a_variable_asks_for() {
+    const COLOUR: &str = "~recolorable_furni.color.rgb";
+    let painted = |name: &str, number, before| {
+        let paints = becomes(fact(Holder::Furni, name), number);
+        let mut lamp = colourful(LAMP, FURNITURE);
+        lamp.item.colour = before;
+        let mut stage = Stage::around(vec![lamp], &[&[says("go"), paints]]);
+        let (visit, ear) = enter(&mut stage.room, 2);
+        stage.say(visit, "go");
+        let mut told = news(&ear);
+        told.retain(|line| line.contains("painted"));
+        told
+    };
+    let nothing: [&str; 0] = [];
+    let (red, blue) = (Some([255, 0, 0]), Some([0, 0, 255]));
+    assert_eq!(painted(COLOUR, 0x20_10_f0, red), ["1 painted 0,0,255"]);
+    assert_eq!(painted(COLOUR, -1, red), ["1 painted 1,2,3"]);
+    assert_eq!(painted(COLOUR, 0xf0_0000, red), nothing, "it is that");
+    assert_eq!(painted(COLOUR, 0xf0_0000, None), ["1 painted 255,0,0"]);
+    // One part of it is another, and the rest as it was: white, if it has been given none.
+    let part = |part: &str| format!("{COLOUR}.{part}");
+    assert_eq!(painted(&part("red"), 0, red), ["1 painted 1,2,3"]);
+    assert_eq!(painted(&part("red"), 300, blue), ["1 painted 255,0,0"]);
+    assert_eq!(painted(&part("green"), 10, None), ["1 painted 255,0,0"]);
+}
+
+#[test]
+fn a_variable_says_which_colour_something_is_and_nothing_of_all_else() {
+    let asked = |lamp: FloorItem, name: &str, number| {
+        let colour = fact(Holder::Furni, name);
+        let mut stage = Stage::around(vec![lamp], &[&if_so(is(colour, Order::Same, number))]);
+        is_so(&mut stage)
+    };
+    let mut lamp = colourful(LAMP, FURNITURE);
+    assert!(asked(
+        lamp.clone(),
+        "~recolorable_furni.color.rgb",
+        0xff_ffff
+    ));
+    lamp.item.colour = Some([1, 2, 3]);
+    assert!(asked(
+        lamp.clone(),
+        "~recolorable_furni.color.rgb",
+        0x01_0203
+    ));
+    assert!(asked(lamp, "~recolorable_furni.color.rgb.blue", 3));
+    let plain = piece(LAMP, "default", 1, FURNITURE, 0.0);
+    let mut stage = Stage::around(
+        vec![plain],
+        &[&if_so(has(fact(
+            Holder::Furni,
+            "~recolorable_furni.color.rgb",
+        )))],
+    );
+    assert!(!is_so(&mut stage));
+}
+
+#[test]
+fn a_hundred_pieces_get_another_colour_in_a_second_at_most() {
+    let everything = choice(Having {
+        of: Holder::Furni,
+        variable: Some(Variable::BuiltIn("~recolorable_furni.color.rgb".to_owned())),
+        by_number: false,
+        order: Order::Same,
+        with: number(0),
+    });
+    let mut all = fact(Holder::Furni, "~recolorable_furni.color.rgb");
+    all.furni = Picks {
+        source: FurniSource::Selector,
+        items: Vec::new(),
+    };
+    let floor = (100..220).map(|id| colourful(id, FURNITURE)).collect();
+    let mut stage = Stage::around(floor, &[&[says("go"), everything, becomes(all, 0)]]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    let painted = |stage: &mut Stage| {
+        stage.say(visit, "go");
+        let told = news(&ear);
+        told.iter().filter(|line| line.contains("painted")).count()
+    };
+    assert_eq!(painted(&mut stage), 100);
+    stage.ticks(1, &ear);
+    assert_eq!(painted(&mut stage), 0);
+    stage.ticks(1, &ear);
+    assert_eq!(painted(&mut stage), 20, "the rest once the second is over");
+}
+
+#[test]
+fn whoever_trades_is_said_to_until_they_are_done() {
+    let mut stage = Stage::with(&[&if_so(has(fact(Holder::User, "@is_trading")))]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    let mut asked = |is_trading| {
+        stage.room.apply(Command::Trade(visit, is_trading));
+        news(&ear);
+        stage.say(visit, "so?");
+        news(&ear).contains(&"0 whispers yes".to_owned())
+    };
+    assert!(asked(true));
+    assert!(!asked(false));
 }

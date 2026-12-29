@@ -158,7 +158,6 @@ impl Desk<'_> {
 }
 
 #[test]
-#[ignore = "calendar.txt is made, and is still to be put into tests/golden by hand"]
 fn calendars_are_as_the_emulator_has_them() {
     let Some(hotel) = Fixture::new() else {
         return;

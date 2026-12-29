@@ -182,6 +182,7 @@ impl Stage {
         for (who, (ear, rights)) in ears.iter().zip(rights).enumerate() {
             room.apply(Command::Enter(Box::new(Arrival {
                 by: None,
+                sent: None,
                 visit: visit(who),
                 profile: profile(who),
                 rights,
@@ -191,7 +192,10 @@ impl Stage {
                 keys: polaris_game::Keys::default(),
                 wired: polaris_game::WiredPass::default(),
                 understands: polaris_game::Understanding::default(),
+                pocket: Arc::default(),
+                headway: polaris_game::Headway::default(),
                 muted_until: 0,
+                silenced_until: 0,
                 effect: 0,
                 effect_for: 0,
                 pace: Pace::Walk,
@@ -252,6 +256,7 @@ fn profile(who: usize) -> Profile {
         groups: Vec::new(),
         achievement_score: 0,
         badge_rank: None,
+        tags: Vec::new(),
     }
 }
 
@@ -339,6 +344,9 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 colour: None,
                 video: None,
                 growth: None,
+                chest: None,
+                scores: None,
+                window: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

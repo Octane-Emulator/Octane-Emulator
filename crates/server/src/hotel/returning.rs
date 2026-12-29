@@ -125,7 +125,7 @@ impl Hotel {
             outbound.close();
         }
         if let Some(ticket) = ticket {
-            self.put_back(user, ticket);
+            self.renew_ticket(user, ticket);
         }
         if care.effect > 0 {
             let lasts = care.waits_for.saturating_add(LONGER);
@@ -137,7 +137,7 @@ impl Hotel {
     }
 
     /// Lets somebody use their ticket once more, for a while.
-    fn put_back(&self, user: i32, ticket: Ticket) {
+    fn renew_ticket(&self, user: i32, ticket: Ticket) {
         let lasts = seconds(self.house.returning.ticket_lasts());
         let same = ticket.clone();
         self.ask_then(

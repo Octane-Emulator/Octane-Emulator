@@ -17,7 +17,6 @@ fn golden() -> String {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn a_room_that_is_bought_is_told_of_as_by_the_emulator() {
     let mut told = HashMap::from([
         ("bought", bought(12, 345, "A room", "one")),

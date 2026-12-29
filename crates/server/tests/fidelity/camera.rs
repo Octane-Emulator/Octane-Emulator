@@ -141,7 +141,6 @@ fn answer(what: &str) -> String {
 }
 
 #[test]
-#[ignore = "camera.txt is made, and is still to be put into tests/golden by hand"]
 fn photos_are_as_the_emulator_has_them() {
     let path = std::env::var("POLARIS_CAMERA_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/camera.txt").into());

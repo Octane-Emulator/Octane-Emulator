@@ -10,6 +10,7 @@ use super::activity;
 use super::arcade::ArcadeRequest;
 use super::calendar::{self, CalendarRequest};
 use super::camera::{self, CameraRequest};
+use super::chest::{self, ChestRequest};
 use super::cinema::{self, CinemaRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
@@ -159,6 +160,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             invitations::pause_after(header),
             forums::pause_after(header),
             housekeeping::pause_after(header),
+            chest::pause_after(header),
             activity::pause_after(header),
             talents::pause_after(header),
             promises::pause_after(header),
@@ -393,6 +395,8 @@ pub enum Request {
     Screen(ItemId, ScreenRequest),
     /// Something about the effects somebody has.
     Effect(EffectRequest),
+    /// Something about what people do, or what they are called.
+    Gesture(GestureRequest),
     /// Something about a horse.
     Horse(PetId, HorseRequest),
     /// Something at the door of a room.
@@ -411,6 +415,8 @@ pub enum Request {
     Wired(WiredRequest),
     /// Something about a trade.
     Trade(TradeRequest),
+    /// Somebody wants something with a chest.
+    Chest(ChestRequest),
     /// Something about the shop.
     Shop(ShopRequest),
     /// Something about groups.
@@ -431,8 +437,6 @@ pub enum Request {
     Collectible(CollectibleRequest),
     /// Something about events in rooms.
     Event(EventRequest),
-    /// Something somebody does for the others to see.
-    Gesture(GestureRequest),
     /// Something about the wheel of fortune.
     Wheel(WheelRequest),
     /// Something about a poll.
@@ -685,9 +689,17 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));
     }
+    if let Some(request) = ChestRequest::read(header, body)? {
+        return Ok(Some(Request::Chest(request)));
+    }
     if let Some(request) = WiredRequest::read(header, body)? {
         return Ok(Some(Request::Wired(request)));
     }
+    among_people(header, body)
+}
+
+/// The same for what people do with each other, and with what is theirs.
+fn among_people(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = FriendRequest::read(header, body)? {
         return Ok(Some(Request::Friends(request)));
     }
@@ -848,13 +860,19 @@ mod tests {
             });
             request.unwrap()
         };
-        let understands =
-            |bends, jumps| Request::Wired(WiredRequest::Understand(Understanding { bends, jumps }));
-        assert_eq!(said(1, 7), understands(true, true));
-        assert_eq!(said(1, 2), understands(true, false));
-        assert_eq!(said(2, 5), understands(false, true));
+        let understands = |bends, jumps, veils| {
+            let what = Understanding {
+                bends,
+                jumps,
+                veils,
+            };
+            Request::Wired(WiredRequest::Understand(what))
+        };
+        assert_eq!(said(1, 7), understands(true, true, true));
+        assert_eq!(said(1, 2), understands(true, false, false));
+        assert_eq!(said(2, 5), understands(false, true, true));
         for (version, things) in [(0, 7), (-1, 7), (1, 0), (1, -1)] {
-            assert_eq!(said(version, things), understands(false, false));
+            assert_eq!(said(version, things), understands(false, false, false));
         }
     }
 

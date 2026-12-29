@@ -500,6 +500,8 @@ impl<C: Client> Room<C> {
     /// Another room offers this from now on.
     pub(in crate::room) fn note_offer(&mut self, offer: Arc<Offer>) {
         self.wired.commons.offers.note(offer);
+        // What goes along with their variables may be something else now.
+        self.wired.values.have_changed();
     }
 
     /// Something has become of a variable that the room goes by, `is_own` being whether the room has said so itself.

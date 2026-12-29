@@ -311,7 +311,7 @@ fn ours(book: &Handbook, what: &str) -> Result<Packet, WriteError> {
                 .map(numbered)
                 .filter(|ticket| ticket.condition != Condition::Closed)
                 .collect();
-            packet::tool(book, &tickets, &holding(mask), NOW)
+            packet::tool(book, &tickets, (&holding(mask), false), NOW)
         }
         ("ticket", &[id]) => packet::ticket(&numbered(id), NOW),
         ("picked", &[id]) => packet::picked_by_another(&numbered(id)),
@@ -350,7 +350,6 @@ fn ours(book: &Handbook, what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn moderators_are_told_what_the_emulator_tells_them() {
     let path = std::env::var("POLARIS_WATCH_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/watch.txt").into());

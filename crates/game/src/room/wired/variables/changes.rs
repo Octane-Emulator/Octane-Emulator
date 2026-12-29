@@ -3,18 +3,13 @@
 use super::folds::Fold;
 use super::known::{Known, WorkedOut};
 use super::reading::{Pairing, References, Target};
-use super::{Held, Keeper, MOST_HELD, Place, VariableEntry, Varied};
-use crate::furniture::ItemId;
-use crate::furniture::wired::{
-    Deed, Holder, Moments, Operand, Operation, Origins, Subject, Variable,
-};
+use super::{Held, Keeper, Place, VariableEntry, Varied};
+use crate::furniture::wired::{Deed, Holder, Moments, Operand, Operation, Subject, Variable};
+use crate::furniture::{ItemId, Rule};
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event, Who};
 use crate::room::wired::stack::Scene;
-
-/// How deep one thing may be in the middle of another that it comes of.
-const DEEPEST: u32 = 10;
 
 /// What a box that makes a variable shows when something has become of it.
 ///
@@ -228,7 +223,7 @@ impl<C: Client> Room<C> {
                 holder: Holder::Context,
                 became: Moments::LOST,
                 numbers: (before.and_then(|held| held.number).unwrap_or_default(), 0),
-                origin: Origins::WIRED,
+                origin: self.wired.values.origin(),
             };
             let event = Event::new(Cause::Varied, scene.event.who).by_wired();
             self.interject(&Event {
@@ -294,10 +289,11 @@ impl<C: Client> Room<C> {
         by: &Operand,
         scene: &Scene,
     ) -> Option<References> {
+        // They are looked for even if they make no difference, so that it is told if there are none.
+        let mut references = self.references(what, by, scene);
         if operation.is_alone() {
             return Some(References::Fixed(0));
         }
-        let mut references = self.references(what, by, scene);
         if let Some(References::Of { numbers, dealt, .. }) = &mut references
             && by.what.holder == Holder::Furni
         {
@@ -338,8 +334,15 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.assign_by_echo(place, number, replaces);
         }
-        let before = self.wired.values.get(place).copied();
-        if (before.is_some() && !replaces) || (before.is_none() && self.has_too_many(place.0)) {
+        if self.wired.is_pursuit(place.1) {
+            return self.assign_pursuit(place, number, replaces);
+        }
+        let before = self.kept_today(place);
+        if before.is_some() && !replaces {
+            return false;
+        }
+        if before.is_none() && self.has_too_many(place.0) {
+            self.note_full(place.0, place.1);
             return false;
         }
         if !self.may_write(place) {
@@ -356,10 +359,25 @@ impl<C: Client> Room<C> {
         true
     }
 
+    /// Whether pieces of furniture can have a variable, and with a number if they can.
+    pub(in crate::room::wired) fn has_number_for_furni(&self, variable: ItemId) -> Option<bool> {
+        Some(self.known(variable, Holder::Furni)?.has_number)
+    }
+
+    /// Gives a piece of furniture a variable that has just come to be there.
+    pub(in crate::room::wired) fn give_piece(
+        &mut self,
+        id: ItemId,
+        variable: ItemId,
+        number: Option<i32>,
+    ) {
+        self.assign((Keeper::Piece(id), variable), number, true);
+    }
+
     /// Whether something has as many variables as it can. Those of other rooms are not counted here.
     pub(super) fn has_too_many(&self, keeper: Keeper) -> bool {
         let is_own = |id| self.wired.reference(id).is_none();
-        self.wired.values.count(keeper, is_own) >= MOST_HELD
+        self.wired.values.count(keeper, is_own) >= self.settings.wired.held
     }
 
     /// A variable at some place that is worked out of another, and where that is.
@@ -371,7 +389,7 @@ impl<C: Client> Room<C> {
     /// Sets what is worked out of a variable, which changes that. Says whether it did.
     fn set_part(&mut self, (whole, part): (Place, ItemId), number: i32) -> bool {
         let (keeper, _) = whole;
-        let held = self.wired.values.get(whole).copied();
+        let held = self.kept_today(whole);
         let held = held.or_else(|| (keeper == Keeper::Room).then(Held::default));
         let zone = &self.settings.wired.zone;
         let is_worked_out = self.worked_out(part, keeper.holder());
@@ -391,7 +409,10 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.set_by_echo(place, number);
         }
-        let before = self.wired.values.get(place).copied();
+        if self.wired.is_pursuit(place.1) {
+            return self.set_pursuit(place, number);
+        }
+        let before = self.kept_today(place);
         let before = before.or_else(|| {
             let is_the_rooms = place.0 == Keeper::Room;
             is_the_rooms.then(Held::default)
@@ -424,6 +445,10 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.withdraw_by_echo(place);
         }
+        // What somebody has begun they have begun.
+        if self.wired.is_pursuit(place.1) {
+            return false;
+        }
         if !self.may_write(place) {
             return false;
         }
@@ -433,11 +458,18 @@ impl<C: Client> Room<C> {
         if self.wired.is_kept(place.1, place.0.holder()) {
             self.note(VariableEntry::Lost(place.0, place.1));
         }
-        self.tell_triggers(place, Some(before), None, 0);
+        if place.0 == Keeper::Room {
+            // The room has all of its own, and those are nothing where nobody has set them.
+            let nothing = Some(Held::default());
+            self.tell_triggers(place, Some(before), nothing, before.changed);
+        } else {
+            self.tell_triggers(place, Some(before), None, 0);
+        }
         true
     }
 
-    fn write(&mut self, place: Place, held: Held) {
+    /// Has something have a variable, and that written down if it is for good. No trigger hears of it.
+    pub(super) fn write(&mut self, place: Place, held: Held) {
         self.wired.values.put(place, held);
         if self.wired.is_kept(place.1, place.0.holder()) {
             self.note(VariableEntry::Kept(place.0, place.1, held));
@@ -447,13 +479,13 @@ impl<C: Client> Room<C> {
     /// Sees to something in the middle of what it comes of, and not when that is done.
     ///
     /// What the effects of a stack come to together once time has had them go off counts as done by whoever it is done
-    /// to, who may not do more than so much.
-    pub(super) fn interject(&mut self, event: &Event) {
-        if !self.wired.waits_for(event.cause) {
-            return;
+    /// to, who may not do more than so much. Says whether it is seen to at all.
+    pub(in crate::room::wired) fn interject(&mut self, event: &Event) -> bool {
+        if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
+            return false;
         }
         let wired = &mut self.wired;
-        wired.meter.come_to(wired.clock.cycle());
+        wired.come_to_cycle();
         if let Some(Who::Visitor(visit)) = event.who
             && wired.is_prompt
             && wired.acting.is_none()
@@ -461,11 +493,17 @@ impl<C: Client> Room<C> {
                 .meter
                 .admits_person((visit, event.cause), wired.clock.now())
         {
-            return;
+            return false;
         }
-        if !wired.meter.admits(event.cause, event.is_by_wired) || wired.nesting >= DEEPEST {
-            return;
+        if !self.admits(event) {
+            return false;
         }
+        let (nesting, deepest) = (self.wired.nesting, self.wired.monitor.rules().depth);
+        if nesting >= deepest {
+            self.note_depth(nesting + 1, deepest, event.cause.name());
+            return false;
+        }
+        let wired = &mut self.wired;
         let chain = wired.chain;
         let is_prompt = std::mem::take(&mut wired.is_prompt);
         wired.nesting += 1;
@@ -481,6 +519,7 @@ impl<C: Client> Room<C> {
         self.wired.nesting -= 1;
         self.wired.is_prompt = is_prompt;
         self.wired.chain = chain;
+        true
     }
 
     /// Has the box that makes a variable show what has become of it, and the extras that lie with it flash. If it is one

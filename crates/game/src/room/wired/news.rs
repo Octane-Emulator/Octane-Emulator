@@ -10,7 +10,7 @@ use super::{Wired, packet as wired_packet, selection};
 use crate::floor::{Direction, Position};
 use crate::furniture::placing::Refusal;
 use crate::furniture::wired::{Bend, Extra};
-use crate::furniture::{FloorItem, ItemId, packet};
+use crate::furniture::{FloorItem, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
 use crate::room::building::Tools;
@@ -35,10 +35,6 @@ pub(super) struct News {
     /// and put back again.
     stacks: Vec<Option<u32>>,
     last_stack: u32,
-    /// What all that follows comes of.
-    occasion: Occasion,
-    /// What is read once that line has been heard, for it took a signal to get to.
-    replies: Vec<Words>,
 }
 
 /// What is told together.
@@ -86,18 +82,6 @@ pub(super) struct Ride {
     pub(super) walks: bool,
     /// How many thousandths of a second it takes.
     pub(super) pace: u16,
-}
-
-/// What something comes of that is to be read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum Occasion {
-    /// Anything that happens.
-    #[default]
-    Any,
-    /// A line that somebody says.
-    Line,
-    /// A signal that such a line has a stack send.
-    Signal,
 }
 
 /// Something that is read.
@@ -269,29 +253,7 @@ impl News {
 
     /// Something to read.
     pub(super) fn words(&mut self, words: Words) {
-        match self.occasion {
-            Occasion::Any | Occasion::Line => self.batch.lines.push(words),
-            Occasion::Signal => self.replies.push(words),
-        }
-    }
-
-    /// Whether all that follows comes of a line that somebody says.
-    pub(super) const fn answers(&mut self, is_answer: bool) {
-        self.occasion = if is_answer {
-            Occasion::Line
-        } else {
-            Occasion::Any
-        };
-    }
-
-    /// Whether all that follows comes of a signal. What is to be read because of a line is read after that then,
-    /// whatever has a stack write it.
-    pub(super) const fn is_signalled(&mut self, is_signalled: bool) {
-        self.occasion = match (self.occasion, is_signalled) {
-            (Occasion::Line, true) => Occasion::Signal,
-            (Occasion::Signal, false) => Occasion::Line,
-            (occasion, _) => occasion,
-        };
+        self.batch.lines.push(words);
     }
 }
 
@@ -320,7 +282,7 @@ impl<C: Client> Room<C> {
 
     /// Has a box show what `next` makes of the state it is in, unless it has just shown something else.
     pub(super) fn light(&mut self, id: ItemId, next: impl FnOnce(&str) -> &'static str) {
-        if self.settings.wired.are_hidden {
+        if self.settings.wired.hides_boxes {
             return;
         }
         let clock = self.wired.clock.clone();
@@ -369,6 +331,21 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Tells everybody how something is about to move, if it is told piece by piece. Whoever throws it turns after that.
+    pub(super) fn tell_bends_at_once(&mut self) {
+        let news = &mut self.wired.news;
+        if news.is_loose && news.open == 0 {
+            let bends = std::mem::take(&mut news.batch.bends);
+            self.tell_of_bends(&bends);
+        }
+    }
+
+    /// Has everybody see the state something is in by now, along with all else that is being done.
+    pub(in crate::room) fn show_by_wired(&mut self, id: ItemId) {
+        self.wired.news.state(id);
+        self.tell_at_once(true);
+    }
+
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
         let mut batch = std::mem::take(&mut self.wired.news.batch);
@@ -391,7 +368,16 @@ impl<C: Client> Room<C> {
         let mut batch = std::mem::take(&mut news.batch);
         for id in std::mem::take(&mut batch.states) {
             if let Some(piece) = self.ground.arrangement.floor_item(id) {
-                self.tell(packet::item_state(id, &piece.item.state));
+                // There is more to a chest than its state.
+                self.tell(if piece.item.chest.is_some() {
+                    packet::floor_item_changed(piece)
+                } else if matches!(piece.item.definition.kind.nature, Nature::Clock(_)) {
+                    // What a clock shows is only part of its state.
+                    packet::item_data(&piece.item)
+                } else {
+                    packet::item_state(id, &piece.item.state)
+                });
+                self.chest_shown(id);
             }
         }
         match batch.slides.as_slice() {
@@ -410,12 +396,15 @@ impl<C: Client> Room<C> {
         self.tell_states(&lit);
     }
 
-    fn tell_states(&self, of: &[ItemId]) {
+    fn tell_states(&mut self, of: &[ItemId]) {
         let arrangement = &self.ground.arrangement;
         let changed = of.iter().filter_map(|&id| arrangement.floor_item(id));
         let changed: Vec<_> = changed.collect();
         if !changed.is_empty() {
             self.tell(packet::item_states(&changed));
+        }
+        for &id in of {
+            self.chest_shown(id);
         }
     }
 
@@ -469,12 +458,6 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn show_slide(&mut self, was: &FloorItem, is: &FloorItem) {
         let slide = Slide::of(was, is, Extra::USUAL_PACE);
         self.tell(wired_packet::movements(&[slide], &[], &[]));
-    }
-
-    /// A line has been heard. Tells people what it had stacks write that it reached through a signal.
-    pub(in crate::room) fn tell_replies(&mut self) {
-        let replies = std::mem::take(&mut self.wired.news.replies);
-        self.tell_words(replies);
     }
 
     pub(super) fn tell_words(&mut self, lines: Vec<Words>) {

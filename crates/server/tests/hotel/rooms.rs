@@ -13,10 +13,11 @@ const FRONT: u16 = 122;
 /// The doorbell is off, begin, the floor plan, what is outside, rights, likes, no event.
 const AT_THE_DOOR: [u16; 8] = [3783, 758, 2031, 2454, 780, 9350, 482, 1840];
 /// Heights, floor, people, where they are, which room, how thick, all about it, what is on the walls
-/// and what is on the floor; what rules the room; the groups that are shown there; whether
-/// it shows videos; the pads of the soundboard; and whether it is theirs to protect.
-const INSIDE: [u16; 16] = [
-    2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778, 5104, 5105, 1508, 2402, 8003, 9405, 2671,
+/// and what is on the floor; what rules the room; what its wired has clients know; what looks otherwise than it is; the groups
+/// that are shown there; whether there are videos; the pads of the soundboard; and whether it is theirs to protect.
+const INSIDE: [u16; 20] = [
+    2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778, 5104, 5105, 1508, 347, 2237, 1826, 1454,
+    2402, 8003, 9405, 2671,
 ];
 
 /// Room 1 belongs to user 1.

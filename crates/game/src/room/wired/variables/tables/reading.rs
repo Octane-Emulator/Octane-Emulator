@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
+use super::super::Keeper;
 use super::super::reading::{References, Target};
-use super::super::{Keeper, Values};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
     Address, Amount, Criterion, FurniSource, Holder, Layout, Named, Operand, Order, Owned, Picks,
@@ -48,14 +48,6 @@ pub(super) fn is_met(table: &Table, row: &TableRow, criteria: &[Settled], by_any
         }
     }
     !by_any
-}
-
-impl Values {
-    /// The number of a variable that something has, or zero.
-    fn number(&self, place: (Keeper, ItemId)) -> i64 {
-        let held = self.get(place).and_then(|held| held.number);
-        held.unwrap_or_default().into()
-    }
 }
 
 impl<C: Client> Room<C> {
@@ -241,7 +233,10 @@ impl<C: Client> Room<C> {
                 let held = self.wired.scopes.get(scene.scope, variable)?;
                 held.number.map(i64::from)
             }
-            Target::Lasting(keeper) => Some(self.wired.values.number((keeper, variable))),
+            Target::Lasting(keeper) => {
+                let held = self.kept_today((keeper, variable));
+                Some(held.and_then(|held| held.number).unwrap_or_default().into())
+            }
         }
     }
 

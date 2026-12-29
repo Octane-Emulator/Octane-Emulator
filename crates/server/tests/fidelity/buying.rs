@@ -2,6 +2,7 @@
 
 use polaris_game::room::pet::packet::NameFault;
 use polaris_protocol::{Packet, WriteError};
+use polaris_server::badge::packet as badges;
 use polaris_server::furniture::coloured;
 use polaris_server::furniture::packet::things_are_new;
 use polaris_server::pet::{Breed, packet as pets};
@@ -27,7 +28,7 @@ fn answer(what: &str) -> Result<Packet, WriteError> {
             ("unavailable", 1) => notice::setback(Setback::ForTheClub),
             ("unavailable", _) => notice::setback(Setback::Told),
             ("effect", lasts) => notice::effect(12, lasts),
-            ("badge", owners) => notice::badge(&NewBadge {
+            ("badge", owners) => badges::new(&NewBadge {
                 id: 5,
                 code: "ACH_1".to_owned(),
                 owners,
@@ -71,7 +72,6 @@ fn answer(what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn whoever_buys_something_is_told_the_same() {
     let golden = golden();
     let lines = golden.lines().filter(|line| !line.starts_with('#'));

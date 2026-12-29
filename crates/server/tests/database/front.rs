@@ -304,7 +304,6 @@ impl<'a> Desk<'a> {
 }
 
 #[test]
-#[ignore = "front.txt is made, and is still to be put into tests/golden by hand"]
 fn the_front_is_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_FRONT_GOLDEN").unwrap_or_else(|_| {

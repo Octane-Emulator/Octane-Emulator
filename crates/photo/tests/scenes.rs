@@ -71,7 +71,6 @@ fn differing(name: usize, picture: &Picture) -> String {
 }
 
 #[test]
-#[ignore = "scenes.txt is still to be put into tests/golden by hand"]
 fn photos_are_what_the_emulator_draws() {
     let path = std::env::var("POLARIS_SCENES_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/scenes.txt").into());

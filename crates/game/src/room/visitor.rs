@@ -1,22 +1,26 @@
 //! Somebody's visit to a room, from coming in to going out.
 
+use std::sync::Arc;
+
 use polaris_protocol::Packet;
 
 use super::bearing::Bearing;
 use super::building::Tools;
 use super::chat::{Ears, Glance, Presence};
+use super::gestures::Doings;
 use super::ground::Ground;
 use super::group::Keys;
 use super::guise::Guise;
 use super::idle::Idleness;
 use super::intent::Intent;
 use super::pet::Words;
+use super::pocket::Pocket;
 use super::profile::Profile;
 use super::rights::Rights;
-use super::wired::{Ration, Understanding, WiredPass};
+use super::syllabus::Headway;
+use super::wired::{Ration, Taps, Understanding, View, WiredPass};
 use crate::floor::Position;
 use crate::furniture::ItemId;
-use crate::furniture::wired::Action;
 use crate::walking::{Status, Unit};
 
 /// One visit to one room.
@@ -86,7 +90,23 @@ impl Departure {
     }
 }
 
+/// How somebody has come into a room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Entrance {
+    /// By the door.
+    #[default]
+    Door,
+    /// By furniture that links rooms.
+    Link,
+    /// By this teleporter.
+    Teleporter(ItemId),
+}
+
 /// Somebody in the room.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is true of somebody whatever the others are"
+)]
 #[derive(Debug)]
 pub(super) struct Visitor<C> {
     pub(super) visit: VisitId,
@@ -109,16 +129,30 @@ pub(super) struct Visitor<C> {
     pub(super) keys: Keys,
     /// What they may do with wired, and it with them.
     pub(super) wired: WiredPass,
-    /// What they did last that wired remembers for a while, and the pulse that was in.
-    pub(super) lately: Option<(Action, u64)>,
+    /// What they have done that wired remembers for a while.
+    pub(super) doings: Doings,
+    /// What has come of their last click on somebody.
+    pub(super) taps: Taps,
     /// The pulse from which they may give things another colour again.
     pub(super) colours_at: u64,
     /// What their client understands of it.
     pub(super) understands: Understanding,
+    /// What they have in their pocket.
+    pub(super) pocket: Arc<Pocket>,
+    /// When they last heard that a box could not put something down.
+    pub(super) warned_at: Option<u64>,
+    /// Whether they are trading with somebody.
+    pub(super) is_trading: bool,
+    /// What wired does with their view of the room.
+    pub(super) view: View,
+    /// How far they are with quests and the tasks of the day.
+    pub(super) headway: Headway,
+    /// How much the hotel is still to do of what boxes have had become of that.
+    pub(super) expects: u32,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
-    /// The teleporter they came in by, if they did.
-    pub(super) by: Option<ItemId>,
+    /// How they came in.
+    pub(super) by: Entrance,
     /// The last two squares they walked off, the latest last.
     pub(super) trail: [Option<Position>; 2],
     /// They are on their way through a teleporter, and walk nowhere.
@@ -129,6 +163,8 @@ pub(super) struct Visitor<C> {
     pub(super) leaps: bool,
     /// Until when they may say nothing in the room, in seconds since 1970.
     pub(super) muted_until: i64,
+    /// The same for the whole hotel.
+    pub(super) silenced_until: i64,
     /// How many cycles they have left to walk out of the door, having been told to leave.
     pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
@@ -194,14 +230,15 @@ impl<C> Visitor<C> {
         }
     }
 
-    /// Turns them towards a square, unless they are asleep or on their way somewhere. Says whether they could.
-    pub(super) fn look(&mut self, at: Position) -> bool {
+    /// Whether they can turn anywhere, for they are neither asleep nor on their way somewhere.
+    pub(super) fn may_look(&self) -> bool {
         let is_moving = self.unit.is_walking() || self.unit.status(Status::Move).is_some();
-        let can = !is_moving
-            && !self.is_lying()
-            && !self.idleness.is_asleep()
-            && self.unit.may_turn()
-            && self.unit.position() != at;
+        !is_moving && !self.is_lying() && !self.idleness.is_asleep() && self.unit.may_turn()
+    }
+
+    /// Turns them towards a square, if they can. Says whether they could.
+    pub(super) fn look(&mut self, at: Position) -> bool {
+        let can = self.may_look() && self.unit.position() != at;
         if can {
             self.unit.look_at(at);
         }

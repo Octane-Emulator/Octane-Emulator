@@ -297,6 +297,24 @@ impl Journey {
         (self.has_paid || !prize.is_premium) && self.points >= prize.needed
     }
 
+    /// Has them have done a task so many times, be it more or less than they had, and gives them the points for each level
+    /// they have never been at. Says how often they have done it, the most of that included, and how many points they have
+    /// then, unless nothing is new.
+    pub fn come_to(&mut self, track: &Track, task: &Task, now: i32) -> Option<(Times, i32)> {
+        let before = self.of(&task.id);
+        if before.now == now {
+            return None;
+        }
+        let points = track.points_for(task, before.most, now, self.has_paid);
+        let times = Times {
+            now,
+            most: before.most.max(now),
+        };
+        self.times.insert(task.id.clone(), times);
+        self.add(points);
+        Some((times, self.points))
+    }
+
     /// Counts that they have done something once more. Says for each task that asks for it which it is, how often they have
     /// done it, and how many points they have then.
     pub fn stride(&mut self, track: &Track, goal: Goal) -> Vec<(String, Times, i32)> {
@@ -514,6 +532,23 @@ mod tests {
         assert_eq!(journey.stride(&track, Goal::Talk).len(), 1);
         assert_eq!(journey.points, 5 + 11);
         assert_eq!(journey.stride(&track, Goal::Talk), []);
+    }
+
+    #[test]
+    fn what_wired_sets_back_is_not_paid_for_again() {
+        let track = track();
+        let [task, ..] = &track.tasks[..] else {
+            return;
+        };
+        let mut journey = Journey::default();
+        let mut come_to = |now| journey.come_to(&track, task, now);
+        let times = |now, most| super::Times { now, most };
+        assert_eq!(come_to(1), Some((times(1, 1), 5)));
+        assert_eq!(come_to(1), None);
+        assert_eq!(come_to(0), Some((times(0, 1), 5)));
+        // The second level is for those who pay, and it goes on beyond the last.
+        assert_eq!(come_to(9), Some((times(9, 9), 12)));
+        assert_eq!(come_to(3), Some((times(3, 9), 12)));
     }
 
     #[test]

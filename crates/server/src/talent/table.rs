@@ -8,6 +8,7 @@ use crate::club::table::{join_within, membership};
 use crate::furniture::table::one;
 use crate::shop::till::{award, id_of};
 use crate::store::{Columns, StoreError};
+use crate::wired::api::boxes;
 
 type Conn = Prepared<PooledConn>;
 
@@ -69,6 +70,9 @@ pub(crate) fn climb(conn: &mut Conn, climb: &Climb) -> Result<Option<Rewards>, S
     }
     let mut rewards = Rewards::default();
     for article in &climb.furniture {
+        if !boxes::may_have(&mut work, user, *article)? {
+            continue;
+        }
         let id = id_of(&work.exec_iter(
             "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
             (user, article),

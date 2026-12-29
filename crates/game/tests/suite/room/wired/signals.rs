@@ -72,10 +72,10 @@ fn a_signal_has_what_listens_go_off() {
     // The antenna shows that something has gone through it.
     let sent = "5=1 10=1 11=1";
     let received = "1=1 20=1 21=1 22=1";
-    // What a signal has others say follows the line that had it sent.
+    // What comes of a signal follows the line that had it sent.
     assert_eq!(
         news(&ear),
-        [sent, received, "0 says go", "0 whispers heard"]
+        [sent, "0 says go", received, "0 whispers heard"]
     );
     stage.ticks(1, &ear);
     stage.say(visit, "go");
@@ -152,7 +152,9 @@ fn two_stacks_that_signal_each_other_come_to_an_end() {
     ]);
     let (visit, ear) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
-    assert_eq!(news(&ear).last().unwrap(), "0 says go");
+    let there = "6=1 10=1 11=1";
+    let and_back = "5=0 20=1 21=1";
+    assert_eq!(news(&ear), ["5=1 30=1 31=1", "0 says go", there, and_back]);
 }
 
 #[test]

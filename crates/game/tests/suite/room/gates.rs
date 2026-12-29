@@ -25,7 +25,6 @@ const MEMBER: Keys = Keys {
     moves_furniture: false,
     owns_any_room: false,
     has_rights: false,
-    tries_out: false,
     rank: 1,
 };
 const STAFF: Keys = Keys {
@@ -34,7 +33,6 @@ const STAFF: Keys = Keys {
     moves_furniture: false,
     owns_any_room: false,
     has_rights: false,
-    tries_out: false,
     rank: 1,
 };
 
@@ -88,6 +86,9 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
             colour: None,
             video: None,
             growth: None,
+            chest: None,
+            scores: None,
+            window: None,
         },
         position,
         z: 0.0,

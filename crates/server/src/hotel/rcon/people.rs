@@ -6,7 +6,7 @@ use polaris_game::room::profile::Introduction;
 use super::super::entrance::key;
 use super::super::friends::FRIENDSHIPS;
 use super::super::sanctions::Verdict;
-use super::super::{Hotel, Moment, chat};
+use super::super::{Hotel, Moment};
 use super::{ORIGIN, is_somebody};
 use crate::account::packet as account;
 use crate::chat::Ignored;
@@ -46,13 +46,12 @@ impl Hotel {
     /// Mutes somebody who is in the hotel, or no longer. Those who are never muted are not, and nobody hears of it.
     pub(super) fn silence_guest(&mut self, user: i32, seconds: i32, now: Moment) -> Option<Reply> {
         let id = self.here(user)?;
-        let session = self.sessions.get_mut(&id)?;
         if seconds > 0 {
-            chat::mute(session, &self.desk, seconds, now);
+            self.keep_quiet(id, seconds, now);
             return Some(Reply::done());
         }
-        session.guest()?.account.chat.muted_until = 0;
-        session.send(silenced(LAST_SECONDS));
+        self.let_talk(id);
+        self.tell_each([id], &silenced(LAST_SECONDS));
         self.desk
             .note(key(user), "a mute", move |store| store.mute(user, 0));
         Some(Reply::done())

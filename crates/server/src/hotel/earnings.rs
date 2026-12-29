@@ -13,7 +13,6 @@ use crate::earnings::{Category, Claimed, Earner, Entry, Gain, Reward, Window, pa
 use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::session::EarningsRequest;
-use crate::shop::notice;
 use crate::store::{Store, StoreError};
 
 const SECONDS_IN_A_DAY: i32 = 86_400;
@@ -190,7 +189,7 @@ impl Hotel {
             match gain {
                 Gain::Prize(mut receipt, club) => {
                     for badge in std::mem::take(&mut receipt.badges) {
-                        self.tell(id, notice::badge(&badge));
+                        self.badge_here(id, &badge, "");
                     }
                     self.hand_thanks(id, *receipt, "", now);
                     if let Some((joining, standing)) = club {

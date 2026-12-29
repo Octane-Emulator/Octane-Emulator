@@ -17,7 +17,7 @@ use crate::command::packet::kicked;
 use crate::room::packet::{self as room_packet, Refusal};
 use crate::room::regime::{AMBASSADOR, Named, Party, Sentence, Spared, UNKICKABLE, packet};
 use crate::room::{GroupRank, Moderation, RoomRecord, Standing};
-use crate::session::{RegimeRequest, Session, Stay};
+use crate::session::{RegimeRequest, Stay};
 use crate::store::{Store, StoreError};
 
 /// Whoever holds this may let people speak again.
@@ -464,9 +464,13 @@ impl Hotel {
         let mut standing = stay.standing;
         open.amend(user, &mut standing, now.seconds());
         let rights = standing.rights(&open.record, &account.rank);
-        let wired = self.house.wired.pass(&open.record, standing, account);
+        let care = &self.house.wired;
+        // Whoever has them looked at again may have said already whose room it is, but not what they could do until now.
+        let before = care.access(&open.record, stay.standing, stay.rights);
+        let has_other_say = before != care.access(&open.record, standing, rights);
+        let wired = care.pass(&open.record, standing, account);
         let may_build = may_build_high(account, rights);
-        let told = account.shown_rights(rights);
+        let shown = account.shown_rights(rights);
         if let Some(stay) = guest.stay_mut() {
             (stay.standing, stay.rights) = (standing, rights);
         }
@@ -474,11 +478,14 @@ impl Hotel {
         if rights == Rights::Owner {
             session.send(room_packet::is_owner());
         }
-        session.send(room_packet::rights(told));
+        session.send(room_packet::rights(shown));
         session.send(room_packet::build_height(may_build, self.house.building));
         self.tell_room(stay.room, Command::Entitle(stay.visit, rights, wired));
         if !may_build {
             self.tell_room(stay.room, Command::Build(stay.visit, Tool::Height(None)));
+        }
+        if has_other_say {
+            self.show_wired_rules(id);
         }
         self.hand_keys(id, now);
         self.watch_bell(stay.room);
@@ -660,11 +667,8 @@ impl Hotel {
         if !may || room > 0 && self.user_in(room, user).is_none() {
             return;
         }
-        let chat = self.sessions.get_mut(&whom).and_then(Session::guest);
-        if let Some(chat) = chat.map(|guest| &mut guest.account.chat)
-            && chat.mute_left(now.seconds()) > 0
-        {
-            chat.unmute();
+        if self.is_muted(whom, now) {
+            self.let_talk(whom);
             self.desk
                 .note(key(user), "the end of a mute", move |store| {
                     store.mute(user, 0)
@@ -682,12 +686,20 @@ impl Hotel {
         else {
             return;
         };
-        let Some(open) = self.open.get_mut(&room) else {
+        let Some(is_muted) = self.open.get(&room).map(|open| !open.is_muted) else {
             return;
         };
-        open.is_muted = !open.is_muted;
+        self.quieten(room, is_muted);
         self.office.mutes.remove(&room);
-        let told = packet::room_muted(open.is_muted);
+        let told = packet::room_muted(is_muted);
         self.tell_each(self.people_in(room), &told);
+    }
+
+    /// Notes whether nobody but those with rights may speak in a room, for the room as well.
+    pub(super) fn quieten(&mut self, room: i32, is_quiet: bool) {
+        if let Some(open) = self.open.get_mut(&room) {
+            open.is_muted = is_quiet;
+            self.tell_room(room, Command::Hush(is_quiet));
+        }
     }
 }

@@ -20,14 +20,17 @@ mod aliases;
 pub(super) mod changes;
 mod choosing;
 pub(super) mod commons;
+pub(super) mod endings;
 mod facts;
 pub(super) mod folds;
 mod known;
 mod listing;
 mod news;
+mod pursuits;
 pub(super) mod reading;
 pub(super) mod scopes;
 mod tables;
+mod tools;
 mod wording;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,18 +39,23 @@ use std::sync::Arc;
 use commons::{SharedNews, Told};
 pub(super) use facts::setting::Strides;
 pub use tables::TableEntry;
+pub use tools::{
+    ByHand, CellQuery, Face, HolderQuery, PieceWish, SetNumber, ToolWish, Upkeep, WebCall, WebRoom,
+    WebSort, WebVariable,
+};
+pub(super) use tools::{Faces, Overviews};
 
 use super::event::Who;
 use super::{Wired, clock};
 use crate::furniture::ItemId;
 pub use crate::furniture::wired::Held;
-use crate::furniture::wired::{Holder, Maker, Moments, Setup, Table, TableNews, Variable};
+use crate::furniture::wired::{Holder, Maker, Moments, Origins, Setup, Table, TableNews, Variable};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
 
-/// How many variables one of them can have.
-const MOST_HELD: usize = 200;
+/// How many variables one of them can have, in a hotel that does not say.
+pub(super) const USUALLY_HELD: usize = 200;
 
 /// Something that can have a variable for longer than an occasion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -69,6 +77,19 @@ impl Keeper {
             Self::Somebody(_) => Holder::User,
             Self::Piece(_) => Holder::Furni,
             Self::Room => Holder::Room,
+        }
+    }
+
+    /// What sort of thing it is, as the creator tools have it, and the number people know it by.
+    pub(super) const fn sort(self) -> (&'static str, i32) {
+        match self {
+            Self::Somebody(number) if number > 0 => ("user", number),
+            Self::Somebody(number) => {
+                let own = number.saturating_neg().div_euclid(2);
+                (if number % 2 == 0 { "pet" } else { "bot" }, own)
+            }
+            Self::Piece(id) => ("furni", id.get()),
+            Self::Room => ("room", 0),
         }
     }
 
@@ -108,7 +129,7 @@ pub(super) struct Varied {
     pub(super) became: Moments,
     /// Its number before, and now.
     pub(super) numbers: (i32, i32),
-    /// Where that came from: one of [`Origins`](crate::furniture::wired::Origins).
+    /// Where that came from: one of [`Origins`].
     pub(super) origin: u8,
     /// What has become of it if it is a table. All else is nothing then.
     pub(super) table: Option<TableNews>,
@@ -143,6 +164,8 @@ pub(super) struct Values {
     changes: u64,
     /// Whether a variable is just being given to something, and what comes of that done.
     is_giving: bool,
+    /// Who changes them just now, if it is not a box of the room: one of [`Origins`].
+    origin: Option<u8>,
     /// The furniture that wired has been told lets others through. Nothing goes by that yet but boxes that ask.
     moving_freely: BTreeSet<ItemId>,
 }
@@ -152,9 +175,24 @@ impl Values {
         self.held.get(&keeper)?.get(&variable)
     }
 
+    /// Whether something has any variable.
+    pub(super) fn has_any(&self, keeper: Keeper) -> bool {
+        self.held.contains_key(&keeper)
+    }
+
     /// The number that is another whenever any of it has changed.
     pub(super) const fn changes(&self) -> u64 {
         self.changes
+    }
+
+    /// Who changes them just now.
+    pub(super) fn origin(&self) -> u8 {
+        self.origin.unwrap_or(Origins::WIRED)
+    }
+
+    /// Somebody else changes them from now on, or the boxes of the room if it is nobody. Says who did before.
+    pub(super) const fn change_by(&mut self, origin: Option<u8>) -> Option<u8> {
+        std::mem::replace(&mut self.origin, origin)
     }
 
     const fn have_changed(&mut self) {
@@ -208,7 +246,10 @@ impl Values {
     }
 
     /// What has a variable, and what it is for them, in the order of their numbers.
-    pub(super) fn of(&self, variable: ItemId) -> impl Iterator<Item = (Keeper, Held)> {
+    pub(in crate::room::wired) fn of(
+        &self,
+        variable: ItemId,
+    ) -> impl Iterator<Item = (Keeper, Held)> {
         let held = self.held.iter();
         held.filter_map(move |(&keeper, held)| Some((keeper, *held.get(&variable)?)))
     }
@@ -236,8 +277,19 @@ impl Wired {
 
     /// The same in seconds.
     pub(in crate::room) fn seconds(&self) -> i32 {
-        i32::try_from(self.time().div_euclid(1_000)).unwrap_or(i32::MAX)
+        seconds(self.time())
     }
+
+    /// What time it is, in seconds since 1970, so many thousandths of a second after the room was opened.
+    pub(in crate::room) fn seconds_after(&self, thousandths: u64) -> i32 {
+        let gone_by = i64::try_from(thousandths).unwrap_or(i64::MAX);
+        seconds(self.values.opened_at.saturating_add(gone_by))
+    }
+}
+
+/// Thousandths of a second as whole seconds.
+fn seconds(thousandths: i64) -> i32 {
+    i32::try_from(thousandths.div_euclid(1_000)).unwrap_or(i32::MAX)
 }
 
 impl<C: Client> Room<C> {
@@ -253,6 +305,7 @@ impl<C: Client> Room<C> {
         now: i64,
     ) -> Self {
         self.wired.values.opened_at = now;
+        self.wired.day = crate::room::syllabus::day(now.div_euclid(1_000));
         for (keeper, variable, held) in kept {
             let is_there = match keeper {
                 Keeper::Piece(id) => self.ground.arrangement.item(id).is_some(),
@@ -289,7 +342,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Whoever keeps theirs under this, if they are in the room.
-    fn who_is(&self, keeper: Keeper) -> Option<Who> {
+    pub(super) fn who_is(&self, keeper: Keeper) -> Option<Who> {
         let people = self.visitors.iter().map(|v| Who::Visitor(v.visit));
         let bots = self.residents.iter().map(|r| Who::Bot(r.bot.id));
         let pets = self.companions.iter().map(|c| Who::Pet(c.pet.id));
@@ -393,7 +446,8 @@ impl<C: Client> Room<C> {
                 Keeper::Piece(piece) => piece.get(),
                 Keeper::Room => 0,
             };
-            (number, held.number)
+            let today = self.kept_today((keeper, id));
+            (number, today.unwrap_or(held).number)
         });
         numbered.collect()
     }

@@ -19,7 +19,7 @@ use crate::furniture::packet::{items_are_new, out_of_date};
 use crate::goal::{GIVER, Goal};
 use crate::purse::{Booking, Currency};
 use crate::session::{FrontRequest, NewScene};
-use crate::shop::{Good, Receipt, notice};
+use crate::shop::{Good, Receipt};
 use crate::store::{Store, StoreError};
 
 /// The key at the desk for what is in front.
@@ -373,7 +373,7 @@ impl Hotel {
                 match receipt {
                     Ok(receipt) => {
                         for badge in receipt.into_iter().flat_map(|receipt| receipt.badges) {
-                            hotel.tell(id, notice::badge(&badge));
+                            hotel.badge_here(id, &badge, "");
                         }
                     }
                     Err(error) => tracing::error!(user, %error, "a badge is not given"),

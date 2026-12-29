@@ -6,6 +6,7 @@ mod activity;
 mod arcade;
 mod calendar;
 mod camera;
+mod chest;
 mod cinema;
 mod club;
 mod collectibles;
@@ -65,14 +66,16 @@ mod trade;
 mod translation;
 mod wheel;
 mod wired;
+mod wired_tools;
 mod words;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
+use std::sync::Arc;
 use std::time::Instant;
 
 use polaris_game::room::pet::Words;
-use polaris_game::{Bot, Item, ItemId, Pet, Rights, Understanding, VisitId};
+use polaris_game::{Bot, Item, ItemId, Pet, Pinned, Pocket, Rights, Understanding, VisitId};
 use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
@@ -80,6 +83,7 @@ use polaris_session::{Ticket, Visitor};
 pub use arcade::ArcadeRequest;
 pub use calendar::CalendarRequest;
 pub use camera::CameraRequest;
+pub use chest::ChestRequest;
 pub use cinema::CinemaRequest;
 pub use club::ClubRequest;
 pub use collectibles::CollectibleRequest;
@@ -137,13 +141,17 @@ pub use tracks::TrackRequest;
 pub use trade::TradeRequest;
 pub use translation::TranslationRequest;
 pub use wheel::WheelRequest;
-pub use wired::WiredRequest;
+pub use wired::{BuildOrder, WiredRequest};
 pub use words::WordRequest;
 
 use crate::account::Account;
+use crate::achievement::Worn;
+use crate::badge::{Badge, is_same};
 use crate::camera::Album;
 use crate::chat::Pace;
 use crate::effect::Closet;
+use crate::hotel::{Expected, Handouts, Regulations};
+use crate::house::House;
 use crate::inventory::Inventory;
 use crate::market::Stall;
 use crate::room::{RoomRecord, Standing, Surface};
@@ -234,7 +242,12 @@ pub(crate) struct Guest {
     pub(crate) bound_for: Option<Bound>,
     /// The room they come to by a teleporter, and which.
     pub(crate) comes_by: Option<(i32, ItemId)>,
-    /// What they looked like before they put on the clothes of a team, for as long as they wear those.
+    /// How they are to come into the room a box has sent them to.
+    pub(crate) expected: Option<Expected>,
+    /// When a box last sent them anywhere.
+    pub(crate) sent_at: Option<Instant>,
+    /// What they looked like before they put on the clothes of a team, or a box dressed them, for as long as they
+    /// wear that.
     pub(crate) own_figure: Option<String>,
     /// The name they have been told they can have.
     pub(crate) wanted_name: Option<String>,
@@ -288,6 +301,8 @@ impl Guest {
             invitation: None,
             bound_for: None,
             comes_by: None,
+            expected: None,
+            sent_at: None,
             own_figure: None,
             searched_at: None,
             traded_at: Instant::now(),
@@ -301,6 +316,77 @@ impl Guest {
             been_in: HashSet::new(),
             is_first_visit: false,
         }
+    }
+
+    /// What a room goes by to say what they have, now and as long as they are there.
+    pub(crate) fn pocket(&mut self, house: &House, coming: &Handouts) -> Arc<Pocket> {
+        let is_new = self.account.purse.shown_in().is_none();
+        let pocket = self
+            .account
+            .purse
+            .pocket(house.money.primary, house.money.diamonds);
+        if is_new {
+            coming.announce(self.account.id, &pocket);
+        }
+        pocket.let_trade(self.account.may_trade);
+        pocket.earn_trading(self.account.has_earned_trading || !house.trading_is_earned);
+        self.furniture.show_in(&pocket);
+        self.pin_badges();
+        pocket
+    }
+
+    /// Has rooms know which badges they have and wear.
+    pub(crate) fn pin_badges(&self) {
+        if let Some(pocket) = self.account.purse.shown_in() {
+            pocket.pin(self.account.badges.iter().map(Pinned::from).collect());
+        }
+    }
+
+    /// These are the badges they have. Something may have become of some while they came in. Where they wear them they know
+    /// better themselves.
+    pub(crate) fn compare_badges(&mut self, mut badges: Vec<Badge>) {
+        for badge in &mut badges {
+            let mut known = self.account.badges.iter();
+            if let Some(known) = known.find(|known| known.id == badge.id) {
+                badge.slot = known.slot;
+            }
+        }
+        self.account.badges = badges;
+        self.pin_badges();
+    }
+
+    /// They have one more badge.
+    pub(crate) fn gain_badge(&mut self, badge: Badge) {
+        let badges = &mut self.account.badges;
+        badges.retain(|other| other.id != badge.id);
+        badges.push(badge);
+        self.pin_badges();
+    }
+
+    /// They have this badge in place of all like it.
+    pub(crate) fn replace_badges(&mut self, badge: Badge, is_like_it: impl Fn(&str) -> bool) {
+        let badges = &mut self.account.badges;
+        badges.retain(|other| other.id != badge.id && !is_like_it(&other.code));
+        badges.push(badge);
+        self.pin_badges();
+    }
+
+    /// They have a badge no longer. Says whether they had it.
+    pub(crate) fn lose_badge(&mut self, code: &str) -> bool {
+        let had = self.account.badges.len();
+        let badges = &mut self.account.badges;
+        badges.retain(|badge| !is_same(&badge.code, code));
+        self.pin_badges();
+        self.account.badges.len() < had
+    }
+
+    /// They wear these of their badges from now on, and no others.
+    pub(crate) fn wear_badges(&mut self, worn: &[Worn]) {
+        for badge in &mut self.account.badges {
+            let at = worn.iter().find(|worn| worn.code == badge.code);
+            badge.slot = at.map_or(0, |worn| worn.slot);
+        }
+        self.pin_badges();
     }
 
     /// Where in a room they are, if they are in one.
@@ -331,6 +417,13 @@ impl Place {
                 stay.protection = revised.chat.protection;
             }
             _ => {}
+        }
+    }
+
+    /// What holds for the boxes in a room they are at the door of is something else now.
+    pub(crate) fn hold_to(&mut self, rules: &Regulations) {
+        if let Self::AtDoor(at) | Self::AtOpening(at) = self {
+            rules.hold_in(&mut at.0);
         }
     }
 
@@ -453,7 +546,7 @@ impl Session {
         let Some(pause) = pause_after(what) else {
             return true;
         };
-        let what = market::counted_as(link::counted_as(what));
+        let what = market::counted_as(wired::counted_as(what));
         let is_too_soon = self.asked.get(&what).is_some_and(|&until| now < until);
         if let Some(until) = now.checked_add(pause).filter(|_| !is_too_soon) {
             self.asked.insert(what, until);

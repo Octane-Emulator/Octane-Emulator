@@ -36,13 +36,19 @@ pub(super) struct WorkedOut<'a> {
 }
 
 impl Wired {
-    pub(super) fn setup_of(&self, id: ItemId) -> Option<&Setup> {
+    /// Whether any box makes a variable.
+    pub(super) fn has_any_variables(&self) -> bool {
+        let mut made = self.boxes.values().filter_map(|placed| placed.setup.made());
+        made.any(Maker::is_named)
+    }
+
+    pub(in crate::room::wired) fn setup_of(&self, id: ItemId) -> Option<&Setup> {
         self.setup(id).map(|setup| &**setup)
     }
 
     /// The variable a box makes for some sort of thing, if there is such a box and it has been named. It may be another
     /// room's.
-    pub(super) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
+    pub(in crate::room::wired) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
         let made = self.setup_of(id)?.made()?;
         (made.of == holder && made.is_named()).then_some(made)
     }
@@ -65,6 +71,18 @@ impl<C: Client> Room<C> {
             &self.wired.commons.offers,
             |id| self.wired.setup_of(id),
         )
+    }
+
+    /// One of them, that something of some sort has by this number.
+    pub(in crate::room::wired) fn known_variable(
+        &self,
+        id: ItemId,
+        of: Holder,
+    ) -> Option<Described<'_>> {
+        let offers = &self.wired.commons.offers;
+        Described::one((id, of), &self.ground.arrangement, offers, |id| {
+            self.wired.setup_of(id)
+        })
     }
 
     /// What the extras beside a box say about the variable it makes.
@@ -102,6 +120,9 @@ impl<C: Client> Room<C> {
                 is_fixed: !part.can_be_set() || is_read_only(of),
             });
         }
+        if holder == Holder::User && self.wired.is_pursuit(id) {
+            return Some(Known::PURSUIT);
+        }
         let maker = self.wired.maker(id, holder)?;
         Some(if self.wired.is_echo(id) {
             self.known_by_echo(id, holder)
@@ -122,6 +143,26 @@ impl<C: Client> Room<C> {
         }
         let naming = self.trimmings(id).naming;
         (maker.has_value && naming.is_there()).then_some(naming)
+    }
+
+    /// What a variable that lasts is for somebody, if they have it, with a number if one goes with it.
+    pub(in crate::room::wired) fn number_or_nothing(&self, place: Place) -> Option<Held> {
+        let known = self.known(place.1, place.0.holder())?;
+        if self.wired.pointer(place.1).is_some() {
+            return None;
+        }
+        let held = self.kept(place)?;
+        Some(if known.has_number {
+            Held {
+                number: held.number.or(Some(0)),
+                ..held
+            }
+        } else {
+            Held {
+                number: None,
+                ..held
+            }
+        })
     }
 
     /// What a variable is for something, if it has it. One that is worked out of another is had with that, and
@@ -149,7 +190,7 @@ impl<C: Client> Room<C> {
         let Some(WorkedOut { of, part }) = self.worked_out(variable, keeper.holder()) else {
             return self.kept_whole((keeper, variable));
         };
-        let held = self.wired.values.get((keeper, of)).copied()?;
+        let held = self.kept_today((keeper, of))?;
         let number = part.value(&held, &self.settings.wired.zone);
         (number.is_some() || !part.is_a_sign()).then_some(Held { number, ..held })
     }
@@ -159,6 +200,9 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.kept_by_echo(place);
         }
-        self.wired.values.get(place).copied()
+        if self.wired.is_pursuit(place.1) {
+            return self.pursued(place);
+        }
+        self.kept_today(place)
     }
 }

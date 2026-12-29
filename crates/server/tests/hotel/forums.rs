@@ -340,7 +340,6 @@ fn listed(what: &str) -> Told {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn everybody_is_answered_about_forums_as_by_the_emulator() {
     let path = std::env::var("POLARIS_FORUMS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/forums.txt").into());

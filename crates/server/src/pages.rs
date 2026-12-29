@@ -36,6 +36,10 @@ impl Answers for Pages {
     fn busy(&self) -> WebReply {
         self.rest.busy()
     }
+
+    fn speaks_for_itself(&self, path: &str) -> bool {
+        self.rest.speaks_for_itself(path)
+    }
 }
 
 /// A page is told what is wrong.

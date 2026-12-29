@@ -35,6 +35,39 @@ pub struct Service {
     pub times: Vec<i32>,
     /// The part of a figure that whoever walks onto it has from then on. Empty for none.
     pub clothes: String,
+    /// What it is worth to whoever takes it, if it is a blob of the games.
+    pub worth: Option<Worth>,
+}
+
+/// What a blob is worth, and when it is there to be taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Worth {
+    /// The points it gives.
+    pub points: i32,
+    /// Whether it is there again whenever a round begins.
+    pub comes_back: bool,
+}
+
+impl Worth {
+    /// Reads what the catalogue says of a blob: `5,true`. One it says nothing of that makes sense is worth nothing.
+    #[must_use]
+    pub fn read(listed: &str) -> Self {
+        let nothing = Self {
+            points: 0,
+            comes_back: true,
+        };
+        let listed = listed.trim_end_matches(',');
+        let Some((points, comes_back)) = listed.split_once(',') else {
+            return nothing;
+        };
+        match points.parse() {
+            Ok(points) if !comes_back.contains(',') => Self {
+                points,
+                comes_back: comes_back.eq_ignore_ascii_case("true"),
+            },
+            _ => nothing,
+        }
+    }
 }
 
 /// What it takes to break something, and what is in it.
@@ -178,7 +211,7 @@ impl Shuffle {
 
 #[cfg(test)]
 mod tests {
-    use super::{Service, Shuffle};
+    use super::{Service, Shuffle, Worth};
 
     #[test]
     fn what_is_handed_out_is_told_apart_in_three_ways() {
@@ -215,6 +248,20 @@ mod tests {
             "states=x,delay=1",
         ] {
             assert_eq!(Shuffle::parse(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_blob_is_worth_what_the_catalogue_says_if_that_is_both_things() {
+        let read = |listed| {
+            let worth = Worth::read(listed);
+            (worth.points, worth.comes_back)
+        };
+        assert_eq!(read("5,true"), (5, true));
+        assert_eq!(read("5,TRUE,"), (5, true));
+        assert_eq!(read("7,no"), (7, false));
+        for nothing in ["", "5", "5,", "5,,", "5,true,1", "x,false"] {
+            assert_eq!(read(nothing), (0, true), "{nothing}");
         }
     }
 }

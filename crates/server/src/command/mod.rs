@@ -12,6 +12,7 @@ pub mod packet;
 mod about;
 mod closing;
 mod coordinates;
+mod dictation;
 mod instruction;
 mod listing;
 mod pet_info;

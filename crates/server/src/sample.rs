@@ -34,6 +34,7 @@ pub fn account(id: i32) -> Account {
         id,
         name: format!("user-{id}"),
         motto: String::new(),
+        tags: Vec::new(),
         figure: "hd-180-1".to_owned(),
         gender: Gender::Male,
         rank: Rank {
@@ -59,6 +60,7 @@ pub fn account(id: i32) -> Account {
         collected_parts: Vec::new(),
         recipes: Vec::new(),
         effects: Vec::new(),
+        badges: Vec::new(),
         icons: None,
         tour: Tour::left(true, 1, true),
         is_new: false,
@@ -190,6 +192,7 @@ pub fn article(id: i32) -> Article {
         is_sellable: true,
         is_stackable: true,
         is_giftable: true,
+        is_storable: true,
         is_of_a_guild: false,
         is_for_pets: false,
         behaviour: "default".to_owned(),
@@ -222,6 +225,9 @@ pub fn item(id: i32, owner: i32) -> Item {
         colour: None,
         video: None,
         growth: None,
+        chest: None,
+        scores: None,
+        window: None,
     }
 }
 
@@ -245,6 +251,8 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         state: "0".to_owned(),
         leads_to: None,
         crest: None,
+        chest: None,
+        scores: None,
         setup: String::new(),
         limited: None,
         rented_until: None,

@@ -5,8 +5,7 @@
 //! [does](setting) what it says, such as moving a piece of furniture. What they are called and what can be
 //! done with them is in `furniture::wired::variable::built_in`.
 //!
-//! What this hotel has no such thing for yet, such as games, chests or the clocks of games, nobody and nothing
-//! has.
+//! What this hotel has no such thing for yet, such as trades between two people, nobody and nothing has.
 
 mod dealing;
 mod furniture;

@@ -29,6 +29,11 @@ impl Chance {
         f64::from(half) / (f64::from(u32::MAX) + 1.0)
     }
 
+    /// Any number at all.
+    pub(super) const fn lot(&mut self) -> i64 {
+        self.next().cast_signed()
+    }
+
     /// One of these, or nothing if there are none.
     pub(super) fn pick<'a, T>(&mut self, from: &'a [T]) -> Option<&'a T> {
         from.get(self.below(from.len()))

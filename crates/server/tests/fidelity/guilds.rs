@@ -403,7 +403,6 @@ fn told(what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn groups_are_told_of_as_by_the_emulator() {
     let golden = golden();
     let answers = golden.lines().filter(|line| !line.starts_with('#'));

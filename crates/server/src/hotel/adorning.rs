@@ -89,6 +89,7 @@ impl Hotel {
             return;
         };
         guest.account.figure.clone_from(&figure);
+        guest.own_figure = None;
         let user = guest.account.id;
         self.desk
             .note(key(user), "what somebody wears", move |store| {
@@ -109,6 +110,7 @@ impl Hotel {
         let figure = self.made_over(account, (outfit.figure, account.gender), when, now);
         let news = Introduction {
             figure: Some(figure.clone()),
+            is_costume: when == Fitting::Kit,
             ..Introduction::default()
         };
         self.act(id, |visit| Command::Introduce(visit, Box::new(news)));

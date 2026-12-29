@@ -180,6 +180,7 @@ async fn answer(
 ) -> Option<bool> {
     let web = config.web.as_ref()?;
     let mut manner = Manner::of(&head, &config.origins);
+    manner.is_plain = web.speaks_for_itself(&head);
     let body = timeout(config.web_patience, line.body(&head));
     let bare = |status: StatusCode| WebReply {
         status: status.as_u16(),
@@ -192,7 +193,7 @@ async fn answer(
             bare(status)
         }
         // A browser that asks whether it may ask.
-        Ok(_) if head.method == "OPTIONS" => {
+        Ok(_) if head.method == "OPTIONS" && !manner.is_plain => {
             manner.goes_on = false;
             bare(StatusCode::NO_CONTENT)
         }

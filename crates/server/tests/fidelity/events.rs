@@ -105,7 +105,6 @@ fn both(line: &[&str]) -> (String, String) {
 }
 
 #[test]
-#[ignore = "waits for the emulator's answers in golden/events.txt, which its owner uploads"]
 fn events_are_told_of_as_in_the_emulator() {
     let mut compared = 0;
     for (at, whole) in golden().lines().enumerate() {

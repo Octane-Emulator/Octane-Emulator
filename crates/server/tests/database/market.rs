@@ -154,7 +154,6 @@ fn told(hotel: &Fixture, what: &str) -> Packet {
 }
 
 #[test]
-#[ignore = "market.txt is made, and is still to be put into tests/golden by hand"]
 fn what_is_found_is_what_the_emulator_finds() {
     let Some(hotel) = market() else { return };
     let path = std::env::var("POLARIS_MARKET_GOLDEN")

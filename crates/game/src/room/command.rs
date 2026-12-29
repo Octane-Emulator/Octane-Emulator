@@ -11,6 +11,7 @@ use super::altar::Craft;
 use super::bot::{Bot, BotId, Briefing, Lesson, Manners, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
+use super::chests::ChestCommand;
 use super::chore::Handling;
 use super::colouring::Reach;
 use super::curios::Endowment;
@@ -28,6 +29,7 @@ use super::pads::Pad;
 use super::pet::{
     Courting, Gardening, Grooming, Litter, NestOrder, Pet, PetId, Seeds, Species, Words,
 };
+use super::pocket::Pocket;
 use super::profile::{Gender, Group, GroupRole, Introduction, Profile};
 use super::redrawing::Redrawing;
 use super::revision::Revision;
@@ -37,6 +39,8 @@ use super::snares::Gear;
 use super::spending::{End, Unpacked};
 use super::sticking::Writing;
 use super::survey::Question;
+use super::syllabus::Headway;
+use super::visitor::Entrance;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
@@ -65,6 +69,10 @@ pub struct Arrival<C> {
     pub wired: WiredPass,
     /// What their client understands of what wired does.
     pub understands: Understanding,
+    /// What they have in their pocket, which the hotel goes on counting.
+    pub pocket: Arc<Pocket>,
+    /// How far they are with quests and the tasks of the day, which the room is told of when that changes.
+    pub headway: Headway,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
     /// How many seconds it lasts yet, or zero for as long as they have no other.
@@ -72,10 +80,15 @@ pub struct Arrival<C> {
     /// Until when they may say nothing in the room, in seconds since 1970. Nobody is kept from it here: only
     /// wired goes by it.
     pub muted_until: i64,
+    /// The same for the whole hotel.
+    pub silenced_until: i64,
     /// How fast they walk.
     pub pace: Pace,
     /// The teleporter they come by. If it is not there they come by the door.
     pub by: Option<ItemId>,
+    /// How a box has sent them here, if one has. A teleporter it has sent them by does not open: they stand where it
+    /// does.
+    pub sent: Option<Entrance>,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
@@ -135,6 +148,10 @@ pub enum Command<C> {
     Leave(VisitId),
     /// Somebody may say nothing in the room until then, in seconds since 1970, or may again if that has been.
     Mute(VisitId, i64),
+    /// The same, but nowhere in the hotel.
+    Silence(VisitId, i64),
+    /// Nobody but those with rights may say anything in the room, or everybody may again.
+    Hush(bool),
     /// Somebody clicked a square to walk there.
     Walk(VisitId, Position),
     /// Somebody clicked a square to look at it.
@@ -275,6 +292,8 @@ pub enum Command<C> {
     BelongTo(i32),
     /// Something is asked of its wired.
     Wired(WiredCommand),
+    /// Something is asked of its chests.
+    Chests(ChestCommand),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),
@@ -309,6 +328,10 @@ pub enum Command<C> {
     Understand(VisitId, Understanding),
     /// Somebody is made to do something.
     Order(VisitId, Order),
+    /// Somebody does something by a button of their client.
+    Gesture(VisitId, Gesture),
+    /// Somebody wants to know the tags of whoever goes by this number in the room.
+    ShowTags(VisitId, i32),
     /// Somebody makes somebody else go somewhere: the first the second.
     Shove(VisitId, VisitId, Box<Shove>),
     /// Somebody is still there, and is to be told by this client what they were told by another.
@@ -377,15 +400,10 @@ pub enum Command<C> {
     BanWords(Vec<String>),
     /// Somebody puts away what they hold.
     PutAway(VisitId),
-    /// Somebody does something for the others to see.
-    Gesture(VisitId, Gesture),
     /// Somebody wants to respect this user. The [`Ledger`](super::Ledger) hears of it if they are here and can be.
     WantToRespect(VisitId, i32),
     /// Somebody has respected this user, whom people have respected so often now.
     Respected(VisitId, i32, i32),
-    /// Somebody wants to know what whoever goes by this number says of themselves. The [`Ledger`](super::Ledger) says
-    /// who that is.
-    AskTags(VisitId, i32),
     /// Somebody goes up to somebody, to give them what they hold.
     HandTo(VisitId, i32),
     /// Somebody wants to know how a pet is, at some time in seconds since 1970.
@@ -416,4 +434,6 @@ pub enum Command<C> {
     Redefine(Arc<HashMap<i32, Arc<Definition>>>),
     /// Something about being filmed.
     Film(Filming),
+    /// Nobody is to come in any more. If nobody is there it closes in the next cycle, as it does by itself after a while.
+    CloseUp,
 }

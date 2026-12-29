@@ -114,7 +114,7 @@ impl Stack {
         boxes.chain(&self.selectors).map(|&(id, _)| id).collect()
     }
 
-    /// How much work it is, but for what the selectors find.
+    /// How much work it is, but for what the selectors find, if it goes off this deep in the middle of other things.
     pub(super) fn work(&self, depth: u32) -> u32 {
         let effects = self.effects.iter().filter_map(|(_, setup)| effect(setup));
         let effects: u32 = effects
@@ -125,6 +125,14 @@ impl Stack {
             .saturating_add(many(&self.conditions))
             .saturating_add(many(&self.selectors).saturating_mul(2))
             .saturating_add(1 + depth * 2)
+    }
+
+    /// How many conditions it has, how many effects, how many selectors, and how many of its effects wait.
+    pub(super) fn sizes(&self) -> [usize; 4] {
+        let effects = self.effects.iter().filter_map(|(_, setup)| effect(setup));
+        let waiting = effects.filter(|effect| effect.delay.is_some()).count();
+        let (effects, selectors) = (self.effects.len(), self.selectors.len());
+        [self.conditions.len(), effects, selectors, waiting]
     }
 
     /// The first extra that `what` finds something in, and that.
@@ -198,13 +206,21 @@ impl Stack {
             .is_some()
     }
 
-    /// The curve furniture moves along, if it does not go as usual.
-    pub(super) fn curve(&self) -> Option<Curve> {
-        let curve = self.extra(|extra| match extra {
-            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.clone()),
+    /// Whether the first extra that says so has things go along another curve than the usual one.
+    pub(super) fn begins_curved(&self) -> bool {
+        let first = self.extra(|extra| match extra {
+            Extra::Curve(curve) => Some(curve.shape),
             _ => None,
         });
-        curve.map(|(_, curve)| curve)
+        first.is_some_and(|(_, shape)| shape != Shape::Straight)
+    }
+
+    /// The curve furniture moves along, if it does not go as usual, and the extra that says so.
+    pub(super) fn curve(&self) -> Option<(ItemId, Curve)> {
+        self.extra(|extra| match extra {
+            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.clone()),
+            _ => None,
+        })
     }
 
     /// How furniture is thrown, by each extra that says so.

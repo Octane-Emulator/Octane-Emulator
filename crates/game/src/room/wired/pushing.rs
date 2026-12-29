@@ -192,11 +192,26 @@ impl<C: Client> Room<C> {
     /// Puts somebody on a square, as high as people are there, and says whether they could be. Clients are told
     /// at once.
     pub(super) fn put_somebody_at(&mut self, manner: &Manner, who: Who, to: Position) -> bool {
+        self.put_somebody_facing(manner, who, to, None)
+    }
+
+    /// The same with the way they come to face there, if it is to be another.
+    pub(super) fn put_somebody_facing(
+        &mut self,
+        manner: &Manner,
+        who: Who,
+        to: Position,
+        way: Option<Direction>,
+    ) -> bool {
         let who = self.whoever_rides(who);
         let (Some(unit), Some(tile)) = (self.unit_of(who), self.ground.layout.tile(to)) else {
             return false;
         };
-        let (from, body, head) = (unit.position(), unit.body(), unit.head());
+        let from = unit.position();
+        let (body, head) = (
+            way.unwrap_or_else(|| unit.body()),
+            way.unwrap_or_else(|| unit.head()),
+        );
         let arrangement = &self.ground.arrangement;
         let helper = arrangement.at(to).find(|piece| {
             let helper = piece.item.definition.kind.helper;
@@ -342,7 +357,7 @@ impl<C: Client> Room<C> {
             resident.home = shift.to;
         }
 
-        let jump = manner.jump();
+        let jump = manner.jump;
         if jump != 0 {
             let bend = Bend {
                 shape: Shape::Jump,
@@ -491,10 +506,11 @@ impl<C: Client> Room<C> {
             return false;
         }
         for (item, is_new) in on {
-            self.notice_footing(who, None, Some(item));
-            if is_new {
-                self.change_footing(who, from, None, Some(item));
-            }
+            self.come_onto(who, None, Some(item), |room| {
+                if is_new {
+                    room.change_footing(who, from, None, Some(item));
+                }
+            });
         }
         true
     }
@@ -623,6 +639,7 @@ impl<C: Client> Room<C> {
 
     /// Has somebody set off for a square, whether they like it or not.
     pub(super) fn have_walk(&mut self, who: Who, to: Position) {
+        self.note_figures();
         let unit = match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);

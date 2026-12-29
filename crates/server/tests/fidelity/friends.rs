@@ -238,7 +238,6 @@ fn letters(what: &str) -> Option<Result<Packet, WriteError>> {
 }
 
 #[test]
-#[ignore = "tests/golden/friends.txt is still to be put there"]
 fn friends_are_told_of_as_they_are_there() {
     let golden = golden();
     let mut seen = 0;

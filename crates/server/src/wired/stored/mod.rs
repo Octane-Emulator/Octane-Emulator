@@ -8,23 +8,49 @@
 //! a box that nobody has set.
 
 mod alias;
+mod approach;
+mod bot;
+mod chest;
+mod contract;
+mod directive;
+mod film;
 mod finding;
+mod game;
 mod gauge;
+mod gift;
+mod happening;
+mod label;
+mod leaderboard;
 mod link;
+mod log;
+mod look;
+mod media;
+mod menu;
+mod official;
+mod person;
+mod place;
+mod progress;
 mod pushing;
 mod shared;
 mod signal;
+mod style;
+mod supply;
 mod table;
+mod treat;
 mod variable;
+mod window;
 mod wording;
+
+pub(crate) use leaderboard::keys;
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
-    Detour, Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword,
-    Lift, LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, Push, Quantifier, Reach, Rule,
-    SelectorKind, Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn, UserSource,
-    Variable, Watch,
+    Detour, Directive, DirectiveKind, Effect, EffectKind, Extra, ExtraKind, Flock, Freeze,
+    FurniSource, Heading, Holder, Keyword, Lift, LiftWay, Looks, Matching, MediaKind, Message,
+    Patrol, Physics, Picks, PlayKind, Push, Quantifier, Reach, Resume, Rule, SelectorKind, Setup,
+    Shape, Snapshot, SupplyKind, Tally, Throw, Treat, TreatKind, Trigger, TriggerKind, TuningKind,
+    Turn, UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -386,7 +412,10 @@ struct Was {
 /// if nobody has set it, or if the text cannot be read.
 #[must_use]
 pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setup> {
-    if text.is_empty() {
+    let is_broken = |text| {
+        game::is_broken(kind, text) || progress::is_broken(kind, text) || log::is_broken(kind, text)
+    };
+    if text.is_empty() || (!text.starts_with('{') && is_broken(text)) {
         return None;
     }
     let source = Source {
@@ -398,7 +427,34 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
             .then(|| {
                 if shared::has_own_text(kind) {
                     Ok(Text::default())
-                } else if link::has_own_text(kind) {
+                } else if progress::has_own_text(kind) {
+                    progress::common(kind, text)
+                } else if game::has_own_text(kind) {
+                    game::fields(kind, text)
+                } else if place::has_own_text(kind) {
+                    place::fields(kind, text)
+                } else if look::has_own_text(kind) {
+                    look::fields(kind, text)
+                } else if link::has_own_text(kind)
+                    || bot::has_own_text(kind)
+                    || gift::has_own_text(kind)
+                    || log::has_own_text(kind)
+                    || chest::has_own_text(kind)
+                    || contract::has_own_text(kind)
+                    || leaderboard::has_own_text(kind)
+                    || supply::has_own_text(kind)
+                    || media::has_own_text(kind)
+                    || treat::has_own_text(kind)
+                    || approach::has_own_text(kind)
+                    || person::has_own_text(kind)
+                    || style::has_own_text(kind)
+                    || happening::has_own_text(kind)
+                    || directive::has_own_text(kind)
+                    || menu::has_own_text(kind)
+                    || film::has_own_text(kind)
+                    || window::has_own_text(kind)
+                    || label::has_own_text(kind)
+                {
                     link::common(text)
                 } else {
                     serde_json::from_str(text)
@@ -428,13 +484,22 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         BoxKind::Reference => Setup::Reference(source.reference()),
         BoxKind::Echo => Setup::Echo(source.echo()),
         BoxKind::Pointer => Setup::Pointer(source.pointer()),
+        BoxKind::Pursuit(aim) => Setup::Pursuit(source.pursuit(aim)),
     })
 }
 
 /// The text of what a box is set to.
 #[must_use]
 pub fn write(setup: &Setup) -> String {
-    if matches!(setup, Setup::Trigger(Trigger::Collides)) {
+    // There is nothing to set on these.
+    if matches!(
+        setup,
+        Setup::Trigger(Trigger::Collides)
+            | Setup::Condition(Condition {
+                check: Check::MovesFit,
+                ..
+            })
+    ) {
         return String::new();
     }
     if let Some(text) = variable::write(setup) {
@@ -445,7 +510,29 @@ pub fn write(setup: &Setup) -> String {
     }
     let own = link::write(setup).or_else(|| shared::write(setup));
     let own = own.or_else(|| alias::write(setup));
-    if let Some(text) = own.or_else(|| gauge::write(setup)) {
+    let own = own.or_else(|| gauge::write(setup));
+    let own = own.or_else(|| gift::write(setup));
+    let own = own.or_else(|| log::write(setup));
+    let own = own.or_else(|| chest::write(setup));
+    let own = own.or_else(|| contract::write(setup));
+    let own = own.or_else(|| game::write(setup));
+    let own = own.or_else(|| leaderboard::write(setup));
+    let own = own.or_else(|| supply::write(setup));
+    let own = own.or_else(|| media::write(setup));
+    let own = own.or_else(|| treat::write(setup));
+    let own = own.or_else(|| approach::write(setup));
+    let own = own.or_else(|| progress::write(setup));
+    let own = own.or_else(|| place::write(setup));
+    let own = own.or_else(|| look::write(setup));
+    let own = own.or_else(|| person::write(setup));
+    let own = own.or_else(|| style::write(setup));
+    let own = own.or_else(|| happening::write(setup));
+    let own = own.or_else(|| directive::write(setup));
+    let own = own.or_else(|| menu::write(setup));
+    let own = own.or_else(|| film::write(setup));
+    let own = own.or_else(|| window::write(setup));
+    let own = own.or_else(|| label::write(setup));
+    if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
     let text = match setup {
@@ -457,7 +544,11 @@ pub fn write(setup: &Setup) -> String {
         Setup::Condition(condition) => Text::of_check(&condition.check),
         Setup::Extra(extra) => Text::of_extra(extra),
         Setup::Selector(selector) => Text::of_selector(selector),
-        Setup::Maker(_) | Setup::Reference(_) | Setup::Echo(_) | Setup::Pointer(_) => {
+        Setup::Maker(_)
+        | Setup::Reference(_)
+        | Setup::Echo(_)
+        | Setup::Pointer(_)
+        | Setup::Pursuit(_) => {
             return String::new();
         }
     };
@@ -668,10 +759,21 @@ impl Source<'_> {
             TriggerKind::Enters => Trigger::Enters(self.name()),
             TriggerKind::Leaves => Trigger::Leaves(self.name()),
             TriggerKind::Collides => Trigger::Collides,
+            TriggerKind::BotArrives => self.arrival(),
+            TriggerKind::BotMeets => self.meeting(),
             TriggerKind::Signalled => Trigger::Signalled(self.listening()),
             TriggerKind::Varied => Trigger::Varied(self.varied()),
             TriggerKind::Message => Trigger::Message(self.letter_box()),
             TriggerKind::Frame => Trigger::Frame(self.intake()),
+            TriggerKind::Dealt | TriggerKind::Undealt => self.dealt(kind == TriggerKind::Undealt),
+            TriggerKind::Began
+            | TriggerKind::Over
+            | TriggerKind::Won
+            | TriggerKind::Lost
+            | TriggerKind::Scored
+            | TriggerKind::Ticked => self.game_trigger(kind),
+            TriggerKind::Acts => self.acting(),
+            TriggerKind::Happens(kind) => Trigger::Happens(self.happening(kind)),
         }
     }
 
@@ -699,11 +801,39 @@ impl Source<'_> {
             | EffectKind::Change
             | EffectKind::Tabulate
             | EffectKind::Message
+            | EffectKind::Pay(_)
+            | EffectKind::Deal
+            | EffectKind::Rescind
+            | EffectKind::Supply(_)
+            | EffectKind::Media(_)
+            | EffectKind::Approach(_)
+            | EffectKind::Treat(TreatKind::Dress | TreatKind::Open | TreatKind::SendOff)
+            | EffectKind::Enrol(_)
+            | EffectKind::Look(_)
+            | EffectKind::Tune(_)
+            | EffectKind::Film(_)
+            | EffectKind::Window { .. }
             | EffectKind::Frame => ("", 0),
+            EffectKind::Progress(kind) => (progress::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Grant(_) | EffectKind::Raffle => {
+                (gift::old_delay(kind, self.old), LONGEST_DELAY)
+            }
+            EffectKind::Play(kind) => (game::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Style(kind) => (style::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Direct(DirectiveKind::Audience) => return Delay::default(),
+            EffectKind::Direct(kind) => (directive::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Note | EffectKind::NoteOtherwise => {
+                (log::old_delay(self.old), LONGEST_DELAY)
+            }
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
-            EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
+            EffectKind::Say | EffectKind::SayOtherwise | EffectKind::Treat(_)
+                if rest.is_empty() =>
+            {
+                ("", 0)
+            }
             EffectKind::Toggle | EffectKind::Teleport | EffectKind::WalkTo => {
                 (delay, LONGEST_OLD_DELAY)
             }
@@ -729,16 +859,16 @@ impl Source<'_> {
         let old = old.trim().parse::<i32>().ok();
         let old = old.map(|delay| delay.clamp(0, longest));
         let delay = self.field(|text| &text.delay).or(old).unwrap_or_default();
-        let longest = if matches!(kind, EffectKind::Give | EffectKind::Tabulate) {
+        let is_short = matches!(
+            kind,
+            EffectKind::Give | EffectKind::Tabulate | EffectKind::Supply(SupplyKind::Dissolve)
+        );
+        let longest = if is_short {
             LONGEST_GIVING
         } else {
             LONGEST_DELAY
         };
-        let least = if matches!(kind, EffectKind::Message | EffectKind::Frame) {
-            0
-        } else {
-            i32::MIN
-        };
+        let least = if can_be_fine(kind) { i32::MIN } else { 0 };
         Delay::of(delay.clamp(least, longest)).unwrap_or_default()
     }
 
@@ -834,12 +964,30 @@ impl Source<'_> {
         }
     }
 
+    fn bring(&self) -> Deed {
+        Deed::Bring {
+            picks: self.effect_picks(),
+            users: self.users(),
+        }
+    }
+
+    fn call(&self, is_negative: bool) -> Deed {
+        Deed::Call {
+            picks: self.effect_picks(),
+            is_negative,
+        }
+    }
+
+    fn toggled(&self) -> Deed {
+        Deed::Toggle {
+            picks: self.effect_picks(),
+            backwards: self.field(|text| &text.toggle_type) == Some(1),
+        }
+    }
+
     fn effect(&self, kind: EffectKind) -> Effect {
         let deed = match kind {
-            EffectKind::Toggle => Deed::Toggle {
-                picks: self.effect_picks(),
-                backwards: self.field(|text| &text.toggle_type) == Some(1),
-            },
+            EffectKind::Toggle => self.toggled(),
             EffectKind::Shuffle => Deed::Shuffle(self.effect_picks()),
             EffectKind::Give => self.give(),
             EffectKind::Take => self.take(),
@@ -848,24 +996,40 @@ impl Source<'_> {
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Message => Deed::Message(self.letter()),
             EffectKind::Frame => Deed::Frame(self.frame()),
+            EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind))),
+            EffectKind::Grant(kind) => Deed::Grant(self.gift(kind)),
+            EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle())),
+            EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps))),
+            EffectKind::Deal => Deed::Deal(Box::new(self.dealing())),
+            EffectKind::Rescind => Deed::Rescind(self.rescission()),
+            EffectKind::Play(kind) => Deed::Play(self.game_play(kind)),
+            EffectKind::Supply(kind) => Deed::Supply(Box::new(self.supply(kind))),
+            EffectKind::Media(kind) => Deed::Media(Box::new(self.media(kind))),
+            EffectKind::Treat(kind) => Deed::Treat(Box::new(self.treat(kind))),
+            EffectKind::Approach(kind) => Deed::Approach(Box::new(self.approach(kind))),
+            EffectKind::Progress(kind) => Deed::Progress(Box::new(self.progress(kind))),
+            EffectKind::Enrol(kind) => Deed::Enrol(self.enrolling(kind)),
+            EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind))),
+            EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
+            EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind))),
+            EffectKind::Direct(kind) => Deed::Direct(Box::new(self.directive(kind))),
+            EffectKind::Film(kind) => Deed::Film(Box::new(self.film(kind))),
+            EffectKind::Window { opens } => Deed::Window(self.window_deed(opens)),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
             },
+            EffectKind::Note => Deed::Note(self.note(false)),
+            EffectKind::NoteOtherwise => Deed::Note(self.note(true)),
             EffectKind::Teleport => Deed::Teleport {
                 picks: self.effect_picks(),
                 users: self.users(),
                 is_fast: self.is_ticked(|text| &text.fast_teleport),
             },
-            EffectKind::Kick => Deed::Kick {
-                users: self.users(),
-                message: self.words(),
-            },
-            EffectKind::Call | EffectKind::CallOtherwise => Deed::Call {
-                picks: self.effect_picks(),
-                is_negative: kind == EffectKind::CallOtherwise,
-            },
+            EffectKind::Kick => self.kick(),
+            EffectKind::Call => self.call(false),
+            EffectKind::CallOtherwise => self.call(true),
             EffectKind::Restore => Deed::Restore(self.restored()),
             EffectKind::Move => {
                 let [heading, turn] = self.way(|text| &text.rotation);
@@ -889,13 +1053,7 @@ impl Source<'_> {
             EffectKind::Shift => self.shift(),
             EffectKind::Raise => self.raise(),
             EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
-            EffectKind::StepTogether => Deed::StepTogether {
-                picks: self.picks(""),
-                way: match self.field(|text| &text.direction) {
-                    Some(Facing::Way(way)) => Direction::from_rotation(way),
-                    _ => Direction::North,
-                },
-            },
+            EffectKind::StepTogether => self.step_together(),
             EffectKind::Signal | EffectKind::SignalOtherwise => Deed::Signal {
                 signal: self.signal(),
                 is_negative: kind == EffectKind::SignalOtherwise,
@@ -918,20 +1076,38 @@ impl Source<'_> {
                 freeze: self.freeze(),
             },
             EffectKind::Thaw => Deed::Thaw(self.users()),
-            EffectKind::Bring => Deed::Bring {
-                picks: self.effect_picks(),
-                users: self.users(),
-            },
-            EffectKind::PutOn => Deed::PutOn {
-                picks: self.effect_picks(),
-                users: self.users(),
-                resume: self.resume(),
-            },
+            EffectKind::Bring => self.bring(),
+            EffectKind::PutOn => self.put_on(),
             EffectKind::Gather => self.gather(),
         };
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    fn put_on(&self) -> Deed {
+        Deed::PutOn {
+            picks: self.effect_picks(),
+            users: self.users(),
+            resume: self.resume(),
+        }
+    }
+
+    fn kick(&self) -> Deed {
+        Deed::Kick {
+            users: self.users(),
+            message: self.words(),
+        }
+    }
+
+    fn step_together(&self) -> Deed {
+        Deed::StepTogether {
+            picks: self.picks(""),
+            way: match self.field(|text| &text.direction) {
+                Some(Facing::Way(way)) => Direction::from_rotation(way),
+                _ => Direction::North,
+            },
         }
     }
 
@@ -950,8 +1126,13 @@ impl Source<'_> {
     }
 
     fn message(&self) -> Message {
+        // Of an old text nothing counts beyond the words.
+        let old = || {
+            let rest = self.old_effect().1;
+            rest.split('\t').next().unwrap_or_default().to_owned()
+        };
         Message {
-            text: self.words(),
+            text: self.field(|text| &text.message).unwrap_or_else(old),
             users: self.users(),
             to_everybody: self.field(|text| &text.visibility_selection) == Some(1),
             bubble: self
@@ -1049,6 +1230,7 @@ impl Source<'_> {
                     !(is_for_all || old.is_some_and(|(is_for_all, _)| is_for_all == "1")),
                 ),
             },
+            CheckKind::MovesFit => Check::MovesFit,
             CheckKind::Before | CheckKind::After => {
                 let cycles = self.field(|text| &text.cycles).or(self.old_number());
                 let cycles = u32::try_from(cycles.unwrap_or_default()).unwrap_or_default();
@@ -1065,6 +1247,16 @@ impl Source<'_> {
             CheckKind::Compares => self.compares(),
             CheckKind::Aged => self.aged(),
             CheckKind::Survey => Check::Survey(Box::new(self.survey())),
+            CheckKind::Badge { is_worn } => self.has_badge(is_worn),
+            CheckKind::Fund(of) => self.has_fund(of),
+            CheckKind::Stock => self.has_stock(),
+            CheckKind::Stored { is_by_sort } => self.stored(is_by_sort),
+            CheckKind::Game(kind) => Check::Game(self.game_check(kind)),
+            CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
+            CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
+            CheckKind::Person(kind) => Check::Person(Box::new(self.person(kind))),
+            CheckKind::Filmed => self.filmed(),
+            CheckKind::Windows => Check::Windows(self.window_check()),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1253,14 +1445,21 @@ impl Source<'_> {
             }
             ExtraKind::Catch => Extra::Catch(self.catcher()),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark())),
+            ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking())),
+            ExtraKind::Contract(kind) => Extra::Contract(Box::new(self.contract(kind))),
             ExtraKind::Captions => Extra::Captions(self.captions()),
             ExtraKind::Levels => Extra::Levels(self.levels()),
+            ExtraKind::Button => Extra::Button(Box::new(self.button())),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
             ExtraKind::Speaker => Extra::Speaker(self.speaker()),
             ExtraKind::Notice => Extra::Notice(self.notice()),
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind))),
+            ExtraKind::Leaderboard => Extra::Leaderboard(self.leaderboard()),
+            ExtraKind::WebApi => Extra::WebApi(Box::new(self.web_keys())),
+            ExtraKind::Achievements => Extra::Achievements(self.achievements()),
+            ExtraKind::Label => Extra::Label(self.label()),
         }
     }
 
@@ -1391,6 +1590,28 @@ impl Source<'_> {
     }
 }
 
+/// Whether an effect may wait for less than half a second. The others are never set that way.
+const fn can_be_fine(kind: EffectKind) -> bool {
+    !matches!(
+        kind,
+        EffectKind::Message
+            | EffectKind::Frame
+            | EffectKind::Cue(_)
+            | EffectKind::Approach(_)
+            | EffectKind::Media(MediaKind::Jingle)
+            | EffectKind::Look(_)
+            | EffectKind::Film(_)
+            | EffectKind::Window { .. }
+            | EffectKind::Tune(TuningKind::Height | TuningKind::Rollers | TuningKind::Music)
+            | EffectKind::Play(
+                PlayKind::Discharge { .. }
+                    | PlayKind::ShiftClock
+                    | PlayKind::RaiseHighScores
+                    | PlayKind::WipeHighScores
+            )
+    )
+}
+
 const fn quantifier(is_for_any: bool) -> Quantifier {
     if is_for_any {
         Quantifier::Any
@@ -1483,19 +1704,23 @@ impl Text {
         }
     }
 
+    fn of_keyword(keyword: &Keyword) -> Self {
+        Self {
+            hide_message: Some(keyword.is_hidden),
+            owner_only: Some(keyword.by_owner),
+            key: Some(keyword.key.clone()),
+            match_mode: Some(match keyword.matching {
+                Matching::Contains => 0,
+                Matching::Whole => 1,
+                Matching::Anything => 2,
+            }),
+            ..Self::default()
+        }
+    }
+
     fn of_trigger(trigger: &Trigger) -> Self {
         match trigger {
-            Trigger::Says(keyword) => Self {
-                hide_message: Some(keyword.is_hidden),
-                owner_only: Some(keyword.by_owner),
-                key: Some(keyword.key.clone()),
-                match_mode: Some(match keyword.matching {
-                    Matching::Contains => 0,
-                    Matching::Whole => 1,
-                    Matching::Anything => 2,
-                }),
-                ..Self::default()
-            },
+            Trigger::Says(keyword) => Self::of_keyword(keyword),
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
                 Self::with(picks)
             }
@@ -1524,19 +1749,41 @@ impl Text {
                 ..Self::default()
             },
             // The others have texts of their own.
-            Trigger::Collides | Trigger::Varied(_) | Trigger::Message(_) | Trigger::Frame(_) => {
-                Self::default()
-            }
+            Trigger::Collides
+            | Trigger::Happens(_)
+            | Trigger::BotArrives { .. }
+            | Trigger::BotMeets(_)
+            | Trigger::Varied(_)
+            | Trigger::Message(_)
+            | Trigger::Frame(_)
+            | Trigger::Dealt { .. }
+            | Trigger::Round { .. }
+            | Trigger::Result { .. }
+            | Trigger::Scored { .. }
+            | Trigger::Ticked { .. }
+            | Trigger::Acts(_) => Self::default(),
             Trigger::Signalled(listening) => Self::of_listening(listening),
+        }
+    }
+
+    /// Only what somebody is handed is written down like a message.
+    fn of_treat(treat: &Treat) -> Self {
+        match treat {
+            Treat::Hold(message) => Self::of_message(message),
+            _ => Self::default(),
+        }
+    }
+
+    fn toggling(picks: &Picks, is_backwards: bool) -> Self {
+        Self {
+            toggle_type: Some(is_backwards.into()),
+            ..Self::with(picks)
         }
     }
 
     fn of_deed(deed: &Deed) -> Self {
         match deed {
-            Deed::Toggle { picks, backwards } => Self {
-                toggle_type: Some((*backwards).into()),
-                ..Self::with(picks)
-            },
+            Deed::Toggle { picks, backwards } => Self::toggling(picks, *backwards),
             Deed::Shuffle(picks)
             | Deed::Call { picks, .. }
             | Deed::Chase(picks)
@@ -1548,14 +1795,39 @@ impl Text {
             | Deed::Change { .. }
             | Deed::Tabulate(_)
             | Deed::Message(_)
-            | Deed::Frame(_) => Self::default(),
+            | Deed::Frame(_)
+            | Deed::Cue(_)
+            | Deed::Grant(_)
+            | Deed::Raffle(_)
+            | Deed::Pay(_)
+            | Deed::Deal(_)
+            | Deed::Rescind(_)
+            | Deed::Supply(_)
+            | Deed::Media(_)
+            | Deed::Approach(_)
+            | Deed::Progress(_)
+            | Deed::Enrol(_)
+            | Deed::Note(_)
+            | Deed::Play(_)
+            | Deed::Look(_)
+            | Deed::Tune(_)
+            | Deed::Style(_)
+            | Deed::Film(_)
+            | Deed::Window(_) => Self::default(),
+            Deed::Direct(directive) => Self::of_directive(directive),
+            Deed::Treat(treat) => Self::of_treat(treat),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
                 users,
-                is_fast,
+                is_fast: is_at_once,
+            }
+            | Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
             } => Self {
-                fast_teleport: Some(*is_fast),
+                fast_teleport: Some(*is_at_once),
                 ..Self::with_and_about(picks, *users)
             },
             Deed::Kick { users, message } | Deed::Bid { users, message, .. } => Self {
@@ -1589,21 +1861,7 @@ impl Text {
                 direction: Some(Facing::Way(way.rotation().into())),
                 ..Self::with(picks)
             },
-            Deed::Raise { picks, lift } => Self {
-                operator: Some(lift.way.number()),
-                altitude: Some(Height::Text(
-                    (f64::from(lift.hundredths) / 100.0).to_string(),
-                )),
-                ..Self::with(picks)
-            },
-            Deed::WalkTo {
-                picks,
-                users,
-                is_at_once,
-            } => Self {
-                fast_teleport: Some(*is_at_once),
-                ..Self::with_and_about(picks, *users)
-            },
+            Deed::Raise { picks, lift } => Self::of_lift(picks, *lift),
             Deed::Push { users, push } => Self::of_push(*users, *push),
             Deed::PushFar {
                 users,
@@ -1613,22 +1871,46 @@ impl Text {
                 tile_count: Some((*squares).into()),
                 ..Self::of_push(*users, *push)
             },
-            Deed::Freeze { users, freeze } => Self {
-                effect_id: Some(freeze.glow.into()),
-                cancel_on_teleport: Some(freeze.ends_elsewhere),
-                ..Self::about(*users)
-            },
+            Deed::Freeze { users, freeze } => Self::of_freeze(*users, *freeze),
             Deed::Thaw(users) => Self::about(*users),
             Deed::Bring { picks, users } => Self::with_and_about(picks, *users),
             Deed::PutOn {
                 picks,
                 users,
                 resume,
-            } => Self {
-                walk_mode: Some(resume.number()),
-                ..Self::with_and_about(picks, *users)
-            },
+            } => Self::of_putting_on(picks, *users, *resume),
             Deed::Gather { picks, onto } => Self::of_gathering(picks, onto),
+        }
+    }
+
+    fn of_putting_on(picks: &Picks, users: UserSource, resume: Resume) -> Self {
+        Self {
+            walk_mode: Some(resume.number()),
+            ..Self::with_and_about(picks, users)
+        }
+    }
+
+    fn of_directive(directive: &Directive) -> Self {
+        match directive {
+            Directive::Alert(message) | Directive::Utter(message) => Self::of_message(message),
+            _ => Self::default(),
+        }
+    }
+
+    fn of_freeze(users: UserSource, freeze: Freeze) -> Self {
+        Self {
+            effect_id: Some(freeze.glow.into()),
+            cancel_on_teleport: Some(freeze.ends_elsewhere),
+            ..Self::about(users)
+        }
+    }
+
+    fn of_lift(picks: &Picks, lift: Lift) -> Self {
+        let height = f64::from(lift.hundredths) / 100.0;
+        Self {
+            operator: Some(lift.way.number()),
+            altitude: Some(Height::Text(height.to_string())),
+            ..Self::with(picks)
         }
     }
 
@@ -1698,9 +1980,20 @@ impl Text {
     fn of_check(check: &Check) -> Self {
         let any = |quantifier: Quantifier| Some(i32::from(quantifier == Quantifier::Any));
         match check {
-            Check::Has { .. } | Check::Compares { .. } | Check::Aged(_) | Check::Survey(_) => {
-                Self::default()
-            }
+            Check::Has { .. }
+            | Check::Compares { .. }
+            | Check::Aged(_)
+            | Check::Survey(_)
+            | Check::Wealth { .. }
+            | Check::Stock(_)
+            | Check::Stored(_)
+            | Check::MovesFit
+            | Check::Game(_)
+            | Check::Timing(_)
+            | Check::Place(_)
+            | Check::Person(_)
+            | Check::Filmed { .. }
+            | Check::Windows(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),
@@ -1774,6 +2067,8 @@ impl Text {
             | Extra::Insert(_)
             | Extra::Catch(_)
             | Extra::Bookmark(_)
+            | Extra::Stocktaking(_)
+            | Extra::Contract(_)
             | Extra::Captions(_)
             | Extra::Levels(_)
             | Extra::Calendar(_)
@@ -1781,7 +2076,12 @@ impl Text {
             | Extra::Notice(_)
             | Extra::Share(_)
             | Extra::Import(_)
-            | Extra::Gauge(_) => Self::default(),
+            | Extra::Leaderboard(_)
+            | Extra::WebApi(_)
+            | Extra::Button(_)
+            | Extra::Gauge(_)
+            | Extra::Achievements(_)
+            | Extra::Label(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

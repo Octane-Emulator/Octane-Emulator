@@ -26,6 +26,7 @@ fn a_newcomer_is_told_of_the_room_and_everybody_else_of_the_newcomer() {
             "0 at 0,1 facing 2 /; 1 at 0,1 facing 2 /",
             "things on the walls",
             "things on the floor",
+            "wired here: ",
         ]
     );
 }
@@ -39,6 +40,7 @@ fn a_newcomer_is_welcomed_once_the_room_has_been_described() {
     room.apply(Command::Enter(Box::new(Arrival {
         welcome: vec![packet::hotel_view().unwrap()],
         afterword: Vec::new(),
+        sent: None,
         poll: None,
         ..arrival(2, 2, &ear)
     })));
@@ -459,6 +461,16 @@ fn an_empty_room_closes_after_half_a_minute() {
 }
 
 #[test]
+fn a_room_that_is_to_close_does_so_as_soon_as_nobody_is_there() {
+    let mut room = room();
+    let (visit, _) = enter(&mut room, 1);
+    room.apply(Command::CloseUp);
+    assert_eq!(tick(&mut room), Next::Run, "somebody is there");
+    room.apply(Command::Leave(visit));
+    assert_eq!(tick(&mut room), Next::Close);
+}
+
+#[test]
 fn people_may_share_a_square_where_the_room_lets_them() {
     let layout = Layout::parse("000", 0, 0, 2).unwrap();
     let settings = Settings {
@@ -481,7 +493,7 @@ fn people_may_share_a_square_where_the_room_lets_them() {
 /// The room where it belongs: owned by a shard and cycled by its clock.
 #[test]
 fn a_room_runs_on_a_shard() {
-    let pool = ShardPool::spawn(ShardConfig {
+    let mut pool = ShardPool::spawn(ShardConfig {
         workers: 1,
         period: Duration::from_millis(10),
         ..ShardConfig::default()

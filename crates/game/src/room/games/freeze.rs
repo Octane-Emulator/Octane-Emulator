@@ -17,13 +17,9 @@ use super::{Sport, Task};
 use crate::floor::{Direction, Position};
 use crate::furniture::{Freeze, Goods, ItemId, Nature, TeamColour};
 use crate::room::feat::Step;
-use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::Who;
 use crate::room::{Room, packet};
-
-/// The name the emulator writes scores down under.
-const NAME: &str = "polaris.hotel.games.freeze.FreezeGame";
 
 /// How long a snowball lies there, and how long the tiles show that it has burst, in thousandths of a second.
 const BURSTS_AFTER: u64 = 2000;
@@ -147,11 +143,12 @@ impl<C: Client> Room<C> {
         if self.games.freeze.game.is_on() {
             return;
         }
-        let now = self.wired.seconds();
+        let now = self.time_of_play();
         let freeze = &mut self.games.freeze;
         freeze.round = freeze.round.wrapping_add(1);
         freeze.game.begin(now);
         let round = freeze.round;
+        self.bring_back_blobs();
         if !self.pieces(is(Freeze::Exit)).is_empty() {
             for visit in self.idlers_on_the_field() {
                 self.send_out(visit);
@@ -207,7 +204,9 @@ impl<C: Client> Room<C> {
             // They lose once more what it costs to be hit.
             let points = self.settings.freeze.for_hit.saturating_neg();
             self.score_in_freeze(visit, points);
-            self.discharge(visit, Sport::Freeze);
+            if self.fighter(visit).is_some() {
+                self.discharge(visit, Sport::Freeze);
+            }
             self.send_out(visit);
         }
     }
@@ -287,30 +286,26 @@ impl<C: Client> Room<C> {
 
     /// The round is over, and whoever has won is celebrated.
     pub(super) fn end_freeze(&mut self) {
-        let results = self.games.freeze.game.results(NAME);
-        if !results.scores.is_empty() {
-            self.ledger.enter(Entry::Scored(results));
-        }
+        self.enter_results(Sport::Freeze);
         self.count_round(Sport::Freeze);
-        let now = self.wired.seconds();
         let game = &mut self.games.freeze.game;
-        game.end(now);
+        game.end();
         let winners = game.winners();
         let players = game.teams.iter().flat_map(|(colour, team)| {
             let has_won = winners.contains(colour);
             let members = team.members.iter();
-            members.map(move |&player| (player, has_won && player.score > 0))
+            members.map(move |&player| (player, has_won && player.earned() > 0))
         });
         for (player, has_won) in players.collect::<Vec<_>>() {
             let visit = player.visit;
             self.let_walk(Who::Visitor(visit));
             if has_won {
-                self.feat(player.user, "FreezeWinner", Step::By(player.score));
+                self.feat(player.user, "FreezeWinner", Step::By(player.earned()));
                 if let Some(unit) = self.visitor(visit).map(|v| v.unit.id()) {
                     self.tell(packet::action(unit, WAVE));
                 }
             }
-            if player.score > 0 {
+            if player.earned() > 0 {
                 self.feat(player.user, "FreezePlayer", Step::By(1));
             }
         }
@@ -329,7 +324,7 @@ impl<C: Client> Room<C> {
             let item = self.ground.arrangement.item(gate);
             let colour = item.and_then(|item| Sport::Freeze.gate(item.definition.kind.nature));
             if let Some(left) = colour.and_then(|colour| left.get_mut(&colour)) {
-                let shown = (*left).min(super::SHOWN_AT_MOST);
+                let shown = (*left).min(super::teams::SHOWN_AT_MOST);
                 *left -= shown;
                 self.put_in(gate, shown.to_string());
             }
@@ -479,7 +474,7 @@ impl<C: Client> Room<C> {
         let there = self.visitors.iter();
         let there = there.filter(|visitor| visitor.unit.position() == square);
         for visit in there.map(|visitor| visitor.visit).collect::<Vec<_>>() {
-            let Some((colour, mut fighter)) = self.fighter(visit) else {
+            let Some((colour, fighter)) = self.fighter(visit) else {
                 continue;
             };
             let game = &self.games.freeze.game;
@@ -497,6 +492,10 @@ impl<C: Client> Room<C> {
                     rules.for_hit
                 },
             );
+            // Wired may have seen to them when it heard of that.
+            let Some((_, mut fighter)) = self.fighter(visit) else {
+                continue;
+            };
             fighter.freeze(&rules);
             self.games.freeze.fighters.insert(visit, fighter);
             self.tell_lives(visit, fighter);
@@ -512,7 +511,7 @@ impl<C: Client> Room<C> {
 
     /// Somebody has scored, or lost some of it. What they score counts for them at once.
     fn score_in_freeze(&mut self, visit: VisitId, points: i32) {
-        self.games.freeze.game.score(visit, points);
+        self.score(visit, Sport::Freeze, points, false);
         self.feat_of(visit, "FreezePlayer", points);
     }
 
@@ -540,7 +539,7 @@ impl<C: Client> Room<C> {
     /// Somebody has stepped onto a broken block. They have what is in it, if that helps them.
     pub(super) fn take_what_is_in(&mut self, who: Who, block: ItemId) {
         let Who::Visitor(visit) = who else { return };
-        let Some((_, mut fighter)) = self.fighter(visit) else {
+        let Some((_, fighter)) = self.fighter(visit) else {
             return;
         };
         let state = self.ground.arrangement.item(block);
@@ -555,6 +554,10 @@ impl<C: Client> Room<C> {
         self.show_anew(block);
         let rules = self.settings.freeze;
         self.score_in_freeze(visit, rules.for_finding);
+        // Wired may have taken them out when it heard of that.
+        let Some((_, mut fighter)) = self.fighter(visit) else {
+            return;
+        };
         let lives = fighter.lives;
         if what == *HELPS.end() {
             // They only look shielded once something else about them changes.

@@ -54,17 +54,27 @@ const OTHERS: [&str; 7] = [
     "type_id",
 ];
 
+/// What the field of one is called that says which user has set it, and has to be allowed what it does.
+const AUTHOR: &str = "configuredbyuserid";
+
 /// What goes before the number of the piece that a variable is kept by.
 const VARIABLES: [&str; 6] = ["custom:", "user:", "furni:", "room:", "ctx:", ""];
 
+/// What a field is called without the number that it has if it is the second of its sort.
+fn unnumbered(field: &str) -> &str {
+    field.trim_end_matches(|letter: char| letter.is_ascii_digit())
+}
+
 /// Whether a field of this name says which variables, rather than what they are called.
 fn names_variables(field: &str) -> bool {
+    let field = unnumbered(field);
     let ends = |ends: &[&str]| ends.iter().any(|end| field.ends_with(end));
     ends(&["token", "tokens"]) || (field.contains("variable") && ends(&["id", "ids", "variables"]))
 }
 
 /// Whether a field of this name has the numbers of furniture.
 fn names_pieces(field: &str) -> bool {
+    let field = unnumbered(field);
     (field.ends_with("id") || field.ends_with("ids"))
         && field != "typeid"
         && !OTHERS.iter().any(|other| field.contains(other))
@@ -112,8 +122,8 @@ fn end_of_text(rest: &str) -> usize {
 /// `None` when it says none of them.
 ///
 /// Only the numbers change. A number that is that of a piece by chance, such as a delay, is told apart by the name of
-/// its field.
-pub(crate) fn repointed(data: &str, copies: &HashMap<i32, i32>) -> Option<String> {
+/// its field. Whoever has set a box is whoever has the copies, or it would go on doing what only the other may.
+pub(crate) fn repointed(data: &str, copies: &HashMap<i32, i32>, owner: i32) -> Option<String> {
     let is_json = data.trim_start().starts_with(['{', '[']);
     if !is_json || serde_json::from_str::<serde_json::Value>(data).is_err() {
         return None;
@@ -144,7 +154,11 @@ pub(crate) fn repointed(data: &str, copies: &HashMap<i32, i32>) -> Option<String
                 let is_over = |sign: char| !matches!(sign, '0'..='9' | '.' | '-' | '+' | 'e' | 'E');
                 let length = rest.find(is_over).unwrap_or(rest.len());
                 let number = rest.get(..length).unwrap_or_default();
-                let other = other_piece(number, copies).filter(|_| names_pieces(field));
+                let other = if field == AUTHOR {
+                    Some(owner.to_string())
+                } else {
+                    other_piece(number, copies).filter(|_| names_pieces(field))
+                };
                 (length, other)
             }
             _ => {
@@ -171,7 +185,7 @@ mod tests {
     use super::repointed;
 
     fn after(data: &str) -> Option<String> {
-        repointed(data, &HashMap::from([(5, 105), (12, 112)]))
+        repointed(data, &HashMap::from([(5, 105), (12, 112)]), 77)
     }
 
     #[test]
@@ -182,9 +196,23 @@ mod tests {
     }
 
     #[test]
+    fn whoever_has_the_copy_has_set_the_box() {
+        let data = r#"{"command":":sit","delay":5,"userSource":0,"configuredByUserId":5}"#;
+        let other = r#"{"command":":sit","delay":5,"userSource":0,"configuredByUserId":77}"#;
+        assert_eq!(after(data).as_deref(), Some(other));
+    }
+
+    #[test]
     fn a_variable_is_kept_by_the_copy() {
         let data = r#"{"variableToken":"custom:12","variableIds":["user:5","x:5","5","007"],"variableName":"12","note":"custom:5"}"#;
         let other = r#"{"variableToken":"custom:112","variableIds":["user:105","x:5","105","007"],"variableName":"12","note":"custom:5"}"#;
+        assert_eq!(after(data).as_deref(), Some(other));
+    }
+
+    #[test]
+    fn what_was_picked_second_is_among_the_copies_as_well() {
+        let data = r#"{"itemIds2":[12],"intParams":[5],"variableId":"user:5","variableId2":"furni:12","keys":[5]}"#;
+        let other = r#"{"itemIds2":[112],"intParams":[5],"variableId":"user:105","variableId2":"furni:112","keys":[5]}"#;
         assert_eq!(after(data).as_deref(), Some(other));
     }
 

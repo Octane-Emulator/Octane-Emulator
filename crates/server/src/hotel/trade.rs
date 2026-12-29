@@ -177,6 +177,7 @@ impl Hotel {
                 .find(id)
                 .filter(|item| item.rented_for < 0)?;
             let article = catalogue.article(item.definition.id)?;
+            let pays_out = pays_out && item.chest.is_none();
             let worth = pays_out.then(|| Worth::of(&item.definition.name, money));
             let credits = worth
                 .flatten()

@@ -4,13 +4,13 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::moderation::{News, SUPPORT, level};
-use super::{Hotel, Message, Moment, chat};
+use super::{Hotel, Message, Moment};
 use crate::account::Ban;
 use crate::moderation::packet::{self, Clock, Verdict as Ending};
 use crate::moderation::records::{Caution, Deed, NewBan, Reach, Sanction, Tally};
-use crate::moderation::{Measure, Origin, Penalty, Subject, until};
+use crate::moderation::{Measure, Origin, Penalty, Subject, permits, until};
 use crate::session::packet::{Dismissal, banned, dismissed};
-use crate::session::{Order, Pick, Session, Term};
+use crate::session::{Order, Pick, Term};
 use crate::store::StoreError;
 
 /// For how many hours somebody is muted when a moderator picks that.
@@ -226,6 +226,10 @@ impl Hotel {
                 }
                 let level = self.house.watch.has_steps.then(|| level(&sanctions));
                 let measure = Measure::due(&self.watch.book, topic, level);
+                if !self.may_do(id, permits::needed_for(measure.penalty)) {
+                    self.tell(id, packet::result(user, false));
+                    return;
+                }
                 let is_done = self.carry_out_measure(&by, whom, &measure, &order, now);
                 if !is_done {
                     self.tell_not_done(id, user);
@@ -397,12 +401,8 @@ impl Hotel {
 
     /// Mutes somebody, who need not be here. Says whether it did: some are never muted.
     fn silence(&mut self, user: i32, seconds: i32, now: Moment) -> bool {
-        let session = self
-            .connections
-            .get(&user)
-            .and_then(|id| self.sessions.get_mut(id));
-        if let Some(session) = session {
-            return chat::mute(session, &self.desk, seconds, now);
+        if let Some(&id) = self.connections.get(&user) {
+            return self.keep_quiet(id, seconds, now);
         }
         let now = now.seconds();
         self.desk.note(key(user), "a mute", move |store| {
@@ -570,7 +570,7 @@ impl Hotel {
         self.count_up(user, Tally::TradeLocks);
         if let Some(&id) = self.connections.get(&user) {
             if let Some(guest) = self.guest_mut(id) {
-                guest.account.may_trade = false;
+                guest.account.let_trade(false);
             }
             self.put_before(id, reason);
         }
@@ -607,7 +607,8 @@ impl Hotel {
         if account.rank.holds(SUPPORT) {
             let watch = &self.watch;
             let tickets = watch.tickets.values();
-            let tool = packet::tool(&watch.book, tickets, &account.rank, now.seconds());
+            let staff = (&account.rank, self.house.watch.asks_each);
+            let tool = packet::tool(&watch.book, tickets, staff, now.seconds());
             self.tell(id, tool);
         }
     }
@@ -667,8 +668,8 @@ impl Hotel {
         if has_steps && last.is_mute && last.muted_until > 0 {
             if last.muted_until <= seconds {
                 last.muted_until = 0;
-            } else if let Some(session) = self.sessions.get_mut(&id) {
-                keep_silent(session, &self.desk, last.muted_until, now);
+            } else {
+                self.keep_silent(id, last.muted_until, now);
             }
         }
         if sanctions.last() != Some(&last) {
@@ -684,6 +685,16 @@ impl Hotel {
         }
     }
 
+    /// Mutes somebody until then, who usually is already.
+    fn keep_silent(&mut self, id: ConnectionId, until: i64, now: Moment) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let from = guest.account.chat.muted_until.max(now.seconds());
+        let missing = until.saturating_sub(from);
+        self.keep_quiet(id, i32::try_from(missing).unwrap_or(0), now);
+    }
+
     /// Lets somebody trade, or not.
     fn let_trade(&mut self, id: ConnectionId, is_allowed: bool) {
         let Some(account) = self.guest_mut(id).map(|guest| &mut guest.account) else {
@@ -692,21 +703,11 @@ impl Hotel {
         if account.may_trade == is_allowed {
             return;
         }
-        account.may_trade = is_allowed;
+        account.let_trade(is_allowed);
         let user = account.id;
         self.desk
             .note(key(user), "whether they may trade", move |store| {
                 store.allow_trading(user, is_allowed)
             });
     }
-}
-
-/// Mutes somebody until then, who usually is already.
-fn keep_silent(session: &mut Session, desk: &crate::store::Desk, until: i64, now: Moment) {
-    let Some(guest) = session.guest() else {
-        return;
-    };
-    let from = guest.account.chat.muted_until.max(now.seconds());
-    let missing = until.saturating_sub(from);
-    chat::mute(session, desk, i32::try_from(missing).unwrap_or(0), now);
 }

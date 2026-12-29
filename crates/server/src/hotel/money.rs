@@ -90,7 +90,10 @@ pub(super) fn paydays(payouts: &[Payout], now: Instant) -> Vec<Payday> {
 /// What something is worth to whoever has it. What is rented is not theirs to give up, and what holds
 /// other things would take them along.
 fn worth(item: &Item, care: &MoneyCare) -> Option<Worth> {
-    let holds = matches!(item.definition.kind.nature, Nature::Wired(_));
+    let holds = matches!(
+        item.definition.kind.nature,
+        Nature::Wired(_) | Nature::Chest(_)
+    );
     if item.rented_for >= 0 || holds {
         return None;
     }

@@ -106,7 +106,13 @@ async fn somebody_respects_people_as_often_as_they_may_and_buys_more() {
 
 #[tokio::test]
 async fn whoever_wants_to_know_is_told_what_somebody_says_of_themselves() {
-    let world = World::with(hotel).await;
+    let world = World::with(|tables| {
+        hotel(tables);
+        with(tables, 2, |account| {
+            account.tags = ["number 2", "", "fun"].map(str::to_owned).to_vec();
+        });
+    })
+    .await;
     let [mut one, _two] = together(&world).await;
     ask(&mut one, 17, &[7]).await;
     ask(&mut one, 17, &[1]).await;

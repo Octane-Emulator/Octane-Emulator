@@ -83,8 +83,4 @@ impl SundryRecords for Memory {
         let receipt = self.hand_goods(claim.user, &goods, fauna, claim.now)?;
         Ok((Outcome::Claimed, receipt.unwrap_or_default()))
     }
-
-    fn is_numbered(&self, _: i32) -> Result<bool, StoreError> {
-        Ok(false)
-    }
 }

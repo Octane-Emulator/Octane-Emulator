@@ -4,8 +4,8 @@ use super::event::Who;
 use super::stack::Scene;
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Aspects, Being, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, Source,
-    UserSource,
+    Aspects, Being, Check, Condition, FurniSource, GameCheck, Looks, Picks, Quantifier, Snapshot,
+    Source, UserSource, Wealth,
 };
 use crate::furniture::{Item, ItemId};
 use crate::room::Room;
@@ -32,7 +32,7 @@ impl<C: Client> Room<C> {
     ///
     /// The opposite of one is not always met where it is not: with no furniture to look at, there is
     /// nothing on it, and nobody, whichever way one asks.
-    pub(super) fn is_met(&self, condition: &Condition, scene: &Scene) -> bool {
+    pub(super) fn is_met(&self, id: ItemId, condition: &Condition, scene: &Scene) -> bool {
         let wants = !condition.is_negated;
         match &condition.check {
             Check::Has {
@@ -41,6 +41,22 @@ impl<C: Client> Room<C> {
                 quantifier,
             } => self.is_had(what, *by_row, *quantifier, scene) == wants,
             Check::Survey(survey) => self.surveys(survey, scene),
+            Check::Wealth {
+                has,
+                users,
+                quantifier,
+            } => self.are_wealthy(&self.people_for(*users, scene), has, *quantifier, wants),
+            Check::Game(GameCheck::HighScore(check)) => self.have_scored(check, scene, wants),
+            Check::Game(check) => self.is_so_of_games(check, scene) == wants,
+            Check::Timing(timing) => self.is_time(timing) == wants,
+            Check::Place(check) => self.is_so_of_furniture(check, scene, wants),
+            Check::Person(check) => self.is_so_of_people(id, check, scene, wants),
+            Check::Filmed { users, quantifier } => {
+                self.are_guided(*users, *quantifier, scene, wants)
+            }
+            Check::Windows(check) => self.have_open(check, scene, wants),
+            Check::Stock(stock) => self.is_stocked(stock, scene, wants),
+            Check::Stored(stored) => self.is_stored(stored, scene) == wants,
             Check::Compares {
                 what,
                 order,
@@ -73,6 +89,8 @@ impl<C: Client> Room<C> {
                 !furniture.is_empty()
                     && quantifier.holds(furniture, |id| self.is_covered(id) == wants)
             }
+            // The stack is gone through for this by itself.
+            Check::MovesFit => wants,
             // The half second the clocks were started in does not count.
             Check::Before(time) => self.wired.elapsed() <= u64::from(*time) + 1,
             Check::After(time) => self.wired.elapsed() > u64::from(*time),
@@ -119,6 +137,18 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Whether people have something of the hotel's, or have not if that is wanted.
+    fn are_wealthy(&self, who: &[Who], has: &Wealth, of: Quantifier, wants: bool) -> bool {
+        match has {
+            // Of nobody it is not so that they have it, be it any or all of them.
+            Wealth::Badge { is_worn: false, .. } if !wants && who.is_empty() => true,
+            // Nobody of them has it, or not all, where it is the opposite of any or of all.
+            Wealth::Badge { .. } => of.holds(who, |&who| self.is_wealthy(who, has, true)) == wants,
+            // And here any or all of them have another amount.
+            Wealth::Fund { .. } => of.holds(who, |&who| self.is_wealthy(who, has, wants)),
+        }
+    }
+
     /// Whether something is so of somebody.
     fn is_so_of(&self, who: Who, are: Being) -> bool {
         // Zero stands for anything there is.
@@ -138,13 +168,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Where the people are that a box is about.
-    fn whereabouts(&self, users: UserSource, scene: &Scene) -> Vec<Position> {
+    pub(super) fn whereabouts(&self, users: UserSource, scene: &Scene) -> Vec<Position> {
         let people = self.people_for(users, scene);
         let units = people.into_iter().filter_map(|who| self.unit_of(who));
         units.map(Unit::position).collect()
     }
 
-    fn is_any_at(&self, position: Position, furniture: &[ItemId]) -> bool {
+    pub(super) fn is_any_at(&self, position: Position, furniture: &[ItemId]) -> bool {
         let mut there = self.ground.arrangement.at(position);
         there.any(|item| furniture.contains(&item.item.id))
     }
@@ -213,7 +243,9 @@ impl<C: Client> Room<C> {
             };
             let mut models = snapshot.looks.iter().filter(of_its_sort);
             let first = models.clone().next();
-            models.find(|looks| looks.state == item.state).or(first)
+            models
+                .find(|looks| item.is_in_state(&looks.state))
+                .or(first)
         };
         let picks = Picks {
             source: snapshot.source,
@@ -230,7 +262,7 @@ impl<C: Client> Room<C> {
     /// how high it is do.
     fn is_like(&self, id: ItemId, looks: &Looks, aspects: Aspects) -> bool {
         let arrangement = &self.ground.arrangement;
-        let has_state = |item: &Item| !aspects.state || item.state == looks.state;
+        let has_state = |item: &Item| !aspects.state || item.is_in_state(&looks.state);
         if let Some(item) = arrangement.floor_item(id) {
             let square = (item.position.x, item.position.y);
             return has_state(&item.item)

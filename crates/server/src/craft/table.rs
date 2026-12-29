@@ -9,6 +9,7 @@ use super::{Made, Making, Recipes, StoredRecipe};
 use crate::furniture::table::one;
 use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
+use crate::wired::api::boxes;
 
 type Conn = Prepared<PooledConn>;
 
@@ -87,6 +88,10 @@ pub(crate) fn make(conn: &mut Conn, making: &Making) -> Result<Made, StoreError>
             work.rollback()?;
             return Ok(Made::Missing);
         }
+    }
+    if !boxes::may_have(&mut work, making.user, making.reward)? {
+        work.rollback()?;
+        return Ok(Made::Missing);
     }
     let id = id_of(&work.exec_iter(
         "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",

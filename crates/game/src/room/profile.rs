@@ -32,6 +32,8 @@ pub struct Profile {
     pub achievement_score: i32,
     /// Their place on the leaderboard of badges, if they are on it.
     pub badge_rank: Option<i32>,
+    /// The tags they have.
+    pub tags: Vec<String>,
 }
 
 /// Which set of clothes a figure is drawn from.
@@ -99,6 +101,8 @@ pub struct Introduction {
     pub motto: Option<String>,
     /// What they look like.
     pub figure: Option<String>,
+    /// Whether that is only put on over what they look like of their own, which is to come back.
+    pub is_costume: bool,
     /// As which of the two they are drawn.
     pub gender: Option<Gender>,
     /// What their name is dressed up with.

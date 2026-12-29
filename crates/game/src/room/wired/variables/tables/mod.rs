@@ -4,9 +4,10 @@
 //! table is only ever changed as a whole, so that whoever still has it as it was keeps that: another room that goes by
 //! it, or a clerk who writes it down.
 //!
-//! Effects change tables (`changes`), all boxes read numbers in them (`reading`), a condition can ask for what is in them
+//! Effects change tables (`changes`), somebody in the creator tools does (`by_hand`), all boxes read numbers in them (`reading`), a condition can ask for what is in them
 //! (`survey`), and an extra marks rows for the rest of its stack (`marks`).
 
+mod by_hand;
 mod changes;
 pub(super) mod marks;
 mod reading;

@@ -90,7 +90,11 @@ impl<C: Client> Room<C> {
             Variable::BuiltIn(name) => {
                 let is_number = !is_one_of_many || target.holder().has_number(name);
                 let number = self.fact(target, name, scene).filter(|_| is_number);
-                return number.map(|number| number.to_string()).or_else(nothing);
+                let called = |number: i64| {
+                    let text = target.holder().name_of(name, number).filter(|_| in_words);
+                    text.map_or_else(|| number.to_string(), ToOwned::to_owned)
+                };
+                return number.map(called).or_else(nothing);
             }
             Variable::Made(id) => *id,
         };

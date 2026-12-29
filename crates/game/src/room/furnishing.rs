@@ -45,10 +45,13 @@ fn put_at_rest(item: &mut Item) {
     if kind.nature == Nature::Space {
         VACANT.clone_into(&mut item.state);
     }
+    if let Some(board) = &mut item.scores {
+        Arc::make_mut(board).go_blank();
+    }
 }
 
 /// The way something comes to face that somebody puts down facing some way.
-fn put_down(item: &Item, rotation: Direction) -> Direction {
+pub(super) fn put_down(item: &Item, rotation: Direction) -> Direction {
     let facings = item.definition.drawing.facings();
     facings.map_or(rotation, |facings| facings.placed(rotation))
 }
@@ -106,7 +109,25 @@ impl<C: Client> Room<C> {
         position: Position,
         rotation: Direction,
     ) -> Result<(), Refusal> {
+        let placed = self.put_by_hand(visit, item, position, rotation)?;
+        let has_settings = is_box(&placed.item) || placed.item.chest.is_some();
+        if has_settings && !placed.item.id.is_on_loan() {
+            self.offer_box(visit, placed.item.id);
+        }
+        self.count_furniture(&placed.item);
+        Ok(())
+    }
+
+    /// Puts something new on the floor as far as somebody may and it fits there, and gives it back as it stands there.
+    pub(super) fn put_by_hand(
+        &mut self,
+        visit: VisitId,
+        item: &Item,
+        position: Position,
+        rotation: Direction,
+    ) -> Result<FloorItem, Refusal> {
         self.check_total()?;
+        self.check_keys(item)?;
         let rotation = put_down(item, rotation);
         self.check_build(visit, item, None, (position, rotation))?;
         let z = self
@@ -117,6 +138,19 @@ impl<C: Client> Room<C> {
         let mut item = item.clone();
         // It is up to whoever puts it down again whether people may walk under it.
         item.allows_underpass = self.tools_of(visit).allows_underpass;
+        Ok(self.put_new(item, (position, rotation, z), |placed| {
+            Entry::Placed(visit, placed.into())
+        }))
+    }
+
+    /// Puts something new on the floor where there is a place for it, for everybody to see, and enters that in the
+    /// ledger. Gives it back as it stands there.
+    pub(super) fn put_new(
+        &mut self,
+        mut item: Item,
+        (position, rotation, z): (Position, Direction, f64),
+        entry: impl FnOnce(&FloorItem) -> Entry,
+    ) -> FloorItem {
         item.stage = Stage::Untouched;
         if is_box(&item) {
             DARK.clone_into(&mut item.state);
@@ -146,19 +180,21 @@ impl<C: Client> Room<C> {
         let placed = there.cloned().unwrap_or(placed);
 
         self.tell_heights(&squares);
+        self.chest_put_down(placed.item.id);
         self.tell(packet::floor_item_added(&placed));
+        if !placed.item.id.is_double() {
+            self.restoring.note((&placed).into());
+        }
+        self.ledger.enter(entry(&placed));
         self.settle_people(&squares);
-        self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        let placed = self.as_it_is(placed);
         self.heed(&placed.item);
         self.rollers.rest(placed.item.id);
         if placed.item.definition.kind.conduct == Conduct::SetPace {
             self.light_dial();
         }
-        if is_box(&placed.item) && !placed.item.id.is_on_loan() {
-            self.offer_box(visit, placed.item.id);
-        }
-        self.count_furniture(&placed.item);
-        Ok(())
+        self.note_placed(placed.item.id);
+        placed
     }
 
     fn place_on_wall(
@@ -181,6 +217,7 @@ impl<C: Client> Room<C> {
         item.stage = Stage::Untouched;
         let placed = WallItem { item, place };
         self.tell(packet::wall_item_added(&placed));
+        self.restoring.note((&placed).into());
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
         let id = placed.item.id;
         self.ground.arrangement.hang(placed);
@@ -241,14 +278,12 @@ impl<C: Client> Room<C> {
         self.ledger.enter(Entry::Changed((&moved).into()));
 
         self.notice_moved_away(&moving, position);
-        // What that has set off may have moved it on, or changed it.
-        if let Some(there) = self.ground.arrangement.floor_item(id) {
-            moved = there.clone();
-        }
+        let moved = self.as_it_is(moved);
         self.close_passage(id);
         self.tell(packet::floor_item_changed(&moved));
         self.tell_heights(&squares);
         self.settle_people(&squares);
+        let moved = self.as_it_is(moved);
         self.moved_from_under(&moving, &moved);
         self.close_area(&moving);
         self.rollers.rest(id);
@@ -284,6 +319,12 @@ impl<C: Client> Room<C> {
     /// People take what is their own, wherever it is. Whoever has a say over others may take out what is theirs too,
     /// but only the owner of the room what is the owner's. To whom every room is, it becomes theirs.
     pub(super) fn pick_up(&mut self, visit: VisitId, id: ItemId) {
+        if id.is_double() {
+            if self.may_dissolve(visit, id) && !self.is_going(id) {
+                self.do_away_with(id);
+            }
+            return;
+        }
         let Some(taker) = self.taker(visit, id) else {
             return;
         };
@@ -385,14 +426,16 @@ impl<C: Client> Room<C> {
         self.switch_off(id);
         self.uproot(id);
         self.drop_variables(id);
-        self.wired.forget(id);
+        self.unwire(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
         self.spending.retain(|&other| other != id);
         self.stop_work(id);
         self.take_fence_down(id);
         self.take_out_of_play(id);
+        self.doubles.forget(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
+            self.end_games_without(&taken.item);
             self.stir(&taken.item);
             if floats(&taken.item) {
                 DRY.clone_into(&mut taken.item.state);
@@ -468,8 +511,14 @@ impl<C: Client> Room<C> {
             }
         }
 
+        self.take_lots(leaving.into_values(), picker);
+    }
+
+    /// Takes furniture out in lots. Each belongs to one owner, and goes back to them. The clients are told that it is
+    /// `picker` who took it, or with 0 nobody.
+    pub(super) fn take_lots(&mut self, lots: impl IntoIterator<Item = Vec<ItemId>>, picker: i32) {
         let (mut squares, mut missed) = (Vec::new(), Vec::new());
-        for items in leaving.into_values() {
+        for items in lots {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
                 self.free_fixture(id);
@@ -478,12 +527,14 @@ impl<C: Client> Room<C> {
                 self.switch_off(id);
                 let is_withered = self.is_withered(id);
                 self.uproot(id);
-                self.wired.forget(id);
+                self.unwire(id);
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);
                 self.stop_work(id);
                 self.take_out_of_play(id);
+                self.doubles.forget(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
+                    self.end_games_without(&item.item);
                     squares.extend(item.footprint());
                     self.taken_from_under(&item);
                     missed.push(item.clone());
@@ -535,6 +586,9 @@ impl<C: Client> Room<C> {
         }
         self.close_area(gone);
         self.clear_space(gone);
+        if let Some(chest) = &gone.item.chest {
+            self.chest_taken(chest);
+        }
     }
 
     /// Somebody uses something, and says which of the things it does.
@@ -581,6 +635,12 @@ impl<C: Client> Room<C> {
             self.touch_link(visit, id);
             return;
         }
+        if used.is_some_and(|used| used.item.chest.is_some()) {
+            return self.touch_chest(visit, id);
+        }
+        if used.is_some_and(|used| matches!(used.item.definition.kind.nature, Nature::Window(_))) {
+            return self.touch_window(visit, id);
+        }
         let used = self.ground.arrangement.item(id);
         if used.is_some_and(|used| used.definition.kind.nature == Nature::StickyPole) {
             self.ledger.enter(Entry::TouchedPole(visit));
@@ -611,6 +671,12 @@ impl<C: Client> Room<C> {
                 return self.crack(visit, id);
             }
             Some(Conduct::Press) => return self.press_switch(visit, id),
+            Some(Conduct::Show) => {
+                if self.check_rights(visit).is_ok() {
+                    self.use_high_scores(visit, id);
+                }
+                return;
+            }
             Some(Conduct::Explode) => return self.launch(visit, id),
             Some(Conduct::SwitchForTheClub) if !self.is_in_club(visit) => {
                 return self.tell_one(visit, room_packet::gate_is_for_the_club());
@@ -699,10 +765,18 @@ impl<C: Client> Room<C> {
 
     /// Somebody clicks something. It is up to wired whether anything comes of it.
     pub(super) fn click(&mut self, visit: VisitId, id: ItemId) {
-        if self.ground.arrangement.item(id).is_some() {
+        let item = self.ground.arrangement.item(id);
+        let nature = item.map(|item| item.definition.kind.nature);
+        if nature.is_some() {
             self.happen(Event::new(Cause::Clicked, Some(Who::Visitor(visit))).with(id));
         }
+        if nature == Some(Nature::ClickTile) {
+            self.happen(Event::new(Cause::ClickedTile, Some(Who::Visitor(visit))).with(id));
+        }
         self.water(visit, id);
+        if self.has_menu(false) {
+            self.show_menu_of(visit, id);
+        }
     }
 
     /// Lets wired know that somebody has changed the state of something.
@@ -734,6 +808,7 @@ impl<C: Client> Room<C> {
             | Conduct::Vend(..)
             | Conduct::Serve(_)
             | Conduct::Crack(_)
+            | Conduct::Show
             | Conduct::LetThrough => return,
             Conduct::SetPace => {
                 self.turn_dial(used.item.id, false, false);
@@ -834,7 +909,17 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Something as it is by now. What has been set off meanwhile may have moved it on, or changed it. If it is gone it
+    /// is as it was.
+    pub(super) fn as_it_is(&self, item: FloorItem) -> FloorItem {
+        let there = self.ground.arrangement.floor_item(item.item.id);
+        there.cloned().unwrap_or(item)
+    }
+
     /// Sits people, bots and pets down, lays them down or stands them up where furniture has come or gone.
+    ///
+    /// Wired hears of whoever sits or lies then, and may do something with that furniture. So what has become of it is
+    /// written down before this.
     pub(super) fn settle_people(&mut self, squares: &[Position]) {
         self.settle_all_but(&[], squares);
     }
@@ -877,7 +962,8 @@ impl<C: Client> Room<C> {
                 self.ground.settle(unit);
                 records.extend(unit.report(now));
                 if unit.status(Status::Sit).is_some() && !was_seated {
-                    stopped.extend(bearing.stop_dancing(unit.id()));
+                    let packet = bearing.stop_dancing(unit.id());
+                    stopped.extend(packet.map(|packet| (who, packet)));
                     settled.push((who, Action::Sit));
                 } else if unit.status(Status::Lay).is_some() && !was_lying {
                     settled.push((who, Action::Lie));
@@ -894,17 +980,25 @@ impl<C: Client> Room<C> {
                 records.extend(unit.report(now));
             }
         }
-        for visitor in &mut self.visitors {
-            let who = Who::Visitor(visitor.visit);
-            if let Some(&(_, action)) = settled.iter().find(|(settled, _)| *settled == who) {
-                visitor.lately = Some((action, now));
-            }
-        }
-        for packet in stopped {
+        let mut have_stopped = Vec::new();
+        for (who, packet) in stopped {
             self.tell(packet);
+            if let Who::Bot(bot) = who {
+                self.write_down(bot);
+            }
+            have_stopped.push(who);
         }
         if !records.is_empty() {
             self.tell(room_packet::user_status(&records));
+        }
+        // Boxes may move people, which would not last if clients were told after that where they were.
+        for who in have_stopped {
+            self.befall(Cause::StoppedDancing, who);
+        }
+        for (who, action) in settled {
+            if let Who::Visitor(visit) = who {
+                self.has_acted(visit, action);
+            }
         }
     }
 

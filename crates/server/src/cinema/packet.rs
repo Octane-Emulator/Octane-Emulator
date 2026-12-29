@@ -2,7 +2,7 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::{Cinema, Showing};
+use super::Showing;
 
 const SHOWING: Header = Header::new(8001);
 const WATCHERS: Header = Header::new(8002);
@@ -29,11 +29,10 @@ pub fn showing(showing: &Showing) -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when it is too many to send.
-pub fn watchers(cinema: &Cinema) -> Result<Packet, WriteError> {
-    let watchers = cinema.watchers();
+pub fn watchers(watchers: &[i32]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(WATCHERS);
     packet.write_i32(i32::try_from(watchers.len()).unwrap_or(i32::MAX));
-    for user in watchers {
+    for &user in watchers {
         packet.write_i32(user);
     }
     Packet::seal(packet)

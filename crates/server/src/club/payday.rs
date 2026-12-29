@@ -1,10 +1,10 @@
 //! The day on which the club gives people something back of what they have spent.
 
 use jiff::civil::DateTime;
-use jiff::tz::TimeZone;
 use jiff::{Span, Timestamp, ZonedDateTime};
 
 use super::A_DAY;
+use crate::date::zone;
 use crate::purse::{Booked, Currency};
 
 /// How a day is written where the next is kept.
@@ -211,10 +211,6 @@ impl Payday {
 )]
 fn part(amount: i32, share: f64) -> i32 {
     (f64::from(amount) * share).floor() as i32
-}
-
-fn zone(name: &str) -> TimeZone {
-    TimeZone::get(name).unwrap_or(TimeZone::UTC)
 }
 
 pub(super) fn at(day: i64, timezone: &str) -> ZonedDateTime {

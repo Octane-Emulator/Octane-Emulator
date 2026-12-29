@@ -110,11 +110,18 @@ impl Hotel {
                 let Some(badge) = store.insignia(user)?.into_iter().find(has) else {
                     return Ok(None);
                 };
-                store.strip_insignia(user, &[badge.code])?;
-                Ok(Some((store.insignia(user)?, store.insignia_worn(user)?)))
+                store.strip_insignia(user, std::slice::from_ref(&badge.code))?;
+                Ok(Some((
+                    badge.code,
+                    store.insignia(user)?,
+                    store.insignia_worn(user)?,
+                )))
             },
             move |hotel, left, _| match left {
-                Ok(Some((all, worn))) => {
+                Ok(Some((gone, all, worn))) => {
+                    if let Some(guest) = hotel.guest_mut(id) {
+                        guest.lose_badge(&gone);
+                    }
                     hotel.tell(id, packet::all(&all));
                     hotel.show_insignia(id, user, &worn);
                 }
@@ -136,6 +143,9 @@ impl Hotel {
         let Some(id) = self.here(user) else {
             return;
         };
+        if let Some(guest) = self.guest_mut(id) {
+            guest.wear_badges(&outcome.worn);
+        }
         if outcome.is_new {
             self.strive(user, Goal::WearBadge, now);
         }

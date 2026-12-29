@@ -6,8 +6,9 @@
 use std::collections::BTreeMap;
 
 use super::Task;
+use super::side::{Match, Points};
 use crate::floor::Position;
-use crate::furniture::{Goods, ItemId, Nature, Rink, Tag};
+use crate::furniture::{Goods, ItemId, Nature, Rink, Tag, TeamColour};
 use crate::room::ledger::Entry;
 use crate::room::profile::Gender;
 use crate::room::visitor::{Client, VisitId};
@@ -24,6 +25,8 @@ const SHOWS_AFTER: u64 = 500;
 #[derive(Debug, Default)]
 pub(super) struct TagGames {
     players: BTreeMap<VisitId, Rink>,
+    /// Those on each field as the red team of a game that never has a round. Only wired gives them points.
+    teams: BTreeMap<Rink, Match>,
     /// Who is it, and the pole each of them goes with.
     taggers: Vec<(VisitId, Rink, Option<ItemId>)>,
 }
@@ -33,8 +36,29 @@ impl TagGames {
         self.players.get(&visit).copied()
     }
 
+    fn begin_to_play(&mut self, visit: VisitId, user: i32, rink: Rink) {
+        self.players.insert(visit, rink);
+        let team = self.teams.entry(rink).or_default();
+        team.join(visit, user, TeamColour::Red);
+    }
+
+    /// What somebody has got of wired while they play.
+    pub(super) fn score_of(&self, visit: VisitId) -> Option<i32> {
+        let rink = self.players.get(&visit)?;
+        self.teams.get(rink)?.score_of(visit)
+    }
+
+    /// Gives somebody points, or takes some. Says what has become of the score of all on their field, if they play.
+    pub(super) fn score(&mut self, visit: VisitId, points: i32) -> Option<Points> {
+        let rink = self.players.get(&visit)?;
+        self.teams.get_mut(rink)?.score(visit, points, true)
+    }
+
     /// Somebody plays no more. Says whether they did.
     pub(super) fn drop_out(&mut self, visit: VisitId) -> bool {
+        for team in self.teams.values_mut() {
+            team.leave(visit);
+        }
         self.taggers.retain(|&(tagger, ..)| tagger != visit);
         self.players.remove(&visit).is_some()
     }
@@ -90,7 +114,10 @@ impl<C: Client> Room<C> {
         if self.games.tag.played_by(visit).is_some() || self.games.played_by(visit).is_some() {
             return;
         }
-        self.games.tag.players.insert(visit, rink);
+        let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
+            return;
+        };
+        self.games.tag.begin_to_play(visit, user, rink);
         self.ledger.enter(Entry::Plays(visit, true));
         self.tell_one(visit, packet::is_playing(true));
 

@@ -54,6 +54,9 @@ fn item(kind: &str, id: ItemId, owner: i32, state: &str) -> Item {
         colour: None,
         video: None,
         growth: None,
+        chest: None,
+        scores: None,
+        window: None,
     }
 }
 

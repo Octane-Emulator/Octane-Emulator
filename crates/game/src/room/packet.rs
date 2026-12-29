@@ -9,6 +9,7 @@ use super::bot::{Bot, BotId, Trade};
 use super::chat::{Line, Voice};
 use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
+use super::visitor::Entrance;
 use crate::floor::{Layout, Position, Tells, height};
 use crate::furniture::ItemId;
 use crate::walking::{StatusRecord, Unit};
@@ -33,6 +34,7 @@ const LIVES: Header = Header::new(2324);
 const HAND_ITEM: Header = Header::new(1474);
 const HANDED: Header = Header::new(354);
 const BOT_SETTING: Header = Header::new(1618);
+const TAGS: Header = Header::new(1255);
 const ACTION: Header = Header::new(1631);
 const USER_STATUS: Header = Header::new(1640);
 const TYPING: Header = Header::new(1717);
@@ -58,6 +60,7 @@ const RULES: Header = Header::new(1508);
 const MYSTERY_IS_OVER: Header = Header::new(596);
 const MYSTERY_WAITS: Header = Header::new(3201);
 const BUBBLE: Header = Header::new(1992);
+const SOUND: Header = Header::new(2303);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 const PAD_PRESSED: Header = Header::new(9406);
@@ -95,6 +98,52 @@ pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEVEL, 8);
     packet.write_i32(tile.shown());
     packet.write_i32(height);
+    Packet::seal(packet)
+}
+
+/// A box of the room cannot do what it is to, which the client says in a bubble of its own. It has the text by this
+/// key.
+///
+/// # Errors
+///
+/// Never.
+pub fn wired_fails(why: &str) -> Result<Packet, WriteError> {
+    wired_warns(why, "WIRD2")
+}
+
+/// The same for a box that does too much of something, with another picture.
+///
+/// # Errors
+///
+/// Never.
+pub fn wired_overdoes(what: &str) -> Result<Packet, WriteError> {
+    wired_warns(what, "WIRD0")
+}
+
+fn wired_warns(why: &str, picture: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(BUBBLE);
+    packet.write_string("wired.error")?;
+    packet.write_i32(2);
+    for text in [
+        "image",
+        &format!("${{image.library.url}}album1584/{picture}.png"),
+        "message",
+        &format!("${{room.error.wired.{why}}}"),
+    ] {
+        packet.write_string(text)?;
+    }
+    Packet::seal(packet)
+}
+
+/// One of the sounds that songs are made of is heard in a room.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn sound(room: i32, sound: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(SOUND, 8);
+    packet.write_i32(room);
+    packet.write_i32(sound);
     Packet::seal(packet)
 }
 
@@ -146,14 +195,14 @@ pub fn floor_model(layout: &Layout, wall_height: i32) -> Result<Packet, WriteErr
     Packet::seal(packet)
 }
 
-/// Who is in the room, or who has just come in, each with the teleporter they came by.
+/// Who is in the room, or who has just come in, each with how they have.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when somebody has a text too long to send, or there are too many of them.
 pub fn users<'a, People>(people: People) -> Result<Packet, WriteError>
 where
-    People: IntoIterator<Item = (&'a Profile, &'a Unit, Option<ItemId>)>,
+    People: IntoIterator<Item = (&'a Profile, &'a Unit, Entrance)>,
     People::IntoIter: ExactSizeIterator + Clone,
 {
     let people = people.into_iter();
@@ -187,7 +236,7 @@ fn user(
     packet: &mut PacketWriter,
     profile: &Profile,
     unit: &Unit,
-    by: Option<ItemId>,
+    by: Entrance,
 ) -> Result<(), WriteError> {
     packet.write_i32(profile.id);
     packet.write_string(&profile.name)?;
@@ -231,8 +280,13 @@ fn user(
     packet.write_i32(profile.badge_rank.unwrap_or(-1));
 
     // How they came in, and by which teleporter.
-    packet.write_string(if by.is_some() { "teleport" } else { "door" })?;
-    packet.write_i32(by.map_or(0, ItemId::shown));
+    let (way, teleporter) = match by {
+        Entrance::Door => ("door", 0),
+        Entrance::Link => ("room_network", 0),
+        Entrance::Teleporter(teleporter) => ("teleport", teleporter.shown()),
+    };
+    packet.write_string(way)?;
+    packet.write_i32(teleporter);
     packet.write_i32(profile.backdrop.border);
     Ok(())
 }
@@ -813,6 +867,21 @@ pub fn action(unit: i32, action: i32) -> Result<Packet, WriteError> {
     numbers(ACTION, &[unit, action])
 }
 
+/// The tags somebody has.
+///
+/// # Errors
+///
+/// [`WriteError`] when one is too long to send.
+pub fn tags(unit: i32, tags: &[String]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(TAGS);
+    packet.write_i32(unit);
+    packet.write_i32(i32::try_from(tags.len()).unwrap_or(i32::MAX));
+    for tag in tags {
+        packet.write_string(tag)?;
+    }
+    Packet::seal(packet)
+}
+
 /// A unit is on another square without having walked there. The client is told the way it is told of
 /// a roller that has carried somebody along, and without one puts them there at once.
 ///
@@ -950,19 +1019,30 @@ pub fn user_removed(unit: i32) -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when one of the texts is too long to send.
 pub fn line(line: &Line, unit: i32, style: &NameStyle) -> Result<Packet, WriteError> {
-    line_as_wide(line, unit, style, None)
+    line_in(line, unit, style, Balloon::default())
 }
 
-/// The same, in a bubble of a width that the client knows by a number, if there is one.
+/// How the bubble looks that somebody says something in, where wired has them say it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Balloon {
+    /// Its width, by the client's number, if it is not for the client to say.
+    pub width: Option<u8>,
+    /// Whether it does not say who it is.
+    pub is_anonymous: bool,
+    /// The colour of the mark on it, by the client's number, where wired has said who hears it.
+    pub mark: Option<u8>,
+}
+
+/// The same, in a bubble that looks like this.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when the line is too long to send.
-pub fn line_as_wide(
+pub fn line_in(
     line: &Line,
     unit: i32,
     style: &NameStyle,
-    width: Option<u8>,
+    balloon: Balloon,
 ) -> Result<Packet, WriteError> {
     let header = match line.voice {
         Voice::Talk => TALK,
@@ -982,11 +1062,9 @@ pub fn line_as_wide(
     prefix(&mut packet, style)?;
     packet.write_string(&style.icon)?;
     packet.write_string(&style.order)?;
-    packet.write_i32(width.map_or(-1, i32::from));
-    // Whether to leave the name out, and a colour for the mark on the bubble: what some wired does to a
-    // line, and nobody by talking.
-    packet.write_bool(false);
-    packet.write_i32(-1);
+    packet.write_i32(balloon.width.map_or(-1, i32::from));
+    packet.write_bool(balloon.is_anonymous);
+    packet.write_i32(balloon.mark.map_or(-1, i32::from));
     Packet::seal(packet)
 }
 

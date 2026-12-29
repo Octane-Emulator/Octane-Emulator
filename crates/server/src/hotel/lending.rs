@@ -260,7 +260,7 @@ impl Hotel {
         };
         if self
             .guest(id)
-            .is_some_and(|guest| guest.account.tries_out())
+            .is_some_and(|guest| guest.account.builds_nothing())
         {
             return self.tell(id, room_packet::refusal(Refusal::NoRights));
         }

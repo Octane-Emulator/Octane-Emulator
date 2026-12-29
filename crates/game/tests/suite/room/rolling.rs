@@ -357,7 +357,6 @@ fn turn(scene: &str) -> String {
 }
 
 #[test]
-#[ignore = "rollers.txt is made, and is still to be put into tests/golden by hand"]
 fn rollers_take_along_what_the_emulator_has_them_take_along() {
     let path = std::env::var("POLARIS_ROLLERS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/rollers.txt").into()

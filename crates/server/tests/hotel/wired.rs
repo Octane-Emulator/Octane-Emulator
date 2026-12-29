@@ -69,7 +69,7 @@ fn set_to(message: &'static str) -> impl FnOnce(&mut Tables) {
 }
 
 /// Sends in a form for a box, once it is long enough after the last.
-async fn set(client: &mut Client, header: u16, id: i32, numbers: &[i32], text: &str) {
+pub(crate) async fn set(client: &mut Client, header: u16, id: i32, numbers: &[i32], text: &str) {
     tokio::time::sleep(Duration::from_millis(210)).await;
     client
         .say(header, |body| {
@@ -155,6 +155,21 @@ async fn a_box_does_what_it_is_set_to_and_still_does_when_the_room_opens_again()
     lit = owner.until(STATES).await;
     assert_eq!(number(&lit), 2);
     assert_eq!(line(&mut owner, WHISPER).await.0, told);
+}
+
+#[tokio::test]
+async fn a_command_sets_wired_off_though_nobody_hears_it() {
+    let world = World::with(|tables| {
+        set_to("have a seat")(tables);
+        let says = tables.furniture.get_mut(&SAYS).unwrap();
+        says.setup = "{\"key\":\"sit\"}".to_owned();
+    })
+    .await;
+    let [_one, mut two] = together(&world).await;
+    talk(&mut two, ":sit").await;
+    assert_eq!(line(&mut two, WHISPER).await.0, "have a seat");
+    talk(&mut two, "ah").await;
+    assert_eq!(heard(&mut two).await, "ah");
 }
 
 #[tokio::test]

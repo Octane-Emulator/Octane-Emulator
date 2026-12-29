@@ -114,7 +114,6 @@ fn mailed(row: &[&str], line: &str) {
 }
 
 #[test]
-#[ignore = "newcomers.txt is made, and is still to be put into tests/golden by hand"]
 fn newcomers_are_helped_as_the_emulator_does() {
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/newcomers.txt");
     let golden = std::env::var("POLARIS_NEWCOMERS_GOLDEN").unwrap_or_else(|_| golden.to_owned());

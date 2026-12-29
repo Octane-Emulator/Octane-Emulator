@@ -132,7 +132,6 @@ fn page_of(lines: &[Value]) -> SharedKey {
 }
 
 #[test]
-#[ignore = "whisper.txt is made, and is still to be put into tests/golden by hand"]
 fn keys_follow_from_a_secret_and_from_that_of_a_page_as_in_the_emulator() {
     let mut seen = 0;
     for line in golden() {
@@ -176,7 +175,6 @@ fn broken(line: &Value, key: &SharedKey, clear: &str) -> String {
 }
 
 #[test]
-#[ignore = "whisper.txt is made, and is still to be put into tests/golden by hand"]
 fn requests_are_read_or_refused_as_the_emulator_does() {
     let lines = golden();
     let key = page_of(&lines);
@@ -255,7 +253,6 @@ impl Drop for Folder {
 }
 
 #[test]
-#[ignore = "whisper.txt is made, and is still to be put into tests/golden by hand"]
 fn files_are_handed_out_as_the_emulator_does() {
     let lines = golden();
     let key = page_of(&lines);

@@ -42,6 +42,7 @@ fn quest(id: i32, campaign: &str, order: i32, goal: Goal) -> Quest {
         image: format!("v{id}"),
         starts_at: 0,
         ends_at: i64::from(id == 9),
+        open_to: polaris_game::OpenTo::None,
     }
 }
 
@@ -128,7 +129,6 @@ fn answer(what: &str) -> Result<Packet, WriteError> {
 }
 
 #[test]
-#[ignore = "quests.txt is made, and is still to be put into tests/golden by hand"]
 fn quests_are_shown_as_the_emulator_shows_them() {
     let golden = golden();
     let lines = golden.lines().filter(|line| !line.starts_with('#'));

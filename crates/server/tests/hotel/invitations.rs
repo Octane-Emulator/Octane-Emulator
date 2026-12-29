@@ -326,7 +326,6 @@ fn listed(tables: &mut Tables) {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn groups_are_listed_as_by_the_emulator() {
     let path = std::env::var("POLARIS_GUILDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/guilds.txt").into());

@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 use polaris_game::Goal;
 use polaris_net::ConnectionId;
 
-use super::chat::mute;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::chat::shorten;
@@ -217,10 +216,8 @@ impl Hotel {
         mutes: impl IntoIterator<Item = i32>,
         now: Moment,
     ) {
-        if let Some(session) = self.sessions.get_mut(&id) {
-            for seconds in mutes {
-                mute(session, &self.desk, seconds, now);
-            }
+        for seconds in mutes {
+            self.keep_quiet(id, seconds, now);
         }
     }
 

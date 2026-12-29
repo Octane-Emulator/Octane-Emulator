@@ -2,14 +2,14 @@
 
 use std::collections::BTreeSet;
 
-use super::event::Who;
+use super::event::{Cause, Who};
 use super::selection::Found;
 use super::setting::is_box;
 use super::stack::{Scene, Stack};
 use crate::floor::Position;
 use crate::furniture::wired::{
     Action, FurniSource, Holder, Relation, Selector, Sought, Source, Surroundings, UserSource,
-    hundredths,
+    Variable, hundredths,
 };
 use crate::furniture::{FloorItem, Item, ItemId, TeamColour};
 use crate::room::Room;
@@ -20,19 +20,6 @@ use crate::walking::{Status, Unit};
 
 /// How many selectors may look for one stack, with those in the other stacks they ask.
 const MOST_ASKED: u32 = 1_000;
-
-/// How many pulses somebody is still found for something they have done.
-const REMEMBERED_FOR: u64 = 100;
-
-/// The same for a thumb that went up.
-const THUMB_REMEMBERED_FOR: u64 = 50;
-
-const fn remembered_for(action: Action) -> u64 {
-    match action {
-        Action::Respect => THUMB_REMEMBERED_FOR,
-        _ => REMEMBERED_FOR,
-    }
-}
 
 /// How far apart the top of one thing and the bottom of another may be if the one stands on the other.
 const GAP: f64 = 0.000_1;
@@ -49,14 +36,16 @@ pub(super) struct Search {
 }
 
 /// Whoever somebody is and what they do, for selectors that go by it.
-struct Person<'a> {
-    who: Who,
+pub(super) struct Person<'a> {
+    pub(super) who: Who,
     unit: &'a Unit,
-    name: &'a str,
+    pub(super) name: &'a str,
     bearing: Bearing,
     is_asleep: bool,
     /// What they have done just now.
     lately: Option<Action>,
+    /// What everybody can still see that they have done.
+    shown: Option<Action>,
 }
 
 impl<C: Client> Room<C> {
@@ -73,9 +62,12 @@ impl<C: Client> Room<C> {
             return;
         }
         if selector.seeks.is_about_found() && !search.is_ahead && !scene.selection.is_sought() {
+            // What they miss is told when they look for themselves.
+            self.wired.begin_looking();
             search.is_ahead = true;
             self.ask_ahead(scene, search);
             search.is_ahead = false;
+            self.wired.end_looking();
         }
         match &selector.seeks {
             Sought::FurniNear(around) => self.seek_furniture_near(selector, around, scene),
@@ -90,8 +82,11 @@ impl<C: Client> Room<C> {
                     let found = self.sent_or_picked(items, scene);
                     self.settle_furniture(selector, found, scene);
                 } else {
-                    self.ask_others(id, *by_all, *count, boxes, scene, search)
-                        .settle(self, selector, scene);
+                    // What is missing for others is theirs to tell of.
+                    self.wired.begin_looking();
+                    let found = self.ask_others(id, *by_all, *count, boxes, scene, search);
+                    self.wired.end_looking();
+                    found.settle(self, selector, scene);
                 }
             }
             sought => {
@@ -112,7 +107,10 @@ impl<C: Client> Room<C> {
 
     fn settle_people_found(&self, selector: &Selector, found: Vec<Who>, scene: &mut Scene) {
         let people = &mut scene.selection.people;
+        // Bots and pets are in no group, nor among those who are not in one.
+        let is_about_groups = matches!(selector.seeks, Sought::Members { .. });
         let all = self.persons().into_iter().map(|person| person.who);
+        let all = all.filter(|who| !is_about_groups || matches!(who, Who::Visitor(_)));
         people.set(selector.settle(distinct(found), all, people.these()));
     }
 
@@ -129,7 +127,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Everybody in the room, bots and pets included, in the order they came.
-    fn persons(&self) -> Vec<Person<'_>> {
+    pub(super) fn persons(&self) -> Vec<Person<'_>> {
         let now = self.wired.now();
         let visitors = self.visitors.iter().map(|visitor| Person {
             who: Who::Visitor(visitor.visit),
@@ -137,10 +135,8 @@ impl<C: Client> Room<C> {
             name: &visitor.profile.name,
             bearing: visitor.bearing,
             is_asleep: visitor.idleness.is_asleep(),
-            lately: visitor
-                .lately
-                .filter(|&(action, at)| now <= at + remembered_for(action))
-                .map(|(action, _)| action),
+            lately: visitor.doings.lately(now),
+            shown: visitor.doings.shown(now),
         });
         let bots = self.residents.iter().map(|resident| Person {
             who: Who::Bot(resident.bot.id),
@@ -149,6 +145,7 @@ impl<C: Client> Room<C> {
             bearing: resident.bearing,
             is_asleep: false,
             lately: None,
+            shown: None,
         });
         let pets = self.companions.iter().map(|companion| Person {
             who: Who::Pet(companion.pet.id),
@@ -157,6 +154,7 @@ impl<C: Client> Room<C> {
             bearing: Bearing::default(),
             is_asleep: false,
             lately: None,
+            shown: None,
         });
         let mut everybody: Vec<Person<'_>> = visitors.chain(bots).chain(pets).collect();
         everybody.sort_by_key(|person| person.unit.id());
@@ -182,12 +180,12 @@ impl<C: Client> Room<C> {
             }
             Sought::Alike { picks, same_state } => {
                 let sort = |item: &Item| {
-                    let state = same_state.then(|| item.state.clone());
+                    let state = same_state.then(|| item.settled_state().into_owned());
                     (item.definition.id, state)
                 };
                 let models = match picks.source {
                     FurniSource::Selector => Vec::new(),
-                    _ => self.furniture_for(picks, scene),
+                    _ => self.picked_at(picks, scene),
                 };
                 let models = models.into_iter().filter_map(|id| arrangement.item(id));
                 let sorts: BTreeSet<_> = models.map(sort).collect();
@@ -225,6 +223,8 @@ impl<C: Client> Room<C> {
                 having.variable.as_ref()?;
                 self.furniture_having(having, scene)
             }
+            // Without a signal there is nothing amiss: it finds nothing.
+            Sought::FurniSignalled if scene.event.cause != Cause::Signalled => Vec::new(),
             Sought::FurniSignalled => {
                 self.furniture_from(FurniSource::Signal, [].into_iter(), scene)
             }
@@ -257,6 +257,7 @@ impl<C: Client> Room<C> {
                 let everybody = self.persons().into_iter().map(|person| person.who);
                 Some(self.people_having(everybody.collect(), having, scene))
             }
+            Sought::PeopleSignalled if scene.event.cause != Cause::Signalled => Some(Vec::new()),
             Sought::PeopleSignalled => Some(self.people_for(UserSource::Signal, scene)),
             Sought::Sorts(sorts) => whoever(&|person| match person.who {
                 Who::Visitor(_) => sorts.has_players(),
@@ -267,10 +268,12 @@ impl<C: Client> Room<C> {
                 let Who::Visitor(visit) = person.who else {
                     return false;
                 };
-                let plays_in = self.team_of(visit).map(TeamColour::number);
+                let plays_in = self.side_of(visit).map(TeamColour::number);
                 plays_in.is_some_and(|number| team.is_none_or(|team| i32::from(team) == number))
             }),
-            Sought::Doing(action) => whoever(&|person| person.does(*action)),
+            Sought::Doing(action) => {
+                whoever(&|person| person.does(*action) || scene.event.is_of(person.who, *action))
+            }
             Sought::Named(names) => {
                 let names: BTreeSet<&str> = names.split('\t').filter(|n| !n.is_empty()).collect();
                 whoever(&|person| names.contains(person.name.to_lowercase().as_str()))
@@ -345,10 +348,20 @@ impl<C: Client> Room<C> {
             actor.map(Unit::position)
         };
         let of_item = || scene.event.item.and_then(place);
+        // What becomes of what is there by itself, or of a table, does so on no square.
+        let is_nowhere = scene.event.varied.as_ref().is_some_and(|varied| {
+            varied.table.is_some() || matches!(varied.variable, Variable::BuiltIn(_))
+        });
         let one = |at: Option<Position>| at.into_iter().collect();
         let places: Vec<Position> = match around.around {
+            Source::People(UserSource::Trigger) if is_nowhere => one(actor()),
             Source::People(UserSource::Trigger) => one(actor().or_else(of_item)),
-            Source::People(UserSource::Signal | UserSource::Clicked) => {
+            Source::People(users @ (UserSource::Signal | UserSource::Clicked)) => {
+                // Whom a bot has got to is as good as whom somebody has clicked.
+                let target = scene.event.target.filter(|_| users == UserSource::Clicked);
+                if let Some(target) = target.and_then(|who| self.unit_of(who)) {
+                    return vec![target.position()];
+                }
                 let people = scene.selection.people.these().iter();
                 let places = people.filter_map(|&who| self.unit_of(who));
                 let places: Vec<Position> = places.map(Unit::position).collect();
@@ -404,19 +417,19 @@ impl<C: Client> Room<C> {
         squares
     }
 
-    /// The squares that some boxes lie on, each once.
+    /// The squares that some boxes lie on, each once. A chest goes for a box here.
     fn stacks_of(&self, items: &[ItemId]) -> Vec<Position> {
         let arrangement = &self.ground.arrangement;
         let boxes = items.iter().filter_map(|&id| arrangement.floor_item(id));
-        let boxes = boxes.filter(|item| is_box(&item.item));
+        let boxes = boxes.filter(|item| is_box(&item.item) || item.item.chest.is_some());
         distinct(boxes.map(|item| item.position).collect())
     }
 
     /// The furniture that came along with a signal, or else what was picked.
     fn sent_or_picked(&self, picked: &[ItemId], scene: &Scene) -> Vec<ItemId> {
-        let sent = self.furniture_from(FurniSource::Signal, [].into_iter(), scene);
+        let sent = self.furniture_at(FurniSource::Signal, [].into_iter(), scene);
         if sent.is_empty() {
-            self.furniture_from(FurniSource::Picked, picked.iter().copied(), scene)
+            self.furniture_at(FurniSource::Picked, picked.iter().copied(), scene)
         } else {
             sent
         }
@@ -500,26 +513,36 @@ impl Elsewhere {
 }
 
 impl Person<'_> {
-    /// Whether they do something, or have just done so.
+    /// Whether they do something, or have done so a moment ago.
     fn does(&self, action: Action) -> bool {
+        self.is_at(action)
+            || (action == Action::Wave && self.unit.status(Status::Wave).is_some())
+            || self.lately.is_some_and(|lately| action.is_done_by(lately))
+    }
+
+    /// Whether they do something, or everybody can still see that they have.
+    pub(super) fn is_seen_to(&self, action: Action) -> bool {
+        self.is_at(action) || self.shown.is_some_and(|shown| action.is_done_by(shown))
+    }
+
+    /// Whether they are doing something right now that lasts.
+    fn is_at(&self, action: Action) -> bool {
         let is_in = |status| self.unit.status(status).is_some();
         let is_down = is_in(Status::Sit) || is_in(Status::Lay);
-        let does = match action {
+        match action {
             Action::Sit => is_in(Status::Sit),
             Action::Lie => is_in(Status::Lay),
             Action::Stand => !is_down,
             Action::Asleep => self.is_asleep,
             Action::Awake => !self.is_asleep,
-            Action::Wave => is_in(Status::Wave),
             Action::Sign(None) => is_in(Status::Sign),
             Action::Sign(Some(sign)) => {
                 self.unit.status(Status::Sign) == Some(sign.to_string().as_str())
             }
             Action::Dance(None) => self.bearing.is_dancing(),
             Action::Dance(Some(dance)) => self.bearing.dancing() == i32::from(dance),
-            Action::Kiss | Action::Laugh | Action::Respect => false,
-        };
-        does || self.lately == Some(action)
+            Action::Wave | Action::Kiss | Action::Laugh | Action::Respect => false,
+        }
     }
 }
 

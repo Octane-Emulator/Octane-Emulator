@@ -205,10 +205,11 @@ fn a_bot_to_test_with_is_one() {
 }
 
 #[test]
-#[ignore = "needs the emulator's answers in POLARIS_FRANK_GOLDEN"]
 fn frank_says_what_the_emulator_has_him_say() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = std::env::var("POLARIS_FRANK_GOLDEN").unwrap();
+    let golden = std::env::var("POLARIS_FRANK_GOLDEN").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/frank.txt").to_owned()
+    });
     let golden = std::fs::read_to_string(golden).unwrap();
     let quoted = |text: &serde_json::Value| {
         let text = text.as_str().unwrap();

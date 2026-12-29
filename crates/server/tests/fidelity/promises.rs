@@ -76,6 +76,9 @@ fn statue(state: &str) -> FloorItem {
             colour: None,
             leads_to: None,
             allows_underpass: false,
+            chest: None,
+            scores: None,
+            window: None,
         },
         position: Position::new(0, 0),
         rotation: Direction::North,
@@ -84,7 +87,6 @@ fn statue(state: &str) -> FloorItem {
 }
 
 #[test]
-#[ignore = "promises.txt is made, and is still to be put into tests/golden by hand"]
 fn a_promise_is_told_as_the_emulator_tells_it() {
     let golden = golden();
     let mut lines = 0;

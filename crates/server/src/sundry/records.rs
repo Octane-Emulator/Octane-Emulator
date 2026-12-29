@@ -73,11 +73,4 @@ pub trait SundryRecords {
         is_known: &dyn Fn(i32) -> bool,
         fauna: &Fauna,
     ) -> Result<(Outcome, Receipt), StoreError>;
-
-    /// Whether there are copies of a piece with numbers on them.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError`] when the database cannot say.
-    fn is_numbered(&self, article: i32) -> Result<bool, StoreError>;
 }

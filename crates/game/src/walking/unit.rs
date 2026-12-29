@@ -651,8 +651,8 @@ impl Unit {
         rules: &Rules,
         goal: Position,
     ) -> bool {
-        let may_rest_there =
-            matches!(grid.surface(goal).cover, Cover::Seat | Cover::Bed) && !grid.is_occupied(goal);
+        let may_rest_there = matches!(grid.surface(goal).cover, Cover::Seat | Cover::Bed)
+            && !grid.is_rest_taken(goal);
         let may_stand_there = grid.tile(goal).is_some_and(|tile| tile.is_walkable())
             || may_rest_there
             || grid.may_override(goal);
@@ -956,7 +956,7 @@ impl Unit {
         // the reference implementation does, whatever it meant to.
         let may_rest = match surface.cover {
             Cover::Bare | Cover::Bed => true,
-            Cover::Seat => !grid.is_occupied(next),
+            Cover::Seat => !grid.is_rest_taken(next),
             Cover::Other => false,
         };
         let may_enter = to.is_walkable() && !is_taken && rules.allow_rise(from, to);

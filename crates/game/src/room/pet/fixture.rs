@@ -173,7 +173,7 @@ impl Companion {
     pub(super) fn step(&mut self, scene: &mut Scene<'_>) -> bool {
         let from = self.unit.position();
         Caller::default().look_ahead(&scene.ground.arrangement, &mut self.unit);
-        let is_news = scene.ground.step(&mut self.unit);
+        let is_news = scene.ground.step_figure(&mut self.unit);
         let to = self.unit.position();
         if to != from {
             let arrangement = &scene.ground.arrangement;

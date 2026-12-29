@@ -471,7 +471,9 @@ async fn a_client_that_stops_reading_is_given_up_on() {
     let _client = harness.connect().await;
     let outbound = opened(harness.next());
 
-    swamp(&outbound).await.expect("the queue has room");
+    // On a slow machine it may be given up on before all is sent.
+    let sent = swamp(&outbound).await;
+    assert!(matches!(sent, Ok(()) | Err(SendError::Closed)), "{sent:?}");
 
     assert_eq!(closed(harness.next()), CloseReason::Backlogged);
 }

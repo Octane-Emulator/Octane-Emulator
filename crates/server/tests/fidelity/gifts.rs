@@ -86,7 +86,6 @@ fn boxes(told: &mut HashMap<String, Result<Packet, WriteError>>) {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn gifts_are_told_of_as_by_the_emulator() {
     let mut told = HashMap::new();
     boxes(&mut told);

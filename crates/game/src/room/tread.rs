@@ -67,6 +67,9 @@ impl<C: Client> Room<C> {
             Goods::Effect => bearing.wear_for(unit, what, lasts),
         };
         self.tell(packet);
+        if goods == Goods::Held && what > 0 {
+            self.befall(Cause::TookItem, who);
+        }
     }
 
     pub(super) fn gender_of(&self, who: Who) -> Option<Gender> {

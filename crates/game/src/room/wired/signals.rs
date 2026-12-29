@@ -110,9 +110,9 @@ impl<C: Client> Room<C> {
         let carried = scene.event.signal.as_deref();
         let origin = carried.and_then(|carried| carried.origin);
         let origin = origin.or(scene.event.who);
-        let mut people = self.people_for(signal.users, scene);
+        let mut people = self.people_at(signal.users, scene);
         people.truncate(MOST_CARRIED);
-        let mut furni = self.furniture_for(&signal.furni, scene);
+        let mut furni = self.picked_at(&signal.furni, scene);
         furni.truncate(MOST_CARRIED);
         if (signal.for_each_person && people.is_empty())
             || (signal.for_each_piece && furni.is_empty())

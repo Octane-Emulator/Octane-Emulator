@@ -4,9 +4,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::clock::{Clock, MOMENTS, pulses};
 use super::links::Errand;
+use super::passes::Passes;
 use crate::floor::Direction;
-use crate::furniture::ItemId;
-use crate::furniture::wired::{Beat, Course, Setup, Trigger};
+use crate::furniture::wired::{Beat, Course, Setup, Sport, Trigger};
+use crate::furniture::{ItemId, TeamColour};
 use crate::room::chance::Chance;
 
 /// How many effects an extra remembers to have had their turn.
@@ -32,10 +33,34 @@ pub(super) struct Memory {
     ways: BTreeMap<ItemId, Direction>,
     /// Where furniture is going that goes on in one direction.
     courses: BTreeMap<ItemId, Course>,
+    /// Which way furniture is to go, where that was settled before the conditions were met, and the cycle that was in.
+    foreseen: (u64, BTreeMap<ItemId, Direction>),
     /// How far away from each piece another was put last.
     gaps: BTreeMap<ItemId, u32>,
     /// The occasion on which it last had somebody turn to where they throw something.
     aimed_on: Option<u64>,
+    /// What the variables were that it goes by, and which time it was that a stack went off for that.
+    numbers: Option<(u64, Numbers)>,
+    /// Which of its furniture is the first to look for its way, for that had its turn last.
+    first: usize,
+    /// How often it has given points to whom, and in which round of which game.
+    given: BTreeMap<(Sport, Receiver), (i32, u8)>,
+    /// The round in which it has last seen that somebody has scored enough.
+    spent_on: Option<(Sport, i32)>,
+    /// Whom it has let by.
+    pub(super) passes: Passes,
+}
+
+/// What the variables are that say how something moves, for as many as there are.
+pub(super) type Numbers = [Option<i32>; 2];
+
+/// Who gets points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Receiver {
+    /// Somebody, by their number.
+    User(i32),
+    /// A team.
+    Team(TeamColour),
 }
 
 /// When a trigger that waits for a time is due.
@@ -75,6 +100,11 @@ impl Memory {
         self.gaps.clear();
     }
 
+    /// Which of its furniture goes first, and which does the next time.
+    pub(super) const fn go_on_with(&mut self, next: usize) -> usize {
+        std::mem::replace(&mut self.first, next)
+    }
+
     /// Whether it has moved a piece in this cycle already.
     pub(super) fn has_moved(&self, id: ItemId, cycle: u64) -> bool {
         self.moved.0 == cycle && self.moved.1.contains(&id)
@@ -86,6 +116,17 @@ impl Memory {
             self.moved = (cycle, BTreeSet::new());
         }
         self.moved.1.insert(id);
+    }
+
+    /// It is settled which ways these are to go in this cycle.
+    pub(super) fn foresee(&mut self, ways: BTreeMap<ItemId, Direction>, cycle: u64) {
+        self.foreseen = (cycle, ways);
+    }
+
+    /// Which way a piece is to go in this cycle, if that is settled. It is not any more after that.
+    pub(super) fn take_foreseen(&mut self, id: ItemId, cycle: u64) -> Option<Direction> {
+        let (settled_in, ways) = &mut self.foreseen;
+        (*settled_in == cycle).then(|| ways.remove(&id)).flatten()
     }
 
     /// The way a piece went last that goes after people.
@@ -122,6 +163,46 @@ impl Memory {
     /// Whether somebody may turn to where they throw something. They do once for each time a stack goes off.
     pub(super) fn may_aim(&mut self, firing: u64) -> bool {
         self.aimed_on.replace(firing) != Some(firing)
+    }
+
+    /// What its variables were when it first went by them since a stack went off. They are looked up once for all that moves.
+    pub(super) fn numbers(&self, firing: u64) -> Option<Numbers> {
+        let (when, numbers) = self.numbers?;
+        (when == firing).then_some(numbers)
+    }
+
+    pub(super) const fn keep_numbers(&mut self, firing: u64, numbers: Numbers) {
+        self.numbers = Some((firing, numbers));
+    }
+
+    /// Whether it gives somebody points once more in a round, which it does so many times, or for ever if that is 0. It
+    /// counts that it does.
+    pub(super) fn may_give(
+        &mut self,
+        to: Receiver,
+        (sport, began): (Sport, i32),
+        times: u8,
+    ) -> bool {
+        if times == 0 {
+            return true;
+        }
+        let (round, count) = self.given.entry((sport, to)).or_insert((began, 0));
+        if *round != began {
+            (*round, *count) = (began, 0);
+        }
+        let may = *count < times;
+        *count += u8::from(may);
+        may
+    }
+
+    /// Whether it sees for the first time in a round that somebody has scored enough. It has from then on.
+    pub(super) fn spend(&mut self, round: (Sport, i32)) -> bool {
+        self.spent_on.replace(round) != Some(round)
+    }
+
+    /// It waits for another score.
+    pub(super) const fn await_anew(&mut self) {
+        self.spent_on = None;
     }
 
     /// Something has left the room.

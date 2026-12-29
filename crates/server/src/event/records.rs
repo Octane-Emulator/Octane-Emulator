@@ -12,6 +12,13 @@ pub trait EventRecords {
     /// [`StoreError`] when the database does not take it.
     fn host(&self, hosting: &Hosting, now: i64) -> Result<Hosted, StoreError>;
 
+    /// Has an event begin that nobody pays for, in place of any that was on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn advertise(&self, room: i32, event: &RoomEvent) -> Result<(), StoreError>;
+
     /// Changes what an event is called and what is said of it, and until when it is on.
     ///
     /// # Errors

@@ -100,7 +100,7 @@ impl Hotel {
         let Some(guest) = self.guest_called(user) else {
             return;
         };
-        guest.account.may_trade = is_allowed;
+        guest.account.let_trade(is_allowed);
         if let Some(&id) = self.connections.get(&user)
             && let Some(guest) = self.guest(id)
         {

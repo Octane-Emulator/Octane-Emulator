@@ -11,6 +11,9 @@ pub(crate) mod table;
 mod worth;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use polaris_game::Pocket;
 
 pub use care::{MoneyCare, Payout, Source};
 pub use worth::{Worth, whole};
@@ -55,8 +58,21 @@ struct Balance {
 }
 
 /// What somebody has of each currency.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Purse(BTreeMap<Currency, Balance>);
+#[derive(Debug, Clone, Default)]
+pub struct Purse {
+    balances: BTreeMap<Currency, Balance>,
+    /// What rooms go by who say what they have.
+    pocket: Option<Arc<Pocket>>,
+}
+
+/// Two are the same if the same is in them, whoever looks.
+impl PartialEq for Purse {
+    fn eq(&self, other: &Self) -> bool {
+        self.balances == other.balances
+    }
+}
+
+impl Eq for Purse {}
 
 impl Purse {
     /// A purse with this much of each of these in it. Nobody has less than nothing.
@@ -66,28 +82,60 @@ impl Purse {
             line: 0,
         };
         let amounts = amounts.into_iter();
-        Self(
-            amounts
+        Self {
+            balances: amounts
                 .map(|(currency, amount)| (currency, balance(amount)))
                 .collect(),
-        )
+            pocket: None,
+        }
+    }
+
+    /// What a room goes by to say how much is in it, now and as long as they are there. By points and by
+    /// diamonds it means these currencies.
+    pub fn pocket(&mut self, points: Currency, diamonds: Currency) -> Arc<Pocket> {
+        if let Some(pocket) = &self.pocket {
+            return Arc::clone(pocket);
+        }
+        let pocket = Arc::new(Pocket::new(points.get(), diamonds.get()));
+        for (currency, balance) in &self.balances {
+            pocket.count(currency.get(), balance.amount);
+        }
+        self.pocket = Some(Arc::clone(&pocket));
+        pocket
+    }
+
+    /// What a room goes by, if any has asked yet.
+    #[must_use]
+    pub fn shown_in(&self) -> Option<&Pocket> {
+        self.pocket.as_deref()
     }
 
     /// How much there is in it.
     #[must_use]
     pub fn amount(&self, currency: Currency) -> i32 {
-        self.0.get(&currency).map_or(0, |balance| balance.amount)
+        self.balances
+            .get(&currency)
+            .map_or(0, |balance| balance.amount)
     }
 
     /// Takes over what the books say. What two clerks have written down may be heard of the other way
     /// round, and then the later of the two stands.
     pub fn settle(&mut self, currency: Currency, booked: &Booked) {
-        let balance = self.0.entry(currency).or_default();
+        self.settle_gift(currency, booked, 0);
+    }
+
+    /// The same when so much of it is what a room has had them given, and expects.
+    pub fn settle_gift(&mut self, currency: Currency, booked: &Booked, amount: i32) {
+        let balance = self.balances.entry(currency).or_default();
         if booked.line > balance.line {
             *balance = Balance {
                 amount: booked.after,
                 line: booked.line,
             };
+        }
+        if let Some(pocket) = &self.pocket {
+            let has = self.amount(currency);
+            pocket.settle_money(currency.get(), amount, Some(has));
         }
     }
 }
@@ -109,8 +157,8 @@ pub struct Booking {
     pub name: Name,
     /// Whose money it is.
     pub user: i32,
-    /// Who does it, or 0 when that is nobody in the hotel.
-    pub by: i32,
+    /// Who does it, if it is anybody.
+    pub by: Option<i32>,
     /// What it is.
     pub what: &'static str,
     /// What for.
@@ -137,7 +185,7 @@ impl Booking {
         Self {
             name: Name::New(name, String::new()),
             user,
-            by: user,
+            by: Some(user),
             what: match (currency == Currency::CREDITS, amount > 0) {
                 (true, true) => "credit_grant",
                 (true, false) => "credit_debit",
@@ -163,7 +211,7 @@ impl Booking {
     ) -> Self {
         Self {
             name: Name::New(format!("{command}:{staff}"), String::new()),
-            by: staff,
+            by: Some(staff),
             ..Self::grant(user, currency, amount, &format!("command.{command}"))
         }
     }
@@ -225,7 +273,7 @@ impl Booking {
     pub fn for_trade(user: i32, from: i32, credits: i32, log: u64) -> Self {
         Self {
             name: Name::New("room-trade".to_owned(), format!(":recipient:{user}")),
-            by: from,
+            by: Some(from),
             what: "trade_credit_conversion",
             note: format!("tradeId={log}"),
             ..Self::grant(user, Currency::CREDITS, credits, "room.trade.credit_furni")
@@ -276,7 +324,7 @@ impl Booking {
     pub fn payment(from: i32, to: i32, currency: Currency, amount: i32) -> [Self; 2] {
         let side = |user, amount: i32, suffix: &str, what, note| Self {
             name: Name::New(format!("cmd_pay:{from}"), suffix.to_owned()),
-            by: from,
+            by: Some(from),
             what,
             note,
             ..Self::grant(user, currency, amount, "command.cmd_pay")
@@ -349,6 +397,20 @@ mod tests {
         assert_eq!(purse.amount(Currency::CREDITS), 30);
         purse.settle(Currency::DUCKETS, &Booked { after: 5, line: 1 });
         assert_eq!(purse.amount(Currency::DUCKETS), 5);
+    }
+
+    #[test]
+    fn a_pocket_has_in_it_what_the_purse_has_now() {
+        let amounts = [(Currency::CREDITS, 10), (Currency::DIAMONDS, 3)];
+        let mut purse = Purse::new(amounts);
+        let pocket = purse.pocket(Currency::DUCKETS, Currency::DIAMONDS);
+        let there = || (pocket.credits(), pocket.points(), pocket.diamonds());
+        assert_eq!(there(), (10, 0, 3));
+
+        purse.settle(Currency::DUCKETS, &Booked { after: 7, line: 1 });
+        purse.settle(Currency::DIAMONDS, &Booked { after: 4, line: 2 });
+        assert_eq!(there(), (10, 7, 4));
+        assert_eq!(pocket.duckets(), 7);
     }
 
     #[test]

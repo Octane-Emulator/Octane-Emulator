@@ -115,6 +115,8 @@ impl Viewer {
 pub(super) struct Gauges {
     /// The extras that show something, and those that have what other rooms show count here.
     own: BTreeSet<ItemId>,
+    /// How many of them are too many to be shown.
+    left_out: usize,
     imports: BTreeSet<ItemId>,
     /// What everybody's client has been told of each.
     faces: BTreeMap<ItemId, Face>,
@@ -146,6 +148,11 @@ impl Gauges {
     pub(super) fn forget(&mut self, id: ItemId) {
         self.own.remove(&id);
         self.imports.remove(&id);
+    }
+
+    /// Has every client be shown all of it once more.
+    pub(super) fn show_again(&mut self) {
+        self.viewers.clear();
     }
 
     /// Whether there is nothing to show, and nothing was.
@@ -196,6 +203,7 @@ impl<C: Client> Room<C> {
     }
 
     fn tell_of_gauges(&mut self) {
+        self.count_gauges();
         if self.wired.gauges.is_idle() {
             self.wired.gauges.viewers.clear();
             self.wired.gauges.entries.clear();
@@ -211,6 +219,19 @@ impl<C: Client> Room<C> {
         gauges.told_at = self.wired.values.changes();
         self.tell_all(&mut gauges, faces, entries);
         self.wired.gauges = gauges;
+    }
+
+    /// Notes when more extras of the room are to show something than may, and again when there are more of them.
+    fn count_gauges(&mut self) {
+        let gauges = &self.wired.gauges;
+        let most = self.settings.wired.gauges;
+        let (all, left_out) = (gauges.own.len(), gauges.own.len().saturating_sub(most));
+        let (was_left_out, first) = (gauges.left_out, gauges.own.iter().nth(most));
+        let first = first.map_or(0, |id| id.get());
+        self.wired.gauges.left_out = left_out;
+        if left_out > was_left_out {
+            self.note_gauges(all, most, first);
+        }
     }
 
     /// The extras of the room that show something, and then those of other rooms that count here. There is an end to how
@@ -301,10 +322,13 @@ impl<C: Client> Room<C> {
                     continue;
                 }
                 let of = everybody.iter().filter_map(|somebody| {
-                    let to = viewers.clone().unwrap_or(Viewers::Only(match somebody.who {
-                        Who::Visitor(visit) => Some(visit),
-                        Who::Bot(_) | Who::Pet(_) => None,
-                    }));
+                    let to = viewers.clone().unwrap_or_else(|| match somebody.who {
+                        Who::Visitor(visit) if drawn.gauge.seen_by() == Audience::Team => {
+                            self.team_mates(visit)
+                        }
+                        Who::Visitor(visit) => Viewers::Only(Some(visit)),
+                        Who::Bot(_) | Who::Pet(_) => Viewers::Only(None),
+                    });
                     let of = (somebody.keeper, somebody.unit);
                     self.entry(drawn, (variable, trimmings), of, to)
                 });
@@ -326,10 +350,14 @@ impl<C: Client> Room<C> {
         to: Viewers,
     ) -> Option<Entry> {
         let gauge = drawn.gauge;
-        let held = self.wired.values.get((keeper, variable))?;
+        let held = self.kept_today((keeper, variable))?;
         let points = held.number.unwrap_or_default();
         let number = i64::from(points);
         let standing = trimmings.and_then(|trimmings| trimmings.standing(points));
+        let team = match self.who_is(keeper) {
+            Some(Who::Visitor(visit)) => self.side_of(visit),
+            _ => None,
+        };
         let bounds = if gauge.has_bounds() {
             let bound = |bound: &Bound| {
                 let id = bound.variable.filter(|_| bound.is_variable)?;
@@ -367,7 +395,7 @@ impl<C: Client> Room<C> {
             reading: Arc::new(Reading {
                 number,
                 bounds,
-                notes: gauge.notes(standing),
+                notes: gauge.notes(standing, team),
             }),
             to,
         })
@@ -381,8 +409,18 @@ impl<C: Client> Room<C> {
         self.wired.commons.reference_to(room, id).unwrap_or(id)
     }
 
-    /// Who is shown all that an extra shows. There is nobody of whom that is so if whoever has the variable is shown it
-    /// themselves and nobody else, or if only their team is, for nobody is on one here.
+    /// Everybody who is in a team of the same colour as somebody, whatever they play, and they themselves.
+    fn team_mates(&self, visit: VisitId) -> Viewers {
+        let Some(side) = self.side_of(visit) else {
+            return Viewers::Only(Some(visit));
+        };
+        let visits = self.visitors.iter().map(|visitor| visitor.visit);
+        let mates = visits.filter(|&other| self.side_of(other) == Some(side));
+        Viewers::These(Arc::new(mates.collect()))
+    }
+
+    /// Who is shown all that an extra shows. There is nobody of whom that is so if that is up to whoever has the variable:
+    /// if they are shown it themselves and nobody else, or if their team is.
     fn viewers_of(&self, drawn: &Drawn<'_>) -> Option<Viewers> {
         let gauge = drawn.gauge;
         let audience = gauge.seen_by();
@@ -464,7 +502,7 @@ mod tests {
             reading: Arc::new(Reading {
                 number,
                 bounds: None,
-                notes: Gauge::unset(GaugeKind::Health).notes(None),
+                notes: Gauge::unset(GaugeKind::Health).notes(None, None),
             }),
             to: Viewers::Everybody,
         }

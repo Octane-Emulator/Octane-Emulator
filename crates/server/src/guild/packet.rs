@@ -9,6 +9,7 @@ use crate::date::DateFormat;
 
 const CHANGED: Header = Header::new(265);
 const LISTED: Header = Header::new(420);
+const LISTED_FOR_BOXES: Header = Header::new(9488);
 const NOT_JOINED: Header = Header::new(762);
 const NOT_LET_IN: Header = Header::new(818);
 const MEMBERS: Header = Header::new(1200);
@@ -241,7 +242,20 @@ pub(crate) fn entry(
 ///
 /// [`WriteError`] when one has a text too long to send.
 pub fn listed(guilds: &[Guild], shown: i32, parts: &Parts) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::new(LISTED);
+    list(LISTED, guilds, shown, parts)
+}
+
+/// The same, for them to choose one for a wired box.
+///
+/// # Errors
+///
+/// [`WriteError`] when one has a text too long to send.
+pub fn listed_for_boxes(guilds: &[Guild], shown: i32, parts: &Parts) -> Result<Packet, WriteError> {
+    list(LISTED_FOR_BOXES, guilds, shown, parts)
+}
+
+fn list(header: Header, guilds: &[Guild], shown: i32, parts: &Parts) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(header);
     packet.write_i32(length(guilds.len()));
     for guild in guilds {
         entry(

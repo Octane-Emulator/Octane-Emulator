@@ -168,7 +168,6 @@ fn somebody(row: &[&str]) -> (Finery, Buyer) {
 }
 
 #[test]
-#[ignore = "finery.txt is made, and is still to be put into tests/golden by hand"]
 fn names_are_dressed_up_as_the_emulator_dresses_them() {
     let path = std::env::var("POLARIS_FINERY_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/finery.txt").into());

@@ -49,7 +49,6 @@ fn hanging(state: &str) -> WallItem {
 }
 
 #[test]
-#[ignore = "notes.txt is made, and is still to be put into tests/golden by hand"]
 fn notes_are_as_the_emulator_has_them() {
     let golden = golden();
     let mut lines = 0;

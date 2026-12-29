@@ -84,6 +84,7 @@ fn task(index: i32) -> Task {
         page: format!("page{index}"),
         image: format!("v{index}"),
         order: index,
+        open_to: polaris_game::OpenTo::None,
     }
 }
 
@@ -110,7 +111,6 @@ fn shown(task: &Task) -> Shown<'_> {
 }
 
 #[test]
-#[ignore = "tasks.txt is made, and is still to be put into tests/golden by hand"]
 fn tasks_are_shown_as_the_emulator_shows_them() {
     let path = std::env::var("POLARIS_TASKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/tasks.txt").into());

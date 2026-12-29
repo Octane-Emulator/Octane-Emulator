@@ -79,11 +79,4 @@ impl RespectRecords for MySqlStore {
         work.commit()?;
         Ok(Some(paid))
     }
-
-    fn own_tags(&self, user: i32) -> Result<Option<String>, StoreError> {
-        Ok(self.conn()?.exec_first(
-            "SELECT tags FROM users_settings WHERE user_id = ? LIMIT 1",
-            (user,),
-        )?)
-    }
 }

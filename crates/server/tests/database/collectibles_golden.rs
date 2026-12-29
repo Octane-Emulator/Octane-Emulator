@@ -209,7 +209,6 @@ fn single(line: &[&str]) -> String {
 }
 
 #[test]
-#[ignore = "collect.txt is made, and is still to be put into tests/golden by hand"]
 fn collectibles_come_and_go_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_COLLECT_GOLDEN").unwrap_or_else(|_| {

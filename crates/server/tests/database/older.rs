@@ -114,7 +114,6 @@ impl Desk {
 }
 
 #[test]
-#[ignore = "older.txt is made, and is still to be put into tests/golden by hand"]
 fn older_clients_are_shown_what_the_emulator_shows() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_OLDER_GOLDEN").unwrap_or_else(|_| {

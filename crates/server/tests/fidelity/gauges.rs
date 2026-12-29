@@ -123,9 +123,10 @@ fn wait(line: &Value) {
 }
 
 #[test]
-#[ignore = "needs POLARIS_GAUGES_GOLDEN, a recording of the emulator"]
 fn the_emulator_tells_the_same_of_how_it_is_doing() {
-    let file = std::env::var("POLARIS_GAUGES_GOLDEN").unwrap();
+    let file = std::env::var("POLARIS_GAUGES_GOLDEN").unwrap_or_else(|_| {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/gauges.txt").to_owned()
+    });
     let recording = fs::read_to_string(file).unwrap();
     let mut lines = 0;
     for line in recording.lines() {

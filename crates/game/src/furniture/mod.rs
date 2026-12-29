@@ -7,16 +7,22 @@
 //!   whether somebody can walk, sit or lie there.
 //! - [`placing`] holds the rules on what may be put where.
 //! - [`details`] is what some furniture shows instead of a number.
+//! - [`highscore`] is about the boards that show who was best.
+//! - [`window`] is about furniture with windows that wired opens for people.
 //! - [`wired`] is about the boxes that have a room do things by itself.
 //! - [`packet`] is how all of it is written down for the clients.
 
+pub mod chest;
 pub mod details;
+pub mod highscore;
 pub mod note;
 pub mod packet;
 pub mod placing;
+pub mod window;
 pub mod wired;
 
 mod arrangement;
+mod articles;
 mod crest;
 mod definition;
 mod dial;
@@ -32,6 +38,7 @@ mod service;
 mod totem;
 
 pub use arrangement::Arrangement;
+pub use articles::Articles;
 pub use crest::{Crest, CrestLook};
 pub use definition::{Definition, MYSTERY_BOX, Mount, RECYCLER_BOX};
 pub use dial::Dial;
@@ -49,5 +56,5 @@ pub use kind::{
 };
 pub use parcel::{Figure, Parcel, rarity, seeded};
 pub use promise::Engraving;
-pub use service::{Cracks, Membership, Service, Shuffle};
+pub use service::{Cracks, Membership, Service, Shuffle, Worth};
 pub use totem::{Totem, effect as totem_effect, next_head, set_on};

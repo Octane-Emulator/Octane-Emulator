@@ -105,7 +105,6 @@ impl Site {
 }
 
 #[test]
-#[ignore = "plans.txt is made, and is still to be put into tests/golden by hand"]
 fn plans_are_drawn_as_in_the_emulator() {
     let path = std::env::var("POLARIS_PLANS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/plans.txt").into());

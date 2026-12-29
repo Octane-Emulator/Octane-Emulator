@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
-use polaris_game::furniture::{Mount, Nature};
+use polaris_game::furniture::{Mount, Nature, Record};
 use polaris_game::{
     Adorning, Command, Dimming, End, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool,
     VisitId,
@@ -26,7 +26,9 @@ const BUILDS_HIGH: &str = "cmd_buildheight";
 
 /// Whether somebody may build at a height of their own in a room where they may do this much.
 pub(super) fn may_build_high(account: &Account, rights: Rights) -> bool {
-    rights != Rights::None && account.rank.holds_in_room(BUILDS_HIGH, true) && !account.tries_out()
+    rights != Rights::None
+        && account.rank.holds_in_room(BUILDS_HIGH, true)
+        && !account.builds_nothing()
 }
 
 impl Hotel {
@@ -227,7 +229,7 @@ impl Hotel {
         // Only whoever may set it is held to what they ask.
         let may_set = self.open.get(&stay.room).is_some_and(|open| {
             let rights = stay.standing.rights(&open.record, &guest.account.rank);
-            rights != Rights::None && !guest.account.tries_out()
+            rights != Rights::None && !guest.account.builds_nothing()
         });
         if !may_set {
             return;
@@ -239,20 +241,13 @@ impl Hotel {
     }
 
     /// Something has become of a copy in a room.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what can become of furniture"
+    )]
     pub(super) fn furniture_entered(&mut self, entry: Entry) {
         match entry {
-            Entry::Placed(_, record) => {
-                if let Some(session) = self.session_of(record.owner) {
-                    let known = session.guest().and_then(|guest| {
-                        let shown = guest.furniture.get(record.id).map(Item::shown_id);
-                        guest.furniture.remove(record.id);
-                        shown
-                    });
-                    session.send(packet::item_removed(
-                        known.unwrap_or_else(|| record.id.get()),
-                    ));
-                }
-            }
+            Entry::Placed(_, record) => self.out_of_inventory(&record),
             Entry::Refused(visit, item) => {
                 // Whoever has left meanwhile has everything back already.
                 if let Some(id) = self.visits.get(&visit).map(|visit| visit.id)
@@ -269,17 +264,24 @@ impl Hotel {
             | Entry::DiscOut(..)
             | Entry::Played(_)
             | Entry::Plays(..)
+            | Entry::WiredStopped(_)
             | Entry::Scored(_)
+            | Entry::HighScores(..)
+            | Entry::RollerSpeed(_)
             | Entry::Awake(..)
             | Entry::Identified(..)
             | Entry::LookedInto(_)
             | Entry::Sought(..)
             | Entry::Respects(..)
-            | Entry::TagsAsked(..)
             | Entry::Redrawn(..)
             | Entry::Hindered(..)
             | Entry::Met(..)
             | Entry::Wired(..)
+            | Entry::Tagged(..)
+            | Entry::Muted(..)
+            | Entry::Gagged(..)
+            | Entry::WindowSet(..)
+            | Entry::Commanded { .. }
             | Entry::Variable(_)
             | Entry::Lit(_)
             | Entry::Boarded(..)
@@ -316,6 +318,24 @@ impl Hotel {
             | Entry::Declared(..)
             | Entry::Shared(_)
             | Entry::Consulted(..)
+            | Entry::DrawnUp(..)
+            | Entry::MaterialAsked(..)
+            | Entry::Built(..)
+            | Entry::FacesAsked(_)
+            | Entry::Provided(_)
+            | Entry::Granted(..)
+            | Entry::Raffled(..)
+            | Entry::Advanced(_)
+            | Entry::Pursued(..)
+            | Entry::Enrolled(..)
+            | Entry::GuildsAsked(..)
+            | Entry::PrizesChanged(_)
+            | Entry::Chest(..)
+            | Entry::ChestSet(_)
+            | Entry::ChestGave(..)
+            | Entry::Proposed(..)
+            | Entry::Withdrawn(..)
+            | Entry::ChestsAsked(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::Unwrapped(gift) => self.unwrap(&gift),
@@ -331,11 +351,32 @@ impl Hotel {
         }
     }
 
+    /// A copy is in a room now, and so not in the inventory of its owner any more.
+    fn out_of_inventory(&mut self, record: &Record) {
+        let Some(session) = self.session_of(record.owner) else {
+            return;
+        };
+        let known = session.guest().and_then(|guest| {
+            let shown = guest.furniture.get(record.id).map(Item::shown_id);
+            guest.furniture.remove(record.id);
+            shown
+        });
+        session.send(packet::item_removed(
+            known.unwrap_or_else(|| record.id.get()),
+        ));
+    }
+
     /// A copy is out of a room, and back with its owner.
     fn picked_up(&mut self, visit: VisitId, item: Item) {
         let owner = item.owner.id;
         let taker = self.visits.get(&visit).map(|visit| visit.id);
         let took_it_themselves = taker == self.connections.get(&owner).copied();
+        self.back_with_owner(item, took_it_themselves);
+    }
+
+    /// The same, if it is known whether its owner has taken it.
+    pub(super) fn back_with_owner(&mut self, item: Item, took_it_themselves: bool) {
+        let owner = item.owner.id;
         let catalogue = Arc::clone(&self.catalogue);
         let Some(session) = self.session_of(owner) else {
             return;

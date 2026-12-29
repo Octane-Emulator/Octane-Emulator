@@ -19,7 +19,7 @@ use polaris_server::purse::{Currency, Purse};
 use polaris_server::sample;
 
 use crate::memory::Tables;
-use crate::people::{grant, heard, rooms, talk, with};
+use crate::people::{grant, rooms, with};
 use crate::world::{Client, World};
 
 const ENTERED: u16 = 133;
@@ -362,6 +362,19 @@ fn toner(tables: &mut Tables) {
     tables.furniture.insert(80, stored);
 }
 
+/// A lamp there as well, which is off.
+fn lamp(tables: &mut Tables) {
+    let mut lamp = sample::article(9);
+    let definition = Arc::make_mut(&mut lamp.definition);
+    (definition.kind, definition.states) = (Kind::named("default"), 2);
+    tables.catalogue.push(lamp);
+    let mut stored = sample::stored(81, 1);
+    stored.article = 9;
+    (stored.place.room, stored.place.x, stored.place.y) = (1, 3, 1);
+    "0".clone_into(&mut stored.state);
+    tables.furniture.insert(81, stored);
+}
+
 #[tokio::test]
 async fn the_hotel_draws_what_a_client_says_there_is_to_see() {
     let folder = Folder::new("drawn");
@@ -369,13 +382,19 @@ async fn the_hotel_draws_what_a_client_says_there_is_to_see() {
     let world = World::open(house, |tables| {
         photographer(tables);
         toner(tables);
+        lamp(tables);
     })
     .await;
     let mut one = world.let_in(1).await;
     one.go_to(1).await;
-    // By the time they are heard in the room, the hotel has heard from it what colour is behind it.
-    talk(&mut one, "cheese").await;
-    heard(&mut one).await;
+    // The room has told the hotel what is behind it once this is written down.
+    one.say(99, |body| {
+        body.write_i32(81);
+        body.write_i32(0);
+    })
+    .await;
+    let state = |tables: &Tables| tables.furniture[&81].state.clone();
+    world.keeps(state, "1".to_owned()).await;
     send(&mut one, 3226, &scene("flag", 1)).await;
     let file = text(&one.until(PHOTO).await);
     let read = |name: &str| {

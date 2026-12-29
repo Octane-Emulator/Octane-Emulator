@@ -66,7 +66,6 @@ fn talents() -> Talents {
 }
 
 #[test]
-#[ignore = "talents.txt is made, and is still to be put into tests/golden by hand"]
 fn what_somebody_becomes_is_told_as_the_emulator_tells_it() {
     let golden = golden();
     let talents = talents();

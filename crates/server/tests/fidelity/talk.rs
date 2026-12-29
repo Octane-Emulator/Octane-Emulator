@@ -108,7 +108,7 @@ fn attend(room: &mut (Cinema, bool), row: &[&str]) -> Vec<String> {
     if row[0] == "leave" {
         let (was_theirs, was_watching) = cinema.leave(user, &name);
         told.extend(was_theirs.then(|| showing(&Showing::default())));
-        told.extend(was_watching.then(|| watchers(cinema)));
+        told.extend(was_watching.then(|| watchers(&cinema.watchers())));
         return told.into_iter().map(|told| hex(&told.unwrap())).collect();
     }
     let body = bytes(row[3]);
@@ -116,7 +116,7 @@ fn attend(room: &mut (Cinema, bool), row: &[&str]) -> Vec<String> {
     match row[0] {
         "watch" => {
             if cinema.watch(user, body.read_i32().unwrap() == 1) {
-                told.push(watchers(cinema));
+                told.push(watchers(&cinema.watchers()));
             }
         }
         "settings" if place == 0 => {
@@ -141,7 +141,6 @@ fn attend(room: &mut (Cinema, bool), row: &[&str]) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "talk.txt is made, and is still to be put into tests/golden by hand"]
 fn translations_and_videos_are_as_in_the_emulator() {
     let path = std::env::var("POLARIS_TALK_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/talk.txt").into());

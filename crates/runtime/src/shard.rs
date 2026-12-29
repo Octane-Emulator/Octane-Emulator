@@ -259,12 +259,12 @@ impl<R: Room> ShardPool<R> {
             .map_err(|_| SendError::WorkerGone { room })
     }
 
-    /// Stops the workers and waits for them to finish the cycle they are in.
+    /// Stops the workers and waits for them to finish the cycle they are in. No room can be reached any more.
     ///
     /// Returns how many workers ended by panicking, which should always be zero: a room that
     /// panics is contained inside its cycle.
     #[must_use = "a non-zero count means a worker died in a way a room cycle should have contained"]
-    pub fn shutdown(mut self) -> usize {
+    pub fn shutdown(&mut self) -> usize {
         self.stop()
     }
 

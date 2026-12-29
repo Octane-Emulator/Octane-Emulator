@@ -45,6 +45,13 @@ impl EventRecords for Memory {
         })
     }
 
+    fn advertise(&self, room: i32, event: &RoomEvent) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.book.push(format!("room {room} is advertised"));
+        tables.rooms.get_mut(&room).unwrap().event = Some(event.clone());
+        Ok(())
+    }
+
     fn change_event(&self, room: i32, event: &RoomEvent) -> Result<(), StoreError> {
         self.tables()?.rooms.get_mut(&room).unwrap().event = Some(event.clone());
         Ok(())

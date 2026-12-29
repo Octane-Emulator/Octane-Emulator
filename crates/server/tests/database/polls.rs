@@ -3,9 +3,9 @@
 use std::fmt::Write as _;
 
 use polaris_protocol::{Header, Packet, PacketWriter};
+use polaris_server::badge;
 use polaris_server::poll::{Earned, Polls, packet};
 use polaris_server::session::{PollRequest, Request};
-use polaris_server::shop::notice;
 use polaris_server::store::Store as _;
 
 use super::Fixture;
@@ -79,7 +79,7 @@ fn done(hotel: &Fixture, polls: &Polls, user: i32, here: i32, request: PollReque
                 None => "-".to_owned(),
                 Some(Earned::Before) => hexes(&[packet::earned(false).unwrap()]),
                 Some(Earned::Badge(badge)) => hexes(&[
-                    notice::badge(&badge).unwrap(),
+                    badge::packet::new(&badge).unwrap(),
                     packet::earned(true).unwrap(),
                 ]),
             }
@@ -89,7 +89,6 @@ fn done(hotel: &Fixture, polls: &Polls, user: i32, here: i32, request: PollReque
 }
 
 #[test]
-#[ignore = "polls.txt is made, and is still to be put into tests/golden by hand"]
 fn polls_are_asked_and_answered_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_POLLS_GOLDEN")

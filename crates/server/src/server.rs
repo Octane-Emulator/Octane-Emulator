@@ -133,11 +133,19 @@ pub async fn run(
 
     let asked = Arc::clone(&store);
     let care = house.gamedata.clone();
-    let knowledge = tokio::task::spawn_blocking(move || {
+    let gather = move || {
+        // Nobody is here yet who would have to be told that they have something back.
+        if let Err(error) = asked.clear_lost_chests() {
+            tracing::error!(%error, "what was in chests that are gone stays there");
+        }
+        if let Err(error) = asked.clear_lost_scores() {
+            tracing::error!(%error, "what was on boards that are gone stays there");
+        }
         Knowledge::gather(&*asked).map(|known| known.with_gamedata(&care, &*asked))
-    })
-    .await
-    .map_err(|_| StoreError::Panicked)??;
+    };
+    let knowledge = tokio::task::spawn_blocking(gather)
+        .await
+        .map_err(|_| StoreError::Panicked)??;
     tracing::info!(
         furniture = knowledge.catalogue.len(),
         words = knowledge.words.len(),

@@ -53,7 +53,6 @@ fn answer(what: &str, about: &str) -> String {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn money_is_told_of_and_read_as_the_emulator_does() {
     let golden = golden();
     let lines = golden.lines().filter(|line| !line.starts_with('#'));
