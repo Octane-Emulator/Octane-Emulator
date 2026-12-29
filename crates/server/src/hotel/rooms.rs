@@ -5,7 +5,7 @@
 //! and once it has walls to show somebody in, it asks to enter ([`Hotel::enter_room`]). Whoever is
 //! the first in has to wait until its furniture has been looked up ([`Hotel::room_furnished`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
@@ -17,8 +17,8 @@ use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Entrance, Gear, ItemId, Jukebox, Layout,
-    Loan, Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId,
-    WiredRules,
+    Loan, Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId, WebCall,
+    WiredCommand, WiredRules,
 };
 use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Packet, WriteError};
@@ -139,6 +139,26 @@ pub struct Interior {
     pub loan: Loan,
 }
 
+/// Who waits for rooms to open.
+#[derive(Debug, Default)]
+pub(super) struct Openings {
+    /// Who is to be let in, by the room.
+    people: HashMap<i32, Vec<ConnectionId>>,
+    /// What programs want there, and what is known of the room.
+    calls: HashMap<i32, (Box<RoomRecord>, Vec<WebCall>)>,
+    /// How many times any room has been opened.
+    count: u64,
+    /// When it is looked whether somebody has come into which room, by the number it was opened under. Soonest first.
+    looks: VecDeque<(Instant, i32, u64)>,
+}
+
+impl Openings {
+    /// When there is something to look at next.
+    pub(super) fn wakes_at(&self) -> Option<Instant> {
+        self.looks.front().map(|&(at, ..)| at)
+    }
+}
+
 /// Somebody's visit to a room, for as long as it lasts.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Visit {
@@ -161,6 +181,8 @@ pub(super) struct Visit {
     reason = "each is a thing of its own that somebody turns on or off"
 )]
 pub(super) struct OpenRoom {
+    /// Which opening of any room this was, so that it is not taken for one that was open before.
+    number: u64,
     /// How many visits it has.
     pub(super) crowd: i32,
     /// Who has rung its bell and is not answered yet.
@@ -483,9 +505,31 @@ impl Hotel {
         // What is in a room that is closing is known once it has closed.
         let is_closing = open.is_some();
         guest.place = Place::AtOpening(at);
-        let waiting = self.openings.entry(room).or_default();
+        let is_called = self.openings.calls.contains_key(&room);
+        let waiting = self.openings.people.entry(room).or_default();
         waiting.push(id);
-        if waiting.len() == 1 && !is_closing {
+        if waiting.len() == 1 && !is_closing && !is_called {
+            self.look_inside(room, now);
+        }
+    }
+
+    /// Opens a room for a program that wants something there, though nobody goes in. It [closes](Self::close_lonely) again.
+    pub(super) fn open_for(&mut self, record: RoomRecord, call: WebCall, now: Moment) {
+        let room = record.id;
+        if self.deleted.contains(&room) {
+            return;
+        }
+        let open = self.open.get(&room);
+        if open.is_some_and(|open| open.closing.is_none()) {
+            return self.tell_room(room, WiredCommand::Browse(call).into());
+        }
+        let is_closing = open.is_some();
+        let is_awaited =
+            self.openings.people.contains_key(&room) || self.openings.calls.contains_key(&room);
+        let calling = self.openings.calls.entry(room);
+        let (_, calls) = calling.or_insert_with(|| (Box::new(record), Vec::new()));
+        calls.push(call);
+        if !is_closing && !is_awaited {
             self.look_inside(room, now);
         }
     }
@@ -556,7 +600,7 @@ impl Hotel {
             self.studio
                 .show(furniture.map(|item| &item.item.definition));
         }
-        for id in self.openings.remove(&room).unwrap_or_default() {
+        for id in self.openings.people.remove(&room).unwrap_or_default() {
             let Some(session) = self.sessions.get_mut(&id) else {
                 continue;
             };
@@ -579,6 +623,14 @@ impl Hotel {
                 self.go_in(id, *at, now);
             } else if let Some(session) = self.sessions.get(&id) {
                 session.send(hotel_view());
+            }
+        }
+        if let Some((record, calls)) = self.openings.calls.remove(&room) {
+            if let Some(interior) = interior.take() {
+                is_open = self.open_room(&record, *interior, now);
+            }
+            for call in calls.into_iter().filter(|_| is_open) {
+                self.tell_room(room, WiredCommand::Browse(call).into());
             }
         }
         if !is_open {
@@ -718,6 +770,8 @@ impl Hotel {
             }
         };
         interior.arrangement.allow_underpass(room.allows_underpass);
+        self.openings.count = self.openings.count.wrapping_add(1);
+        let number = self.openings.count;
         let running = Room::new(
             RoomId::new(room.id),
             layout,
@@ -730,7 +784,7 @@ impl Hotel {
                 ..settings(room, interior.banned_words, &self.house, self.gear())
             },
             interior.arrangement,
-            Books::new(room.id, self.inbox.clone()),
+            Books::new((room.id, number), self.inbox.clone()),
         )
         .with_bots(interior.bots)
         .with_pets(interior.pets)
@@ -748,6 +802,7 @@ impl Hotel {
         self.open.insert(
             room.id,
             OpenRoom {
+                number,
                 crowd: 0,
                 ringers: Vec::new(),
                 record: room.clone(),
@@ -764,6 +819,9 @@ impl Hotel {
                 closing: None,
             },
         );
+        if let Some(at) = now.instant.checked_add(self.house.stays_open_for) {
+            self.openings.looks.push_back((at, room.id, number));
+        }
         if self.office.mutes.contains_key(&room.id) {
             self.quieten(room.id, true);
         }
@@ -801,6 +859,35 @@ impl Hotel {
         }
     }
 
+    /// Closes the rooms that nobody has come into since they were opened.
+    ///
+    /// They would close by themselves a moment later. But then whatever is sent there meanwhile would be lost, where it
+    /// waits for the room to open again if the hotel knows that it is closing.
+    pub(super) fn close_lonely(&mut self, now: Moment) {
+        while let Some(&(at, room, number)) = self.openings.looks.front()
+            && at <= now.instant
+        {
+            self.openings.looks.pop_front();
+            if let Some(open) = self.open.get_mut(&room)
+                && open.number == number
+                && open.crowd <= 0
+                && open.closing.is_none()
+            {
+                open.closing = Some(Closing::ForGood);
+                self.tell_room(room, Command::CloseUp);
+            }
+        }
+    }
+
+    /// There is no more of a room, whatever has ended it. If there are people in it as far as the hotel knows, it
+    /// [hears](Self::visit_ended) of each of them as well.
+    pub(super) fn room_gone(&mut self, (room, number): (i32, u64), now: Moment) {
+        let is_it = |open: &OpenRoom| open.number == number && open.crowd <= 0;
+        if self.open.get(&room).is_some_and(is_it) {
+            self.closed(room, now);
+        }
+    }
+
     /// Everybody is out of a room.
     fn closed(&mut self, room: i32, now: Moment) {
         let Some(open) = self.open.remove(&room) else {
@@ -813,13 +900,14 @@ impl Hotel {
         self.office.mutes.remove(&room);
         if self.deleted.contains(&room) {
             self.clear_away(room, now);
-            for id in self.openings.remove(&room).unwrap_or_default() {
+            self.openings.calls.remove(&room);
+            for id in self.openings.people.remove(&room).unwrap_or_default() {
                 self.turn_back(id, room);
             }
             return;
         }
         // Whoever has come to the door while it was closing.
-        let is_awaited = self.openings.get(&room).is_some_and(|ids| {
+        let is_awaited = self.openings.people.get(&room).is_some_and(|ids| {
             ids.iter().any(|&id| {
                 let guest = self.guest(id);
                 guest.is_some_and(
@@ -827,10 +915,10 @@ impl Hotel {
                 )
             })
         });
-        if is_awaited {
+        if is_awaited || self.openings.calls.contains_key(&room) {
             self.look_inside(room, now);
         } else {
-            self.openings.remove(&room);
+            self.openings.people.remove(&room);
         }
         if let Some(Closing::ToOpenAgain(people)) = open.closing {
             // Whoever was there goes before those in line, who get what is left a while later.
@@ -860,7 +948,7 @@ impl Hotel {
         }
     }
 
-    /// Whether there is anybody in a room.
+    /// Whether a room is open, be it only for a program.
     pub(super) fn is_open(&self, room: i32) -> bool {
         self.open.contains_key(&room)
     }

@@ -11,6 +11,7 @@ use crate::moderation::records::{Deed, ModerationRecords as _};
 use crate::shop::NewBadge;
 use crate::shop::till;
 use crate::store::{Columns, MySqlStore, StoreError, escaped};
+use crate::wired::api::{Enough, boxes};
 
 type Conn = Prepared<PooledConn>;
 
@@ -337,16 +338,26 @@ impl HousekeepingRecords for MySqlStore {
         Ok(there.is_some())
     }
 
-    fn give_items(&self, user: i32, article: i32, count: i32) -> Result<(), StoreError> {
+    fn give_items(
+        &self,
+        user: i32,
+        article: i32,
+        count: i32,
+    ) -> Result<Result<(), Enough>, StoreError> {
         let mut conn = self.conn()?;
         let mut work = conn.transaction(TxOpts::default())?;
+        if let Some(enough) = boxes::refuses(&mut work, user, article, count.into())? {
+            work.rollback()?;
+            return Ok(Err(enough));
+        }
         for _ in 0..count {
             work.exec_drop(
                 "INSERT INTO items (user_id, item_id, extra_data) VALUES (?, ?, '')",
                 (user, article),
             )?;
         }
-        Ok(work.commit()?)
+        work.commit()?;
+        Ok(Ok(()))
     }
 
     fn end_club(&self, user: i32, now: i64) -> Result<Membership, StoreError> {

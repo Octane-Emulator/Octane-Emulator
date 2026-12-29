@@ -86,6 +86,7 @@ impl<C: Client> Room<C> {
         rotation: Direction,
     ) -> Result<(), Refusal> {
         self.check_total()?;
+        self.check_keys(item)?;
         let rotation = put_down(item, rotation);
         self.check_build(visit, item, None, (position, rotation))?;
         let z = self

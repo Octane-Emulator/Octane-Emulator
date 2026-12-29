@@ -377,4 +377,6 @@ pub enum Command<C> {
     NameTricks(VisitId, Words),
     /// The kinds of animals there are, which have changed.
     KnowSpecies(Arc<[Arc<Species>]>),
+    /// Nobody is to come in any more. If nobody is there it closes in the next cycle, as it does by itself after a while.
+    CloseUp,
 }

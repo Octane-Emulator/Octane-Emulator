@@ -18,6 +18,7 @@ use super::gift::{Gift, Raffle, Stock, Wealth};
 use super::happening::Happening;
 use super::hours::Timing;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::leaderboard::Leaderboard;
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::log::Note;
 use super::look::Look;
@@ -42,6 +43,7 @@ use super::variable::{
     Age, Calendar, Captions, Echo, Holder, Levels, Maker, Operand, Operation, Order, Pointer,
     Ranking, Subject, VariableWatch,
 };
+use super::web::WebKeys;
 use super::wording::{Insert, Written};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
@@ -1061,6 +1063,10 @@ pub enum Extra {
     Import(Ticks),
     /// What the variable is that lies with it is drawn beside whoever has it.
     Gauge(Box<Gauge>),
+    /// Everybody is shown a board of those who have the most of the variables that lie with it, once it is set.
+    Leaderboard(Option<Box<Leaderboard>>),
+    /// Programs get at the variables of the room over the web, with these keys.
+    WebApi(Box<WebKeys>),
     /// It is a button in a menu.
     Button(Box<Button>),
     /// Boxes of the room can get people further with these achievements, if the hotel lets them.
@@ -2267,6 +2273,8 @@ impl Extra {
             ExtraKind::Share => Self::Share(Ticks::default()),
             ExtraKind::Import => Self::Import(Ticks::default()),
             ExtraKind::Gauge(kind) => Self::Gauge(Box::new(Gauge::unset(kind))),
+            ExtraKind::Leaderboard => Self::Leaderboard(None),
+            ExtraKind::WebApi => Self::WebApi(Box::default()),
             ExtraKind::Button => Self::Button(Box::default()),
             ExtraKind::Achievements => Self::Achievements(Vec::new()),
         }
@@ -2308,6 +2316,8 @@ impl Extra {
             Self::Share(_) => ExtraKind::Share,
             Self::Import(_) => ExtraKind::Import,
             Self::Gauge(gauge) => ExtraKind::Gauge(gauge.kind),
+            Self::Leaderboard(_) => ExtraKind::Leaderboard,
+            Self::WebApi(_) => ExtraKind::WebApi,
             Self::Button(_) => ExtraKind::Button,
             Self::Achievements(_) => ExtraKind::Achievements,
         }

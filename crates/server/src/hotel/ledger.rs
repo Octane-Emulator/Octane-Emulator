@@ -21,15 +21,31 @@ use crate::wired::stored;
 pub(super) const MOVABLES: u64 = u64::MAX;
 
 /// Passes on to the hotel what a room writes down.
+///
+/// The room has them to its end. So the hotel hears that it is gone when they are dropped, however that comes about.
 #[derive(Debug)]
 pub(super) struct Books {
     room: i32,
+    /// Which opening of any room it is.
+    number: u64,
     hotel: Sender<Message>,
 }
 
 impl Books {
-    pub(super) const fn new(room: i32, hotel: Sender<Message>) -> Self {
-        Self { room, hotel }
+    pub(super) const fn new((room, number): (i32, u64), hotel: Sender<Message>) -> Self {
+        Self {
+            room,
+            number,
+            hotel,
+        }
+    }
+}
+
+impl Drop for Books {
+    fn drop(&mut self) {
+        let (room, number) = (self.room, self.number);
+        // Nobody is left to hear it when the hotel has closed.
+        drop(self.hotel.send(Message::RoomGone { room, number }));
     }
 }
 
@@ -123,6 +139,7 @@ impl Hotel {
             }
             Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
             Entry::Shared(news) => self.share(room, news),
+            Entry::FacesAsked(users) => self.faces_asked(room, users),
             Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
             Entry::Provided(provision) => self.provide(room, provision, now),
             Entry::Granted(visit, boon) => self.endow_from_box(visit, boon),
@@ -255,6 +272,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Wished(..)
         | Entry::Declared(..)
         | Entry::Consulted(..)
+        | Entry::FacesAsked(_)
         | Entry::Provided(_)
         | Entry::Granted(..)
         | Entry::Proposed(..)

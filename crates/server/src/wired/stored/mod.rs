@@ -18,6 +18,7 @@ mod game;
 mod gauge;
 mod gift;
 mod happening;
+mod leaderboard;
 mod link;
 mod log;
 mod look;
@@ -36,6 +37,8 @@ mod table;
 mod treat;
 mod variable;
 mod wording;
+
+pub(crate) use leaderboard::keys;
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
@@ -435,6 +438,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     || log::has_own_text(kind)
                     || chest::has_own_text(kind)
                     || contract::has_own_text(kind)
+                    || leaderboard::has_own_text(kind)
                     || supply::has_own_text(kind)
                     || media::has_own_text(kind)
                     || treat::has_own_text(kind)
@@ -506,6 +510,7 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| chest::write(setup));
     let own = own.or_else(|| contract::write(setup));
     let own = own.or_else(|| game::write(setup));
+    let own = own.or_else(|| leaderboard::write(setup));
     let own = own.or_else(|| supply::write(setup));
     let own = own.or_else(|| media::write(setup));
     let own = own.or_else(|| treat::write(setup));
@@ -1455,6 +1460,8 @@ impl Source<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind))),
+            ExtraKind::Leaderboard => Extra::Leaderboard(self.leaderboard()),
+            ExtraKind::WebApi => Extra::WebApi(Box::new(self.web_keys())),
             ExtraKind::Achievements => Extra::Achievements(self.achievements()),
         }
     }
@@ -2042,6 +2049,8 @@ impl Text {
             | Extra::Notice(_)
             | Extra::Share(_)
             | Extra::Import(_)
+            | Extra::Leaderboard(_)
+            | Extra::WebApi(_)
             | Extra::Button(_)
             | Extra::Gauge(_)
             | Extra::Achievements(_) => Self::default(),

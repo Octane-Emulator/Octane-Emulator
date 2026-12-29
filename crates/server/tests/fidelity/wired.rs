@@ -22,6 +22,8 @@
 //! `fx` is some furniture that gives people effects, with those for men and for women, those it hands out and its state;
 //! `allowed` and `blocked` have the effects that the hotel lets boxes have people wear and those it does not, and `rank` the
 //! rank of whoever sets the boxes from then on. `grants` says of a permission whether they hold it.
+//! `whose` says who has the box from then on, `wired_panels.txt` is about boards beside variables and the box with keys for
+//! the web.
 //! `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
 
 use std::collections::{BTreeMap, HashMap};
@@ -31,11 +33,11 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use polaris_game::furniture::chest::{Chest, Inside, Seeds};
-use polaris_game::furniture::wired::sheet::{self, Around};
+use polaris_game::furniture::wired::sheet::{self, Around, RankedHere};
 use polaris_game::furniture::wired::{
     Bounty, BoxKind, Check, Condition, Deed, Described, EffectKind, Extra, Fault, FormLimits,
     Holder, Holdings, Lastings, Maker, Neighbour, Offer, Offers, OwnGuild, PersonCheck, PlaceCheck,
-    Setup, Tailor, Terms, Trigger, Wardrobe,
+    Setup, Tailor, Terms, Trigger, Wardrobe, WebKeys,
 };
 use polaris_game::furniture::{
     Arrangement, Articles, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
@@ -69,6 +71,7 @@ const CHESTS: &str = include_str!("../golden/wired_chests.txt");
 const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
 const GAMES: &str = include_str!("../golden/wired_games.txt");
 const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
+const PANELS: &str = include_str!("../golden/wired_panels.txt");
 const SUPPLIES: &str = include_str!("../golden/wired_supplies.txt");
 const PROGRESS: &str = include_str!("../golden/wired_progress.txt");
 const PLACES: &str = include_str!("../golden/wired_places.txt");
@@ -77,6 +80,9 @@ const TIMES: &str = include_str!("../golden/wired_times.txt");
 const PERSONS: &str = include_str!("../golden/wired_persons.txt");
 const DOINGS: &str = include_str!("../golden/wired_doings.txt");
 const LOGS: &str = include_str!("../golden/wired_logs.txt");
+
+/// Whoever has the box and whoever looks at it, unless the file says that somebody else has it.
+const OWNER: i32 = 2;
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -229,7 +235,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
             ..(*sample::article(article).definition).clone()
         }),
         owner: Owner {
-            id: 2,
+            id: OWNER,
             name: "Prova".into(),
         },
         state: state.to_owned(),
@@ -500,7 +506,8 @@ impl Bench {
         let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
             let kind = BoxKind::named(behaviour).unwrap();
             let setup = stored::read(kind, text, &arrangement);
-            (ItemId::new(id), setup.unwrap())
+            assert!(setup.is_some() || text.is_empty(), "{behaviour}: {text}");
+            (ItemId::new(id), setup.unwrap_or_else(|| Setup::fresh(kind)))
         });
         let any = item(500, 20, "default", "0", Mount::Floor);
         Self {
@@ -684,6 +691,9 @@ impl Bench {
         };
         let held = held.filter(|_| self.holdings.has_numbers);
         let around = around.had_by(held.into_iter().collect());
+        let around = around
+            .ranking(self.ranked(self.shown.item.id, &self.setup))
+            .shown_to(OWNER);
         sheet::sheet(
             &self.shown,
             &self.setup,
@@ -691,6 +701,28 @@ impl Bench {
             &around,
             &self.arrangement,
         )
+    }
+
+    /// What a board can rank people by, and which of those in the room it is. The box that is looked at comes after all
+    /// others.
+    fn ranked(&self, id: ItemId, setup: &Setup) -> RankedHere {
+        let is_shown = |setup: &Setup| matches!(setup, Setup::Extra(Extra::Leaderboard(Some(_))));
+        let before = self.boxes.iter().filter(|(other, _)| **other < id);
+        let before = before.filter(|(_, setup)| is_shown(setup)).count();
+        let number = i32::from(is_shown(setup)) * (i32::try_from(before).unwrap() + 1);
+        RankedHere::beside((id, number), &self.arrangement, &self.offers, |id| {
+            self.boxes.get(&id)
+        })
+    }
+
+    /// Whose the box is has changed, or what it is set to. Keys are good for one box of one owner.
+    fn bind(&mut self) {
+        if let Setup::Extra(Extra::WebApi(keys)) = &self.setup {
+            let keys = WebKeys::clone(keys);
+            let item = &self.shown.item;
+            let keys = keys.bound_to(item.id, item.owner.id);
+            self.setup = Setup::Extra(Extra::WebApi(std::boxed::Box::new(keys)));
+        }
     }
 
     /// What a client is shown of another box in the room, `has` being what has the variable it makes.
@@ -703,6 +735,7 @@ impl Bench {
         let around = Around::of(&self.boxes[&id], beside, self.boxes.values());
         let around = around.had_by(holders.collect()).among(&self.neighbours);
         let around = around.knowing(self.known(), self.limits.tables);
+        let around = around.ranking(self.ranked(id, &self.boxes[&id]));
         sheet::sheet(shown, &self.boxes[&id], false, &around, &self.arrangement).unwrap()
     }
 
@@ -786,6 +819,7 @@ impl Bench {
         // It gives as much as an old text says, however much that is.
         self.is_apart |= !text.starts_with('{') && self.setup != setup;
         self.is_fresh = false;
+        self.bind();
     }
 
     /// A form that is refused changes nothing here. The emulator has changed some of the box by the time
@@ -809,7 +843,7 @@ impl Bench {
                 reserved: Some(&self.reserved),
                 rank: self.rank,
             });
-            let terms = terms.owned_by(self.shown.item.owner.id);
+            let terms = terms.owned_by(self.shown.item.owner.id).asked_by(OWNER);
             let own = self.shown.item.id;
             let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
             let terms = terms.beside(own, boxes.chain([(own, &self.setup)]));
@@ -1214,6 +1248,11 @@ fn boxes_that_write_something_down_or_look_whether_furniture_fits_are_too() {
     replay(LOGS);
 }
 
+#[test]
+fn boards_beside_variables_and_the_box_for_the_web_are_too() {
+    replay(PANELS);
+}
+
 fn replay(golden: &'static str) {
     let mut bench = Bench::new(golden);
     let mut looked = None;
@@ -1243,9 +1282,16 @@ fn replay(golden: &'static str) {
                 bench.is_fresh = true;
                 bench.is_apart = false;
                 bench.limits = bench.house.wired.limits;
+                bench.shown.item.owner.id = OWNER;
+                bench.bind();
             }
             "again" => {
                 bench.another();
+            }
+            // Somebody else has the box now.
+            "whose" => {
+                bench.shown.item.owner.id = rest.parse().unwrap();
+                bench.bind();
             }
             // The same in a room that remembers all it may.
             "full" => {

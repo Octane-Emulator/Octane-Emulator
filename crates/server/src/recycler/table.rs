@@ -9,6 +9,7 @@ use crate::purse::Verdict;
 use crate::purse::table::book_within;
 use crate::shop::till::id_of;
 use crate::store::StoreError;
+use crate::wired::api::boxes;
 
 type Conn = Prepared<PooledConn>;
 
@@ -98,7 +99,7 @@ pub(crate) fn open(conn: &mut Conn, gift: i32, user: i32, now: i64) -> Result<Op
         Some(Prize::Furniture(article)) => {
             let known: Option<i32> =
                 work.exec_first("SELECT id FROM items_base WHERE id = ?", (article,))?;
-            if known.is_none() {
+            if known.is_none() || !boxes::may_have(&mut work, user, article)? {
                 work.rollback()?;
                 return Ok(Opened::Shut);
             }

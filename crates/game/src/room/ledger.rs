@@ -287,6 +287,9 @@ pub enum Entry {
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
     /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
+    /// Somebody wants to know who these users are, who are not in the room. It is to be told with
+    /// [`WiredCommand::HearFaces`](super::WiredCommand::HearFaces), of all of them.
+    FacesAsked(Vec<i32>),
     /// Somebody is to deal by a contract. Nothing says that if anything was to be in place of what they were dealing by, it
     /// has come.
     Proposed(VisitId, Option<Box<Invitation>>),

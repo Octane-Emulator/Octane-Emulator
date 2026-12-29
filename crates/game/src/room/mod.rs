@@ -146,11 +146,12 @@ pub use syllabus::{
 };
 pub use visitor::{Client, Departure, Entrance, VisitId};
 pub use wired::{
-    About, Advancement, AlertLooks, Bequest, Census, Delivery, Dispatch, Errand, Exit, Gain, Held,
-    Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits, MenuOf,
-    Monitor, MonitorRules, MonitorWish, Needs, OtherRoom, Provision, SharedNews, Shipment, Stock,
-    Sway, TableEntry, Telling, Told, Trouble, Understanding, VariableEntry, Who, WiredCommand,
-    WiredPass, WiredRules,
+    About, Advancement, AlertLooks, Bequest, BoardWish, ByHand, CellQuery, Census, Delivery,
+    Dispatch, Errand, Exit, Face, Gain, Held, HolderQuery, Keeper, LinkRules, LinkStanding,
+    LinkWish, Loan, LogLevel, LogQuery, LookLimits, MenuOf, Monitor, MonitorRules, MonitorWish,
+    Needs, OtherRoom, PieceWish, Provision, SetNumber, SharedNews, Shipment, Stock, Sway,
+    TableEntry, Telling, Told, ToolWish, Trouble, Understanding, Upkeep, VariableEntry, WebCall,
+    WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -1096,6 +1097,7 @@ impl<C: Client> Room<C> {
             Command::Groom(visit, horse, grooming) => self.groom(visit, horse, grooming),
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
+            Command::CloseUp => self.empty_cycles = EMPTY_CYCLES,
         }
     }
 }

@@ -246,7 +246,8 @@ impl Line {
 }
 
 /// A time, in thousandths of a second since 1970, by some clocks.
-fn date(at: i64, zone: &TimeZone) -> String {
+/// A time in thousandths of a second since 1970 as people read it, or nothing if that is before there were any.
+pub(in crate::room::wired) fn date(at: i64, zone: &TimeZone) -> String {
     // Before that is no time there is.
     if at <= 0 {
         return String::new();

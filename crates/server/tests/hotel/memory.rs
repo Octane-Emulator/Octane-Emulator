@@ -5,14 +5,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use polaris_game::furniture::highscore::{Mark, Marking};
-use polaris_game::furniture::wired::{Advert, Rows, SharedId, StoredRows};
+use polaris_game::furniture::wired::{
+    Advert, BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys,
+};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::room::profile::Gender;
 use polaris_game::{
-    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
-    TableEntry, VariableEntry,
+    Bot, BotId, Direction, Face, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
+    Results, TableEntry, VariableEntry,
 };
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::achievement::{Achievement, Advance, Due, Step};
@@ -1344,6 +1346,34 @@ impl Store for Memory {
 
     fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {
         Ok((user == 7).then(|| "seven".to_owned()))
+    }
+
+    fn web_keys(&self, room: i32) -> Result<Vec<WebKeys>, StoreError> {
+        let boxes = self.items(|item| item.place.room == room && !item.setup.is_empty())?;
+        let kind = BoxKind::named("wf_xtra_var_web_api").unwrap();
+        let keys = boxes.iter().filter_map(|stored| {
+            let nothing = polaris_game::Arrangement::new(Vec::new(), [], false);
+            let Some(Setup::Extra(Extra::WebApi(keys))) =
+                polaris_server::wired::stored::read(kind, &stored.setup, &nothing)
+            else {
+                return None;
+            };
+            let keys = keys.bound_to(ItemId::new(stored.id), stored.owner);
+            keys.read.is_some().then_some(keys)
+        });
+        Ok(keys.collect())
+    }
+
+    fn faces(&self, users: &[i32]) -> Result<Vec<Face>, StoreError> {
+        let tables = self.tables()?;
+        let accounts = tables.tickets.values();
+        let sought = accounts.filter(|account| users.contains(&account.id));
+        let faces = sought.map(|account| Face {
+            user: account.id,
+            name: account.name.clone(),
+            figure: account.figure.clone(),
+        });
+        Ok(faces.collect())
     }
 
     fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {

@@ -34,6 +34,8 @@ pub struct WebRequest {
     pub method: String,
     /// What it asks for, without what follows a `?`.
     pub path: String,
+    /// What follows a `?`, or nothing.
+    pub query: String,
     /// Whoever asks, as far as a proxy can be believed.
     pub address: IpAddr,
     /// What was sent along.
@@ -42,6 +44,31 @@ pub struct WebRequest {
 }
 
 impl WebRequest {
+    /// A request for something, with nothing sent along and no headers. What follows a `?` is told apart from the path.
+    #[must_use]
+    pub fn new(method: &str, target: &str, address: IpAddr) -> Self {
+        let target = target.split('#').next().unwrap_or_default();
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        Self {
+            method: method.to_owned(),
+            path: path.to_owned(),
+            query: query.to_owned(),
+            address,
+            body: Vec::new(),
+            headers: HeaderMap::new(),
+        }
+    }
+
+    /// The same with a header, if there can be any such one.
+    #[must_use]
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        let name = HeaderName::from_bytes(name.as_bytes());
+        if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
+            self.headers.append(name, value);
+        }
+        self
+    }
+
     /// What a header says, or nothing when it is not there or is no text.
     #[must_use]
     pub fn header(&self, name: &str) -> &str {
@@ -67,6 +94,12 @@ pub trait Answers: fmt::Debug + Send + Sync + 'static {
 
     /// What is said when there are too many requests to answer this one.
     fn busy(&self) -> WebReply;
+
+    /// Whether the answers for a path say by themselves which pages may read them. What a browser asks before it asks for
+    /// something there is answered as well then.
+    fn speaks_for_itself(&self, _path: &str) -> bool {
+        false
+    }
 }
 
 /// The web side of a server.
@@ -84,6 +117,12 @@ impl Web {
             answers,
             seats: Arc::new(Semaphore::new(at_a_time.max(1))),
         }
+    }
+
+    /// See [`Answers::speaks_for_itself`].
+    pub(crate) fn speaks_for_itself(&self, head: &Head) -> bool {
+        let path = head.target.split(['?', '#']).next().unwrap_or_default();
+        self.answers.speaks_for_itself(path)
     }
 
     /// Answers a request, unless there is no getting to it in time.
@@ -158,13 +197,10 @@ impl Head {
     }
 
     pub(crate) fn into_request(self, address: IpAddr, body: Vec<u8>) -> WebRequest {
-        let path = self.target.split(['?', '#']).next().unwrap_or_default();
         WebRequest {
-            method: self.method,
-            path: path.to_owned(),
-            address,
             body,
             headers: self.headers,
+            ..WebRequest::new(&self.method, &self.target, address)
         }
     }
 }
@@ -234,6 +270,8 @@ pub(crate) struct Manner {
     /// Whether the length is told and nothing else.
     is_brief: bool,
     pub(crate) goes_on: bool,
+    /// Whether the answer says by itself which pages may read it.
+    pub(crate) is_plain: bool,
     /// The page, if it may read the answer.
     page: Option<HeaderValue>,
     /// The headers it says it is going to send.
@@ -248,6 +286,7 @@ impl Manner {
         Self {
             is_brief: head.method == "HEAD",
             goes_on: head.may_go_on(),
+            is_plain: false,
             page: page.filter(may_read).cloned(),
             asked: asked.filter(|asked| !asked.is_empty()).cloned(),
         }
@@ -282,6 +321,11 @@ impl Manner {
             b"close"
         };
         header("Connection", connection);
+        if self.is_plain {
+            out.extend_from_slice(b"\r\n");
+            out.extend_from_slice(self.shown(reply));
+            return out;
+        }
         if let Some(page) = &self.page {
             header("Access-Control-Allow-Origin", page.as_bytes());
             header("Access-Control-Allow-Credentials", b"true");
@@ -299,10 +343,13 @@ impl Manner {
             b"X-Nitro-Sec, X-Nitro-Key-Fp, X-Nitro-Derive-Fp",
         );
         out.extend_from_slice(b"\r\n");
-        if !self.is_brief {
-            out.extend_from_slice(&reply.body);
-        }
+        out.extend_from_slice(self.shown(reply));
         out
+    }
+
+    /// What is sent of the body.
+    fn shown<'a>(&self, reply: &'a WebReply) -> &'a [u8] {
+        if self.is_brief { &[] } else { &reply.body }
     }
 }
 

@@ -308,7 +308,11 @@ impl World {
         WebAnswer {
             status: head[9..12].parse().unwrap(),
             head: head.to_owned(),
-            body: serde_json::from_str(body).unwrap(),
+            body: if body.is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::from_str(body).unwrap()
+            },
         }
     }
 

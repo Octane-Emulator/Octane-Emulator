@@ -12,6 +12,7 @@ mod game;
 mod gauge;
 mod gift;
 mod happening;
+mod leaderboard;
 mod link;
 mod look;
 mod media;
@@ -23,11 +24,15 @@ mod style;
 mod supply;
 mod table;
 mod treat;
+mod web;
 mod wording;
 
 use std::collections::BTreeSet;
 
+pub(crate) use leaderboard::rankable;
+pub use leaderboard::{Ranked, RankedHere};
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+pub(crate) use web::new_key;
 
 use super::bot::ActKind;
 use super::directive::DirectiveKind;
@@ -37,6 +42,7 @@ use super::game::Play;
 use super::happening::Happening;
 use super::kind::Traits;
 use super::kind::{BoxKind, CheckKind, EffectKind, Family, PICKS};
+use super::leaderboard::Leaderboard;
 use super::log::Note;
 use super::menu::Button;
 use super::person::PersonKind;
@@ -138,6 +144,10 @@ pub struct Around<'a> {
     /// The variables there are in the room, and how much there may be of tables.
     known: Vec<Described<'a>>,
     tables: TableLimits,
+    /// What a board can rank people by.
+    ranked: RankedHere,
+    /// Who is shown the form.
+    viewer: i32,
 }
 
 impl<'a> Around<'a> {
@@ -200,7 +210,21 @@ impl<'a> Around<'a> {
             wardrobe: None,
             known: Vec::new(),
             tables: TableLimits::default(),
+            ranked: RankedHere::default(),
+            viewer: 0,
         }
+    }
+
+    /// The same for this user.
+    #[must_use]
+    pub fn shown_to(self, viewer: i32) -> Self {
+        Self { viewer, ..self }
+    }
+
+    /// The same where a board can rank people by this.
+    #[must_use]
+    pub fn ranking(self, ranked: RankedHere) -> Self {
+        Self { ranked, ..self }
     }
 
     /// The same with the variables there are in the room, and how much there may be of tables.
@@ -271,17 +295,7 @@ pub fn sheet(
 ) -> Result<Packet, WriteError> {
     let kind = setup.kind();
     let traits = kind.traits();
-    let mut sheet = Sheet::of(setup);
-    if let Setup::Extra(Extra::Notice(notice)) = setup {
-        sheet = Sheet::of_notice(notice, around.neighbours);
-    }
-    if let Some(text) = table::text(setup, around) {
-        sheet.text = text;
-    }
-    if is_fresh {
-        sheet.begin_as(&traits);
-    }
-    sheet.look_around(setup, around, arrangement);
+    let sheet = filled(shown, setup, is_fresh, around, arrangement);
 
     let header = match kind.family() {
         Family::Trigger => TRIGGER,
@@ -345,15 +359,52 @@ pub fn sheet(
         packet.write_u8(traits.quantifier);
         packet.write_bool(is_negated && traits.quantifier != 0 && what.says_opposite());
     }
-    appendix(&mut packet, shown.item.id, setup, around, arrangement)?;
+    appendix(&mut packet, shown, setup, around, arrangement)?;
     numbers(&mut packet, traits.numbers);
     Packet::seal(packet)
+}
+
+/// The square of a box, as numbers.
+fn square_of(shown: &FloorItem) -> (i32, i32) {
+    (shown.position.x.into(), shown.position.y.into())
+}
+
+/// What stands on a form, with all that is not the box's to say.
+fn filled(
+    shown: &FloorItem,
+    setup: &Setup,
+    is_fresh: bool,
+    around: &Around<'_>,
+    arrangement: &Arrangement,
+) -> Sheet {
+    let mut sheet = Sheet::of(setup);
+    if let Setup::Extra(Extra::Notice(notice)) = setup {
+        sheet = Sheet::of_notice(notice, around.neighbours);
+    }
+    match setup {
+        Setup::Extra(Extra::Leaderboard(Some(board))) => sheet = Sheet::of_leaderboard(board),
+        Setup::Extra(Extra::Leaderboard(None)) => {
+            sheet.numbers = Leaderboard::usual_numbers(square_of(shown));
+        }
+        Setup::Extra(Extra::WebApi(keys)) => {
+            sheet = Sheet::of_web_keys(keys, around.viewer == shown.item.owner.id);
+        }
+        _ => {}
+    }
+    if let Some(text) = table::text(setup, around) {
+        sheet.text = text;
+    }
+    if is_fresh {
+        sheet.begin_as(&setup.kind().traits());
+    }
+    sheet.look_around(setup, around, arrangement);
+    sheet
 }
 
 /// What the form of a box has at its end: what there is to choose from, or what the box makes.
 fn appendix(
     packet: &mut PacketWriter,
-    id: ItemId,
+    shown: &FloorItem,
     setup: &Setup,
     around: &Around<'_>,
     arrangement: &Arrangement,
@@ -361,11 +412,14 @@ fn appendix(
     let kind = setup.kind();
     match setup {
         Setup::Maker(maker) if maker.is_named() => {
-            let made = Described::made(id, maker, around.naming.clone());
+            let made = Described::made(shown.item.id, maker, around.naming.clone());
             has_made(packet, &Listed::made(made), &around.holders)?;
         }
         Setup::Reference(reference) => {
             shared::choices(packet, reference, around.neighbours)?;
+        }
+        Setup::Extra(Extra::Leaderboard(_)) => {
+            leaderboard::ranked(packet, &around.ranked, square_of(shown))?;
         }
         Setup::Trigger(Trigger::Happens(Happening::ChoosesButton(_))) => {
             happening::buttons(packet, &around.buttons)?;
@@ -1261,7 +1315,6 @@ impl Sheet {
             Extra::Random { pick, skip } => {
                 Self::default().and(&[i32::from(*skip), i32::from(*pick)])
             }
-            Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
             Extra::Pace(time) => Self::default().and(&[i32::from(*time)]),
             Extra::Carry { by_square, users } => {
                 let users = users.number();
@@ -1325,6 +1378,22 @@ impl Sheet {
                 mark.which.number(),
                 mark.is_any_enough.into(),
             ]),
+            Extra::OrEval {
+                tally,
+                value,
+                picks,
+            } => Self::with(picks).and(&Self::of_tally(*tally, *value)),
+            Extra::Limit { times, window } => {
+                let steps = i32::try_from(window.div_euclid(500)).unwrap_or(i32::MAX);
+                Self::default().and(&[i32::from(*times), steps])
+            }
+            other => Self::of_trimming(other),
+        }
+    }
+
+    /// The same of those that lie with variables and Links, and of those that say nothing on their forms.
+    fn of_trimming(extra: &Extra) -> Self {
+        match extra {
             Extra::Speaker(speaker) => Self::of_speaker(speaker),
             // What there is to choose from is not the box's to say.
             Extra::Notice(notice) => Self::of_notice(notice, &[]),
@@ -1335,15 +1404,7 @@ impl Sheet {
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
             Extra::Calendar(calendar) => Self::of_calendar(*calendar),
-            Extra::OrEval {
-                tally,
-                value,
-                picks,
-            } => Self::with(picks).and(&Self::of_tally(*tally, *value)),
-            Extra::Limit { times, window } => {
-                let steps = i32::try_from(window.div_euclid(500)).unwrap_or(i32::MAX);
-                Self::default().and(&[i32::from(*times), steps])
-            }
+            _ => Self::default(),
         }
     }
 }

@@ -13,6 +13,7 @@ mod layout;
 mod news;
 mod reckoning;
 mod rows;
+mod sight;
 mod tasks;
 mod text;
 
@@ -23,8 +24,9 @@ pub(crate) use news::TableNews;
 pub use news::TableWatch;
 pub(crate) use rows::Exchange;
 pub use rows::{RowId, StoredRows, Table, TableRow};
+pub(crate) use sight::Sight;
 pub use tasks::{Bookmark, Handling, Owned, Share, State, Survey, Upkeep, Which};
-pub(in crate::furniture::wired) use text::written;
+pub(in crate::furniture::wired) use text::{Listing, written};
 
 /// How much there may be of tables in a hotel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

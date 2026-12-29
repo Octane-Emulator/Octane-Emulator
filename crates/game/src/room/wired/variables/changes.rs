@@ -4,10 +4,8 @@ use super::folds::Fold;
 use super::known::{Known, WorkedOut};
 use super::reading::{Pairing, References, Target};
 use super::{Held, Keeper, Place, VariableEntry, Varied};
-use crate::furniture::ItemId;
-use crate::furniture::wired::{
-    Deed, Holder, Moments, Operand, Operation, Origins, Subject, Variable,
-};
+use crate::furniture::wired::{Deed, Holder, Moments, Operand, Operation, Subject, Variable};
+use crate::furniture::{ItemId, Rule};
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event, Who};
@@ -225,7 +223,7 @@ impl<C: Client> Room<C> {
                 holder: Holder::Context,
                 became: Moments::LOST,
                 numbers: (before.and_then(|held| held.number).unwrap_or_default(), 0),
-                origin: Origins::WIRED,
+                origin: self.wired.values.origin(),
             };
             let event = Event::new(Cause::Varied, scene.event.who).by_wired();
             self.interject(&Event {
@@ -460,11 +458,18 @@ impl<C: Client> Room<C> {
         if self.wired.is_kept(place.1, place.0.holder()) {
             self.note(VariableEntry::Lost(place.0, place.1));
         }
-        self.tell_triggers(place, Some(before), None, 0);
+        if place.0 == Keeper::Room {
+            // The room has all of its own, and those are nothing where nobody has set them.
+            let nothing = Some(Held::default());
+            self.tell_triggers(place, Some(before), nothing, before.changed);
+        } else {
+            self.tell_triggers(place, Some(before), None, 0);
+        }
         true
     }
 
-    fn write(&mut self, place: Place, held: Held) {
+    /// Has something have a variable, and that written down if it is for good. No trigger hears of it.
+    pub(super) fn write(&mut self, place: Place, held: Held) {
         self.wired.values.put(place, held);
         if self.wired.is_kept(place.1, place.0.holder()) {
             self.note(VariableEntry::Kept(place.0, place.1, held));
@@ -476,7 +481,7 @@ impl<C: Client> Room<C> {
     /// What the effects of a stack come to together once time has had them go off counts as done by whoever it is done
     /// to, who may not do more than so much. Says whether it is seen to at all.
     pub(in crate::room::wired) fn interject(&mut self, event: &Event) -> bool {
-        if !self.wired.waits_for(event.cause) {
+        if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
             return false;
         }
         let wired = &mut self.wired;

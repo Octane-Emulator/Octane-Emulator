@@ -29,6 +29,7 @@ mod pursuits;
 pub(super) mod reading;
 pub(super) mod scopes;
 mod tables;
+mod tools;
 mod wording;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,12 +38,17 @@ use std::sync::Arc;
 use commons::{SharedNews, Told};
 pub(super) use facts::setting::Strides;
 pub use tables::TableEntry;
+pub use tools::{
+    ByHand, CellQuery, Face, HolderQuery, PieceWish, SetNumber, ToolWish, Upkeep, WebCall, WebRoom,
+    WebSort, WebVariable,
+};
+pub(super) use tools::{Faces, Overviews};
 
 use super::event::Who;
 use super::{Wired, clock};
 use crate::furniture::ItemId;
 pub use crate::furniture::wired::Held;
-use crate::furniture::wired::{Holder, Maker, Moments, Setup, Table, TableNews, Variable};
+use crate::furniture::wired::{Holder, Maker, Moments, Origins, Setup, Table, TableNews, Variable};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
@@ -122,7 +128,7 @@ pub(super) struct Varied {
     pub(super) became: Moments,
     /// Its number before, and now.
     pub(super) numbers: (i32, i32),
-    /// Where that came from: one of [`Origins`](crate::furniture::wired::Origins).
+    /// Where that came from: one of [`Origins`].
     pub(super) origin: u8,
     /// What has become of it if it is a table. All else is nothing then.
     pub(super) table: Option<TableNews>,
@@ -157,6 +163,8 @@ pub(super) struct Values {
     changes: u64,
     /// Whether a variable is just being given to something, and what comes of that done.
     is_giving: bool,
+    /// Who changes them just now, if it is not a box of the room: one of [`Origins`].
+    origin: Option<u8>,
     /// The furniture that wired has been told lets others through. Nothing goes by that yet but boxes that ask.
     moving_freely: BTreeSet<ItemId>,
 }
@@ -166,9 +174,24 @@ impl Values {
         self.held.get(&keeper)?.get(&variable)
     }
 
+    /// Whether something has any variable.
+    pub(super) fn has_any(&self, keeper: Keeper) -> bool {
+        self.held.contains_key(&keeper)
+    }
+
     /// The number that is another whenever any of it has changed.
     pub(super) const fn changes(&self) -> u64 {
         self.changes
+    }
+
+    /// Who changes them just now.
+    pub(super) fn origin(&self) -> u8 {
+        self.origin.unwrap_or(Origins::WIRED)
+    }
+
+    /// Somebody else changes them from now on, or the boxes of the room if it is nobody. Says who did before.
+    pub(super) const fn change_by(&mut self, origin: Option<u8>) -> Option<u8> {
+        std::mem::replace(&mut self.origin, origin)
     }
 
     const fn have_changed(&mut self) {
@@ -222,7 +245,10 @@ impl Values {
     }
 
     /// What has a variable, and what it is for them, in the order of their numbers.
-    pub(super) fn of(&self, variable: ItemId) -> impl Iterator<Item = (Keeper, Held)> {
+    pub(in crate::room::wired) fn of(
+        &self,
+        variable: ItemId,
+    ) -> impl Iterator<Item = (Keeper, Held)> {
         let held = self.held.iter();
         held.filter_map(move |(&keeper, held)| Some((keeper, *held.get(&variable)?)))
     }

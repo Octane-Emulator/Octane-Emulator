@@ -3,7 +3,7 @@
 use super::furniture::ways;
 use super::room::scored_by;
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Holder, Moments, Origins, Variable};
+use crate::furniture::wired::{Holder, Moments, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -150,7 +150,7 @@ impl<C: Client> Room<C> {
         };
         let varied = Varied {
             table: None,
-            origin: Origins::WIRED,
+            origin: self.wired.values.origin(),
             variable: Variable::BuiltIn(name.to_owned()),
             holder: match (who, item) {
                 (_, Some(_)) => Holder::Furni,

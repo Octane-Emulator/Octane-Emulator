@@ -6,7 +6,7 @@ use polaris_game::furniture::wired::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::link::those_there;
+use super::official::OfficialText;
 use super::{Source, numbers, quantifier};
 
 /// The text of an effect that gives a tag, or takes one.
@@ -30,26 +30,6 @@ struct CostumeText {
     /// The effect, as it was once typed.
     #[serde(skip_serializing)]
     message: Option<String>,
-}
-
-/// The text of a box about one of the effects of a room. It has a place for whatever a box of the newer sort could have.
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct OutfitText {
-    #[serde(deserialize_with = "those_there")]
-    item_ids: Vec<i32>,
-    #[serde(deserialize_with = "those_there")]
-    item_ids2: Vec<i32>,
-    #[serde(deserialize_with = "those_there")]
-    int_params: Vec<i32>,
-    text: String,
-    #[serde(deserialize_with = "those_there")]
-    furni_sources: Vec<i32>,
-    #[serde(deserialize_with = "those_there")]
-    user_sources: Vec<i32>,
-    variable_id: String,
-    quantifier: i32,
-    delay: i32,
 }
 
 /// Whether what a box is written down as has fields that go by other names in the text of others.
@@ -124,7 +104,7 @@ impl Source<'_> {
 
     /// One of the effects of a room, and whether it is about all people or any of them, as far as it asks.
     fn outfit(&self) -> (Outfit, i32) {
-        let text: OutfitText = self.own_fields().unwrap_or_default();
+        let text: OfficialText = self.own_fields().unwrap_or_default();
         let number = |index: usize| text.int_params.get(index).copied().unwrap_or_default();
         let outfit = Outfit {
             effect: number(0),
@@ -181,7 +161,7 @@ pub(super) fn write(setup: &Setup) -> Option<serde_json::Result<String>> {
             message: None,
         }),
         Style::Outfit(outfit) => write_outfit(outfit, 0, delay),
-        Style::AnyOutfit(outfit) => serde_json::to_string(&OutfitText {
+        Style::AnyOutfit(outfit) => serde_json::to_string(&OfficialText {
             int_params: vec![outfit.effect],
             furni_sources: Vec::new(),
             ..written(outfit, 0, delay)
@@ -198,8 +178,8 @@ pub(super) fn write_outfit(
     serde_json::to_string(&written(outfit, quantifier, delay))
 }
 
-fn written(outfit: &Outfit, quantifier: i32, delay: i32) -> OutfitText {
-    OutfitText {
+fn written(outfit: &Outfit, quantifier: i32, delay: i32) -> OfficialText {
+    OfficialText {
         item_ids: numbers(&outfit.picks.items),
         int_params: vec![outfit.effect, outfit.choice],
         text: outfit.text.clone(),
@@ -207,6 +187,6 @@ fn written(outfit: &Outfit, quantifier: i32, delay: i32) -> OutfitText {
         user_sources: vec![outfit.users.number()],
         quantifier,
         delay,
-        ..OutfitText::default()
+        ..OfficialText::default()
     }
 }

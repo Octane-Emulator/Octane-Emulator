@@ -6,7 +6,7 @@ use polaris_game::furniture::wired::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::approach::PlainText;
+use super::official::OfficialText;
 use super::{Source, numbers};
 
 /// The text of one that puts a video on.
@@ -57,7 +57,7 @@ impl Source<'_> {
     }
 
     fn jingle(&self) -> Jingle {
-        let Some(mut text) = self.own_fields::<PlainText>() else {
+        let Some(mut text) = self.own_fields::<OfficialText>() else {
             return Jingle::default();
         };
         let otherwise = Jingle::default();
@@ -118,7 +118,7 @@ pub(super) fn write(setup: &Setup) -> Option<serde_json::Result<String>> {
 fn write_jingle(jingle: &Jingle, delay: i32) -> serde_json::Result<String> {
     let (number, what) = (&jingle.number, &jingle.number.what);
     let variable = what.variable.as_ref();
-    serde_json::to_string(&PlainText {
+    serde_json::to_string(&OfficialText {
         item_ids: numbers(&jingle.packs.items),
         item_ids2: numbers(&what.furni.items),
         int_params: vec![
@@ -134,6 +134,6 @@ fn write_jingle(jingle: &Jingle, delay: i32) -> serde_json::Result<String> {
         variable_id: variable
             .map_or_else(String::new, |variable| variable.on_the_wire(what.holder)),
         delay,
-        ..PlainText::default()
+        ..OfficialText::default()
     })
 }

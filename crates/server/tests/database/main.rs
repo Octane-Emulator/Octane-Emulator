@@ -43,6 +43,7 @@ mod papers;
 mod pets;
 mod plants;
 mod polls;
+mod programs;
 mod promises;
 mod provisions;
 mod quests;

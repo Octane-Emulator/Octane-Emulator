@@ -92,19 +92,19 @@ impl<C: Client> Room<C> {
 
     /// What is in the menu about somebody, as somebody sees it who has clicked them.
     pub(super) fn rows_about(&mut self, viewer: VisitId, who: Who) -> Vec<Row> {
-        self.rows(viewer, Clicked::Somebody(who))
+        self.rows_of_menu(viewer, Clicked::Somebody(who))
     }
 
     /// Shows somebody the menu about a piece they have clicked, if there is anything in it.
     pub(in crate::room) fn show_menu_of(&mut self, viewer: VisitId, id: ItemId) {
-        let rows = self.rows(viewer, Clicked::Piece(id));
+        let rows = self.rows_of_menu(viewer, Clicked::Piece(id));
         if !rows.is_empty() {
             let number = on_the_wire(id, &self.ground.arrangement);
             self.tell_one(viewer, wired_packet::furniture_menu(number, &rows));
         }
     }
 
-    fn rows(&mut self, viewer: VisitId, clicked: Clicked) -> Vec<Row> {
+    fn rows_of_menu(&mut self, viewer: VisitId, clicked: Clicked) -> Vec<Row> {
         let buttons = self.buttons(matches!(clicked, Clicked::Somebody(_)));
         let mut rows = Vec::new();
         for (id, setup) in buttons {

@@ -208,7 +208,7 @@ impl<C: Client> Room<C> {
     }
 
     /// What somebody is called.
-    fn name_of(&self, who: Who) -> Option<String> {
+    pub(super) fn name_of(&self, who: Who) -> Option<String> {
         match who {
             Who::Visitor(visit) => self.visitor(visit).map(|v| v.profile.name.clone()),
             Who::Bot(bot) => {

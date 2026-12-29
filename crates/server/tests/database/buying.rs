@@ -239,6 +239,35 @@ fn bots_and_pets_come_to_somebody() {
 }
 
 #[test]
+fn nobody_buys_a_second_box_that_lets_programs_at_a_room() {
+    let Some(hotel) = hotel() else { return };
+    hotel.run(
+        "INSERT INTO items_base (id, item_name, public_name, interaction_type) VALUES
+             (1911, 'wf_xtra_var_web_api', '', 'default')",
+    );
+    let boxes = |count| {
+        let one = Good::Furniture {
+            article: 1911,
+            state: String::new(),
+            badge: None,
+            is_pair: false,
+            is_hopper: false,
+            guild: None,
+        };
+        order(Way::Mixed, vec![one; count])
+    };
+    let refused = |outcome| {
+        let Outcome::Refused(Refusal::EnoughBoxes(enough)) = outcome else {
+            panic!("{outcome:?}");
+        };
+        assert_eq!(enough.text(), "wiredfurni.web_api.error.one_per_user");
+    };
+    refused(buy(&hotel, &boxes(2)));
+    assert_eq!(done(buy(&hotel, &boxes(1))).furniture.len(), 1);
+    refused(buy(&hotel, &boxes(1)));
+}
+
+#[test]
 fn a_bubble_comes_once() {
     let Some(hotel) = hotel() else { return };
     let bubble = Order {

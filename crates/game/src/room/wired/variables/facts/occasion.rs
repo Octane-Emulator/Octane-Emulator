@@ -1,5 +1,6 @@
 //! What there is to know of what set a stack off.
 
+use crate::furniture::wired::Origins;
 use crate::furniture::wired::contract::Outcome;
 use crate::room::wired::event::Cause;
 use crate::room::wired::stack::Scene;
@@ -72,8 +73,7 @@ fn fact_of_change(name: &str, scene: &Scene) -> Option<i64> {
         "old_value" => old.into(),
         "new_value" => new.into(),
         "difference" => i64::from(new) - i64::from(old),
-        // It is always wired in this room that has done it.
-        "change_origin" => 0,
+        "change_origin" => Origins::named(varied.origin),
         _ => return None,
     })
 }

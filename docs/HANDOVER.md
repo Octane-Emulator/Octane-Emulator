@@ -147,9 +147,20 @@ their pointers looked up once, by `pointed` in `variables/aliases.rs`, before th
 
 Whether a variable is a table is for `Room::layout_of` to say, and every box for variables asks that first. `Wired::layout` says
 less: it is nothing while the table is in another room that has changed it, and whatever reads or writes one goes by that.
-The creator tools will look into tables and change them. `Room::change_table` in `tables/changes.rs`, and `change_number` which goes
+The creator tools look into tables and change them. `Room::change_table` in `tables/changes.rs`, and `change_number` which goes
 by it, ask whether that may be, keep what comes of it and write it down. Whoever calls them has to ask `allows_work` first and
 have the triggers go off with `tell_of_table`.
+
+Whatever changes a variable and is no box does so through `change_for` in `variables/tools/mod.rs`, which says where it came from and has
+the triggers go off. What somebody has who is away is changed by `keep_quietly` and `change_kept_quietly`, of which none hears.
+Who somebody is that is not there is asked with `ask_for_faces`, and whatever waits for that is told in `hear_faces`.
+
+Keys for programs are in the form and the sheet of their box, in packets 59 and 2168 and in the headers of requests. None of those may ever be
+written to the log. `WebKey` hides itself from `{:?}`, and only `WebKey::text` gives it away.
+
+Furniture that is made for somebody anywhere has to ask `boxes::may_have` in `wired/api` first, for somebody can have only so many
+of the boxes with keys. How much one can see through a piece, and its colour, belong in `OF_PIECES` of `tools/inspecting.rs`, which reads and sets them once they
+are among the facts of furniture. What boxes say of a click on somebody goes into `packet::selected`.
 
 Whatever looks for furniture or people for a box asks `furniture_for` or `people_for` in `room/wired/sources.rs`, which note it if there is
 nothing. Where that is as it should be, as with what goes along with a signal, it is `furniture_at` or `people_at`, and whatever is
@@ -244,8 +255,8 @@ What the emulator changed up to `841c57a` is here, but for three more variables 
 `-247`): the recordings with the list of them have to be made again for those. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
-Wired, a block at a time and each in a pull request of its own. Of the creator tools what is about a room as a whole is
-here; what is left of them is about variables, and copying the setup of a room.
+Wired, a block at a time and each in a pull request of its own. Of the creator tools what is about a room as a whole and
+what is about variables is here; what is left of them is copying the setup of a room.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with

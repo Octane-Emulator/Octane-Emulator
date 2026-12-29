@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use ::mysql::PooledConn;
 use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::{Advert, SharedId};
+use polaris_game::furniture::wired::{Advert, SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::room::profile::Gender;
-use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
+use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
@@ -71,6 +71,7 @@ use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner, table as wheel};
+use crate::wired::api::boxes;
 use crate::wired::{Masks, Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
@@ -527,6 +528,14 @@ impl Store for MySqlStore {
             .database
             .conn()?
             .exec_first("SELECT username FROM users WHERE id = ?", (user,))?)
+    }
+
+    fn faces(&self, users: &[i32]) -> Result<Vec<Face>, StoreError> {
+        wired::faces(&mut self.database.conn()?, users)
+    }
+
+    fn web_keys(&self, room: i32) -> Result<Vec<WebKeys>, StoreError> {
+        boxes::keys_in(&mut self.database.conn()?, room)
     }
 
     fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {

@@ -25,6 +25,7 @@ mod listed;
 mod maker;
 mod operation;
 mod part;
+mod remarks;
 mod subject;
 mod watch;
 
@@ -48,6 +49,7 @@ pub use listed::Listed;
 pub use maker::{Lasting, Maker, NameFault};
 pub use operation::{Hunt, Operation, Order};
 pub(crate) use part::{Part, PartId, Trimmings, setups_beside};
+pub(crate) use remarks::remarks;
 pub use subject::{Operand, Subject};
 pub use watch::{Moments, Origins, VariableWatch};
 

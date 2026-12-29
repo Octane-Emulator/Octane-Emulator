@@ -1,5 +1,7 @@
 //! What is bought, in the database.
 
+use std::collections::BTreeMap;
+
 use mysql::{PooledConn, Transaction, TxOpts, params};
 use polaris_persistence::Prepared;
 
@@ -16,6 +18,7 @@ use crate::pet::Fauna;
 use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::store::StoreError;
+use crate::wired::api::{Enough, boxes};
 use crate::{bot, furniture, pet};
 
 type Work<'a> = Prepared<Transaction<'a>>;
@@ -406,6 +409,9 @@ fn refusal(work: &mut Work<'_>, order: &Order) -> Result<Option<Refusal>, StoreE
             return Ok(Some(Refusal::EnoughOfItToday(of_it)));
         }
     }
+    if let Some(enough) = has_enough(work, order)? {
+        return Ok(Some(Refusal::EnoughBoxes(enough)));
+    }
     for good in &order.goods {
         match good {
             Good::Badge(code) if order.is_single && has_badge(work, order.user, code)? => {
@@ -421,6 +427,22 @@ fn refusal(work: &mut Work<'_>, order: &Order) -> Result<Option<Refusal>, StoreE
                 }
             }
             _ => {}
+        }
+    }
+    Ok(None)
+}
+
+/// Whether somebody is about to have more boxes that let programs at a room than they can.
+fn has_enough(work: &mut Work<'_>, order: &Order) -> Result<Option<Enough>, StoreError> {
+    let mut articles: BTreeMap<i32, i64> = BTreeMap::new();
+    for good in &order.goods {
+        if let Good::Furniture { article, .. } = good {
+            *articles.entry(*article).or_default() += 1;
+        }
+    }
+    for (article, count) in articles {
+        if let Some(enough) = boxes::refuses(work, order.user, article, count)? {
+            return Ok(Some(enough));
         }
     }
     Ok(None)
