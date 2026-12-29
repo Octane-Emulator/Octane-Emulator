@@ -5,15 +5,8 @@ use std::collections::HashMap;
 use polaris_game::VisitId;
 
 use super::{Hotel, Moment};
-use crate::account::Account;
 
 impl Hotel {
-    /// The number of somebody who sets a box to a command, if they may have it carried out.
-    pub(super) fn commander(&self, account: &Account, line: &str) -> Option<i32> {
-        let dictated = self.vocabulary.dictated(line, Some(&account.rank));
-        dictated.map(|_| account.id)
-    }
-
     /// A box has people carry out a command, each as themselves and as far as they may. Whoever has set it has to be allowed
     /// to have it do so by now as well, and has to be in the hotel for that unless anybody may.
     pub(super) fn carry_out_for_box(&mut self, who: &[VisitId], by: i32, line: &str, now: Moment) {

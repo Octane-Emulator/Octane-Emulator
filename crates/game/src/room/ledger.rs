@@ -21,14 +21,14 @@ use super::spending::End;
 use super::syllabus::PursuitDeed;
 use super::visitor::VisitId;
 use super::wired::{
-    Advancement, Keeper, LinkStanding, LinkWish, Needs, Provision, SharedNews, Shipment,
-    VariableEntry,
+    Advancement, Appraisal, Construction, Keeper, LinkStanding, LinkWish, Material, Needs,
+    Provision, SharedNews, Shipment, VariableEntry,
 };
 use crate::furniture::chest::Chest;
 use crate::furniture::highscore::Marking;
 use crate::furniture::window::Window;
 use crate::furniture::wired::contract::Withdrawal;
-use crate::furniture::wired::{Boon, Enrolling, Family, Form, Offer, Raffle, Setup};
+use crate::furniture::wired::{Blueprint, Boon, Enrolling, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
@@ -293,6 +293,14 @@ pub enum Entry {
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
     /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
+    /// These are the boxes of the room, which somebody wants to have drawn up: how many there are, and the blueprint, unless
+    /// they are too many for one.
+    DrawnUp(VisitId, usize, Option<Box<Blueprint>>),
+    /// Somebody has a blueprint built, and it takes this. The room is to have it with
+    /// [`WiredCommand::Build`](super::WiredCommand::Build).
+    MaterialAsked(VisitId, Box<Construction>, Material),
+    /// This has become of it, or would. It is nothing if they may not build it.
+    Built(VisitId, Box<Construction>, Option<Box<Appraisal>>),
     /// Somebody wants to know who these users are, who are not in the room. It is to be told with
     /// [`WiredCommand::HearFaces`](super::WiredCommand::HearFaces), of all of them.
     FacesAsked(Vec<i32>),

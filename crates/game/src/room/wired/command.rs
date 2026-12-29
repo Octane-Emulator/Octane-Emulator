@@ -13,8 +13,8 @@ use crate::room::syllabus::Headway;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
 use crate::room::wired::{
-    BoardWish, Delivery, Exit, Face, LinkWish, Loan, MenuOf, MonitorWish, SharedNews, Telling,
-    ToolWish, WebCall,
+    BoardWish, Construction, Delivery, Exit, Face, LinkWish, Loan, MenuOf, MonitorWish, SharedNews,
+    Supplies, Telling, ToolWish, WebCall,
 };
 use crate::room::{Command, Room};
 
@@ -88,6 +88,12 @@ pub enum WiredCommand {
     Watch(VisitId, MonitorWish),
     /// Somebody has the furniture of a box put back as it was when that was set.
     ApplySnapshot(VisitId, ItemId),
+    /// Somebody wants the boxes of the room drawn up. The [`Ledger`](crate::Ledger) says what comes of it.
+    DrawUp(VisitId),
+    /// Somebody wants a blueprint built.
+    Plan(VisitId, Box<Construction>),
+    /// This is what it takes.
+    Build(VisitId, Box<Construction>, Box<Supplies>),
     /// Everything is to be as it was when the room opened. It has to be closed after this and opened again.
     RollBack,
     /// Boxes go by these clocks from now on.
@@ -173,6 +179,11 @@ impl<C: Client> Room<C> {
             WiredCommand::SendOff(visit, exit) => self.begin_to_go(visit, exit),
             WiredCommand::Watch(visit, wish) => self.show_monitor(visit, &wish),
             WiredCommand::ApplySnapshot(visit, id) => self.apply_snapshot(visit, id),
+            WiredCommand::DrawUp(visit) => self.draw_up(visit),
+            WiredCommand::Plan(visit, construction) => self.plan_copy(visit, construction),
+            WiredCommand::Build(visit, construction, supplies) => {
+                self.build_copy(visit, construction, *supplies);
+            }
             WiredCommand::RollBack => self.roll_back(),
             WiredCommand::KeepTime(zone) => self.settings.wired.zone = zone,
             WiredCommand::HearCommand(visit, text) => self.say_to_wired(visit, &text),

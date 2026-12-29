@@ -11,6 +11,7 @@
 )]
 
 mod achievements;
+mod blueprints;
 mod bots;
 mod broadcasts;
 mod building;
@@ -86,6 +87,25 @@ const GOLDEN: &str = include_str!("../golden/packets.txt");
 /// The fields of one line, taken in order.
 struct Fields(std::str::Split<'static, char>);
 
+/// A text as it was before it was written on one line.
+pub(crate) fn unescaped(field: &str) -> String {
+    let mut signs = field.chars();
+    let mut text = String::new();
+    while let Some(sign) = signs.next() {
+        text.push(match sign {
+            '\\' => match signs.next() {
+                Some('t') => '\t',
+                Some('r') => '\r',
+                Some('n') => '\n',
+                Some('\\') => '\\',
+                other => panic!("no such sign: {other:?}"),
+            },
+            sign => sign,
+        });
+    }
+    text
+}
+
 impl Fields {
     fn text(&mut self) -> String {
         self.0.next().expect("another field").to_owned()
@@ -100,22 +120,7 @@ impl Fields {
 
     /// The next field as it was before it was written on one line.
     fn unescaped(&mut self) -> String {
-        let field = self.text();
-        let mut signs = field.chars();
-        let mut text = String::new();
-        while let Some(sign) = signs.next() {
-            text.push(match sign {
-                '\\' => match signs.next() {
-                    Some('t') => '\t',
-                    Some('r') => '\r',
-                    Some('n') => '\n',
-                    Some('\\') => '\\',
-                    other => panic!("no such sign: {other:?}"),
-                },
-                sign => sign,
-            });
-        }
-        text
+        unescaped(&self.text())
     }
 
     /// Whether every field has been taken.

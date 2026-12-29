@@ -73,6 +73,18 @@ impl<C: Client> Room<C> {
         )
     }
 
+    /// One of them, that something of some sort has by this number.
+    pub(in crate::room::wired) fn known_variable(
+        &self,
+        id: ItemId,
+        of: Holder,
+    ) -> Option<Described<'_>> {
+        let offers = &self.wired.commons.offers;
+        Described::one((id, of), &self.ground.arrangement, offers, |id| {
+            self.wired.setup_of(id)
+        })
+    }
+
     /// What the extras beside a box say about the variable it makes.
     pub(in crate::room::wired) fn trimmings(&self, id: ItemId) -> Trimmings<'_> {
         let arrangement = &self.ground.arrangement;

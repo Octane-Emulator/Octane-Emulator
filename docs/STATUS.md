@@ -2,7 +2,7 @@
 
 What of the Polaris emulator is here, and what is not. The reference is its `dev` branch at `841c57a`.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## In short
 
@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 494 | 719 | 69% |
+| Requests of a client that are read | 504 | 719 | 70% |
 | `:commands` | 72 | 145 | 50% |
 | Wired boxes | 330 | 330 | 100% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3154 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3185 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -36,12 +36,12 @@ There are 3154 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, videos for everybody in a room | word filter, promotions that people buy |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
 | ✅ | Walking | finding the way, sitting, lying | |
-| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, keys to press for wired, and seeds |
+| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | seeds |
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions |
 | 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding | breeding, monster plants |
-| 🟡 | Wired | see below | see below |
+| ✅ | Wired | all boxes and the creator tools, see below | what goes by habbicons or monster plants |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
@@ -105,13 +105,14 @@ In the creator tools owners say who may look into boxes and set them, and see wh
 boxes write down for them. They can have the room opened again or put back to how it was, and try it out as a guest finds it.
 They look for variables there and change what people and things have, also of people who are away. Boards in the room rank whoever has
 the most of one, and programs read and change them over the web with keys out of a box, if the hotel lets them.
+All boxes of a room fit into a code, by which somebody has their own set in the same way in another room, or in a hotel that runs the
+emulator. Staff can give themselves furniture to try something, if the hotel lets them.
 
-All boxes are here. Still to come: copying the setup of a room in the creator tools.
+All boxes are here, and so are the creator tools.
 
 ## What comes next
 
-1. Copying the wired of a room, as above
-2. Habbicons and what else there is
+1. Habbicons and what else there is
 
 ## More
 

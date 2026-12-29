@@ -257,6 +257,24 @@ impl Delay {
         if is_sound { Some(Self(number)) } else { None }
     }
 
+    /// The one that is closest to what a number would be if there were such a delay.
+    pub(crate) const fn nearest(number: i32) -> Self {
+        if number >= 0 {
+            return Self(number);
+        }
+        // Half a step more, so that what is left of the last one is a whole one if it is half of one.
+        let steps = number
+            .unsigned_abs()
+            .saturating_add(PULSE.unsigned_abs() >> 1);
+        let steps = steps.div_euclid(PULSE.unsigned_abs()).cast_signed();
+        let number = steps.saturating_mul(PULSE).saturating_neg();
+        Self(if number < Self::LONGEST_FINE {
+            Self::LONGEST_FINE
+        } else {
+            number
+        })
+    }
+
     /// As the client writes it.
     #[must_use]
     pub const fn number(self) -> i32 {

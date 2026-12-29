@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1387 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1403 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1526 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1541 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -2646,6 +2646,32 @@ back in, but whoever is on something that is moved walks off it, as whenever wir
 something is refused before the room hears of it. It is still their room: others see so, and wired takes them for its owner.
 How somebody likes the menu is a text in `users_settings` that belongs to their client, of which only this is read.
 
+**The boxes of a room can be built again in another** (`furniture/wired/blueprint.rs`, `room/wired/copying.rs`). Whoever may set the boxes of
+a room gets a code for all of them, and sends it in another one, or in the same. On the blueprint
+that is in it a box is where it lies, counted from a corner, and the form that sets one like it. Nothing goes by a number: a box that another
+has picked, or whose variable it is about, goes by its place on the blueprint, and any other piece by its name, its square and how many
+of the same lie below it. The room draws it up and builds it. `hotel/blueprints.rs` has the code written and read by a clerk, has one word the forms as those
+that are filled in by hand, hands over boxes out of the inventory, and looks up what forms go by outside of the room. The code itself is the emulator's
+(`wired/blueprint/`), so that each reads those of the other: `OWS1:`, and JSON in gzip in base64.
+
+A code makes nothing and allows nothing. A box is built by setting one that lies there and belongs to whoever builds, or by one out of their inventory if they
+want that, which has to be put there by all the rules for that. Then it is read by `Form::read` like any form, with what holds for whoever builds: who may give prizes, whose groups
+and whose other rooms, how much can be picked. The box with keys for programs is never on one. What a box has counted or remembers is not either. Somebody is told first what would become of
+every box, and nothing does until they mean it.
+
+There can be three hundred boxes on one and two megabytes of text, and anybody can send one who has a room. So nothing is worded before somebody means it, and then only the forms the room asks
+for: of boxes that are there to be set, and none that is too long for its box. A room has half a second for everything in it. It looks up the one variable a form is about (`Described::one`)
+and does not work out all there are for each box (`Described::all`), which is done once for a whole code that is drawn up.
+
+A new kind of box needs nothing for this. Its `Sheet` says what is on its form, and `Form::read` what a form makes of it. If a form goes by something that only the hotel knows, as those about groups
+do, it is looked up in `Hotel::look_around_for`, and `plan_copy` has to ask for it. A new way to word what is typed (`WiredCare::word`) goes into `Form::texts`.
+
+Codes were compared with the emulator's own classes both ways (`wired_blueprints.txt`): what it writes for rooms with boxes of 346 sorts, what it makes of that code in another room before
+and after it is meant, and how each box is set then. `wired_codes.txt` has what it reads of codes that somebody has made up. Nobody has tried it in a real client.
+
+**Staff can give themselves furniture** to try something with it (`hotel/donating.rs`), if they hold `acc_debug` and the hotel allows it (`hotel.selfdonation.enabled`), which it does
+not unless it says so. It has nothing to do with wired but for the window for it, which is in this menu.
+
 | | The emulator | Here |
 |---|---|---|
 | Work there was no time for | leaves no time for anything else in that second | takes nothing away from what still fits. The monitor shows it all the same, as there |
@@ -2663,11 +2689,24 @@ How somebody likes the menu is a text in `users_settings` that belongs to their 
 | Furniture that is put back for a box that goes by place and height, if it only lies at another height | stays there | goes back |
 | What hangs on a wall then | is taken for something on the floor | is only switched back |
 | Whoever tries a room out, and is staff who move furniture anywhere | is shown no rights, and builds | is as well |
+| Whoever tries a room out, and builds a code with boxes out of their inventory | puts them there | does not, as by hand |
+| What is in a chest, in a code | is said of whatever is first in it | is nobody's business |
+| The names of the other rooms of the owner, and of their texts, in a code with a box that has a text of another room | are listed | are not |
+| A box that sends messages in rows through a Link, in a code | is written with thirteen sources, and refused for having more than twelve | can be built |
+| Why a prize is not set that is written wrongly in a code | is that it is refused | is said as by hand |
+| A box in a code that is refused twice | says why it is the second time, which may be that it was half set the first time | says why it is the same each time |
+| Doubles of furniture, where a code says how many pieces of the same name are below one | count, though they are gone the next time | do not |
+| The way a box out of the inventory faces, if it has no drawing for that | is the one in the code | is one it has, as by hand |
+| A code in which something is said twice, or that is only nearly JSON | is read | is refused |
+| A code that is refused for how far something is from the corner | can be let through by a number so low that it has no opposite | cannot |
+| A box that somebody has only just put there when a code is built | is set | is not, and is said to be refused: its form was not worded yet |
+| Furniture that staff give themselves, if something goes wrong in the middle | is as much as was made by then | is none |
+| `hotel.selfdonation.max.amount` | is good for any number | is good for 10,000 at most, for all of it is one packet and one transaction. Whoever asks for more is told that it failed |
+| Which of several pieces with one drawing it is | is up to a hash map | is the one with the lowest number |
 
 Not here yet: what variables say of habbicons and of monster plants, neither of which are here; and the colour of furniture that has a sort of its own for each
 (`chair*3`), which `furnidata` says and which wired changes for what is on loan from the builders' club.
-The window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal. In the creator tools: having the setup of
-a room copied into another; and furniture that somebody gives themselves to try something.
+The window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
 
 ### What the creator tools do with variables
 
@@ -2720,8 +2759,6 @@ rooms that are only made up on both sides. The document that describes the reque
 | A request over the web with signs in its address that make no sense | is refused before it is counted | is counted |
 | A room that cannot be opened for a program | is as if the key were wrong | is an error of the hotel's, and not held against whoever asks |
 | The settings for programs | are read with every request | are read when the hotel starts, but for how many boxes somebody can have |
-
-Not here yet: the colour of a piece, which cannot be read or set there until boxes can.
 
 ## Guild badges
 

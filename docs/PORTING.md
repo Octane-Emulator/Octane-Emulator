@@ -7,12 +7,12 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**494 of 719** headers a client may send are read.
+**504 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
 | rooms/items | 54 | 55 | RoomPickupChooser |
-| wired | 40 | 49 | WiredArrayInspectionRequest, WiredArrayInspectionUpdate, WiredFurniRuntimeStateRequest, WiredSetupExport, WiredSetupImport, WiredUserInspectMove and 3 more |
+| wired | 49 | 49 |  |
 | users | 13 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 26 more |
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
@@ -80,5 +80,5 @@ for, such as wired, games and what happens by the clock.
 | plugins | 0 | 1 | PluginChannelAction |
 | rarevalues | 0 | 1 | RequestRareValues |
 | rooms/items/lovelock | 1 | 1 |  |
-| selfdonation | 0 | 1 | SelfDonation |
+| selfdonation | 1 | 1 |  |
 | users/firstlogin | 0 | 1 | FirstLoginSetupChoose |

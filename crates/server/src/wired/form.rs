@@ -6,19 +6,19 @@ use polaris_game::furniture::wired::{Family, Form};
 use polaris_protocol::{PacketReader, ReadError};
 
 /// The most numbers there are on a form.
-const NUMBERS: i32 = 100;
+pub(super) const NUMBERS: i32 = 100;
 /// The most pieces of furniture that can be picked on one, whatever box it is for.
-const PICKS: i32 = 100;
+pub(super) const PICKS: i32 = 100;
 /// The most sources of furniture there are on one. The room takes less for most boxes.
-const FURNI_SOURCES: i32 = 13;
+pub(super) const FURNI_SOURCES: i32 = 13;
 /// The most sources of people.
-const USER_SOURCES: i32 = 12;
+pub(super) const USER_SOURCES: i32 = 12;
 /// The most variables there are on one.
-const VARIABLES: i32 = 20;
+pub(super) const VARIABLES: i32 = 20;
 /// How long the name of one may be, in the client's units.
-const NAME_LENGTH: usize = 100;
+pub(super) const NAME_LENGTH: usize = 100;
 /// How long what is typed may be, in the client's units. Of most boxes the room takes less.
-const TEXT_LENGTH: usize = 32_768;
+pub(super) const TEXT_LENGTH: usize = 32_768;
 
 /// Reads the rest of a form for a box of some family. It is nothing if there is less of it than there
 /// should be, or more of anything on it than any form of the client's has.

@@ -597,7 +597,7 @@ fn mark_as_of(work: &mut Work<'_>, item: i32, mark: GuildMark) -> Result<(), Sto
 }
 
 /// The state a new copy begins in: in the first colour it comes in, if it comes in any and nothing is said of it.
-fn begun(work: &mut Work<'_>, article: i32, state: &str) -> Result<String, StoreError> {
+pub(crate) fn begun(work: &mut Work<'_>, article: i32, state: &str) -> Result<String, StoreError> {
     if !state.is_empty() {
         return Ok(state.to_owned());
     }

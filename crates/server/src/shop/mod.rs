@@ -500,6 +500,13 @@ impl Shop {
                 .is_some_and(VecDeque::is_empty)
     }
 
+    /// Whether there is only so much of some furniture, going by what is for sale.
+    #[must_use]
+    pub fn has_an_end_to(&self, article: i32) -> bool {
+        let mut offers = self.normal.offers.values();
+        offers.any(|offer| offer.is_limited() && offer.articles.contains(&article))
+    }
+
     /// What a page sells at this moment, in order.
     #[must_use]
     pub fn on(&self, wing: Wing, page: &Page, care: &ShopCare) -> Vec<&Offer> {

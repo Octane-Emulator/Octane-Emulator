@@ -11,6 +11,7 @@ use polaris_game::{
 use polaris_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle};
+use super::facts::colourful;
 use super::{LAMP, OWNER, Stage, effect, news, says, tells, toggle};
 
 /// The boxes that make the variables of people, of furniture and of the room.
@@ -438,6 +439,41 @@ fn a_piece_is_asked_for_what_it_is_by_itself() {
     assert_eq!(news(&own), ["piece: 1 @opacity 40 true true"]);
     wish(&mut stage, owner, ask("@opacity", 1, 101));
     assert_eq!(news(&own), ["piece: 1 @opacity 0 false false"]);
+}
+
+#[test]
+fn a_piece_that_comes_in_any_colour_is_given_one_in_the_tools() {
+    let mut stage = Stage::around(vec![colourful(LAMP, at(3, 1))], &[]);
+    let (owner, own) = stage.enter_owner();
+    news(&own);
+    let mut asked = |part: &str, action, number| {
+        let wanted = ToolWish::Piece(PieceWish {
+            item: ItemId::new(LAMP),
+            action,
+            name: format!("~recolorable_furni.color.rgb{part}"),
+            number,
+        });
+        wish(&mut stage, owner, wanted);
+        let told = news(&own).into_iter();
+        let mut told = told.filter(|line| line.starts_with("piece: "));
+        told.next().expect("an answer")
+    };
+    // It is given the nearest of those it comes in.
+    let painted = asked("", 1, 0x20_00_F0);
+    assert_eq!(
+        painted,
+        "piece: 1 ~recolorable_furni.color.rgb 255 true true"
+    );
+    let blue = asked(".blue", 0, 0);
+    assert_eq!(
+        blue,
+        "piece: 1 ~recolorable_furni.color.rgb.blue 255 true true"
+    );
+    let is_none = asked("", 1, 0x1_00_00_00);
+    assert_eq!(
+        is_none,
+        "piece: 1 ~recolorable_furni.color.rgb 0 false false"
+    );
 }
 
 #[test]

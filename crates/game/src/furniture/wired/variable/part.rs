@@ -158,17 +158,45 @@ pub(crate) struct Trimmings<'a> {
     pub(crate) gauges: &'a [(ItemId, Gauge)],
 }
 
+/// The extras on a square that say more about each of the variables made there.
+#[derive(Debug)]
+pub(super) struct Extras<'a> {
+    all: Vec<&'a Extra>,
+    goal: Option<&'a Pursuit>,
+}
+
+impl<'a> Extras<'a> {
+    /// Those on the square of a box.
+    pub(super) fn beside(
+        lies: &FloorItem,
+        arrangement: &Arrangement,
+        setup: impl Fn(ItemId) -> Option<&'a Setup>,
+    ) -> Self {
+        let beside = setups_beside(lies, arrangement, setup);
+        Self {
+            goal: goal_among(&beside),
+            all: extras_among(&beside),
+        }
+    }
+}
+
 impl<'a> Trimmings<'a> {
-    /// Those on the square of a box, `setup` being what any box in the room is set to. One that has a variable of another
-    /// room be one of this has what is lent with that as well, after what is here.
+    /// Those on the square of a box, `setup` being what any box in the room is set to.
     pub(crate) fn beside(
         lies: &FloorItem,
         arrangement: &Arrangement,
         offers: &'a Offers,
         setup: impl Fn(ItemId) -> Option<&'a Setup>,
     ) -> Self {
-        let extras = extras_beside(lies, arrangement, &setup);
-        let lent = match setup(lies.item.id) {
+        let extras = Extras::beside(lies, arrangement, &setup);
+        Self::of(setup(lies.item.id), &extras, offers)
+    }
+
+    /// Those there are of the variable of a box, `extras` being what is on its square. One that has a variable of another
+    /// room be one of this has what is lent with that as well, after what is here.
+    pub(super) fn of(setup: Option<&Setup>, extras: &Extras<'a>, offers: &'a Offers) -> Self {
+        let Extras { all: extras, goal } = extras;
+        let lent = match setup {
             Some(Setup::Reference(reference)) => offers.lent(reference),
             _ => None,
         };
@@ -176,18 +204,18 @@ impl<'a> Trimmings<'a> {
             Extra::Import(ticks) => Some(*ticks),
             _ => None,
         });
-        let mut captions = captions_among(&extras);
+        let mut captions = captions_among(extras);
         if let Some(lent) = lent.filter(|_| ticks.names) {
             captions.extend(&lent.captions);
         }
-        let own = Self::among(&extras);
+        let own = Self::among(extras);
         let gauges = lent.filter(|_| ticks.drawings);
         let lent = lent.filter(|_| ticks.parts);
         Self {
             gauges: gauges.map_or(&[], |lent| &lent.gauges),
             naming: Naming::of(captions.iter().copied()),
             captions,
-            goal: goal_beside(lies, arrangement, &setup),
+            goal: *goal,
             levels: own
                 .levels
                 .or_else(|| lent.and_then(|lent| lent.levels.as_ref())),
@@ -206,7 +234,7 @@ impl<'a> Trimmings<'a> {
         arrangement: &Arrangement,
         setup: impl Fn(ItemId) -> Option<&'a Setup>,
     ) -> Lent {
-        let extras = extras_beside(lies, arrangement, &setup);
+        let extras = extras_among(&setups_beside(lies, arrangement, &setup));
         let ticks = Ticks::of(extras.iter().copied(), |extra| match extra {
             Extra::Share(ticks) => Some(*ticks),
             _ => None,
@@ -330,14 +358,9 @@ pub(crate) fn setups_beside<'a>(
     setups.collect()
 }
 
-/// The goal of a counter on the square of the box that makes it, unless levels lie below that.
-fn goal_beside<'a>(
-    lies: &FloorItem,
-    arrangement: &Arrangement,
-    setup: impl Fn(ItemId) -> Option<&'a Setup>,
-) -> Option<&'a Pursuit> {
-    let beside = setups_beside(lies, arrangement, setup).into_iter();
-    let mut makers = beside.filter_map(|(_, setup)| match setup {
+/// The goal of the counters among what lies on a square, unless levels lie below the box that says it.
+fn goal_among<'a>(beside: &[(ItemId, &'a Setup)]) -> Option<&'a Pursuit> {
+    let mut makers = beside.iter().filter_map(|(_, setup)| match setup {
         Setup::Pursuit(goal) => Some(Some(goal)),
         Setup::Extra(Extra::Levels(_)) => Some(None),
         _ => None,
@@ -345,14 +368,9 @@ fn goal_beside<'a>(
     makers.next().flatten()
 }
 
-/// The extras among them.
-fn extras_beside<'a>(
-    lies: &FloorItem,
-    arrangement: &Arrangement,
-    setup: impl Fn(ItemId) -> Option<&'a Setup>,
-) -> Vec<&'a Extra> {
-    let beside = setups_beside(lies, arrangement, setup).into_iter();
-    let extras = beside.filter_map(|(_, setup)| match setup {
+/// The extras among it.
+fn extras_among<'a>(beside: &[(ItemId, &'a Setup)]) -> Vec<&'a Extra> {
+    let extras = beside.iter().filter_map(|(_, setup)| match setup {
         Setup::Extra(extra) => Some(extra),
         _ => None,
     });

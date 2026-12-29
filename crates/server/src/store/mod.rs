@@ -1188,6 +1188,20 @@ pub trait Store:
         amount: u8,
     ) -> Result<Vec<StoredItem>, StoreError>;
 
+    /// Makes copies of an article for somebody who gives them to themselves, in this state if it is any: all of them, or none
+    /// if there is no such article, there is only so much of it, or they cannot have so many.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when none is made.
+    fn donate(
+        &self,
+        user: i32,
+        article: i32,
+        state: &str,
+        amount: u16,
+    ) -> Result<Vec<StoredItem>, StoreError>;
+
     /// Takes copies from somebody for good, but for those that are not theirs any more or are in a room. If there was
     /// anything in them, somebody has that now: who, and what. `None` when that cannot be given to them, and then none
     /// is taken.

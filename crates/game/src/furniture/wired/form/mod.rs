@@ -84,6 +84,9 @@ const LONGEST_TIME: i32 = 172_800;
 /// whoever typed it is told.
 const LONGEST_TEXT: usize = 1_024;
 
+/// The same for those that take more.
+const LONGEST_LONG_TEXT: usize = 32_768;
+
 /// How many sources of furniture there may be on a form, whether the box goes by them or not. Only that of an effect
 /// that sends frames through Links has more.
 const MOST_SOURCES: usize = 12;
@@ -461,6 +464,23 @@ struct Reading<'a> {
 }
 
 impl Form {
+    /// Whether what is typed on it is no longer than it may be on that of some kind of box.
+    pub(crate) fn is_short_enough(&self, kind: BoxKind) -> bool {
+        let most = if kind.takes_long_text() {
+            LONGEST_LONG_TEXT
+        } else {
+            LONGEST_TEXT
+        };
+        length(&self.text) <= most
+    }
+
+    /// Has an effect wait as long as it can if that is not as long as the form says. Whoever has filled it in did so where it
+    /// may have been otherwise.
+    pub(crate) fn shorten_delay(&mut self, limits: &FormLimits) {
+        let most = limits.delay.min(LONGEST_DELAY);
+        self.delay = Delay::nearest(self.delay).within(most).number();
+    }
+
     /// Reads the form for a box that was set to something `before`.
     ///
     /// # Errors

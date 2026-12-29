@@ -85,6 +85,22 @@ impl<C: Client> Room<C> {
         position: Position,
         rotation: Direction,
     ) -> Result<(), Refusal> {
+        let placed = self.put_by_hand(visit, item, position, rotation)?;
+        if is_box(&placed.item) || placed.item.chest.is_some() {
+            self.offer_box(visit, placed.item.id);
+        }
+        self.count_furniture(&placed.item);
+        Ok(())
+    }
+
+    /// Puts something new on the floor as far as somebody may and it fits there, and gives it back as it stands there.
+    pub(super) fn put_by_hand(
+        &mut self,
+        visit: VisitId,
+        item: &Item,
+        position: Position,
+        rotation: Direction,
+    ) -> Result<FloorItem, Refusal> {
         self.check_total()?;
         self.check_keys(item)?;
         let rotation = put_down(item, rotation);
@@ -97,14 +113,9 @@ impl<C: Client> Room<C> {
         let mut item = item.clone();
         // It is up to whoever puts it down again whether people may walk under it.
         item.allows_underpass = self.tools_of(visit).allows_underpass;
-        let placed = self.put_new(item, (position, rotation, z), |placed| {
+        Ok(self.put_new(item, (position, rotation, z), |placed| {
             Entry::Placed(visit, placed.into())
-        });
-        if is_box(&placed.item) || placed.item.chest.is_some() {
-            self.offer_box(visit, placed.item.id);
-        }
-        self.count_furniture(&placed.item);
-        Ok(())
+        }))
     }
 
     /// Puts something new on the floor where there is a place for it, for everybody to see, and enters that in the

@@ -8,6 +8,7 @@ mod bot;
 mod chest;
 mod contract;
 mod directive;
+mod drawn;
 mod film;
 mod game;
 mod gauge;
@@ -29,8 +30,10 @@ mod web;
 mod window;
 mod wording;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+pub(crate) use drawn::form;
 pub(crate) use leaderboard::rankable;
 pub use leaderboard::{Ranked, RankedHere};
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
@@ -145,7 +148,7 @@ pub struct Around<'a> {
     /// The effects the hotel lets boxes have people wear.
     wardrobe: Option<&'a Wardrobe>,
     /// The variables there are in the room, and how much there may be of tables.
-    known: Vec<Described<'a>>,
+    known: Cow<'a, [Described<'a>]>,
     tables: TableLimits,
     /// What a board can rank people by.
     ranked: RankedHere,
@@ -211,7 +214,7 @@ impl<'a> Around<'a> {
             is_spoken_to,
             guilds: &[],
             wardrobe: None,
-            known: Vec::new(),
+            known: Cow::default(),
             tables: TableLimits::default(),
             ranked: RankedHere::default(),
             viewer: 0,
@@ -232,9 +235,9 @@ impl<'a> Around<'a> {
 
     /// The same with the variables there are in the room, and how much there may be of tables.
     #[must_use]
-    pub fn knowing(self, known: Vec<Described<'a>>, tables: TableLimits) -> Self {
+    pub fn knowing(self, known: impl Into<Cow<'a, [Described<'a>]>>, tables: TableLimits) -> Self {
         Self {
-            known,
+            known: known.into(),
             tables,
             ..self
         }

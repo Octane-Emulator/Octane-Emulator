@@ -136,9 +136,6 @@ impl Hotel {
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
             Entry::Sent(shipment) => self.send_on(room, &shipment),
-            Entry::Wished(visit, link, wish, standing) => {
-                self.link_wished(room, visit, link, wish, standing);
-            }
             Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
             Entry::Shared(news) => self.share(room, news),
             Entry::FacesAsked(users) => self.faces_asked(room, users),
@@ -149,9 +146,6 @@ impl Hotel {
             Entry::Chest(visit, call) => self.chest_called(room, visit, *call, now),
             Entry::ChestGave(visit, gift) => self.chest_gave(room, visit, *gift, now),
             Entry::Proposed(visit, invitation) => self.proposed(room, visit, invitation, now),
-            Entry::Withdrawn(visit, withdrawal) => {
-                self.withdrawn(room, visit, withdrawal, now);
-            }
             Entry::ChestsAsked(visit, question, insight) => {
                 self.chests_asked(room, visit, question, insight, now);
             }
@@ -159,7 +153,12 @@ impl Hotel {
             Entry::Advanced(_)
             | Entry::Pursued(..)
             | Entry::Enrolled(..)
-            | Entry::GuildsAsked(..) => self.asked_by_wired(room, entry, now),
+            | Entry::GuildsAsked(..)
+            | Entry::Wished(..)
+            | Entry::Withdrawn(..)
+            | Entry::DrawnUp(..)
+            | Entry::MaterialAsked(..)
+            | Entry::Built(..) => self.asked_by_wired(room, entry, now),
             entry => self.furniture_entered(entry),
         }
     }
@@ -281,6 +280,9 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Wished(..)
         | Entry::Declared(..)
         | Entry::Consulted(..)
+        | Entry::DrawnUp(..)
+        | Entry::MaterialAsked(..)
+        | Entry::Built(..)
         | Entry::FacesAsked(_)
         | Entry::Provided(_)
         | Entry::Granted(..)

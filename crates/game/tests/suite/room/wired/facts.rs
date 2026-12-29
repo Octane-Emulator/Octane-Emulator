@@ -415,7 +415,7 @@ fn a_variable_has_people_wear_what_boxes_offer_and_takes_only_that_off() {
 }
 
 /// Something that comes in red, in blue and in nearly black.
-fn colourful(id: i32, at: Position) -> FloorItem {
+pub(super) fn colourful(id: i32, at: Position) -> FloorItem {
     let mut piece = piece(id, "recolorable", 1, at, 0.0);
     let definition = Arc::make_mut(&mut piece.item.definition);
     definition.service.colours = vec![[255, 0, 0], [0, 0, 255], [1, 2, 3]];

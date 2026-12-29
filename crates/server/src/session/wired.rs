@@ -49,12 +49,26 @@ const SHOW_CONTRACT: Header = Header::new(9346);
 const SET_CONTRACT: Header = Header::new(9347);
 const TAP: Header = Header::new(10020);
 const UNDERSTAND: Header = Header::new(10029);
+const DRAW_UP: Header = Header::new(10_096);
+const BUILD: Header = Header::new(10_097);
+const DONATE: Header = Header::new(2499);
 
 /// How many bytes there are in what a client of old says of who may do what.
 const RULES_OF_OLD: usize = 8;
 
 /// How many variables a client can say it knows of. What comes after them is not read.
 const MOST_VARIABLES: usize = 4_096;
+
+/// The number of the client's for having boxes built from where somebody stands. All others are for where they were.
+const AT_THEIR_FEET: i32 = 1;
+
+/// What counts as the same thing for how soon a client may ask it again.
+pub(super) const fn counted_as(header: Header) -> Header {
+    match header {
+        BUILD => DRAW_UP,
+        _ => link::counted_as(header),
+    }
+}
 
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
@@ -66,6 +80,9 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
         OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT | PAGE | SHOW_RULES | SET_RULES
         | SET_RULES_OF_OLD | COMPARE_VARIABLES | WRITE_LABEL | SET_LABEL => 250,
         UNDERSTAND | CLEAR | APPLY_SNAPSHOT | SKIP_SCENE => 500,
+        DONATE => 1_000,
+        DRAW_UP => 2_000,
+        BUILD => 3_000,
         REOPEN => 5_000,
         _ if link::has_pause(header) => link::PAUSE,
         _ => match wired_tools::pause_after(header) {
@@ -139,10 +156,42 @@ pub enum WiredRequest {
         /// Whether it is the one for reading.
         reads: bool,
     },
+    /// Somebody wants a code for the boxes of the room, written in the way of this number.
+    DrawUp(i32),
+    /// Somebody wants the boxes in a code built in the room.
+    Build(Box<BuildOrder>),
+    /// Somebody wants furniture for nothing, to try something with it.
+    Donate(Donation),
     /// A client wants something with the boards beside variables.
     Board(BoardWish),
     /// Somebody wants something in them with the variables of a room, or with what has them.
     Tool(ToolWish),
+}
+
+/// The boxes in a code that somebody wants built.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildOrder {
+    /// The code.
+    pub code: String,
+    /// Whether they begin where somebody stands, and not where they were.
+    pub is_at_their_feet: bool,
+    /// Whether they may come out of the inventory as well.
+    pub takes_from_inventory: bool,
+    /// Whether it is meant. If not it is only a question.
+    pub is_meant: bool,
+}
+
+/// Furniture that somebody wants for nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Donation {
+    /// Whether it is for walls.
+    pub hangs: bool,
+    /// The number its drawing has for clients.
+    pub sprite: i32,
+    /// Which poster it is, if it is one.
+    pub poster: String,
+    /// How many.
+    pub amount: i32,
 }
 
 impl WiredRequest {
@@ -175,29 +224,6 @@ impl WiredRequest {
                 };
                 Self::Choose(of, ItemId::new(body.read_i32()?))
             }
-            ASK_WINDOW => Self::AskWindow(ItemId::new(body.read_i32()?)),
-            SET_WINDOW => Self::SetWindow(Box::new(Order::read(body)?)),
-            ANSWER_WINDOW => Self::AnswerWindow(
-                ItemId::new(body.read_i32()?),
-                body.read_i32()?,
-                body.read_string()?.into_owned(),
-                body.read_string()?.into_owned(),
-            ),
-            SHUT_WINDOW => Self::ShutWindow(ItemId::new(body.read_i32()?)),
-            WRITE_LABEL => Self::WriteLabel(
-                ItemId::new(body.read_i32()?),
-                body.read_string()?.into_owned(),
-            ),
-            SET_LABEL => {
-                let label = ItemId::new(body.read_i32()?);
-                let looks = (body.read_i32()?, body.read_i32()?);
-                Self::SetLabel(label, looks, body.read_bool()?)
-            }
-            CONCLUDE_SPEECH => {
-                let room = body.read_i32()?;
-                Self::ConcludeSpeech(room, (body.read_i32()?, body.read_i32()?))
-            }
-            SKIP_SCENE => Self::SkipScene,
             SHOW_RULES => Self::ShowRules,
             SET_RULES => {
                 let (modify, inspect) = (body.read_i32()?, body.read_i32()?);
@@ -233,11 +259,27 @@ impl WiredRequest {
                 rolls_back: body.read_bool()?,
             },
             KEEP_MENU => Self::KeepMenu(menu(body)?),
+            DRAW_UP => Self::DrawUp(body.read_i32()?),
+            BUILD => Self::Build(Box::new(BuildOrder {
+                code: body.read_string()?.into_owned(),
+                is_at_their_feet: body.read_i32()? == AT_THEIR_FEET,
+                takes_from_inventory: body.read_bool()?,
+                is_meant: body.read_bool()?,
+            })),
+            DONATE => Self::Donate(Donation {
+                hangs: body.read_bool()?,
+                sprite: body.read_i32()?,
+                poster: body.read_string()?.into_owned(),
+                amount: body.read_i32()?,
+            }),
             SHOW_CONTRACT => Self::Contract(ItemId::new(body.read_i32()?)),
             SET_CONTRACT => {
                 return Ok(Draft::read(body)?.map(|draft| Self::SetContract(Box::new(draft))));
             }
             _ => {
+                if let Some(request) = Self::read_scene(header, body)? {
+                    return Ok(Some(request));
+                }
                 if let Some((item, reads)) = wired_tools::read_key(header, body)? {
                     return Ok(Some(Self::ChangeKey { item, reads }));
                 }
@@ -249,6 +291,36 @@ impl WiredRequest {
                 }
                 return Ok(link::read(header, body)?.map(|(link, wish)| Self::Link(link, wish)));
             }
+        }))
+    }
+
+    /// The same for windows, for labels, and for what goes with somebody's view being shown around.
+    fn read_scene(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Self>, ReadError> {
+        Ok(Some(match header {
+            ASK_WINDOW => Self::AskWindow(ItemId::new(body.read_i32()?)),
+            SET_WINDOW => Self::SetWindow(Box::new(Order::read(body)?)),
+            ANSWER_WINDOW => Self::AnswerWindow(
+                ItemId::new(body.read_i32()?),
+                body.read_i32()?,
+                body.read_string()?.into_owned(),
+                body.read_string()?.into_owned(),
+            ),
+            SHUT_WINDOW => Self::ShutWindow(ItemId::new(body.read_i32()?)),
+            WRITE_LABEL => Self::WriteLabel(
+                ItemId::new(body.read_i32()?),
+                body.read_string()?.into_owned(),
+            ),
+            SET_LABEL => {
+                let label = ItemId::new(body.read_i32()?);
+                let looks = (body.read_i32()?, body.read_i32()?);
+                Self::SetLabel(label, looks, body.read_bool()?)
+            }
+            CONCLUDE_SPEECH => {
+                let room = body.read_i32()?;
+                Self::ConcludeSpeech(room, (body.read_i32()?, body.read_i32()?))
+            }
+            SKIP_SCENE => Self::SkipScene,
+            _ => return Ok(None),
         }))
     }
 

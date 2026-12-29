@@ -4,6 +4,7 @@
 //! What a box does is the room's: see `room::wired` in `polaris-game`.
 
 pub mod api;
+pub mod blueprint;
 pub mod form;
 pub mod packet;
 pub mod progress;
@@ -152,6 +153,15 @@ impl WiredCare {
                 text.to_owned()
             } else {
                 editor.censor(text)
+            }
+        };
+        // Most of what follows is all of it, which can be long and need not be looked through each time.
+        let whole = censor(&form.text);
+        let censor = |text: &str| {
+            if text == form.text {
+                whole.clone()
+            } else {
+                censor(text)
             }
         };
         form.message = self.clamp(&censor(&form.text));
