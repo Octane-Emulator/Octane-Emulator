@@ -40,6 +40,7 @@ mod games;
 mod gauges;
 mod guides;
 mod guilds;
+mod habbicon_albums;
 mod habbicons;
 mod handouts;
 mod housekeeping;

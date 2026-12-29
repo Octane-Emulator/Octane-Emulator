@@ -640,7 +640,8 @@ mutes does so for what is written to friends, and not for what is said in a room
 | Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
 | A line in the log | is written some time later, with others | at once |
 
-Pictures of a collection (type 4) are the habbicons, which have a section of their own.
+A letter can be a [habbicon](#habbicons) (type 4), of which only the number is sent and which whoever sends it has to have. The log has its name, as
+`:name:`.
 
 ## Money
 
@@ -982,6 +983,39 @@ What is found in the database, what comes of doing hundreds of these things afte
 tested over a real connection.
 
 Nobody has tried it in a real client.
+
+## Habbicons
+
+Small pictures that somebody owns, shows over their head for six seconds and sends to friends. They come in collections, and whoever has all of one can claim another for that. [`habbicon/`](../crates/server/src/habbicon/mod.rs) has the rules:
+an `Album` is all of them as somebody stands with them, a `Deed` is what they want done, and the album says what comes of it. The table module does that in one transaction, and
+[`hotel/habbicons.rs`](../crates/server/src/hotel/habbicons.rs) says who is told. The hotel remembers none of it: whoever asks is answered from the database, as in the emulator, but for what is read of somebody as they come in.
+
+**A habbicon counts for its collection as soon as it can be claimed**, which one that costs nothing can by anybody. So a collection of such ones is complete before anybody has done anything, and what there is for it cannot be given to
+them either: they are said to have it.
+
+**They come from several places.** The window for them sells single ones and collections (9462, 9463), the ordinary shop has offers with one, and with those vouchers, deals and boxes of wired have them as well. They are prizes for tasks and on tracks, and a
+website gives them (`givehabbicon`). All but the window go through `Good::Habbicon` or `give_within`. Whoever has one already gets nothing for it as a prize, and has taken that all the same; in the shop they keep their money.
+
+**Showing one** (9417) is refused to whoever may say nothing, and counts as a line where a flood of lines is dropped (`hotel.chat.flood.mode`). It is written down as used before the room hears of it. Everybody sees it (9410), wired hears of it, and it counts for
+`USE_HABBICON`. Boxes have people and bots show any there is, whether that is theirs or not, and pets none. Whoever comes in later does not see it. "Wired" says what variables make of that.
+
+What is new is told with the client's list of new things (2103). The client says once somebody has looked (2343 for some, 3493 for all of a kind). That is written down of habbicons. Of furniture the emulator remembers it as long as somebody is in and does
+nothing with it, so nothing comes of it here.
+
+What looks odd and is the emulator's: whoever holds `acc_infinite_credits` pays in the window for habbicons and not in the shop; the client is told of a lock on the account and that the purchase failed; and why it failed is a number of its own, of which the first
+means a badge everywhere else.
+
+| | The emulator | Here |
+|---|---|---|
+| A bubble to talk in that is said to be sold with a habbicon | keeps whoever has it from buying the habbicon, and is given to nobody | does neither |
+| A habbicon somebody shows as they go to another room | is seen in the one they leave | is seen in neither, if they have left by the time it is written down |
+| Somebody whose habbicons cannot be read as they come in | comes in | does too, and it is in the log |
+| A habbicon as a prize that cannot be written down | is lost, and the prize counts as taken | leaves the prize to be taken again |
+| What somebody types to a friend that has nothing but blanks around a number | the hotel takes any digits Unicode has | only plain digits are a number |
+
+`habbicons.txt` is what the emulator's own classes made of 967 things done one after the other in 80 hotels with collections at random: each packet, what is written down after it and what is left of the money. It is played over connections, and at the
+database in both structures. `habbicon_albums.txt` has 1,560 deeds in 60 hotels, done by the emulator's own service: with it goes the whole window for habbicons after some of them, and the packet about a single one. They are done at the database in both
+structures. Nobody has tried it in a real client.
 
 ## The soundboard
 
@@ -1447,23 +1481,6 @@ the codes the ranks have.
 | How many people have a badge | as it was up to a minute ago | as it is |
 | A badge that is thrown away | is gone for a client before it is in the database | is gone for both, or for neither |
 
-### Habbicons
-
-[`habbicon/`](../crates/server/src/habbicon/mod.rs) has the small pictures people collect. The hotel does not remember who has which: it reads
-all of them for somebody whenever that is asked for, so that what a website changes counts at once. `Album` says how they
-stand with each, and what comes of buying, claiming and liking one. A reward can be claimed once the rest of its collection is theirs. Somebody
-gets one from the shop, a task, a reward track or the website as well, holds it up for the room, and sends it to a friend.
-
-`golden/habbicons.txt` holds 1,560 deeds in 60 hotels, done by the emulator's own service on a database. The same deeds on both structures of the
-database come to the same, packet for packet.
-
-| | The emulator | Here |
-|---|---|---|
-| A habbicon as a prize that cannot be written down | is lost, and the prize counts as taken | leaves the prize to be taken again |
-| What somebody types to a friend that has nothing but blanks around a number | the hotel takes any digits Unicode has | only plain digits are a number |
-
-Wired hears of one that is held up (`@habbicon`, `@event.habbicon`).
-
 ### The front of the hotel
 
 Whoever is in no room sees what the hotel puts in front ([`front/`](../crates/server/src/front/mod.rs)): a scene with who has done best, and up to
@@ -1732,7 +1749,7 @@ The packets are held to what the emulator's own manager answers, for people who 
 Both hear of the same goals as quests, in `Hotel::strive`, and everything of them counts at once, whether somebody has asked for it or not.
 [`task/`](../crates/server/src/task/mod.rs) has the tasks of a day, which start over at midnight in Greenwich, and
 [`track/`](../crates/server/src/track/mod.rs) the tracks, on which tasks earn points and points are good for prizes. What there is for
-either is a [`Reward`](../crates/server/src/prize/mod.rs): money, a badge, furniture, a bot or a pet.
+either is a [`Reward`](../crates/server/src/prize/mod.rs): money, a badge, furniture, a habbicon, a bot or a pet.
 
 **A task of an earlier day can be taken the reward of for a week.** Clients know tasks by a number, so such a one goes by a number that says the day as well.
 
@@ -2871,8 +2888,9 @@ others again; a stack that is looking already is not asked twice. `seek.rs` hold
 
 **A signal is something that happens.** An effect sends one through an antenna, with some furniture and people
 along, and whatever listens there goes off. All that comes of one comes before the next: the first stack to hear
-it is done, with those it signals itself, when the second hears anything. When time has a stack go off, what it
-sends arrives at once, in the middle of it. What a signal has a stack say to people is read after the line that
+it is done, with those it signals itself, when the second hears anything. All else that a stack has wired hear of comes
+before its signals. When time has a stack go off, or an effect that has waited, what it
+sends arrives at once, in the middle of it, and so does what becomes of a variable that is there by itself. What a signal has a stack say to people is read after the line that
 had it sent, and everything else before.
 
 **Variables belong to whatever has them.** A box makes one, for people, for furniture, for the room or for one
@@ -3262,7 +3280,7 @@ whichever packets that took. `wired_vistas.txt` is 15 rooms with those two sorts
 so is a third who comes in at the end. No furniture is let go from a height there. `wired_times.txt` has what conditions about the
 time say at 700 moments, by the clocks of many places. `wired_shots.txt` is 53 rooms in which a stack throws furniture and others
 wait for what becomes of that, give it another colour or have people wear something, and say what variables tell of all this as it flies. In the last twelve throws and
-curves go by where furniture is. In it nobody is given a direction by lot. `wired_thrown.txt` in `game` has 120 throws, with what the emulator says of each at some moments. `wired_rounds.txt` is 40 rooms in which two people walk through gates and over a field of Battle Banzai, use
+curves go by where furniture is. In it nobody is given a direction by lot. `wired_thrown.txt` in `game` has 120 throws, with what the emulator says of each at some moments. `wired_habbicons.txt` is 11 rooms in which two people show habbicons, and boxes wait for that, go by it and have people and a bot show some. `wired_rounds.txt` is 40 rooms in which two people walk through gates and over a field of Battle Banzai, use
 clocks and set off boxes for games: who is in which team, every state and time that is shown, what variables say of it, what is
 written down of each round, and all that boards for the best scores show. In it no team is drawn by lot, and no clock is ordered twice by one box. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
 bots, `wired_supplies.txt` those that put furniture in a room, take it out or have it go somewhere, that have a room heard and seen, and that treat people, `wired_doubles.txt` 54 rooms in which doubles are put down and taken away and furniture finds its way, `furniture_ways.txt` in `game` 400 such ways on floors at random, `wired_gifts.txt` those that give people something or ask what they have, `wired_progress.txt` those that get them further in the hotel, with groups (`wired_allowance.txt` is how much of that a hotel lets them, and `wired_environment.txt` what clients are told of it), `wired_chests.txt` those about chests, `wired_contracts.txt` contracts and those that go by them, `contracts.txt` 60 contracts that somebody changes in the window for them, and 120 deals with whether each piece that is offered will do, how many times there is enough and what the client is shown, `chests.txt` how 40 chests at random look, are written down and give away what is in them, with all other packets about them, `chest_log.txt` what is read of 60 things that were done with some, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
@@ -3322,6 +3340,8 @@ and were told the same, but for the order within one packet, and this:
 | A signal that an effect sends which goes off later than its stack | is seen to by another thread, at the same time as what is left of that effect | is seen to when the effect is done |
 | Whoever has just been taken along or pushed between two cycles | is not told of for three quarters of a second by the clock | is not for as much from when the last cycle began |
 | How much somebody is shown by wired in a while, and has it do | is counted by the clock | is counted in twentieths of a second |
+| For how long somebody has the habbicon they show, for `@habbicon` | is six seconds by the clock | is six seconds counted like that, so up to half a second more or less if they have shown it by themselves |
+| The habbicon that something is about, `@event.habbicon`, for an effect that waits | is forgotten by then, so the effect finds none | is the one it was about |
 | When something falls, and has fallen, and when dice come to rest that a box has thrown | is by the clock | is in the twentieth of a second that falls in |
 | A piece that somebody has a stack throw between two cycles, for variables | is on its way from that moment | is once the next cycle begins, by which all else counts that comes of it |
 | Which of the things that are due in the same twentieth of a second comes first, a look at what flies among them | is as they come out of a hash set | is as they were planned |

@@ -651,8 +651,9 @@ impl Hotel {
                 self.hand_over(order, *receipt, now);
                 let sold = self.shop.offer(Wing::Normal, order.offer);
                 let has_furniture = sold.is_some_and(|sold| {
-                    self.articles_of(sold)
-                        .any(|one| matches!(one.sort, Sort::Floor | Sort::Wall))
+                    let is_furniture = |one: &Article| matches!(one.sort, Sort::Floor | Sort::Wall);
+                    // A habbicon is all there is in its offer.
+                    sold.record.icon <= 0 && self.articles_of(sold).any(is_furniture)
                 });
                 if has_furniture {
                     self.strive(order.user, Goal::BuyFurniture, now);
@@ -724,7 +725,9 @@ impl Hotel {
                     notice::too_poor(order.credits > 0, order.points > 0, order.currency.get());
                 self.tell(id, packet);
             }
-            Refusal::Impossible => self.tell(id, notice::setback(Setback::Failure)),
+            Refusal::HasHabbicon | Refusal::Impossible => {
+                self.tell(id, notice::setback(Setback::Failure));
+            }
         }
     }
 
