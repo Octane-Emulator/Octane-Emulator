@@ -9,6 +9,7 @@ pub mod packet;
 pub mod picture;
 pub(crate) mod table;
 
+use crate::guild::painter::PainterCare;
 use crate::purse::{Booking, Currency};
 use darkroom::DarkroomCare;
 
@@ -141,6 +142,8 @@ pub struct CameraCare {
     pub entries: i32,
     /// How the hotel makes photos itself.
     pub darkroom: DarkroomCare,
+    /// How the badges of groups are drawn, if they are.
+    pub painter: PainterCare,
 }
 
 impl CameraCare {

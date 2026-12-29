@@ -261,6 +261,8 @@ pub struct Receipt {
     pub icons: Option<Box<Change>>,
     /// The clothing that is in their wardrobe now. What it came as is no more, and is not with the furniture.
     pub unlocked: Vec<i32>,
+    /// The badge something was to show that they do not have.
+    pub is_mocked_for: Option<String>,
 }
 
 /// A badge somebody has just got.

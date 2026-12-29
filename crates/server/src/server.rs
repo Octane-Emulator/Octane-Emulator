@@ -85,6 +85,7 @@ pub async fn run(
             pong: PONG,
             config: KeepaliveConfig::default(),
         }),
+        rate_limit: house.pace,
         ..ServerConfig::default()
     };
     let reception = house.reception.clone();

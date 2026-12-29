@@ -56,7 +56,7 @@ pub enum Adorning {
 }
 
 /// Why something was not done with such a piece. It is for the hotel to say.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Objection {
     /// No key here fits a box, or none of theirs if the box is somebody else's.
     NoKeyFits {
@@ -69,6 +69,8 @@ pub enum Objection {
     NoBoxWaits,
     /// They have no rights to change the colour behind the room, which their client knows.
     NotTheirToner,
+    /// What they want to put back is no dice, but is called this, which their client knows.
+    IsNoDice(ItemId, Box<str>),
     /// Neither of the two owns what they want to lock.
     OwnerIsMissing,
     /// They may not put up pictures.
@@ -208,7 +210,7 @@ impl<C: Client> Room<C> {
         true
     }
 
-    fn object(&self, visit: VisitId, why: Objection) {
+    pub(super) fn object(&self, visit: VisitId, why: Objection) {
         self.ledger.enter(Entry::Objected(visit, why));
     }
 

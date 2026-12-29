@@ -17,6 +17,7 @@ use crate::guild::badge::{PartKind, code, pieces};
 use crate::guild::forum::affairs::Told;
 use crate::guild::invitation::Withdrawn;
 use crate::guild::packet::{self, Refusal, View};
+use crate::guild::records::GuildRecords;
 use crate::guild::{
     Actor, Candidate, Charter, Flaw, Founded, Guild, Leaf, Tie, is_a_description, is_a_name,
 };
@@ -410,6 +411,21 @@ impl Hotel {
         }
     }
 
+    /// Has the badges of groups drawn that have no picture yet, if the hotel does that.
+    pub(super) fn fill_in_badges(&self) {
+        if !self.painter.fills_in() {
+            return;
+        }
+        self.ask_then(
+            GUILDS,
+            GuildRecords::guild_badges,
+            |hotel, badges, _| match badges {
+                Ok(badges) => hotel.painter.fill_in(badges),
+                Err(error) => tracing::error!(%error, "nobody knows which badges to draw"),
+            },
+        );
+    }
+
     fn show_members(&self, id: ConnectionId, page: &Page) {
         let (guild, leaf, runs) = (&page.guild, &page.leaf, page.is_run_by_them);
         let timezone = &self.house.timezone;
@@ -483,6 +499,7 @@ impl Hotel {
             self.dismiss(room, &dismissed, now);
         }
 
+        self.painter.draw(&guild.badge);
         self.tell(id, notice::done());
         self.tell(id, packet::founded(&guild));
         if self.whereabouts(id).is_some_and(|(there, _)| there == room) {
@@ -519,6 +536,7 @@ impl Hotel {
         let guild = &changed.guild;
         if matches!(changed.what, Change::Badge(..)) {
             self.guild_changes.insert((guild.id, false), now.instant);
+            self.painter.draw(&guild.badge);
         }
         if changed.switched_forum {
             self.guild_changes.insert((guild.id, true), now.instant);

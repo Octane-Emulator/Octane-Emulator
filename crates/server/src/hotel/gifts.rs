@@ -387,6 +387,7 @@ impl Hotel {
         let giver = self.connections.get(&order.user).copied();
         let refusal = match outcome {
             Ok(Outcome::Done(receipt)) => {
+                self.report_mockery(order.user, &receipt, now);
                 let Receipt {
                     furniture, paid, ..
                 } = *receipt;

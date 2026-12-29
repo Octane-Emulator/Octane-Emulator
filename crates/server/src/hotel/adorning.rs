@@ -154,6 +154,11 @@ impl Hotel {
                 ];
                 self.report_forgery(id, "scripter.warning.item.bgtoner.permission", &about, now);
             }
+            Objection::IsNoDice(item, name) => {
+                let item = item.get().to_string();
+                let about = [("%id%", item.as_str()), ("%itemname%", &name)];
+                self.report_forgery(id, "scripter.warning.packet.closedice", &about, now);
+            }
             Objection::PetsPlayAlready => self.tell(
                 id,
                 alert("Sorry, you already have 5 pets playing football in the rooms"),

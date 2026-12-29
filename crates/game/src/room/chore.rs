@@ -4,6 +4,7 @@
 //! meantime is not at work any more.
 
 use super::Room;
+use super::adorning::Objection;
 use super::clock::{Countdown, seconds};
 use super::curios::LOADED;
 use super::goal::Goal;
@@ -204,6 +205,14 @@ impl<C: Client> Room<C> {
             self.ground.arrangement.set_state(id, RESTING.to_owned());
             self.save(id);
             self.show_anew(id);
+            return;
+        }
+        let arrangement = &self.ground.arrangement;
+        if let Some(item) = arrangement.item(id).filter(|_| !arrangement.stops_dice())
+            && item.definition.kind.conduct != Conduct::Roll
+        {
+            let name = item.definition.name.as_str().into();
+            self.object(visit, Objection::IsNoDice(id, name));
         }
     }
 

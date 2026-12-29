@@ -110,6 +110,7 @@ fn furniture_is_made_and_paid_for() {
     let states: Vec<&str> = receipt.furniture.iter().map(|i| i.state.as_str()).collect();
     assert_eq!(states, ["red", "blue", "door", "door", "mocked", "shown"]);
     assert_eq!(receipt.furniture[0].owner_name, "one");
+    assert_eq!(receipt.is_mocked_for.as_deref(), Some("HASNOT"));
     let paid: Vec<i32> = receipt.paid.iter().map(|(.., line)| line.after).collect();
     assert_eq!(paid, [70, 6]);
     assert_eq!(

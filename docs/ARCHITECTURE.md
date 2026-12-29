@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 921 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 922 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1584 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1587 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -2982,7 +2982,19 @@ Three things are kept because every badge in the hotel depends on them: the colo
 up among those of bases, a colour that cannot be read is white, and a layer that is tinted can no longer
 be seen through anywhere, not even where it was half transparent.
 
-The camera reads the pictures from the hotel's folder (`imager.location.badgeparts`) and draws badges on photos with them. Not here yet: writing the badges out for the client.
+The camera reads the pictures from the hotel's folder (`imager.location.badgeparts`) and draws badges on photos with them.
+
+### Pictures of them for a website
+
+With `imager.internal.enabled` the hotel puts a picture of every badge into `imager.location.output.badges`, named after its code
+([`guild/painter.rs`](../crates/server/src/guild/painter.rs)): as a group is founded or has another badge, and as the hotel opens for all that have none
+yet. One thread draws them. What somebody has just made goes before those; when 500 of them wait, others are left to the client.
+
+| | The emulator | Here |
+|---|---|---|
+| Parts whose folder is missing as the hotel opens | can be put right with `:update_guildparts` | need the hotel to be opened again |
+| The file | is what Java makes of the picture | has the same pixels, packed otherwise |
+
 
 ## One decision that needs a second opinion
 

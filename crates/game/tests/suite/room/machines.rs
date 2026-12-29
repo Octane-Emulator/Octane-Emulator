@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, Service, Shuffle};
 use polaris_game::{
-    Arrangement, Command, Definition, Direction, Entry, Goal, Handling, Item, ItemId, Position,
-    Rights, Room, Settings, VisitId, WiredPass,
+    Arrangement, Command, Definition, Direction, Entry, Goal, Handling, Item, ItemId, Objection,
+    Position, Rights, Room, Settings, VisitId, WiredPass,
 };
 use polaris_runtime::Room as _;
 
@@ -139,6 +139,17 @@ fn a_dice_rolls_for_whoever_is_beside_it_and_is_saved_with_what_it_shows() {
 
     room.apply(Command::Handle(visit, THING, Handling::PutBack));
     assert_eq!(saved(&pages), ["0"]);
+}
+
+#[test]
+fn whoever_puts_back_what_is_no_dice_is_found_out() {
+    let (mut room, pages, visit, _) = room_with([thing("vendingmachine", 2, Service::default())]);
+    room.apply(Command::Handle(visit, THING, Handling::PutBack));
+    let entries = pages.take_all();
+    let [Entry::Objected(who, Objection::IsNoDice(item, _))] = entries.as_slice() else {
+        panic!("it is said to the hotel: {entries:?}");
+    };
+    assert_eq!((*who, *item), (visit, THING));
 }
 
 #[test]

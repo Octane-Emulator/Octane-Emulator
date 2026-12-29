@@ -492,7 +492,10 @@ fn hand_over(
             guild,
         } => {
             let state = match badge {
-                Some((code, otherwise)) if !has_badge(work, order.user, code)? => otherwise,
+                Some((code, otherwise)) if !has_badge(work, order.user, code)? => {
+                    receipt.is_mocked_for = Some(code.clone());
+                    otherwise
+                }
                 _ => state,
             };
             if let Some(mark) = guild
@@ -510,12 +513,10 @@ fn hand_over(
                     "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
                     (first, second),
                 )?;
-                receipt
-                    .furniture
-                    .extend(furniture::table::one(work, first)?);
-                receipt
-                    .furniture
-                    .extend(furniture::table::one(work, second)?);
+                for item in [first, second] {
+                    let item = furniture::table::one(work, item)?;
+                    receipt.furniture.extend(item);
+                }
                 return Ok(true);
             }
             if *is_hopper {

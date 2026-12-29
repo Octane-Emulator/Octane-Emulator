@@ -42,6 +42,16 @@ impl GuildRecords for Memory {
         Ok(self.tables()?.guild_parts.clone())
     }
 
+    fn guild_badges(&self) -> Result<Vec<String>, StoreError> {
+        let badges = self
+            .tables()?
+            .guilds
+            .values()
+            .map(|guild| guild.badge.clone())
+            .collect();
+        Ok(badges)
+    }
+
     fn guild(&self, id: i32) -> Result<Option<Guild>, StoreError> {
         Ok(guild(&*self.tables()?, id))
     }

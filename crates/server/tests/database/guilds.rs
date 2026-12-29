@@ -319,6 +319,7 @@ fn groups_are_found_by_how_new_and_how_popular_they_are() {
     let guilds = store.guilds(&[2, 99, 1]).unwrap();
     let guilds: Vec<_> = guilds.iter().map(|guild| guild.id).collect();
     assert_eq!(guilds, [2, 1]);
+    assert_eq!(store.guild_badges().unwrap(), ["b"]);
 }
 
 /// Somebody who is this to a group.

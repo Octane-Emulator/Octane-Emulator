@@ -142,6 +142,7 @@ use crate::furniture::drawing::Studio;
 use crate::gauges::Waits;
 use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
+use crate::guild::painter::Painter;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::link::{Granted, Networks};
@@ -661,6 +662,7 @@ pub struct Hotel {
     archive: refit::Archive,
     /// Where photos are made.
     darkroom: Darkroom,
+    painter: Painter,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
     limits: ConnectionLimits,
@@ -778,6 +780,7 @@ impl Hotel {
             figures: Arc::new(Figures::open(&house.looks)),
             archive: refit::Archive::open(knowledge.gamedata, &house, &inbox)?,
             studio: Studio::open(house.drawings.clone())?,
+            painter: Painter::open(&house.camera.painter, &knowledge.guild_parts)?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             watch: Watch::with(knowledge.manual, knowledge.tickets),
@@ -873,6 +876,7 @@ impl Hotel {
     /// the rooms stop, and the clients are left to try again.
     pub fn run(mut self, messages: &Receiver<Message>) {
         self.read_playlists();
+        self.fill_in_badges();
         loop {
             match self.next(messages) {
                 Next::Message(message) => self.handle(message, Moment::now()),

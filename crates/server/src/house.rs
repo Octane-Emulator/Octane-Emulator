@@ -17,7 +17,7 @@ use polaris_game::{
     BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, MusicRules, PlantRules,
     Tells, mystery_colour,
 };
-use polaris_net::{Origins, Proxies};
+use polaris_net::{Origins, Proxies, RateLimitConfig};
 use polaris_photo::{Limits as SceneLimits, Places};
 use polaris_session::{Limits, release};
 
@@ -40,6 +40,7 @@ use crate::furniture::drawing::Drawings;
 use crate::gamedata::{GamedataCare, Usual};
 use crate::guide::GuideCare;
 use crate::guild::GuildCare;
+use crate::guild::painter::PainterCare;
 use crate::habits::Habits;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::likeness::AlbumCare;
@@ -189,6 +190,8 @@ pub struct House {
     pub proxies: Proxies,
     /// How much one visitor may ask of it.
     pub limits: Limits,
+    /// How much a client may ask for in a second.
+    pub pace: RateLimitConfig,
     /// Whether it is closed for maintenance when it opens, and what goes with that.
     pub maintenance: Maintenance,
     /// Whether nobody but those of the highest rank may use the staff's own window.
@@ -421,6 +424,7 @@ impl House {
             origins: Origins::parse(&settings.text("ws.whitelist", "localhost")),
             proxies: proxies(settings),
             limits: limits(settings),
+            pace: pace(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
             keeps_tickets: settings.flag("debug_sso", false),
@@ -601,10 +605,22 @@ fn camera(settings: &Settings) -> CameraCare {
         ),
         entries: settings.number("camera.competition.daily.limit", 3).max(1),
         darkroom: darkroom(settings),
+        painter: painter(settings),
     }
 }
 
 /// How the hotel makes photos itself. Nothing of it is taken further than is good for the hotel.
+fn painter(settings: &Settings) -> PainterCare {
+    let usual = PainterCare::default();
+    PainterCare {
+        is_on: settings.flag("imager.internal.enabled", false),
+        parts: settings.text("imager.location.badgeparts", ""),
+        folder: settings.text("imager.location.output.badges", ""),
+        queue: settings.number("imager.badges.queue.size", usual.queue),
+        fills_in: settings.flag("imager.badges.backfill", usual.fills_in),
+    }
+}
+
 fn darkroom(settings: &Settings) -> DarkroomCare {
     const MEGABYTE: u64 = 1 << 20;
     let milliseconds = Duration::from_millis;
@@ -718,6 +734,16 @@ fn friends(settings: &Settings) -> FriendCare {
         keeps_log: settings.flag("save.private.chats", false),
         tells_achievements: tells && settings.flag("hotel.friendbar.activity.achievements", true),
         tells_quests: tells && settings.flag("hotel.friendbar.activity.quests", true),
+    }
+}
+
+fn pace(settings: &Settings) -> RateLimitConfig {
+    let usual = RateLimitConfig::default();
+    RateLimitConfig {
+        global: settings.number("packet.global.rate.limit", usual.global),
+        disconnect_after: settings
+            .number("packet.rate.limit.disconnect_after", usual.disconnect_after),
+        ..usual
     }
 }
 
@@ -1504,6 +1530,19 @@ mod tests {
         assert_eq!(limits("99999", "99999"), (2_048, 16_384, 50));
         assert_eq!(limits("-1", "0"), (1, 1, 50));
         assert_eq!(limits("many", ""), (2_048, 4_096, 50));
+    }
+
+    #[test]
+    fn a_hotel_says_how_much_may_be_asked_in_a_second() {
+        let pace = house(&[
+            ("packet.global.rate.limit", "80"),
+            ("packet.rate.limit.disconnect_after", "0"),
+        ])
+        .pace;
+        assert_eq!(
+            (pace.global, pace.disconnect_after, pace.per_kind),
+            (80, 0, 10)
+        );
     }
 
     #[test]

@@ -233,6 +233,10 @@ impl GuildRecords for MySqlStore {
         Ok(parts.collect())
     }
 
+    fn guild_badges(&self) -> Result<Vec<String>, StoreError> {
+        Ok(self.conn()?.exec("SELECT DISTINCT badge FROM guilds", ())?)
+    }
+
     fn guilds(&self, guilds: &[i32]) -> Result<Vec<Guild>, StoreError> {
         several(&mut self.conn()?, guilds)
     }

@@ -405,7 +405,9 @@ impl Hotel {
             Lesson::Polls(polls) => self.learn_polls(polls),
             Lesson::GuildParts(parts) => {
                 self.darkroom.learn(parts.clone());
+                self.painter.learn(parts.clone());
                 self.guild_parts = parts;
+                self.fill_in_badges();
                 // Whoever has typed it is told nothing.
                 return None;
             }

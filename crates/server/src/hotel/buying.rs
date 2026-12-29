@@ -643,6 +643,7 @@ impl Hotel {
         }
         let refusal = match outcome {
             Ok(Outcome::Done(receipt)) => {
+                self.report_mockery(order.user, &receipt, now);
                 self.hand_over(order, *receipt, now);
                 let sold = self.shop.offer(Wing::Normal, order.offer);
                 let has_furniture = sold.is_some_and(|sold| {
@@ -667,6 +668,15 @@ impl Hotel {
             self.tell_refused(id, order, refusal);
         }
         false
+    }
+
+    /// Somebody wanted to show a badge that they do not have, which their client knows.
+    pub(super) fn report_mockery(&self, user: i32, receipt: &Receipt, now: Moment) {
+        let id = self.connections.get(&user);
+        if let Some((&id, badge)) = id.zip(receipt.is_mocked_for.as_ref()) {
+            let about = [("%badge%", badge.as_str())];
+            self.report_forgery(id, "scripter.warning.catalog.badge_display", &about, now);
+        }
     }
 
     pub(super) fn tell_refused(&self, id: ConnectionId, order: &Order, refusal: Refusal) {

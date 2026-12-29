@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Clothes that are made over by the client's pattern, and clothing that is unlocked as it is bought (`looks/pattern.rs`, `shop/till.rs`).
+Pictures of the badges of groups for a website (`guild/painter.rs`), how many packets a client may send, and reports of dice that are none and badges that somebody does not have.
+
+Before that clothes that are made over by the client's pattern, and clothing that is unlocked as it is bought (`looks/pattern.rs`, `shop/till.rs`).
 
 Before that small settings: what somebody is greeted with, the older window, rooms without a clock, the door of public rooms, two jokes, and the first three searches. What was "Not here yet" in `ARCHITECTURE.md` and is here by now is gone from there.
 
