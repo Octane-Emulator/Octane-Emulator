@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 
+use super::change::{Change, Sheet};
 use super::{Store, StoreError};
 use crate::hotel::Message;
 
@@ -89,6 +90,8 @@ pub struct Desk {
     clerks: Vec<Clerk>,
     inbox: Sender<Message>,
     book: Book,
+    /// What changes in rooms and has not been written down, with the key it is written down by.
+    sheet: Mutex<Option<(u64, Sheet)>>,
 }
 
 #[derive(Debug)]
@@ -124,6 +127,7 @@ impl Desk {
             clerks,
             inbox,
             book,
+            sheet: Mutex::default(),
         })
     }
 
@@ -178,7 +182,39 @@ impl Desk {
         );
     }
 
+    /// Has the store take down how something is now. If it has not come yet to how it was before, it leaves that out, and what
+    /// has changed meanwhile is written down together. So the store is never further behind than there are things that change,
+    /// however often they do.
+    ///
+    /// Whatever else is asked or noted by the same key still finds everything that was noted before it, and nothing of what
+    /// comes after.
+    pub fn note_change(&self, key: u64, what: &'static str, change: Change) {
+        let mut change = change;
+        if let Some((of, sheet)) = &*self.sheet()
+            && *of == key
+        {
+            match sheet.add(change) {
+                Ok(()) => return,
+                Err(back) => change = back,
+            }
+        }
+        let sheet = Sheet::default();
+        if let Err(alone) = sheet.add(change) {
+            self.note(key, what, move |store| store.keep_up(vec![alone]));
+            return;
+        }
+        let taken = sheet.clone();
+        self.note(key, what, move |store| store.keep_up(taken.take()));
+        *self.sheet() = Some((key, sheet));
+    }
+
+    fn sheet(&self) -> MutexGuard<'_, Option<(u64, Sheet)>> {
+        self.sheet.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn hand_over(&self, key: u64, what: &'static str, work: Work) {
+        // What changes from now on is to be written down after this.
+        self.sheet().take_if(|(of, _)| *of == key);
         let mut book = open(&self.book);
         book.given = book.given.saturating_add(1);
         book.waiting = book.waiting.saturating_add(1);

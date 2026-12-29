@@ -20,7 +20,7 @@ use super::rights::Rights;
 use super::visitor::{Client, VisitId};
 use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
-use crate::floor::{Direction, Position, TileState};
+use crate::floor::{Direction, Position, Tile, TileState};
 use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
@@ -1018,7 +1018,14 @@ impl<C: Client> Room<C> {
     pub(super) fn tell_heights(&mut self, squares: &[Position]) {
         self.unsettle();
         let tiles = self.ground.settle_tiles(squares);
-        match packet::stack_heights(&tiles, self.settings.tells) {
+        if !self.wired.keeps_heights(&tiles) {
+            self.tell_tiles(&tiles);
+        }
+    }
+
+    /// Tells everybody how high some squares are.
+    pub(super) fn tell_tiles(&self, tiles: &[Tile]) {
+        match packet::stack_heights(tiles, self.settings.tells) {
             Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),
             Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
         }

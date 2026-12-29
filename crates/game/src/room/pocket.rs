@@ -19,6 +19,8 @@ pub struct Pocket {
     points: i32,
     /// The one that is called diamonds.
     diamonds: i32,
+    /// The one that the rare thing at the front of the hotel is for.
+    rare: i32,
     kept: RwLock<Kept>,
 }
 
@@ -134,8 +136,15 @@ impl Pocket {
         Self {
             points,
             diamonds,
+            rare: DIAMONDS,
             kept: RwLock::default(),
         }
+    }
+
+    /// The same where the rare thing at the front of the hotel is for another currency.
+    #[must_use]
+    pub fn with_rare(self, rare: i32) -> Self {
+        Self { rare, ..self }
     }
 
     /// They have so much of a currency now.
@@ -224,6 +233,7 @@ impl Pocket {
             Boon::Credits(amount) => return self.expect_money(CREDITS, *amount),
             Boon::Duckets(amount) => return self.expect_money(DUCKETS, *amount),
             Boon::Diamonds(amount) => return self.expect_money(self.diamonds, *amount),
+            Boon::Rare(amount) => return self.expect_money(self.rare, *amount),
             Boon::Points { of, amount } => return self.expect_money(*of, *amount),
         };
         let mut kept = self.kept_mut();

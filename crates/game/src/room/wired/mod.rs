@@ -1032,17 +1032,20 @@ impl<C: Client> Room<C> {
         self.wired.is_busy = false;
         if !self.wired.waiting.is_empty() {
             // They bring along what there is yet.
-            if self.wired.has_news() {
-                self.tell_news();
-            }
+            self.tell_unless_kept();
             return outcome;
         }
         self.wired.reception.forget_chains();
         self.wired.scopes.clear();
-        if self.wired.has_news() {
+        self.tell_unless_kept();
+        outcome
+    }
+
+    /// Tells everybody what there is to tell, unless all of a pulse is told of together.
+    fn tell_unless_kept(&mut self) {
+        if !self.wired.news.gathers() && self.wired.has_news() {
             self.tell_news();
         }
-        outcome
     }
 
     /// Sees to something, and to all that comes of it before anything that waits already.
@@ -1162,17 +1165,46 @@ impl<C: Client> Room<C> {
         let last = pulses.end - 1;
         for pulse in pulses {
             self.wired.clock.come_to(pulse);
+            let gathers = self.wired.monitor.rules().gathers_news();
+            if gathers {
+                self.wired.news.gather();
+            }
             while let Some(job) = self.wired.next_due() {
-                self.finish(job);
+                if gathers && !matches!(job, Job::Act(_)) {
+                    // Whoever hears of it at once is to have heard of what came before.
+                    self.tell_gathered();
+                    self.finish(job);
+                    self.wired.news.gather();
+                } else {
+                    self.finish(job);
+                    self.tell_if_much(gathers);
+                }
             }
             if runs_on_time {
-                self.run_timers();
+                self.run_timers(gathers);
+            }
+            if gathers {
+                self.tell_gathered();
             }
         }
         self.wired.clock.end_with(last);
     }
 
-    fn run_timers(&mut self) {
+    /// Tells everybody what there is to tell in the middle of a pulse of which all is told together, if it is a lot.
+    fn tell_if_much(&mut self, gathers: bool) {
+        if gathers && self.wired.news.is_much() {
+            self.tell_gathered();
+            self.wired.news.gather();
+        }
+    }
+
+    /// Tells everybody all that has been kept for them in this pulse.
+    fn tell_gathered(&mut self) {
+        self.wired.news.tells_again();
+        self.publish();
+    }
+
+    fn run_timers(&mut self, gathers: bool) {
         let waiting = self.wired.listening.get(&Cause::Time);
         let waiting: Vec<ItemId> = waiting.into_iter().flatten().copied().collect();
         for id in waiting {
@@ -1190,6 +1222,7 @@ impl<C: Client> Room<C> {
                     room.start(id, event, &Caught::default());
                     room.publish();
                 });
+                self.tell_if_much(gathers);
             }
         }
     }

@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::{
-    Aspects, Check, Deed, FurniSource, Heading, LogLevel, Looks, Note, Picks, Quantifier, Setup,
-    Snapshot, Trigger, Turn, UserSource, Watch,
+    Aspects, Beat, Check, Deed, FurniSource, Heading, LogLevel, Looks, Note, Picks, Quantifier,
+    Setup, Snapshot, Trigger, Turn, UserSource, Watch,
 };
 use polaris_game::{
     About, Command, Direction, Entry, Item, ItemId, LogQuery, Monitor, MonitorRules, MonitorWish,
@@ -14,7 +14,7 @@ use polaris_game::{
 };
 use polaris_runtime::Room as _;
 
-use super::super::stage::{Ear, at, enter, settle};
+use super::super::stage::{Ear, at, enter, settle, tick};
 use super::{
     CARPET, FURNITURE, LAMP, Stage, after, effect, news, picked, piece, says, tells, toggle,
     toggles, wants,
@@ -596,4 +596,51 @@ fn what_is_picked_and_is_not_there_is_told() {
     let told = monitor(&mut stage, owner, &ear).concat();
     let why = "; WARNING NO_TARGETS 10: Nothing to act on: furni source the selector";
     assert!(told.ends_with(why), "{told}");
+}
+
+/// There are three stacks that go off in every pulse, each with a lamp of its own.
+#[test]
+fn a_hotel_that_lets_time_do_more_is_told_of_each_pulse_at_once() {
+    let told = |timers| {
+        let rules = WiredRules {
+            monitor: MonitorRules {
+                timers,
+                work: 100_000,
+                ..MonitorRules::default()
+            },
+            ..WiredRules::default()
+        };
+        let lamps = [1, 2, 3];
+        let floor = lamps.map(|id| piece(id, "default", 3, at(1, u16::try_from(id).unwrap()), 0.0));
+        let every = || Setup::Trigger(Trigger::Every(Beat::Short, 50));
+        let stacks = lamps.map(|id| [every(), toggles(&[id])]);
+        let stacks: Vec<&[Setup]> = stacks.iter().map(<[Setup; 2]>::as_slice).collect();
+        let mut stage = Stage::by(rules, floor.into(), &stacks);
+        let (_, ear) = stage.enter_owner();
+        stage.ticks(3, &ear);
+        tick(&mut stage.room);
+        ear.take()
+    };
+    let (one_by_one, together) = (told(200), told(201));
+    let states = |heard: &[String]| -> Vec<String> {
+        let packets = heard
+            .iter()
+            .filter(|packet| packet.contains("1=") || packet.contains("3="));
+        packets.cloned().collect()
+    };
+    // There are ten pulses in a cycle.
+    assert_eq!(together.len(), 20, "{together:?}");
+    assert_eq!(states(&together).len(), 10, "{together:?}");
+    assert!(one_by_one.len() > 40, "{one_by_one:?}");
+    let last = |heard: &[String], lamp: &str| {
+        let mut words = heard.iter().flat_map(|packet| packet.split(' '));
+        words
+            .rfind(|word| word.starts_with(lamp))
+            .map(str::to_owned)
+    };
+    for lamp in ["1=", "2=", "3="] {
+        let is = last(&together, lamp);
+        assert!(is.is_some());
+        assert_eq!(is, last(&one_by_one, lamp), "it comes to the same");
+    }
 }

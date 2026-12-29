@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use super::{About, LogLevel, Trouble, Unmet};
+use super::{About, LogLevel, MonitorRules, Trouble, Unmet};
 use crate::furniture::chest::Refusal;
 use crate::furniture::wired::{Beat, Holder, Setup, Trigger};
 use crate::furniture::{ItemId, Nature};
@@ -10,9 +10,7 @@ use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::{Cause, Event, Who};
-use crate::room::wired::meter::{
-    Admission, BY_TIME, BY_WIRED, End, Excess, STACKS_IN_A_CHAIN, TARGETS_IN_A_CHAIN,
-};
+use crate::room::wired::meter::{Admission, End, Excess, STACKS_IN_A_CHAIN, TARGETS_IN_A_CHAIN};
 use crate::room::wired::run::CALLED;
 use crate::room::wired::stack::{self, Scene, Stack};
 use crate::room::wired::variables::Keeper;
@@ -133,9 +131,11 @@ impl<C: Client> Room<C> {
         let is_by_somebody = matches!(event.who, Some(Who::Visitor(_)))
             && !event.is_by_wired
             && self.wired.nesting <= 1;
-        let most = self.wired.monitor.rules().events;
         let by = (event.is_by_wired, is_by_somebody);
-        let admission = self.wired.meter.admits(event.cause, by, most);
+        let admission = self
+            .wired
+            .meter
+            .admits(event.cause, by, self.wired.monitor.rules());
         self.see_admission(event.cause, admission)
     }
 
@@ -144,7 +144,7 @@ impl<C: Client> Room<C> {
         if self.wired.is_stopped() {
             return false;
         }
-        let admission = self.wired.meter.admits_call();
+        let admission = self.wired.meter.admits_call(self.wired.monitor.rules());
         self.see_admission(Cause::Signalled, admission)
     }
 
@@ -153,13 +153,16 @@ impl<C: Client> Room<C> {
             return admission.is_granted();
         };
         let skipped = "in one second; the rest of this second is skipped";
+        let MonitorRules {
+            timers, signals, ..
+        } = *self.wired.monitor.rules();
         let (why, name) = match excess {
             Excess::ByWired => (
-                format!("More than {BY_WIRED} signals or stack calls {skipped}"),
+                format!("More than {signals} signals or stack calls {skipped}"),
                 "signals",
             ),
             Excess::ByTime => (
-                format!("More than {BY_TIME} timer firings {skipped}"),
+                format!("More than {timers} timer firings {skipped}"),
                 "timers",
             ),
             Excess::OfOneSort(events) => {

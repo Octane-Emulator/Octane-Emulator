@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
-    Address, Bookmark, Deed, Description, Extra, Family, Form, FormLimits, Holder, Insert, Lasting,
-    Layout, Lent, Maker, Neighbour, Offer, Offered, Operand, Operation, Reference, Selector, Setup,
-    SharedId, Sorts, Sought, StoredRows, Subject, Table, TableLimits, Upkeep, UserSource, Variable,
-    Written,
+    Address, Bookmark, Captions, Deed, Description, Extra, Family, Form, FormLimits, Holder,
+    Insert, Lasting, Layout, Lent, Maker, Neighbour, Offer, Offered, Operand, Operation, Reference,
+    Selector, Setup, SharedId, Sorts, Sought, StoredRows, Subject, Table, TableLimits, Upkeep,
+    UserSource, Variable, Written,
 };
 use polaris_game::{
     Command, Entry, ItemId, Keeper, Loan, Settings, SharedNews, Told, VariableEntry, VisitId,
@@ -624,6 +624,38 @@ fn a_late_effect_has_the_table_of_its_occasion_with_it() {
         .filter_map(|line| line.split_once(" whispers "));
     assert_eq!(told.map(|(_, words)| words).collect::<Vec<_>>(), ["7."]);
     assert_eq!(noted(&stage), [], "nothing of it is for good");
+}
+
+#[test]
+fn numbers_in_a_table_are_told_by_the_names_of_their_column() {
+    let holder = Holder::Room;
+    let names = |text: &str, column| Setup::Extra(Extra::Captions(Captions::new(text, column)));
+    let made = [
+        makes(holder, Lasting::Always),
+        // What is said of the variable itself, or of another column, is not about this one.
+        names("7=itself", 0),
+        names("7=other", 2),
+        names("7=lucky number\n8=", 1),
+        names("7=second\n_=many", 1),
+    ];
+    let cell = |row| Subject {
+        cell: Some(address(&format!(r#"{{"value":{row},"fieldId":1}}"#))),
+        ..of(holder)
+    };
+    let asks = [
+        says("what"),
+        writes("a", cell(0)),
+        writes("b", cell(1)),
+        writes("c", cell(2)),
+        effect(tells("$(a),$(b),$(c).")),
+    ];
+    let mut stage = reopened(
+        &[&made, &asks],
+        vec![(Keeper::Room, LIST, stored(&[7, 8, 5]))],
+    );
+    let (visit, ear) = enter(&mut stage.room, 2);
+    let told = answer(&mut stage, visit, &ear, "what");
+    assert_eq!(told, ["lucky\u{a0}number,,many."]);
 }
 
 #[test]

@@ -464,6 +464,7 @@ async fn swamp(outbound: &polaris_net::Outbound) -> Result<(), SendError> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_client_that_stops_reading_is_given_up_on() {
     let limits = ServerConfig {
+        write_queue: usize::MAX,
         patience: Duration::from_millis(200),
         ..config()
     };
@@ -481,7 +482,7 @@ async fn a_client_that_stops_reading_is_given_up_on() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_client_too_far_behind_is_given_up_on() {
     let limits = ServerConfig {
-        write_queue: 4,
+        write_queue: 1_000_000,
         patience: Duration::from_millis(200),
         ..config()
     };
@@ -901,4 +902,23 @@ async fn a_client_that_answers_with_no_key_is_let_go_and_nobody_hears_of_it() {
             .recv_timeout(Duration::from_millis(100))
             .is_err()
     );
+}
+
+/// A full room has thousands of small things to say at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_that_is_sent_thousands_of_packets_at_once_gets_them_all_in_order() {
+    let harness = Harness::start(config()).await;
+    let mut client = harness.connect().await;
+    let outbound = opened(harness.next());
+
+    for number in 0..20_000_i32 {
+        let packet = sealed(1, &number.to_be_bytes());
+        assert_eq!(outbound.send(&packet), Ok(()), "{number}");
+    }
+
+    for number in 0..20_000_i32 {
+        let expected = framed(1, &number.to_be_bytes());
+        assert_eq!(next_binary(&mut client).await, expected);
+    }
+    assert!(harness.events.try_recv().is_err(), "it is still there");
 }

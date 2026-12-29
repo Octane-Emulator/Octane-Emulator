@@ -2,19 +2,20 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Kind;
 use polaris_game::furniture::window::{Body, Dialog, Window, WindowKind};
 use polaris_game::furniture::wired::{
     BoxKind, Check, Condition, Description, Holder, Layout, Once, PersonCheck, Setup, SharedId,
     StoredRows, Table,
 };
+use polaris_game::furniture::{Kind, Record, Spot};
 use polaris_game::{
-    Arrangement, Definition, Held, Item, ItemId, Keeper, TableEntry, VariableEntry,
+    Arrangement, Definition, Direction, Held, Item, ItemId, Keeper, Position, TableEntry,
+    VariableEntry,
 };
 use polaris_server::furniture::window;
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::sample;
-use polaris_server::store::Store;
+use polaris_server::store::{Change, Store};
 use polaris_server::wired::{Masks, stored};
 
 use super::NOW;
@@ -493,4 +494,61 @@ fn whom_a_box_has_let_by_comes_back_with_it() {
     let read = furniture.find(|item| item.id == 10).unwrap().setup;
     let around = Arrangement::new([], [], false);
     assert_eq!(stored::read(kind, &read, &around), Some(set));
+}
+
+#[test]
+fn what_changes_in_rooms_is_written_down_together_and_nothing_keeps_the_rest_from_it() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(BOXES);
+    let record = |id, state: String| Record {
+        id: ItemId::new(id),
+        owner: 7,
+        spot: Spot::Floor {
+            position: Position::new(5, 6),
+            rotation: Direction::West,
+            z: 1.0,
+        },
+        state,
+        allows_underpass: false,
+    };
+    let state = |id: i32| hotel.ask(&format!("SELECT extra_data FROM items WHERE id = {id}"));
+    let held = |number| {
+        let held = Held {
+            number: Some(number),
+            since: 1,
+            changed: 2,
+        };
+        VariableEntry::Kept(Keeper::Room, ItemId::new(21), held)
+    };
+    let number = || {
+        hotel.ask(
+            "SELECT value FROM room_wired_variables WHERE room_id = 1 AND variable_item_id = 21",
+        )
+    };
+    let changes = |state: &str, number| {
+        vec![
+            Change::Furniture(1, record(10, state.to_owned())),
+            Change::Variable(1, held(number)),
+            Change::Furniture(1, record(12, state.to_owned())),
+        ]
+    };
+    hotel.store.keep_up(changes("5", 3)).unwrap();
+    assert_eq!(
+        (state(10), state(12), number()),
+        ("5".into(), "5".into(), "3".into())
+    );
+
+    // One of them is more than there is room for.
+    let mut some = changes("6", 4);
+    some.insert(1, Change::Furniture(1, record(12, "x".repeat(5_000))));
+    assert!(hotel.store.keep_up(some).is_err());
+    assert_eq!(
+        (state(10), state(12), number()),
+        ("6".into(), "6".into(), "4".into())
+    );
+
+    // It may take more than one lot.
+    let many = (0..1_201).map(|state| Change::Furniture(1, record(10, state.to_string())));
+    hotel.store.keep_up(many.collect()).unwrap();
+    assert_eq!(state(10), "1200");
 }

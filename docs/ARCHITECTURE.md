@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1465 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1469 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1896 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1899 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -170,9 +170,12 @@ Two consequences worth stating, because both are decisions rather than accidents
 - **Dropping every `Outbound` closes the connection.** A consumer that turns a session away, or
   whose session is torn down, needs no separate close. It also means a connection nobody can write
   to cannot sit there holding a socket.
-- **A client that cannot keep up is closed, not buffered for.** The write queue is bounded; past it
-  a write fails with `Backlogged` and the connection is asked to close. An unbounded queue is a
-  server one slow client can exhaust, and a client that far behind is not playable anyway.
+- **A client that cannot keep up is closed, not buffered for without end.** What waits for a client is counted in bytes, not in packets,
+  and may be 16 MB (`MAX_WAITING`); past it a write fails with `Backlogged` and the connection is asked to close. It is also closed when it
+  takes nothing for ten seconds. The emulator has only the second of these. A bound on packets looks like the same and is not: a room with
+  1500 people has thousands of small things to say within a cycle, and everybody in it was cut off for that.
+- **What waits is written together.** Up to 256 packets go into the socket before it is flushed once, so a full room does not cost a system
+  call for each packet and client.
 
 ### Keeping what is said to oneself
 
@@ -374,6 +377,12 @@ for another:
 the question to a clerk and goes on; the answer comes in through the same queue as everything else, by
 which time the client may have gone, or asked for another room. So an answer names what it answers, and
 one that is no longer wanted is thrown away.
+
+**What changes faster than it is written down is written down once.** A lamp that wired switches twenty times a second is saved as it is, not as
+it was twenty times. `Desk::note_change` puts changes on a sheet until a clerk gets to it, the last one of each piece and each variable, and they are
+written in transactions of 500. If one of them cannot be, they are tried one at a time. Anything else that is asked by the same key closes the sheet, so it
+finds what was noted before it and nothing after. The emulator marks a piece as changed and saves it with its room some time later; here less is lost when it stops
+unasked.
 
 **What is written about one user is written in order.** Questions about the same user go to the same
 clerk. Without that, somebody who logs in twice in a row could be written down as gone after they were
@@ -2586,6 +2595,30 @@ Where everything goes was recorded from Java's own way of shuffling, and is the 
 
 As in the emulator, clients that are there are not told when the furniture of a run is gone.
 
+### Without a hotel
+
+Two programs measure what a machine carries. They write nothing down and need no database. The first has rooms alone, the second a crowd over real
+WebSockets, with the clients in a process of their own:
+
+```bash
+cargo run --release -p polaris-game --example load -- crowd 1500        # one room; a quarter walks and an eighth talks in each cycle
+cargo run --release -p polaris-game --example load -- wired 7000 free   # half of them triggers that go off every 50 ms
+cargo run --release -p polaris-game --example load -- hotel 50 100      # so many rooms with so many people
+cargo run --release -p polaris-net --example crowd -- 1500
+```
+
+On four processors, of the 500 ms there are for a cycle:
+
+| | Takes |
+|---|---|
+| 1500 people in one room | 103 ms, at worst 163 |
+| 7000 boxes, as much of it as the emulator allows | 4 ms |
+| 7000 boxes, all of which go off: 70000 times a second | 152 ms, at worst 161; 8800 packets for 20 people, where one for each stack were 1.4 million |
+| both at once | 253 ms, at worst 271 |
+| 50 rooms with 100 people | 0.2 ms each, never late |
+
+Whether a line carries it is another matter: with all 7000 boxes going off a client is sent about 1.2 MB a second.
+
 ## Bots
 
 A bot is a unit in a room that belongs to somebody who need not be there.
@@ -3355,7 +3388,7 @@ and were told the same, but for the order within one packet, and this:
 | An effect of old that has people deal, for which chests and contracts were picked together | is sorted out once it goes off | is once it is read |
 | An effect of old that has somebody stop | is as any other once it is written down | tells triggers of it even if nobody was dealing, until it is set, but not in a stack that waits for what comes of deals |
 | What comes out of one chest for a deal, if it is of several sorts | is written down once for each, and its owner is told of each | is once for all of it |
-| A deal nobody begins, as an owner may not trade, with several people who were to | has triggers go off once | has them go off for each |
+| A deal nobody begins, as an owner may not trade, with several people who were to | has triggers go off once, and is once in the monitor | has them go off for each, and is in there for each |
 | A reward that the database or an owner who may not trade keeps back, or a deal that is called off, in a stack that waits for what comes of deals | has triggers go off again | does not, or it might never end |
 | What somebody gets out of chests while 32 such gifts are on their way to them | is one more | is nothing |
 | What somebody would get out of chests, on their counter | is all of it, however much | is no more than 1000 pieces, for a packet has an end |
@@ -3479,6 +3512,8 @@ not unless it says so. It has nothing to do with wired but for the window for it
 
 | | The emulator | Here |
 |---|---|---|
+| How often time may set wired off in a second (200), and signals and calls (1000) | is fixed | is that unless the hotel says otherwise: `wired.timers.per_second`, `wired.signals.per_second` |
+| What wired does on time in a pulse, in a hotel that allows more than 200 a second | cannot be | is told of together, at most some 500 things at a time: states, moves and heights each in as few packets as they fit in. Furniture that only changes its state is not drawn anew then |
 | Work there was no time for | leaves no time for anything else in that second | takes nothing away from what still fits. The monitor shows it all the same, as there |
 | Whoever is moved by an effect and so walks onto something that has them moved again, and so on | ends when it is too deep, as here, or once so much was done | ends when it is too deep, however long |
 | Stacks that call each other more than ten deep | end without a word | end, and that is noted |
@@ -3509,7 +3544,8 @@ not unless it says so. It has nothing to do with wired but for the window for it
 | `hotel.selfdonation.max.amount` | is good for any number | is good for 65,535 at most, for all of it is one transaction. Whoever may have more gets that many |
 | Which of several pieces with one drawing it is | is up to a hash map | is the one with the lowest number |
 
-Not here yet: names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
+A number out of a table is told in a message by the name its column gives it. Why nothing has come of a deal is in the monitor of the room, if the room or the hotel is to blame and not whoever
+deals, with the effect that had them deal, or with the contract once they were dealing. The hotel says so by `WiredCommand::NoteNoDeal`, apart from what triggers hear.
 
 ### What the creator tools do with variables
 

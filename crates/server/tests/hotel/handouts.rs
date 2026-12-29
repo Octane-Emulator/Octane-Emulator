@@ -248,6 +248,22 @@ async fn boxes_give_people_money_and_ask_how_much_they_have() {
 }
 
 #[tokio::test]
+async fn a_box_gets_people_nearer_to_the_rare_thing_at_the_front() {
+    const BONUS: u16 = 1533;
+    let kind = "wf_act_give_hotelview_bonus_rare_points";
+    let gives = (kind, r#"{"delay":0,"amount":7,"userSource":0}"#.to_owned());
+    let world = World::with(boxes(gives, None)).await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    for has in [7, 14] {
+        talk(&mut one, "hi").await;
+        assert_eq!(number(&one.until(CHANGED).await), has);
+        one.until(BONUS).await;
+    }
+    assert_eq!(world.change(|tables| tables.has(1, 5)), 14);
+}
+
+#[tokio::test]
 async fn only_some_may_have_boxes_give_people_things() {
     let prizes = [("credits#50", 100)];
     let lie = boxes(("wf_act_give_reward", raffle(0, 0, false, &prizes)), None);

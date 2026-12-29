@@ -1199,6 +1199,8 @@ fn monitor_rules(settings: &Settings) -> MonitorRules {
         depth: least(settings.number("wired.abuse.max.recursion.depth", 10)),
         events: least(settings.number("wired.abuse.max.events.per.window", 1_000)),
         events_window: least(settings.number("wired.abuse.rate.limit.window.ms", 1_000)),
+        timers: least(settings.number("wired.timers.per_second", 200)),
+        signals: least(settings.number("wired.signals.per_second", 1_000)),
         stops_for: least(settings.number("wired.abuse.ban.duration.ms", 0)),
     }
     .settled()
@@ -1630,9 +1632,12 @@ mod tests {
             ("wired.monitor.overload.average.ms", "200"),
             ("wired.monitor.heavy.usage.percent", "150"),
             ("wired.abuse.ban.duration.ms", "600000"),
+            ("wired.timers.per_second", "50000"),
+            ("wired.signals.per_second", "-1"),
         ]);
         let rules = rules.wired.monitor;
         assert_eq!((rules.window, rules.work), (250, 1));
+        assert_eq!((rules.timers, rules.signals), (50_000, 0));
         assert_eq!((rules.average, rules.peak), (200, 200));
         assert_eq!((rules.busy_percent, rules.stops_for), (100, 600_000));
         let held = |most| house(&[("wired.variables.holder.max", most)]).wired.held;

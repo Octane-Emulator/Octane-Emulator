@@ -93,6 +93,15 @@ fn sorted(rows: &str) -> Vec<&str> {
     rows
 }
 
+/// The same question, where what was over long ago (since 1000) has been for as long as when it was recorded. It would be another
+/// number every day.
+fn as_of_then(question: &str) -> String {
+    question.replace(
+        "(expires_at - UNIX_TIMESTAMP())",
+        "(expires_at - IF(expires_at = 1000, 1798500000, UNIX_TIMESTAMP()))",
+    )
+}
+
 /// Everything that is looked at, in one go.
 fn whole(looks: &[String]) -> String {
     let mut question = "SELECT CONCAT_WS('\u{1f}'".to_owned();
@@ -181,7 +190,7 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
             last.clear();
         }
         match fields[..] {
-            ["look", _, question] => looks.push(question.to_owned()),
+            ["look", _, question] => looks.push(as_of_then(question)),
             ["sql", statement] => hotel.run(statement),
             ["hotel"] => {
                 if let Some(open) = open.take() {
