@@ -15,7 +15,6 @@ fn bytes(hex: &str) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "seal.txt is made, and is still to be put into tests/golden by hand"]
 fn messages_are_sealed_as_the_emulator_seals_them() {
     let path = std::env::var("POLARIS_SEAL_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/seal.txt").to_owned()

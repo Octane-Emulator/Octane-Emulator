@@ -108,7 +108,6 @@ impl Stage {
 }
 
 #[test]
-#[ignore = "polls.txt is made, and is still to be put into tests/golden by hand"]
 fn a_room_is_asked_and_answers_as_in_the_emulator() {
     let path = std::env::var("POLARIS_POLLS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/polls.txt").into());

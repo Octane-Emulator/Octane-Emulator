@@ -71,7 +71,6 @@ fn claimed(hotel: &Fixture, row: &[&str], fauna: &Fauna) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "sundry.txt is made, and is still to be put into tests/golden by hand"]
 fn small_things_are_kept_as_the_emulator_keeps_them() {
     let Some(hotel) = Fixture::new() else {
         return;

@@ -240,7 +240,6 @@ fn bytes(text: &str) -> String {
 }
 
 #[test]
-#[ignore = "sounds.txt is made, and is still to be put into tests/golden by hand"]
 fn pads_are_pressed_changed_and_made_of_files_as_in_the_emulator() {
     let (mut pads, mut compared) = (Soundboard::default(), 0);
     for whole in golden().lines().filter(|line| !line.starts_with('#')) {

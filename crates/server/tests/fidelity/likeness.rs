@@ -123,7 +123,6 @@ fn check_mixture(line: &Value) {
 }
 
 #[test]
-#[ignore = "likeness.txt is made, and is still to be put into tests/golden by hand"]
 fn pictures_for_a_profile_come_out_as_in_the_emulator() {
     let path = std::env::var("POLARIS_LIKENESS_GOLDEN");
     let path = path.unwrap_or_else(|_| "tests/golden/likeness.txt".to_owned());

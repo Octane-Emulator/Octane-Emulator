@@ -11,7 +11,6 @@ fn text(hex: &str) -> String {
 }
 
 #[test]
-#[ignore = "slow.txt is made, and is still to be put into tests/golden by hand"]
 fn as_much_is_left_of_a_statement_as_in_the_emulator() {
     let path = std::env::var("POLARIS_SLOW_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/slow.txt").into());

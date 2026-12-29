@@ -51,7 +51,6 @@ fn check_signature(line: &Value) {
 }
 
 #[test]
-#[ignore = "website.txt is made, and is still to be put into tests/golden by hand"]
 fn a_website_is_believed_and_let_as_by_the_emulator() {
     let path = std::env::var("POLARIS_WEBSITE_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/website.txt").to_owned()

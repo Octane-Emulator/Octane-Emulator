@@ -52,7 +52,6 @@ fn figures(data: &str) -> Arc<Figures> {
 }
 
 #[test]
-#[ignore = "looks.txt is made, and is still to be put into tests/golden by hand"]
 fn people_look_as_they_may_in_the_emulator() {
     let path = std::env::var("POLARIS_LOOKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/looks.txt").into());
@@ -107,7 +106,6 @@ fn people_look_as_they_may_in_the_emulator() {
 }
 
 #[test]
-#[ignore = "pattern.txt is made, and is still to be put into tests/golden by hand"]
 fn clothes_are_made_over_as_in_the_emulator() {
     let path = std::env::var("POLARIS_PATTERN_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/pattern.txt").into()

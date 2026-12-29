@@ -10,7 +10,6 @@ fn grant(value: &str) -> Grant {
 }
 
 #[test]
-#[ignore = "perms.txt is made, and is still to be put into tests/golden by hand"]
 fn permissions_are_told_of_as_the_emulator_does() {
     let path = std::env::var("POLARIS_PERMS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/perms.txt").into());

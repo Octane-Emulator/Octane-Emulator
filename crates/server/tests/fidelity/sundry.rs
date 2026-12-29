@@ -98,7 +98,6 @@ fn answered(quizzes: &mut Quizzes, row: &[&str]) -> String {
 }
 
 #[test]
-#[ignore = "sundry.txt is made, and is still to be put into tests/golden by hand"]
 fn small_things_are_as_the_emulator_has_them() {
     let path = std::env::var("POLARIS_SUNDRY_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/sundry.txt").into());

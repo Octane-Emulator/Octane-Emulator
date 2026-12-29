@@ -250,7 +250,6 @@ fn remembered(past: &Past) -> String {
 }
 
 #[test]
-#[ignore = "guides.txt is made, and is still to be put into tests/golden by hand"]
 fn guides_and_guardians_do_what_the_emulator_has_them_do() {
     let path = std::env::var("POLARIS_GUIDES_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/guides.txt".to_owned());

@@ -89,7 +89,6 @@ fn done(hotel: &Fixture, polls: &Polls, user: i32, here: i32, request: PollReque
 }
 
 #[test]
-#[ignore = "polls.txt is made, and is still to be put into tests/golden by hand"]
 fn polls_are_asked_and_answered_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_POLLS_GOLDEN")

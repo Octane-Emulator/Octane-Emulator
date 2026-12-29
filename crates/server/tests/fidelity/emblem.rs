@@ -90,7 +90,6 @@ fn check_boards(line: &Value) {
 }
 
 #[test]
-#[ignore = "emblems.txt is made, and is still to be put into tests/golden by hand"]
 fn badges_are_drawn_and_counted_as_in_the_emulator() {
     let path = std::env::var("POLARIS_EMBLEMS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/emblems.txt").to_owned()

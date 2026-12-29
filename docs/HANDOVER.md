@@ -233,7 +233,7 @@ is what has `after` count from there.
 
 ## In progress
 
-Of games everything is here but whether somebody may wear the clothes of a kit. What is played in teams is a `Sport` in `room/games/mod.rs`, which says what goes for all of them. A round
+Of games everything is here. What is played in teams is a `Sport` in `room/games/mod.rs`, which says what goes for all of them. A round
 that is over is written into `room_game_scores` by when it began, and `Room::file_round` writes it on the boards for the best
 scores. What is on such a board belongs to the item (`Item::scores`), as what is in a chest does: whatever changes it
 gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody see it.
@@ -243,96 +243,9 @@ calls for help only changes rows, so nothing here depends on it.
 
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
-Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
-`crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
-`include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
-
-All of them were handed over in one archive on 2026-12-29, in the folders they belong in, and agreed with the code of that day.
-
-- `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
-- `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
-- `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
-- `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
-- `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
-- `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
-- `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
-- `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
-- `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
-- `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
-- `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
-- `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
-- `livecam.txt`: `POLARIS_LIVECAM_GOLDEN`, for `-p polaris-server --test fidelity nobody_outside -- --ignored`.
-- `pattern.txt`: `POLARIS_PATTERN_GOLDEN`, for `-p polaris-server --test fidelity clothes_are -- --ignored`.
-- `frank.txt`: `POLARIS_FRANK_GOLDEN`, for `-p polaris-server --test database frank_says -- --ignored`, with a database.
-- `treasure.txt`: `POLARIS_TREASURE_GOLDEN`, for `-p polaris-server --test database treasure -- --ignored`, with a database.
-- `returning.txt`: `POLARIS_RETURNING_GOLDEN`, for `-p polaris-server --test fidelity returning -- --ignored`.
-- `gauges.txt`: `POLARIS_GAUGES_GOLDEN`, for `-p polaris-server --test fidelity gauges -- --ignored`.
-- `likeness.txt`: `POLARIS_LIKENESS_GOLDEN`, for `-p polaris-server --test fidelity likeness -- --ignored`.
-- `emblems.txt`: `POLARIS_EMBLEMS_GOLDEN`, for `-p polaris-server --test fidelity emblem -- --ignored`.
-- `website.txt`: `POLARIS_WEBSITE_GOLDEN`, for `-p polaris-server --test fidelity website -- --ignored`.
-- `buy.txt` was made anew: the emulator has other numbers for how rare a badge is since. If the older one was uploaded, replace it.
-- `whisper.txt`: `POLARIS_WHISPER_GOLDEN`, for `-p polaris-server --test fidelity whisper -- --ignored`.
-- `slow.txt`: `POLARIS_SLOW_GOLDEN`, for `-p polaris-persistence --test slow -- --ignored`. It goes into `crates/persistence/tests/golden/`, which is not there yet.
-- `seal.txt`: `POLARIS_SEAL_GOLDEN`, for `-p polaris-net --test cipher -- --ignored`. It goes into `crates/net/tests/golden/`, which is not there yet.
-- `refit.txt`: `POLARIS_REFIT_GOLDEN`, for `--test database refit_golden -- --ignored`, with a database.
-- `studio.txt`: `POLARIS_STUDIO_GOLDEN`, for `--test database studio_golden -- --ignored`, with a database.
-- `html.txt`: `POLARIS_HTML_GOLDEN`, for `--test fidelity studio -- --ignored`.
-- `guides.txt`: `POLARIS_GUIDES_GOLDEN`, for `--test fidelity guides -- --ignored`.
-- `contests.txt`: `POLARIS_CONTESTS_GOLDEN`, for `--test database contests -- --ignored`.
-- `composing.txt`: `POLARIS_COMPOSING_GOLDEN`, for `--test database composing -- --ignored`.
-- `talk.txt`: `POLARIS_TALK_GOLDEN`, for `--test fidelity talk -- --ignored`.
-- `lending.txt`: `POLARIS_LENDING_GOLDEN`, for `--test fidelity lending -- --ignored`.
-- `perms.txt`: `POLARIS_PERMS_GOLDEN`, for `--test fidelity permissions -- --ignored`.
-- `raids.txt`: `POLARIS_RAIDS_GOLDEN`, for `--test fidelity raid -- --ignored`.
-- `sundry.txt`: `POLARIS_SUNDRY_GOLDEN`, for `--test fidelity small_things -- --ignored` and, with a database, `--test database small_things -- --ignored`.
-- `earnings.txt`: `POLARIS_EARNINGS_GOLDEN`, for `--test database what_people_have_earned -- --ignored`, with a database.
-- `calendar.txt`: `POLARIS_CALENDAR_GOLDEN`, for `--test database calendars_are -- --ignored`, with a database.
-- `front.txt`: `POLARIS_FRONT_GOLDEN`, for `--test database the_front_is -- --ignored`, with a database.
-- `mentions.txt`: `POLARIS_MENTIONS_GOLDEN`, for `--test database people_are_named -- --ignored`, with a database.
-- `habbicons.txt`: `POLARIS_HABBICONS_GOLDEN`, for `--test database habbicons_are -- --ignored`, with a database.
-- `newcomers.txt`: `POLARIS_NEWCOMERS_GOLDEN`, for `--test fidelity newcomers_are -- --ignored`.
-- `namings.txt`: `POLARIS_NAMINGS_GOLDEN`, for `--test fidelity names_are_judged -- --ignored`.
-- `portraits.txt`: `POLARIS_PORTRAITS_GOLDEN`, for `--test fidelity people_are_told -- --ignored`.
-- `finery.txt`: `POLARIS_FINERY_GOLDEN`, for `--test fidelity names_are -- --ignored`.
-- `looks.txt`: `POLARIS_LOOKS_GOLDEN`, for `--test fidelity people_look_as -- --ignored`.
-- `badges.txt`: `POLARIS_BADGES_GOLDEN`, for `--test fidelity badges_are -- --ignored`.
-- `plans.txt`: `POLARIS_PLANS_GOLDEN`, for `--test fidelity plans_ -- --ignored`.
-- `words.txt`: `POLARIS_WORDS_GOLDEN`, for `--test fidelity words_are -- --ignored`.
-- `gestures.txt`: `POLARIS_GESTURES_GOLDEN`, for `--test fidelity gestures -- --ignored`.
-- `rcon_desk.txt`: `POLARIS_RCON_DESK_GOLDEN`, for `--test database a_website_does_what -- --ignored`.
-- `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.
-- `rcon_things.txt`: `POLARIS_RCON_THINGS_GOLDEN`, for `--test database a_website_gives_people_things -- --ignored`.
-- `rcon_gifts.txt`: `POLARIS_RCON_GIFTS_GOLDEN`, for `--test database a_website_gives_people_what -- --ignored`.
-- `rcon.txt`: `POLARIS_RCON_GOLDEN`, for `--test database a_website_is -- --ignored`.
-- `wheel.txt`: `POLARIS_WHEEL_GOLDEN`, for `--test database the_wheel_gives -- --ignored`.
-- `polls.txt`: `POLARIS_POLLS_GOLDEN`, for `--test fidelity polls -- --ignored` and `--test database polls_are_asked -- --ignored`.
-- `sounds.txt`: `POLARIS_SOUNDS_GOLDEN`, for `--test fidelity soundboard -- --ignored` and `--test database pads_are_kept -- --ignored`.
-- `collect.txt`: `POLARIS_COLLECT_GOLDEN`, and it is a database test: `--test database collectibles_come -- --ignored`.
-- `recycler.txt`: the same with `POLARIS_RECYCLER_GOLDEN`.
-- `craft.txt`: the same with `POLARIS_CRAFT_GOLDEN`.
-- `market.txt`: the same with `POLARIS_MARKET_GOLDEN`. What it found in a database is a database test as well: `--test database what_is_found -- --ignored`,
-  over the rows in `tests/database/market.sql`.
-- `scenes.txt`, in `crates/photo/tests/golden/`: `POLARIS_SCENES_GOLDEN=<file> cargo test --release -p polaris-photo --test scenes -- --ignored`
-- `tasks.txt` and `tracks.txt`: the same with `POLARIS_TASKS_GOLDEN` and `POLARIS_TRACKS_GOLDEN`.
-- `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
-- `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
-- `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
-- `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.
-- `notes.txt`: the same with `POLARIS_NOTES_GOLDEN`.
-- `trade.txt`: the same with `POLARIS_TRADE_GOLDEN`.
-- `building.txt`: the same with `POLARIS_BUILDING_GOLDEN`. It holds what it costs to rent as well.
-- `buy.txt`: the same with `POLARIS_BUY_GOLDEN`.
-- `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
-- `bundles.txt`: the same with `POLARIS_BUNDLES_GOLDEN`.
-- `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
-- `forums.txt`: `POLARIS_FORUMS_GOLDEN`, with `--test hotel everybody_is_answered -- --ignored`.
-- `gates.txt`: the same with `POLARIS_GATES_GOLDEN`.
-- `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
-- `guilds.txt`: the same with `POLARIS_GUILDS_GOLDEN`. It holds invitations as well, and
-  `--test hotel groups_are_listed -- --ignored` reads the lists of groups in it.
-- `house.txt`: the same with `POLARIS_HOUSE_GOLDEN`. It is what the staff's own window is told.
-- `watch.txt`: the same with `POLARIS_WATCH_GOLDEN`. It is what moderators are told.
-- `shop.txt`: `POLARIS_SHOP_GOLDEN`, and it is a database test: `--test database a_shop_is -- --ignored`.
+The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `POLARIS_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
+Two of them are of the emulator before `841c57a`, which changed what a mannequin puts on somebody and what a client may choose for its chat: `details.txt` in `crates/game/tests/golden/` and
+`portraits.txt` in `crates/server/tests/golden/`. New ones are made and agree, and somebody who may still has to put them there. Then the `#[ignore]`s in `details_fidelity.rs` and `profile.rs` go.
 
 ## Next, as proposed
 

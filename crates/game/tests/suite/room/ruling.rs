@@ -381,7 +381,6 @@ fn heard(items: Vec<Item>, sort: u16) -> [Option<String>; 2] {
 }
 
 #[test]
-#[ignore = "ruling.txt is made, and is still to be put into tests/golden by hand"]
 fn what_rules_a_room_is_told_as_the_emulator_tells_it() {
     let path = std::env::var("POLARIS_RULING_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/ruling.txt").into());

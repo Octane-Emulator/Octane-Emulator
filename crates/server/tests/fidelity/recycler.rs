@@ -128,7 +128,6 @@ fn single(line: &[&str]) {
 }
 
 #[test]
-#[ignore = "recycler.txt is made, and is still to be put into tests/golden by hand"]
 fn prizes_are_drawn_and_told_the_same() {
     let place = std::env::var("POLARIS_RECYCLER_GOLDEN");
     let place = place.unwrap_or_else(|_| "tests/golden/recycler.txt".to_owned());

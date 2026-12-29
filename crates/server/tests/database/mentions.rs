@@ -167,7 +167,6 @@ fn say(hotel: &Fixture, scene: &Scene, row: &[&str]) -> (String, String) {
 }
 
 #[test]
-#[ignore = "mentions.txt is made, and is still to be put into tests/golden by hand"]
 fn people_are_named_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_MENTIONS_GOLDEN").unwrap_or_else(|_| {

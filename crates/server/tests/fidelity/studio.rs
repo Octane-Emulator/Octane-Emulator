@@ -10,7 +10,6 @@ fn text(written: &str) -> String {
 }
 
 #[test]
-#[ignore = "html.txt is made, and is still to be put into tests/golden by hand"]
 fn a_page_keeps_of_its_text_what_it_keeps_in_the_emulator() {
     let path = std::env::var("POLARIS_HTML_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/html.txt").into());

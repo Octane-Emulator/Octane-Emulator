@@ -110,7 +110,6 @@ fn act(hotel: &Fixture, act: &str, id: i32, at: i64) -> String {
 }
 
 #[test]
-#[ignore = "habbicons.txt is made, and is still to be put into tests/golden by hand"]
 fn habbicons_are_had_as_the_emulator_has_them() {
     let Some(hotel) = Fixture::new() else { return };
     let path = std::env::var("POLARIS_HABBICONS_GOLDEN").unwrap_or_else(|_| {

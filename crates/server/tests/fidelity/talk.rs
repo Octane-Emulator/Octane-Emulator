@@ -141,7 +141,6 @@ fn attend(room: &mut (Cinema, bool), row: &[&str]) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "talk.txt is made, and is still to be put into tests/golden by hand"]
 fn translations_and_videos_are_as_in_the_emulator() {
     let path = std::env::var("POLARIS_TALK_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/talk.txt").into());

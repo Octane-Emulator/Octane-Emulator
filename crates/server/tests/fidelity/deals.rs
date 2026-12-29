@@ -18,7 +18,6 @@ fn golden() -> String {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn deals_are_told_of_as_by_the_emulator() {
     let mut told = HashMap::new();
     for (number, words) in (0_i32..).zip(["", "a;b", ";", "a;;b;;", " ; "]) {

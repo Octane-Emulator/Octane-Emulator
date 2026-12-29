@@ -289,7 +289,6 @@ fn golden() -> String {
 }
 
 #[test]
-#[ignore = "gestures.txt is made, and is still to be put into tests/golden by hand"]
 fn who_may_do_what_and_what_a_stage_is_are_as_in_the_emulator() {
     let mut compared = 0;
     for whole in golden().lines() {
@@ -322,7 +321,6 @@ fn who_may_do_what_and_what_a_stage_is_are_as_in_the_emulator() {
 }
 
 #[test]
-#[ignore = "gestures.txt is made, and is still to be put into tests/golden by hand"]
 fn people_dance_wave_vote_and_respect_as_in_the_emulator() {
     let golden = golden();
     let (mut plan, mut hall) = (Plan::default(), None);

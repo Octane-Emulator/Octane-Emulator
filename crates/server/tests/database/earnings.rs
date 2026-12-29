@@ -194,7 +194,6 @@ impl Desk<'_> {
 }
 
 #[test]
-#[ignore = "earnings.txt is made, and is still to be put into tests/golden by hand"]
 fn what_people_have_earned_is_as_the_emulator_has_it() {
     let Some(hotel) = Fixture::new() else {
         return;

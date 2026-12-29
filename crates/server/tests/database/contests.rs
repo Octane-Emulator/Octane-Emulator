@@ -45,7 +45,6 @@ fn question(row: &[&str]) -> Question {
 }
 
 #[test]
-#[ignore = "contests.txt is made, and is still to be put into tests/golden by hand"]
 fn the_competition_goes_as_the_emulator_has_it() {
     let Some(hotel) = Fixture::new() else {
         return;

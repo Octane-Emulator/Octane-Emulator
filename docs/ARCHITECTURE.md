@@ -726,7 +726,7 @@ that is gone show after `:update_catalogue`. Both are the emulator's.
 A text of a page may have some HTML. The emulator has it cleaned by Jsoup; [`html.rs`](../crates/server/src/studio/html.rs) does the same on top of
 `html5ever`, which reads HTML as browsers do. Of 100 142 random texts 7 came out otherwise.
 
-It is held to the emulator in two ways, both by hand until their files are in place: `studio.txt` has what the emulator's own handlers told, left in the
+It is held to the emulator in two ways: `studio.txt` has what the emulator's own handlers told, left in the
 database and had in their shop after each of some thousand requests, over both structures; `html.txt` has what Jsoup keeps of some thousand texts.
 
 | | The emulator | Here |

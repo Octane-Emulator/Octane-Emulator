@@ -210,7 +210,7 @@ fn picked(row: &[&str], gallery: &Gallery) -> [i32; 10] {
 }
 
 #[test]
-#[ignore = "portraits.txt is made, and is still to be put into tests/golden by hand"]
+#[ignore = "portraits.txt is of an older emulator, and a newer one is still to be put there by hand"]
 fn people_are_told_of_as_the_emulator_does() {
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/portraits.txt");
     let golden = std::env::var("POLARIS_PORTRAITS_GOLDEN").unwrap_or_else(|_| golden.to_owned());

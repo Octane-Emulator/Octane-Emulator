@@ -120,7 +120,6 @@ fn hex(packet: &Packet) -> String {
 }
 
 #[test]
-#[ignore = "the emulator's answers are not beside the others yet"]
 fn a_shop_is_told_of_the_same() {
     let Some(hotel) = hotel_with_a_shop() else {
         return;

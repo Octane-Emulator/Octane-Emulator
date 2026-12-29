@@ -26,7 +26,6 @@ fn cloth(text: &str) -> Cloth {
 }
 
 #[test]
-#[ignore = "clothes.txt is made, and is still to be put into tests/golden by hand"]
 fn clothing_is_listed_and_told_of_as_in_the_emulator() {
     let mut compared = 0;
     for line in golden().lines().filter(|line| !line.starts_with('#')) {
