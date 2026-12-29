@@ -28,6 +28,15 @@ struct AmountText {
     user_source: i32,
 }
 
+/// The same where it is of what the rare thing at the front of the hotel is for.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct RareText {
+    delay: i32,
+    amount: i32,
+    user_source: i32,
+}
+
 /// The text of one that gives so much of any currency.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -129,7 +138,11 @@ pub(super) fn old_delay(kind: EffectKind, old: &str) -> &str {
     let delay = match kind {
         EffectKind::Raffle => old.split(':').nth(5),
         EffectKind::Grant(
-            BoonKind::Badge | BoonKind::BadgeLost | BoonKind::Respect | BoonKind::Fame,
+            BoonKind::Badge
+            | BoonKind::BadgeLost
+            | BoonKind::Respect
+            | BoonKind::Fame
+            | BoonKind::Rare,
         ) => old_gift(old).map(|(delay, _)| delay),
         _ => None,
     };
@@ -175,7 +188,9 @@ impl Source<'_> {
                 }
             }
             _ => {
-                let old = old.filter(|_| matches!(kind, BoonKind::Respect | BoonKind::Fame));
+                let old = old.filter(|_| {
+                    matches!(kind, BoonKind::Respect | BoonKind::Fame | BoonKind::Rare)
+                });
                 let text = self.own_fields().unwrap_or_else(|| AmountText {
                     amount: old.and_then(|old| old.parse().ok()).unwrap_or_default(),
                     ..AmountText::default()
@@ -335,6 +350,11 @@ fn write_gift(gift: &Gift, delay: i32) -> serde_json::Result<String> {
             points_type: of,
             amount,
             delay,
+            user_source,
+        }),
+        &Boon::Rare(amount) => serde_json::to_string(&RareText {
+            delay,
+            amount,
             user_source,
         }),
         &(Boon::Credits(amount)

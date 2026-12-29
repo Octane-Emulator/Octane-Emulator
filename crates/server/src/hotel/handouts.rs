@@ -54,6 +54,8 @@ pub enum News {
 pub enum Ware {
     /// A currency, and why somebody gets it, as it stands in the books.
     Money(Currency, &'static str),
+    /// The currency that the rare thing at the front of the hotel is for.
+    Rare(Currency),
     /// Respect.
     Respect,
     /// Points for what they have achieved.
@@ -106,8 +108,9 @@ struct Tries {
 }
 
 impl Ware {
-    /// What a box gives, and how much of it, if there can be more or less of that. These are the diamonds of the hotel.
-    fn of(boon: &Boon, diamonds: Currency) -> Option<(Self, i32)> {
+    /// What a box gives, and how much of it, if there can be more or less of that. These are the
+    /// diamonds of the hotel, and what the rare thing at its front is for.
+    fn of(boon: &Boon, [diamonds, rare]: [Currency; 2]) -> Option<(Self, i32)> {
         let other = |currency| Self::Money(currency, "economy.api.currency");
         Some(match *boon {
             Boon::Badge(_) | Boon::BadgeLost(_) => return None,
@@ -124,7 +127,16 @@ impl Ware {
             Boon::Respect(amount) => (Self::Respect, amount),
             Boon::Score(amount) => (Self::Score, amount),
             Boon::Fame(amount) => (Self::Fame, amount),
+            Boon::Rare(amount) => (Self::Rare(rare), amount),
         })
+    }
+
+    /// Which money it is, if it is any.
+    const fn currency(self) -> Option<Currency> {
+        match self {
+            Self::Money(currency, _) | Self::Rare(currency) => Some(currency),
+            Self::Respect | Self::Score | Self::Fame => None,
+        }
     }
 
     /// Writes down that somebody has more of it.
@@ -134,8 +146,12 @@ impl Ware {
         user: i32,
         amount: i32,
     ) -> Result<Option<Verdict>, StoreError> {
+        let why = match self {
+            Self::Money(_, why) => why,
+            _ => "economy.api.currency",
+        };
         match self {
-            Self::Money(currency, why) => {
+            Self::Money(currency, _) | Self::Rare(currency) => {
                 let booking = Booking::grant(user, currency, amount, why);
                 store.book(&[booking]).map(Some)
             }
@@ -199,7 +215,7 @@ impl Handouts {
     /// Has a pocket know what is on its way to whoever it belongs to.
     pub(crate) fn announce(&self, user: i32, pocket: &Pocket) {
         for (&(whose, what), sum) in &self.wares {
-            if let Ware::Money(currency, _) = what
+            if let Some(currency) = what.currency()
                 && whose == user
             {
                 pocket.expect_money(currency.get(), sum.written.saturating_add(sum.more));
@@ -265,8 +281,8 @@ impl Handouts {
     }
 
     /// Writes down what a box has given in a hotel that closes.
-    pub(super) fn give_last(&mut self, desk: &Desk, user: i32, boon: Boon, diamonds: Currency) {
-        if let Some(what) = Ware::of(&boon, diamonds) {
+    pub(super) fn give_last(&mut self, desk: &Desk, user: i32, boon: Boon, meant: [Currency; 2]) {
+        if let Some(what) = Ware::of(&boon, meant) {
             self.give(desk, user, what);
         }
         match boon {
@@ -307,12 +323,17 @@ fn write_down(desk: &Desk, user: i32, what: Ware, amount: i32) {
 }
 
 impl Hotel {
+    /// What boxes mean by diamonds, and by what the rare thing at the front is for.
+    pub(super) const fn gift_money(&self) -> [Currency; 2] {
+        [self.house.money.diamonds, self.house.front.bonus.given]
+    }
+
     /// A box gives somebody something, or takes it from them.
     pub(super) fn endow_from_box(&mut self, visit: VisitId, boon: Boon) {
         let Some(user) = self.visits.get(&visit).map(|visit| visit.user) else {
             return;
         };
-        let ware = Ware::of(&boon, self.house.money.diamonds);
+        let ware = Ware::of(&boon, self.gift_money());
         match boon {
             Boon::Badge(code) => self.handouts.turn_badge(&self.desk, user, code, true),
             Boon::BadgeLost(code) => self.handouts.turn_badge(&self.desk, user, code, false),
@@ -362,7 +383,7 @@ impl Hotel {
                 None
             }
         };
-        let Ware::Money(currency, _) = what else {
+        let Some(currency) = what.currency() else {
             return;
         };
         if let Some(line) = line {
@@ -370,6 +391,11 @@ impl Hotel {
                 guest.account.purse.settle_gift(currency, &line, amount);
             }
             self.tell_balance(user, currency, amount);
+            if matches!(what, Ware::Rare(_))
+                && let Some(&id) = self.connections.get(&user)
+            {
+                self.tell_bonus(id);
+            }
         } else if let Some(guest) = self.guest_called(user)
             && let Some(pocket) = guest.account.purse.shown_in()
         {

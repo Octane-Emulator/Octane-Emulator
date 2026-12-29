@@ -45,6 +45,7 @@ mod cracking;
 mod crafting;
 mod creator;
 mod deals;
+mod desk;
 mod discarding;
 mod disguising;
 mod doings;

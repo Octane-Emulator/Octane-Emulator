@@ -351,6 +351,11 @@ impl<C: Client> Room<C> {
     pub(super) fn show_new_state(&mut self, id: ItemId, state: String, is_drawn_anew: bool) {
         self.ground.arrangement.set_state(id, state);
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
+            // With thousands of them a client had better hear of all states at once. That is as good unless there is more to it.
+            let is_plain = item.item.limited.is_none()
+                && item.item.chest.is_none()
+                && !item.item.definition.kind.has_heights;
+            let is_drawn_anew = is_drawn_anew && !(is_plain && self.wired.news.gathers());
             if is_drawn_anew || item.item.limited.is_some() {
                 self.tell(furniture_packet::floor_item_changed(&item));
                 self.chest_shown(id);

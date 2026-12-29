@@ -7,6 +7,7 @@
 //! may ask: [`Desk`] does, on threads of its own. The questions
 //! themselves are kept with what they are about, in the `table` module of each.
 
+mod change;
 mod columns;
 mod desk;
 mod mysql;
@@ -23,6 +24,7 @@ use polaris_game::room::profile::Gender;
 use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
+pub use self::change::Change;
 pub(crate) use self::columns::{Columns, escaped};
 pub use self::desk::{Desk, Errands, Failure};
 pub use self::mysql::MySqlStore;
@@ -1371,6 +1373,23 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn put(&self, room: i32, record: &Record) -> Result<(), StoreError>;
+
+    /// Notes all of what has changed in rooms. What cannot be noted does not keep the rest from being.
+    ///
+    /// # Errors
+    ///
+    /// The first [`StoreError`] when the database does not take all of it.
+    fn keep_up(&self, changes: Vec<Change>) -> Result<(), StoreError> {
+        let mut outcome = Ok(());
+        for change in changes {
+            let noted = match change {
+                Change::Furniture(room, record) => self.put(room, &record),
+                Change::Variable(room, entry) => self.note_variable(room, entry),
+            };
+            outcome = outcome.and(noted);
+        }
+        outcome
+    }
 
     /// Notes that what is in a room is a copy of another piece from now on.
     ///

@@ -231,6 +231,11 @@ impl Hotel {
         self.tell_room(room, WiredCommand::Conclude(who, item, outcome).into());
     }
 
+    /// Whoever builds with wired reads in the monitor of a room why nothing has come of a deal.
+    pub(super) fn note_no_deal(&self, room: i32, why: Refusal, item: ItemId) {
+        self.tell_room(room, WiredCommand::NoteNoDeal(why, item).into());
+    }
+
     /// Somebody is to deal by a contract, or whatever was to come in place of what they were dealing by has come.
     pub(super) fn proposed(
         &mut self,
@@ -260,6 +265,7 @@ impl Hotel {
             proposal,
             by,
             is_quiet,
+            dealer,
         } = *invitation;
         let contract = proposal.contract;
         let is_busy = self.counters.iter().any(|counter| counter.user == who.0);
@@ -272,6 +278,7 @@ impl Hotel {
             return self.open_counter(id, counter, now);
         };
         self.tell(id, refused(why));
+        self.note_no_deal(room, why, dealer);
         if !is_quiet {
             self.conclude(room, by, contract, Outcome::Failed(why));
         }
@@ -445,6 +452,7 @@ impl Hotel {
         }
         if let Some((visit, contract)) = contract {
             let who = Some(Who::Visitor(visit));
+            self.note_no_deal(counter.room, why, contract);
             self.conclude(counter.room, who, contract, Outcome::Failed(why));
         }
     }

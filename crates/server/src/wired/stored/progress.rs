@@ -62,7 +62,7 @@ struct ResetText {
     user_source: i32,
 }
 
-/// The text of one that gives points for the best people of the hotel, as far as it has to be right.
+/// The text of one that gives points for the best people of the hotel, or for the rare thing at its front, as far as it has to be right.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct FameText {
@@ -116,7 +116,9 @@ pub(super) const fn has_own_text(kind: BoxKind) -> bool {
     matches!(
         kind,
         BoxKind::Effect(
-            EffectKind::Progress(_) | EffectKind::Enrol(_) | EffectKind::Grant(BoonKind::Fame)
+            EffectKind::Progress(_)
+                | EffectKind::Enrol(_)
+                | EffectKind::Grant(BoonKind::Fame | BoonKind::Rare)
         ) | BoxKind::Extra(ExtraKind::Achievements)
             | BoxKind::Pursuit(_)
     )
@@ -127,7 +129,8 @@ pub(super) fn is_broken(kind: BoxKind, old: &str) -> bool {
     let is_one = matches!(
         kind,
         BoxKind::Effect(
-            EffectKind::Progress(ProgressKind::Achieve) | EffectKind::Grant(BoonKind::Fame)
+            EffectKind::Progress(ProgressKind::Achieve)
+                | EffectKind::Grant(BoonKind::Fame | BoonKind::Rare)
         )
     );
     is_one && old_parts(old).is_some_and(|(delay, _)| delay.parse::<i32>().is_err())

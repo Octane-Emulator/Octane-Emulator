@@ -66,6 +66,15 @@ impl Lobby {
 type Changed = Result<Option<(View, HashMap<i32, Choices>)>, StoreError>;
 
 impl Hotel {
+    /// Tells somebody how much more it takes until they get the rare thing.
+    pub(super) fn tell_bonus(&self, id: ConnectionId) {
+        let bonus = &self.house.front.bonus;
+        if let Some(guest) = self.guest(id) {
+            let has = guest.account.purse.amount(bonus.currency);
+            self.tell(id, packet::bonus(bonus, has));
+        }
+    }
+
     /// A client asks something about it.
     pub(super) fn attend_front(&mut self, id: ConnectionId, request: FrontRequest, now: Moment) {
         match request {
@@ -80,13 +89,7 @@ impl Hotel {
                 self.tell(id, packet::best(COMPETITION, &self.lobby.front.winners));
                 self.tell(id, packet::news(&self.lobby.front.news));
             }
-            FrontRequest::Bonus => {
-                let bonus = &self.house.front.bonus;
-                if let Some(guest) = self.guest(id) {
-                    let has = guest.account.purse.amount(bonus.currency);
-                    self.tell(id, packet::bonus(bonus, has));
-                }
-            }
+            FrontRequest::Bonus => self.tell_bonus(id),
             FrontRequest::TakeBadge(name) => self.take_front_badge(id, name, now),
             FrontRequest::HasBadge(name) => self.has_front_badge(id, name),
             FrontRequest::Badge(name) => {

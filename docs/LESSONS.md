@@ -226,3 +226,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **"Not here yet" grows old.** Of a dozen such lines some had been done long ago, and others were small gaps that nobody had come back for. Go through them when a subject they wait for is finished.
 - **A piece on loan has two numbers, and an `ItemId` may hold only one of them.** What a box has picked is the hotel's number alone, so whether something is on loan is asked of the item that is found, not of the
   number it was found by. Packets write `shown()`, and whatever a client names goes through `know_items`.
+- **What triggers hear and what the monitor says are two things.** That a deal came to nothing was noted along with telling the triggers, so whatever they were not to hear of was missing from the monitor as well.
+- **The rooms of the wired tests take five boxes to a stack**, and leave out the rest without a word. A message that is never whispered may just be the sixth.
+- **Count what waits for a client in bytes, and try it with real sockets.** The queue held 256 packets. No test ever had more than that at once, and the first crowd of 1500 lost all but two of its clients within a second.
+- **A limit hides what is behind it.** Of 7000 boxes the emulator lets 200 go off in a second, so a room full of them looked fine. Only without the limit could be seen that each stack had its own packets and each switch of a lamp its own
+  `UPDATE`, in a queue without an end.
+- **After making something faster, count again.** Packets were gathered in one place while another sent them off after each stack; the time was a little better and the number of packets was the same to the last one. The number told.
+- **How long ago something was is another number tomorrow.** A recorded answer had in it how long a rank was over that ended in 1970, in lots of 28 hours. It held for the first day.

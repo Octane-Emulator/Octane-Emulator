@@ -54,6 +54,11 @@ pub struct Sealing {
     pub signs_with: Option<Arc<SigningKey>>,
 }
 
+/// How many bytes may wait for a client. In a room with 1500 people who all walk and talk it is told about 200 KB a
+/// second, so this is what a client missed that has not read for longer than anybody has [patience](ServerConfig::patience)
+/// for. Packets that go to many are kept once, however many clients they wait for.
+pub const MAX_WAITING: usize = 16 * 1024 * 1024;
+
 /// What the server enforces on every connection.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
@@ -74,7 +79,7 @@ pub struct ServerConfig {
     pub certificate: Option<Certificate>,
     /// Whether and how what goes over the connections is sealed.
     pub sealing: Option<Sealing>,
-    /// How many packets may be queued for one client before it counts as unable to keep up.
+    /// How many bytes may wait for one client before it counts as unable to keep up.
     pub write_queue: usize,
     /// How long to wait for a client to do its part: to finish the handshake, to take in what it is
     /// sent, and to say goodbye.
@@ -98,7 +103,7 @@ impl Default for ServerConfig {
             ping: None,
             certificate: None,
             sealing: None,
-            write_queue: 256,
+            write_queue: MAX_WAITING,
             patience: Duration::from_secs(10),
             web: None,
             web_patience: Duration::from_secs(30),

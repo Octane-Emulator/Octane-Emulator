@@ -85,6 +85,8 @@ pub struct Bonus {
     pub costs: i32,
     /// Of what.
     pub currency: Currency,
+    /// Of what a box gives that is to get people nearer to it: where a hotel does not say of what, that is not the same.
+    pub given: Currency,
 }
 
 /// When the next rare thing is there, and where.
@@ -123,6 +125,7 @@ impl FrontCare {
                 id: settings.number("hotelview.promotional.reward.id", 0),
                 costs: settings.number("hotelview.promotional.points", 120),
                 currency: Currency::new(settings.number("hotelview.promotional.points.type", 0)),
+                given: Currency::new(settings.number("hotelview.promotional.points.type", 5)),
             },
             question: settings.text("hotelview.halloffame.query", ""),
             countdown: Countdown {

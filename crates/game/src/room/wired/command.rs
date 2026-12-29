@@ -5,12 +5,14 @@ use std::sync::Arc;
 use jiff::tz::TimeZone;
 
 use crate::floor::{Direction, Position};
+use crate::furniture::chest::Refusal;
 use crate::furniture::window::{Order, Window};
 use crate::furniture::wired::contract::{Draft, Outcome};
 use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle, WebKey};
 use crate::furniture::{Item, ItemId};
 use crate::room::syllabus::Headway;
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::contracts::DEALING;
 use crate::room::wired::event::Who;
 use crate::room::wired::{
     BoardWish, Construction, Delivery, Exit, Face, LinkWish, Loan, MenuOf, MonitorWish, SharedNews,
@@ -68,6 +70,9 @@ pub enum WiredCommand {
     /// Something has come of a contract, or of what a box gives, or nothing has. This is whom triggers are to hear of it about,
     /// if anybody.
     Conclude(Option<Who>, ItemId, Outcome),
+    /// Nothing has come of a deal by a contract, whether or not triggers are to hear of it. The monitor says so of this contract or
+    /// effect.
+    NoteNoDeal(Refusal, ItemId),
     /// Somebody who builds with wired wants something with the variables of the room, or with what has them.
     Tool(VisitId, ToolWish),
     /// Somebody's client wants something with the boards beside variables.
@@ -208,6 +213,7 @@ impl<C: Client> Room<C> {
             WiredCommand::ShowContract(visit, contract) => self.show_contract(visit, contract),
             WiredCommand::SetContract(visit, draft) => self.set_contract(visit, &draft),
             WiredCommand::Conclude(who, item, outcome) => self.conclude(who, item, outcome),
+            WiredCommand::NoteNoDeal(why, item) => self.note_no_deal(why, DEALING, item),
         }
     }
 }

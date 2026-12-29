@@ -321,10 +321,9 @@ impl Guest {
     /// What a room goes by to say what they have, now and as long as they are there.
     pub(crate) fn pocket(&mut self, house: &House, coming: &Handouts) -> Arc<Pocket> {
         let is_new = self.account.purse.shown_in().is_none();
-        let pocket = self
-            .account
-            .purse
-            .pocket(house.money.primary, house.money.diamonds);
+        let money = &house.money;
+        let meant = [money.primary, money.diamonds, house.front.bonus.given];
+        let pocket = self.account.purse.pocket(meant);
         if is_new {
             coming.announce(self.account.id, &pocket);
         }

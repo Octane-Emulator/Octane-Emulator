@@ -39,6 +39,8 @@ pub enum Boon {
     Score(i32),
     /// So many points for the best people of the hotel, whom clients show outside of rooms.
     Fame(i32),
+    /// So much of what the rare thing at the front of the hotel is for.
+    Rare(i32),
 }
 
 /// The sorts of such things.
@@ -62,6 +64,8 @@ pub enum BoonKind {
     Score,
     /// Points for the best people of the hotel.
     Fame,
+    /// What the rare thing at the front of the hotel is for.
+    Rare,
 }
 
 /// What somebody may have boxes give people.
@@ -152,6 +156,7 @@ impl Boon {
             BoonKind::Respect => Self::Respect(amount),
             BoonKind::Score => Self::Score(amount),
             BoonKind::Fame => Self::Fame(amount),
+            BoonKind::Rare => Self::Rare(amount),
         }
     }
 
@@ -168,6 +173,7 @@ impl Boon {
             Self::Respect(_) => BoonKind::Respect,
             Self::Score(_) => BoonKind::Score,
             Self::Fame(_) => BoonKind::Fame,
+            Self::Rare(_) => BoonKind::Rare,
         }
     }
 
@@ -192,6 +198,7 @@ impl Boon {
             Self::Respect(amount) => Self::Respect(amount.clamp(0, limits.respect)),
             Self::Score(amount) => Self::Score(much(amount)),
             Self::Fame(amount) => Self::Fame(much(amount)),
+            Self::Rare(amount) => Self::Rare(much(amount)),
             other @ (Self::Badge(_) | Self::BadgeLost(_)) => other,
         }
     }

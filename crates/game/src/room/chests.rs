@@ -151,6 +151,8 @@ pub struct Invitation {
     pub by: Option<Who>,
     /// Whether they do not hear of it then.
     pub is_quiet: bool,
+    /// The effect that has them deal.
+    pub dealer: ItemId,
 }
 
 /// Why wired gives somebody something.
@@ -158,8 +160,8 @@ pub struct Invitation {
 pub enum Reason {
     /// An effect does so by itself.
     Box(ItemId),
-    /// A contract says so, and asks for nothing.
-    Contract(ItemId),
+    /// A contract says so, and asks for nothing. The second is the effect that goes by it.
+    Contract(ItemId, ItemId),
 }
 
 impl Reason {
@@ -167,7 +169,7 @@ impl Reason {
     #[must_use]
     pub const fn item(self) -> ItemId {
         match self {
-            Self::Box(id) | Self::Contract(id) => id,
+            Self::Box(id) | Self::Contract(id, _) => id,
         }
     }
 }

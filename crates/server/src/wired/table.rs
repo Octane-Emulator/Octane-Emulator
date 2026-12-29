@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, TxOpts, Value, params};
 use polaris_game::furniture::wired::{Holder, Rows, StoredRows};
 use polaris_game::{Face, Held, ItemId, Keeper, TableEntry, VariableEntry};
@@ -92,6 +93,19 @@ pub(crate) fn note(conn: &mut Conn, room: i32, entry: VariableEntry) -> Result<(
                 (room, variable.get(), holder.number_on_a_table()),
             )?)
         }
+    }
+}
+
+/// Writes down what has become of a variable that is no table. One that is, is left out.
+pub(crate) fn note_value<C: Queryable>(
+    conn: &mut Prepared<C>,
+    room: i32,
+    entry: &VariableEntry,
+) -> Result<(), StoreError> {
+    match *entry {
+        VariableEntry::Kept(keeper, variable, held) => keep(conn, room, (keeper, variable), held),
+        VariableEntry::Lost(keeper, variable) => lose(conn, room, (keeper, variable)),
+        _ => Ok(()),
     }
 }
 
@@ -228,8 +242,8 @@ fn keep_table(
     Ok(work.commit()?)
 }
 
-fn keep(
-    conn: &mut Conn,
+fn keep<C: Queryable>(
+    conn: &mut Prepared<C>,
     room: i32,
     (keeper, variable): (Keeper, ItemId),
     held: Held,
@@ -274,8 +288,8 @@ fn keep(
     Ok(conn.exec_drop(query, values)?)
 }
 
-fn lose(
-    conn: &mut Conn,
+fn lose<C: Queryable>(
+    conn: &mut Prepared<C>,
     room: i32,
     (keeper, variable): (Keeper, ItemId),
 ) -> Result<(), StoreError> {
@@ -295,7 +309,12 @@ fn lose(
     Ok(conn.exec_drop(query, (room, keeper, variable.get()))?)
 }
 
-fn forget(conn: &mut Conn, room: i32, variable: ItemId, holder: Holder) -> Result<(), StoreError> {
+fn forget<C: Queryable>(
+    conn: &mut Prepared<C>,
+    room: i32,
+    variable: ItemId,
+    holder: Holder,
+) -> Result<(), StoreError> {
     let query = match holder {
         Holder::Furni => {
             "DELETE FROM room_furni_wired_variables WHERE room_id = ? AND variable_item_id = ?"

@@ -14,7 +14,8 @@ impl Sheet {
             | Boon::Diamonds(amount)
             | Boon::Respect(amount)
             | Boon::Score(amount)
-            | Boon::Fame(amount) => Self::written(&amount.to_string()),
+            | Boon::Fame(amount)
+            | Boon::Rare(amount) => Self::written(&amount.to_string()),
         };
         sheet.about(gift.users)
     }

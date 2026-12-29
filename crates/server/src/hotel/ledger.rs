@@ -14,7 +14,7 @@ use super::commons::Written;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::furniture::window;
-use crate::store::Desk;
+use crate::store::{Change, Desk};
 use crate::wired::stored;
 
 /// The key at the desk for everything that goes from hand to hand and from room to room. It is one
@@ -203,10 +203,8 @@ impl Hotel {
 pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &Entry) {
     match entry {
         Entry::Placed(_, record) | Entry::Changed(record) => {
-            let record = record.clone();
-            desk.note(MOVABLES, "where furniture is", move |store| {
-                store.put(room, &record)
-            });
+            let change = Change::Furniture(room, record.clone());
+            desk.note_change(MOVABLES, "where furniture is", change);
         }
         Entry::PickedUp(_, item) | Entry::Provided(Provision::Return(item)) => {
             put_away(desk, vec![Item::clone(item)]);
@@ -235,17 +233,13 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
             });
         }
         Entry::Variable(entry) => {
-            let entry = entry.clone();
-            desk.note(MOVABLES, "what a variable is", move |store| {
-                store.note_variable(room, entry)
-            });
+            let change = Change::Variable(room, entry.clone());
+            desk.note_change(MOVABLES, "what a variable is", change);
         }
         Entry::Shared(news) => {
             if let Some(entry) = written.entry(news) {
-                let room = news.of.room;
-                desk.note(MOVABLES, "what a variable is", move |store| {
-                    store.note_variable(room, entry)
-                });
+                let change = Change::Variable(news.of.room, entry);
+                desk.note_change(MOVABLES, "what a variable is", change);
             }
         }
         Entry::Scored(results) => {
