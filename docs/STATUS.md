@@ -14,7 +14,7 @@ a hotel to try things out in, and not one to open.
 |---|---:|---:|---:|
 | Requests of a client that are read | 469 | 719 | 65% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 274 | 327 | 84% |
+| Wired boxes | 274 | 330 | 83% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
@@ -65,9 +65,9 @@ There are 2826 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 29 | 45 |
-| 🟡 | Effects | 90 | 123 |
+| 🟡 | Effects | 90 | 122 |
 | 🟡 | Conditions | 86 | 90 |
-| ✅ | Extras | 49 | 49 |
+| 🟡 | Extras | 49 | 53 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
