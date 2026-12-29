@@ -34,6 +34,8 @@ pub struct WebRequest {
     pub method: String,
     /// What it asks for, without what follows a `?`.
     pub path: String,
+    /// All it asks for, as it was sent.
+    pub target: String,
     /// Whoever asks, as far as a proxy can be believed.
     pub address: IpAddr,
     /// What was sent along.
@@ -42,6 +44,42 @@ pub struct WebRequest {
 }
 
 impl WebRequest {
+    /// A request without headers.
+    #[must_use]
+    pub fn new(method: &str, target: &str, address: IpAddr, body: Vec<u8>) -> Self {
+        let path = target.split(['?', '#']).next().unwrap_or_default();
+        Self {
+            method: method.to_owned(),
+            path: path.to_owned(),
+            target: target.to_owned(),
+            address,
+            body,
+            headers: HeaderMap::new(),
+        }
+    }
+
+    /// The same with another header, if this can be one.
+    #[must_use]
+    pub fn with_header(mut self, name: &'static str, value: &str) -> Self {
+        if let Ok(value) = HeaderValue::from_str(value) {
+            self.headers.insert(HeaderName::from_static(name), value);
+        }
+        self
+    }
+
+    /// The same with something else sent along.
+    #[must_use]
+    pub fn with_body(&self, body: Vec<u8>) -> Self {
+        Self {
+            method: self.method.clone(),
+            path: self.path.clone(),
+            target: self.target.clone(),
+            address: self.address,
+            body,
+            headers: self.headers.clone(),
+        }
+    }
+
     /// What a header says, or nothing when it is not there or is no text.
     #[must_use]
     pub fn header(&self, name: &str) -> &str {
@@ -158,13 +196,9 @@ impl Head {
     }
 
     pub(crate) fn into_request(self, address: IpAddr, body: Vec<u8>) -> WebRequest {
-        let path = self.target.split(['?', '#']).next().unwrap_or_default();
         WebRequest {
-            method: self.method,
-            path: path.to_owned(),
-            address,
-            body,
             headers: self.headers,
+            ..WebRequest::new(&self.method, &self.target, address, body)
         }
     }
 }

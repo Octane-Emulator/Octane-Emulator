@@ -134,6 +134,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
 - **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
   stand in another order. Name columns, also in a test.
+- **`ring` uses a secret key for an agreement once.** For a key that lasts, as that of the hotel for encrypted requests, there is `p256`.
+- **What the emulator makes of a secret can be made here too**, even with Java's own random numbers: they always go on the same way from the same beginning. It is worth it, or a hotel that moves
+  over has another key than before.
 - **Look at which port a handshake belongs to before porting it.** The key exchange with RSA and RC4 encrypts the bytes of the socket itself, so it can only ever have worked on the emulator's
   second port, for clients that are no web page. In front of a WebSocket it would have garbled the WebSocket as well.
 - **With TLS a write is not sent until it is flushed.** `write_all` alone did for a bare socket.

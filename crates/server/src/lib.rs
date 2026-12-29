@@ -112,6 +112,7 @@ pub mod translation;
 pub mod video;
 pub mod voucher;
 pub mod wheel;
+pub mod whisper;
 pub mod wired;
 
 pub use hotel::Hotel;

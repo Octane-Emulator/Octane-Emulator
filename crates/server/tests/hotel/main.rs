@@ -147,6 +147,7 @@ mod tracks;
 mod trading;
 mod trying;
 mod wheel;
+mod whisper;
 mod wired;
 mod word_memory;
 mod words;

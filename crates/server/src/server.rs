@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::thread::Builder;
 
-use polaris_net::{Certificate, KeepaliveConfig, Ping, Sealing, ServerConfig, Web, serve};
+use polaris_net::{Answers, Certificate, KeepaliveConfig, Ping, Sealing, ServerConfig, Web, serve};
 use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -18,6 +18,7 @@ use crate::rcon::listen::listen;
 use crate::reception::Reception;
 use crate::session::{ENTRY_BURST, PONG, packet};
 use crate::store::{Store, StoreError};
+use crate::whisper::Whisper;
 
 /// Why the hotel closed, when nobody asked it to.
 #[derive(Debug, thiserror::Error)]
@@ -108,8 +109,13 @@ pub async fn run(
     let (inbox, messages) = channel();
     let hotel = Hotel::open(house, knowledge, &store, inbox.clone())?;
     let at_a_time = reception.at_a_time;
-    let reception = Reception::new(store, inbox.clone(), reception, origins);
-    config.web = Some(Web::new(Arc::new(reception), at_a_time));
+    let whisper = reception.whisper.clone();
+    let reception = Arc::new(Reception::new(store, inbox.clone(), reception, origins));
+    let web: Arc<dyn Answers> = match Whisper::new(reception.clone(), whisper) {
+        Some(whisper) => Arc::new(whisper),
+        None => reception,
+    };
+    config.web = Some(Web::new(web, at_a_time));
     let (closed, mut has_closed) = oneshot::channel::<()>();
     let thread = Builder::new()
         .name("hotel".to_owned())

@@ -50,6 +50,8 @@ ureq = { version = "~3.5", default-features = false, features = ["rustls"] }
 html5ever = "0.40"
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls", "ring", "webpki-roots"] }
 getrandom = "0.4.4"
+# For one thing ring does not do: a key that is used for more than one other.
+p256 = { version = "0.14", default-features = false, features = ["ecdh"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 png = "0.18"

@@ -34,6 +34,8 @@ jiff = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal", "sync", "macros", "time", "io-util"] }
 bcrypt = { workspace = true }
 getrandom = { workspace = true }
+p256 = { workspace = true }
+ring = { workspace = true }
 base64 = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }

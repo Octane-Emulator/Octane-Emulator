@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1522 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1526 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -280,8 +280,25 @@ compared with the emulator's own classes. The rest was read from it and is held 
 
 Mail and Turnstile were tried against servers of the tests' own, never against real ones.
 
-Not here yet: requests that are encrypted one by one (`X-Nitro-Api`), and files that are; and the
-emulator's other pages, such as those for badges, profile pictures and the hotel's website.
+### Requests that are encrypted by themselves
+
+The client can encrypt each request it sends (`X-Nitro-Api: 1`), and have the files it begins with encrypted, whether or not there is TLS. [`whisper`](../crates/server/src/whisper/mod.rs) stands in front of
+the reception for that: it reads what was asked, has it answered as ever, and encrypts the answer. It is on unless `nitro.secure.api.enabled` or `nitro.secure.assets.enabled` says otherwise, as in the
+emulator. What changes something carries the time, a word that is used once, and what it is for, so that it cannot be sent again or to another address.
+
+The hotel's key follows from `nitro.secure.master_key`, and is the same as the emulator makes of that. That took Java's `SHA1PRNG`, which is twenty lines in [`key`](../crates/server/src/whisper/key.rs).
+
+| The emulator | Here | Why |
+|---|---|---|
+| reads its settings for each request | when the hotel opens | as with all that belongs to web pages |
+| says which character is wrong in what is no base64 | says that one is | no page can do anything with it |
+| reads JSON that is not quite right | does not | no client writes that |
+| hands on what it reads of a file that is almost JSON (names without quotes) as JSON | hands it on as it is | the client cannot read the file without encryption either |
+
+`golden/whisper.txt` has 300 secrets, 60 keys of pages, 3,000 requests whole and broken, and what became of some 270 questions for files, all from the emulator's own handlers. Two more recordings
+with other chances agreed as well.
+
+Not here yet: the emulator's other pages, such as those for badges, profile pictures and the hotel's website.
 
 ## Where the settings come from
 
