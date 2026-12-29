@@ -88,6 +88,7 @@ impl World {
         let count = |field| usize::try_from(number(&of, field)).unwrap();
         let window = numbers(&of["window"]);
         let personal = Personal {
+            lacks_first: false,
             window: Window {
                 x: window[0],
                 y: window[1],

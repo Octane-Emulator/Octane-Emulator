@@ -79,7 +79,7 @@ use crate::mention::records::MentionRecords;
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::naming::records::NamingRecords;
-use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
+use crate::navigator::{Directory, Listing, Saved, Seeker, Shelf, Shown, Window};
 use crate::newcomer::records::NewcomerRecords;
 use crate::permission::records::PermissionRecords;
 use crate::pet::records::NurseryRecords;
@@ -2086,6 +2086,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn keep_search(&self, user: i32, view: &str, text: &str) -> Result<i32, StoreError>;
+
+    /// Gives somebody the searches everybody has to begin with.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not answer.
+    fn give_first_searches(&self, user: i32) -> Result<Vec<Saved>, StoreError>;
 
     /// Forgets a search of somebody's.
     ///

@@ -50,7 +50,7 @@ use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::music::{Pause, Song};
 use polaris_server::navigator::{
-    Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
+    Directory, Event, ListedGroup, Listing, Saved, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
 use polaris_server::poll::{Earned, Finish, Poll, Polls, Reply, StoredQuestion};
@@ -3064,6 +3064,16 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         tables.book.push(format!("{user} keeps {view} {text}"));
         Ok(i32::try_from(tables.book.len()).unwrap())
+    }
+
+    fn give_first_searches(&self, user: i32) -> Result<Vec<Saved>, StoreError> {
+        let views = ["official-root", "my", "favorites"];
+        let given = views.iter().zip(1..).map(|(view, at)| Saved {
+            id: user * 100 + at,
+            view: (*view).to_owned(),
+            text: String::new(),
+        });
+        Ok(given.collect())
     }
 
     fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {

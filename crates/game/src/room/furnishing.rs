@@ -905,7 +905,7 @@ impl<C: Client> Room<C> {
     pub(super) fn tell_heights(&mut self, squares: &[Position]) {
         self.unsettle();
         let tiles = self.ground.settle_tiles(squares);
-        match packet::stack_heights(&tiles) {
+        match packet::stack_heights(&tiles, self.settings.tells) {
             Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),
             Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
         }
@@ -920,7 +920,7 @@ impl<C: Client> Room<C> {
             let squares: Vec<Position> = before.into_iter().chain(covered).collect();
             self.ground.settle_tiles(&squares);
         }
-        match room_packet::height_map(&self.ground.layout) {
+        match room_packet::height_map(&self.ground.layout, self.settings.tells) {
             Ok(packet) => self.broadcast(&packet),
             Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
         }

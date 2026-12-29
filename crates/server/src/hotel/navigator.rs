@@ -301,7 +301,7 @@ impl Hotel {
             });
     }
 
-    fn show_searches(&self, id: ConnectionId) {
+    pub(super) fn show_searches(&self, id: ConnectionId) {
         if let (Some(session), Some(guest)) = (self.sessions.get(&id), self.guest(id)) {
             session.send(packet::searches(&guest.account.navigator.searches));
         }

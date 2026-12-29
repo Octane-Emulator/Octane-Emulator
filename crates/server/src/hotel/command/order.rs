@@ -350,7 +350,7 @@ impl Hotel {
             "You've been summoned by %user%!",
             ("%user%", &by.name),
         );
-        self.tell_each([whom], &packet::alert(&told));
+        self.put_before(whom, &told);
     }
 
     /// Has everybody of a rank and above come, but for those they may not order about, and no more of

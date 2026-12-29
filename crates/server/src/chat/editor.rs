@@ -32,7 +32,7 @@ pub struct Wording {
     /// The bubble it is shown in.
     pub bubble: i32,
     /// Whether they are to answer for it.
-    pub is_reported: bool,
+    pub is_reported: Option<String>,
 }
 
 impl Editor {
@@ -77,7 +77,7 @@ impl Editor {
     pub fn quote(&self, text: &str, author: &Account) -> Option<String> {
         match self.judge(text, author) {
             Judgement::Shown(text) => Some(text),
-            Judgement::Hidden | Judgement::Reported => None,
+            Judgement::Hidden | Judgement::Reported(_) => None,
         }
     }
 
@@ -124,9 +124,9 @@ impl Editor {
             without_colours(written)
         };
         let (text, is_reported) = match self.judge(&text, account) {
-            Judgement::Shown(text) => (text, false),
-            Judgement::Hidden => (String::new(), false),
-            Judgement::Reported => (String::new(), true),
+            Judgement::Shown(text) => (text, None),
+            Judgement::Hidden => (String::new(), None),
+            Judgement::Reported(word) => (String::new(), Some(word)),
         };
         Wording {
             text,

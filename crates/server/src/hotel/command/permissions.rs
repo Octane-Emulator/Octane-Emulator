@@ -5,7 +5,6 @@ use polaris_net::ConnectionId;
 use super::Typist;
 use crate::account::{Grant, Rank};
 use crate::command::Typed;
-use crate::command::packet::alert;
 use crate::hotel::entrance::key;
 use crate::hotel::{Hotel, Moment};
 use crate::housekeeping::records::{RankChange, RankTerm};
@@ -72,7 +71,7 @@ impl Hotel {
     }
 
     fn show_lines(&self, id: ConnectionId, lines: &[String]) {
-        self.tell(id, alert(&lines.join("\r")));
+        self.put_before(id, &lines.join("\r"));
     }
 
     fn explain_permission(&self, by: &Typist, name: &str, which: &str) {

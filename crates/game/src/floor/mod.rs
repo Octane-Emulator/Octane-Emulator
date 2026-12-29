@@ -12,4 +12,4 @@ pub mod tile;
 
 pub use direction::Direction;
 pub use layout::{Layout, LayoutError};
-pub use tile::{Position, Tile, TileState};
+pub use tile::{Position, Tells, Tile, TileState};

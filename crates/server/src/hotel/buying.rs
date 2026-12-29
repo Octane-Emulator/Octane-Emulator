@@ -16,7 +16,7 @@ use super::renting::let_rents_run;
 use super::{Hotel, Message, Moment};
 use crate::account::Account;
 use crate::bot::packet as bot_packet;
-use crate::command::packet::{alert, closing};
+use crate::command::packet::closing;
 use crate::date::DateFormat;
 use crate::furniture::packet::{BADGE, BOT, FURNITURE, PET, out_of_date, things_are_new};
 use crate::furniture::{Article, Make, Sort};
@@ -224,7 +224,7 @@ impl Hotel {
 
     /// Tells somebody why they do not get it, and has their client stop waiting.
     pub(super) fn refuse_with(&self, id: ConnectionId, text: &str) {
-        self.tell(id, alert(text));
+        self.put_before(id, text);
         self.tell(id, notice::setback(Setback::Told));
     }
 

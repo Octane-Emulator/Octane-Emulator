@@ -21,7 +21,7 @@ pub mod room;
 pub mod walking;
 mod wall_clock;
 
-pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
+pub use floor::{Direction, Layout, LayoutError, Position, Tells, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
 pub use room::pet::{Pet, PetId};

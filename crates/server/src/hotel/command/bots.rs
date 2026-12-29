@@ -5,7 +5,7 @@ use polaris_game::{Answer, BotRule, Command, Question, Rights};
 use super::emptying::Emptying;
 use super::{Hotel, Outcome, Typist, key};
 use crate::bot::packet::inventory;
-use crate::command::{Typed, packet};
+use crate::command::Typed;
 use crate::furniture::packet::out_of_date;
 use crate::hotel::ledger::MOVABLES;
 
@@ -32,13 +32,14 @@ impl Hotel {
             self.texts.say("generic.bot.name", "Bot"),
             self.texts.say("generic.bot.id", "ID"),
         );
+        let window = self.house.habits.window;
         let question =
             Question::new(None, move |survey| {
                 let mut list = format!("{total}: {}", survey.bots.len());
                 list.extend(survey.bots.iter().map(|(id, called)| {
                     format!("\r<b>{name}</b>: {called} <b>{number}</b>: {id}")
                 }));
-                Answer::Packets(vec![packet::alert(&list)])
+                Answer::Packets(vec![window.show(&list)])
             });
         self.tell_room(by.room, Command::Survey(by.visit, question));
         Outcome::Done

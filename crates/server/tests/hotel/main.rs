@@ -73,6 +73,7 @@ mod guild_memory;
 mod guilds;
 mod habbicon_memory;
 mod habbicons;
+mod habits;
 mod homes;
 mod horses;
 mod housekeeping;

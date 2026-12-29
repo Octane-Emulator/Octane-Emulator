@@ -370,7 +370,9 @@ fn a_navigator_is_kept_as_somebody_leaves_it() {
         window: kept,
         blocks,
         searches,
+        lacks_first,
     } = navigator_of(&hotel, "a-ticket");
+    assert!(lacks_first, "nobody has given them any");
     assert_eq!(kept, window);
     let blocks: Vec<_> = blocks.into_iter().collect();
     assert_eq!(
@@ -379,6 +381,14 @@ fn a_navigator_is_kept_as_somebody_leaves_it() {
     );
     let searches: Vec<_> = searches.iter().map(|s| (s.id, s.view.as_str())).collect();
     assert_eq!(searches, [(second, "official_view")]);
+
+    let given = store.give_first_searches(1).unwrap();
+    let views: Vec<_> = given.iter().map(|search| search.view.as_str()).collect();
+    assert_eq!(views, ["official-root", "my", "favorites"]);
+    hotel.run("UPDATE users SET auth_ticket = 'another' WHERE id = 1;");
+    let theirs = navigator_of(&hotel, "another");
+    assert!(!theirs.lacks_first);
+    assert_eq!(theirs.searches[1..], given);
 }
 
 #[test]

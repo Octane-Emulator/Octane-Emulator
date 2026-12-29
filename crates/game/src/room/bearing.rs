@@ -17,6 +17,8 @@ pub(super) struct Bearing {
     worn_for: Option<u32>,
     /// What they wore when their line dropped.
     before: Option<Before>,
+    /// What they wore when they began to sing.
+    sang_in: i32,
 }
 
 /// What somebody wore before the effect of those whose line has dropped.
@@ -29,6 +31,8 @@ struct Before {
     since: u32,
 }
 
+/// The effect of a pirate.
+const PIRATE: i32 = 161;
 /// The effects of somebody swimming: the two ways to swim, and the ring.
 const SWIMMING: [i32; 3] = [29, 30, 185];
 
@@ -130,6 +134,17 @@ impl Bearing {
         let before = self.before.take()?;
         let lasts = before.lasts.map(|lasts| lasts.saturating_sub(before.since));
         (self.effect == effect).then(|| self.wear_for(unit, before.effect, lasts))
+    }
+
+    /// Puts on what pirates wear, and remembers what they had on.
+    pub(super) fn begin_to_sing(&mut self, unit: i32) -> Result<Packet, WriteError> {
+        self.sang_in = self.effect;
+        self.wear(unit, PIRATE)
+    }
+
+    /// Puts on again what they had on before they sang, whatever they have come to wear since.
+    pub(super) fn stop_singing(&mut self, unit: i32) -> Result<Packet, WriteError> {
+        self.wear(unit, self.sang_in)
     }
 
     /// Lets some cycles go by. An effect that is to be over is.

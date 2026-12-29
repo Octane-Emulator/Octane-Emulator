@@ -193,6 +193,7 @@ impl Hotel {
         self.pick_up_where_left(id, now);
         self.count_arrival(id, now);
         self.hang_calendar(id, now);
+        self.welcome(id, now);
     }
 
     /// Tells somebody who is in what their client needs to know first. They may go on in a room, or in none, which is zero.

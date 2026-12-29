@@ -199,7 +199,8 @@ impl Hotel {
 
     /// Lists what others have added to the hotel, which is nothing.
     pub(super) fn list_plugins(&self, by: &Typist) {
-        self.tell(by.id, alert("Plugins (0)\r"));
+        let window = self.house.habits.plugin_window;
+        self.tell(by.id, window.show("Plugins (0)\r"));
     }
 
     /// Reads those again.

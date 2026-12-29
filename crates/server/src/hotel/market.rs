@@ -11,7 +11,6 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
-use crate::command::packet::alert;
 use crate::earnings::Category;
 use crate::furniture::Article;
 use crate::furniture::packet::{item_removed, out_of_date};
@@ -645,7 +644,7 @@ impl Hotel {
             None
         };
         if let Some(text) = refused {
-            self.tell(id, alert(&text));
+            self.put_before(id, &text);
             return self.tell(id, packet::bought(offer, Bought::LookAgain(0)));
         }
         let errand = Errand {
@@ -708,7 +707,7 @@ impl Hotel {
         };
         let care = &self.house.market;
         let refused = if account.is_safety_locked {
-            self.tell(id, alert(&self.lock_text()));
+            self.put_before(id, &self.lock_text());
             Some(CollectibleUpshot::Failed)
         } else if !care.has_collectibles() {
             Some(CollectibleUpshot::Off)
@@ -801,7 +800,7 @@ impl Hotel {
             return self.tell(id, notice::too_poor(true, false, 0));
         }
         if account.is_safety_locked {
-            self.tell(id, alert(&self.lock_text()));
+            self.put_before(id, &self.lock_text());
             return self.tell(id, packet::may_sell(MaySell::No, 0));
         }
         let user = account.id;

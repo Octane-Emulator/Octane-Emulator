@@ -10,6 +10,7 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::{Hotel, Moment};
 use crate::account::packet::looks_like;
+use crate::habits::CROCODILE;
 use crate::looks::{Look, is_figure, is_kept, not_theirs, packet};
 use crate::navigator::trim;
 use crate::session::LooksRequest;
@@ -40,6 +41,9 @@ impl Hotel {
     fn change_motto(&mut self, id: ConnectionId, motto: &str, now: Moment) {
         let motto = self.reword(id, motto, now);
         let motto = trim(&motto).to_owned();
+        if self.house.habits.has_eggs && motto.eq_ignore_ascii_case(CROCODILE) {
+            self.spot_crocodile(id, motto.clone());
+        }
         if motto.encode_utf16().count() > self.house.looks.longest_motto {
             return;
         }

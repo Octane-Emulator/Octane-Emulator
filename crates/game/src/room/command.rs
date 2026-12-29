@@ -314,6 +314,8 @@ pub enum Command<C> {
     Reconnect(VisitId, C),
     /// Nobody sees somebody from now on, or they come in by the door again if this is not so.
     Vanish(VisitId, bool),
+    /// Is a crocodile to whoever is here, and hears this. Those who come in later see a person.
+    Crickey(VisitId, Box<Line>),
     /// Somebody looks like an animal from now on.
     TakeShape(VisitId, Shape),
     /// Somebody else, or nobody, goes, dances and waves from now on when they want to do so themselves.

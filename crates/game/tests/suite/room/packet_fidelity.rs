@@ -3,6 +3,7 @@
 //! `tests/golden/packets.txt` and `orders.txt` hold whole frames written by the emulator's own
 //! composers, over made-up floors, users and units.
 
+use polaris_game::floor::Tells;
 use polaris_game::floor::height;
 use polaris_game::room::packet;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
@@ -75,7 +76,7 @@ fn a_floor_is_described_as_the_emulator_describes_it() {
             assert!(model.chars().all(|c| "xX\r\n".contains(c)), "{model:?}");
             continue;
         };
-        let ours = hex(&packet::height_map(&layout).unwrap());
+        let ours = hex(&packet::height_map(&layout, Tells::Stacks).unwrap());
         let width = usize::from(layout.width());
         let is_even = layout
             .map()

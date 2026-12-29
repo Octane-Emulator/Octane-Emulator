@@ -14,7 +14,7 @@ use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature, Shown};
 use super::note;
 use super::placing::Refusal;
-use crate::floor::{Tile, height};
+use crate::floor::{Tells, Tile, height};
 use crate::room::has_many;
 
 const STACK_HEIGHTS: Header = Header::new(558);
@@ -346,7 +346,7 @@ pub fn item_data(item: &Item) -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// None that can happen: the packets are of a few hundred bytes at most.
-pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
+pub fn stack_heights(tiles: &[Tile], tells: Tells) -> Result<Vec<Packet>, WriteError> {
     tiles
         .chunks(SQUARES_IN_A_PACKET)
         .map(|tiles| {
@@ -355,7 +355,7 @@ pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
             for tile in tiles {
                 packet.write_u8(byte(tile.position().x));
                 packet.write_u8(byte(tile.position().y));
-                packet.write_i16(tile.height_code());
+                packet.write_i16(tells.of(*tile));
             }
             Packet::seal(packet)
         })

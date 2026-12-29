@@ -29,6 +29,48 @@ pub fn alert(text: &str) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// The window in which somebody is told something that is for them alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Window {
+    /// The usual one.
+    #[default]
+    Plain,
+    /// The one that is meant for long texts.
+    Scroll,
+}
+
+impl Window {
+    /// The older one of the two, if it is to be that.
+    #[must_use]
+    pub const fn older(is_older: bool) -> Self {
+        if is_older { Self::Scroll } else { Self::Plain }
+    }
+
+    /// A text in it.
+    ///
+    /// # Errors
+    ///
+    /// [`WriteError`] when it is too long to send.
+    pub fn show(self, text: &str) -> Result<Packet, WriteError> {
+        match self {
+            Self::Plain => alert(text),
+            Self::Scroll => note(text),
+        }
+    }
+
+    /// Several texts in it, of which the usual one only shows the first.
+    ///
+    /// # Errors
+    ///
+    /// [`WriteError`] when they are too long to send.
+    pub fn show_all(self, texts: &[String]) -> Result<Packet, WriteError> {
+        match self {
+            Self::Plain => alert(texts.first().map_or("", String::as_str)),
+            Self::Scroll => notes(texts),
+        }
+    }
+}
+
 /// A text from the hotel, with somewhere to go on reading, or nothing.
 ///
 /// # Errors
@@ -126,6 +168,20 @@ pub fn staff_chat(text: &str, user: i32, name: &str, figure: &str) -> Result<Pac
     // How many seconds ago it was written.
     packet.write_i32(0);
     packet.write_string(&format!("{name}/{figure}/{user}"))?;
+    Packet::seal(packet)
+}
+
+/// A line for the staff as if somebody had written it to them who need not be a friend of theirs.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn staff_notice(user: i32, text: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(STAFF_CHAT);
+    packet.write_i32(user);
+    packet.write_string(text)?;
+    // How many seconds ago it was written.
+    packet.write_i32(0);
     Packet::seal(packet)
 }
 

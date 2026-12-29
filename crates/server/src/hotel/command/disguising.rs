@@ -9,7 +9,7 @@ use polaris_net::ConnectionId;
 use super::{Outcome, Typist};
 use crate::account::packet::{looks_like, user_data};
 use crate::command::Typed;
-use crate::command::packet::{alert, notes};
+use crate::command::packet::notes;
 use crate::hotel::entrance::key;
 use crate::hotel::{Hotel, Moment};
 use crate::looks::not_theirs;
@@ -360,7 +360,7 @@ impl Hotel {
         if let Some(id) = id
             && let Some(text) = self.about_furniture(findings)
         {
-            self.tell(id, alert(&text));
+            self.put_before(id, &text);
         }
     }
 

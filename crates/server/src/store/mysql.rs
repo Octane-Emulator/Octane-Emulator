@@ -48,7 +48,9 @@ use crate::market::{
     Recall, Search, Stats, Upshot, table as market,
 };
 use crate::music::{Pause, Song, table as music};
-use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
+use crate::navigator::{
+    Directory, Listing, Saved, Seeker, Shelf, Shown, Window, table as navigator,
+};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::poll::{Earned, Finish, Polls, Reply, table as poll};
 use crate::prize::Present;
@@ -1315,6 +1317,10 @@ impl Store for MySqlStore {
 
     fn keep_search(&self, user: i32, view: &str, text: &str) -> Result<i32, StoreError> {
         navigator::keep_search(&mut self.database.conn()?, user, view, text)
+    }
+
+    fn give_first_searches(&self, user: i32) -> Result<Vec<Saved>, StoreError> {
+        navigator::give_first_searches(&mut self.database.conn()?, user)
     }
 
     fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {

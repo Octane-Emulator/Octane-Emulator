@@ -9,7 +9,6 @@ use super::super::sanctions::Verdict;
 use super::super::{Hotel, Moment, chat};
 use super::{Act, FAILED, INVALID, NOBODY, NOT_HERE, Operator, TOO_HIGH, TOO_LONG, Task};
 use crate::account::packet as account_packet;
-use crate::command::packet::alert;
 use crate::furniture::packet::{BADGE, things_are_new};
 use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::housekeeping::{
@@ -223,7 +222,7 @@ impl Hotel {
     /// Tells somebody why something is done to them, if there is anything to say.
     fn tell_why(&self, id: ConnectionId, reason: &str) {
         if !reason.is_empty() {
-            self.tell(id, alert(reason));
+            self.put_before(id, reason);
         }
     }
 
@@ -403,7 +402,7 @@ impl Hotel {
         let told = self
             .texts
             .say("commands.generic.cmd_give_rank.new_rank", "");
-        self.tell(id, alert(&told.replace("id", &name)));
+        self.put_before(id, &told.replace("id", &name));
     }
 
     /// Has those go back to the rank they had whose other one is over.

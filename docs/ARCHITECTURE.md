@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 920 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 921 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1566 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1576 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -626,8 +626,7 @@ mutes does so for what is written to friends, and not for what is said in a room
 | Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
 | A line in the log | is written some time later, with others | at once |
 
-Not here yet: pictures of a collection (type 4), which are refused as if nobody had any; and reporting a conversation
-(2950).
+Not here yet: pictures of a collection (type 4), which are refused as if nobody had any.
 
 ## Money
 
@@ -651,7 +650,7 @@ what somebody loses is something they have received, below zero.
 | Exchanging something in a room | the squares under it are told of | the squares of the whole floor are |
 | `:points` with currency -1 | the client is told of a currency -1 | it is told of its credits |
 
-Not here yet: `:rewardpoints`, and what plugins may do to a payment.
+Not here yet: what plugins may do to a payment.
 
 ## Trading
 
@@ -793,7 +792,7 @@ its code, and what it is good for is given in one transaction with the line that
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
 Not here yet: clothes that are
-only for the club, which stay on when it is over; the badge for being in it.
+only for the club, which stay on when it is over.
 
 ## The builders' club
 
@@ -845,8 +844,7 @@ number negated for the client, until it is put down.
 | What is in a gift, and its box | are saved one by one, so both or neither may be left | change hands in one transaction |
 | A gift whose number of things cannot be read | fails when it is opened, and is stuck after that | is not opened, and can be picked up |
 
-Not here yet: gifts from
-the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
+Not here yet: what `gifts` cannot hold because it is not in the hotel at all, which is
 furniture of a guild.
 
 ## Deals
@@ -913,7 +911,7 @@ a recipe counts once; and the same thing laid down twice counts twice while it i
 
 What comes of what, and the packets, are held to the emulator's own classes, over its own 246 recipes. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
-Not here yet: giving somebody a recipe from the hotel's website. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## The recycler
 
@@ -1261,9 +1259,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which is
-the quiz of guides; the boxes of wired that
-give achievements; and doing it from the hotel's website.
+Not here yet: the boxes of wired that give achievements.
 
 ### What people look like and say of themselves
 
@@ -1612,6 +1608,28 @@ whoever has to wait, and says no more; notes on a wall are counted among what co
 
 Nobody has tried any of it in a real client.
 
+### A hotel's habits
+
+Small choices of a hotel about how it treats people, in [`habits.rs`](../crates/server/src/habits.rs) and `hotel/habits.rs`: what somebody
+reads who comes in (`hotel.welcome.alert.*`), in which of two windows they are told something that is for them alone (`hotel.alert.oldstyle`),
+whether the staff read in their chat who has used a word that is reported (`notify.staff.chat.auto.report`), whether visits are written
+down (`hotel.room.enter.logs`), and two jokes (`easter_eggs.enabled`): whoever says "i am a pirate" sings of it, a line at a time and dressed
+for it, and whoever makes "crickey!" their motto is a crocodile to those in the room, until somebody comes in who sees a person. Rooms go by
+`hotel.rooms.auto.idle`, `hotel.room.public.doortile.kick` and `custom.stacking.enabled` as they open.
+
+Whoever comes in for the first time is given three searches in the navigator to begin with, once.
+
+| | The emulator | Here |
+|---|---|---|
+| Somebody sings where nobody may speak | says nothing at all | is dressed as a pirate, and is not heard |
+| Whoever sings is in a team of a game | sings in the bubble of pirates | in that of their team |
+| A crocodile in no room | is told so in a bubble nobody can see | is told nothing |
+| `hotel.rooms.auto.idle` or `hotel.room.enter.logs` is nowhere in the database | counts as off | counts as on, as its database has it |
+
+What the emulator reads and nothing in it goes by is left out: `pet.behavior.*`, `pet.stats.*`, `pet.threshold.*`,
+`pet.breeding.timeout_seconds`, `hotel.navigator.sort.ordernum` and `hotelview.promotinal.points`. These are checked by tests of this
+project only, and nobody has tried them in a real client.
+
 ### What people have earned
 
 The window for earnings ([`earnings/`](../crates/server/src/earnings/mod.rs)) has twelve rows. Some hold what the hotel owes somebody: what they
@@ -1671,9 +1689,7 @@ and a hopper never; a drink from furniture that gives one to whoever is beside i
 
 The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
 
-Not here yet: what counts for things that are not
-here themselves, which are changing one's motto, looks and badges, pictures, and what
-is put down from the builders' club; and the boxes and variables of wired for quests.
+Not here yet: the boxes and variables of wired for quests.
 
 ## Tasks of the day and reward tracks
 
@@ -1706,8 +1722,7 @@ and what is taken away is forgotten by all. `:reloadrewards` reads the tracks ag
 
 The packets are held to what the emulator's own managers answer, with each kind of reward there is and for people who are at different points.
 
-Not here yet: giving points from outside the hotel, which waits for its remote control;
-and the boxes and variables of wired for tasks and tracks.
+Not here yet: the boxes and variables of wired for tasks and tracks.
 
 ## The camera
 
@@ -1798,7 +1813,7 @@ and what was said is marked as evidence only when it really is in the log.
 | How somebody stands in a hotel without steps | an empty packet | nothing is sent |
 | A second call while the first is being written down | makes two | is ignored |
 
-Not here yet: the quiz about safety; and the calls that the background toner, notes, badge
+Not here yet: the calls that the background toner, notes, badge
 displays and furniture put where there is no floor make by themselves.
 
 ## The staff's own window
@@ -2002,9 +2017,7 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
-An empty room asks its shard to close it after half a minute. Not here yet: the place people have among those with
-most badges, which their client is told is none, and the reading of the client's own packets, which
-comes with joining this to `net` and `session`.
+An empty room asks its shard to close it after half a minute. 
 
 ### Dancing, waving, signs and respect
 
@@ -2028,7 +2041,7 @@ back and the end of the day were read from the Java and are tested, not compared
 | Paying for respects and having them | are two steps, and the money goes back when the second fails | are one transaction |
 | The end of a day | is looked for every ten seconds | is looked for when it is due |
 
-Not here yet: doing it for somebody else by `:control`, and the trigger of wired for what people do, which belongs to wired.
+Not here yet: the trigger of wired for what people do, which belongs to wired.
 
 ### Floor plans that people draw
 
@@ -2282,7 +2295,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -2392,8 +2405,7 @@ came of them. The same on both structures of the database comes to the same, pac
 | How soon somebody may name people again, when all of them are away | counts from before the database is asked | counts from its answer |
 | A name of a room or a line that is cut within an emoji | ends in a question mark | ends before it |
 
-Not here yet: the notice to staff that a
-reported word raises.
+
 
 ## Commands
 
@@ -2468,7 +2480,7 @@ with a recording (`perms.txt`), with three differences:
 | reads somebody's values again when they are asked for and more than five minutes old | reads those of everybody in the hotel again every five minutes, and tells them when a website has changed one |
 | sends permissions in the order of its hash table, and those somebody has only themselves last | sends them all by name |
 
-Not here yet, and said aloud until then: `:profileimage`, and what has unwritten parts read anew. `:test` and `:debugload` are for
+`:test` and `:debugload` are for
 those who write the emulator and stay out.
 
 ## Bots

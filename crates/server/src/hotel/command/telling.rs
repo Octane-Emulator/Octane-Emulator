@@ -23,7 +23,7 @@ impl Hotel {
             open_for: now.instant.saturating_duration_since(self.opened_at),
             processors: std::thread::available_parallelism().map_or(1, usize::from),
         });
-        self.tell_each([by.id], &packet::alert(&about(statistics.as_ref())));
+        self.put_before(by.id, &about(statistics.as_ref()));
     }
 
     /// What the client offers whoever types a colon: the first word for each command of a rank, and what it does.
@@ -79,7 +79,7 @@ impl Hotel {
 
     /// Where they stand, or what is on a square.
     pub(super) fn tell_where(&self, by: &Typist, typed: &Typed) -> Outcome {
-        let words = Words::new(&self.texts);
+        let words = Words::new(&self.texts, self.house.habits.window);
         let question = if typed.arguments() == 0 {
             Question::new(None, |survey| words.here(survey))
         } else {
@@ -152,7 +152,7 @@ impl Hotel {
                 list.extend([&guest.account.name, ": ", &rank.name, "\r"]);
             }
         }
-        self.tell_each([by.id], &packet::alert(&list));
+        self.put_before(by.id, &list);
     }
 
     /// Has them told no more, or again, of what the hotel tells everybody.
@@ -299,7 +299,7 @@ impl Hotel {
             return;
         }
         let text = format!("{}\r\n    -{}", typed.text(1), by.name);
-        self.tell_each([whom], &packet::alert(&text));
+        self.put_before(whom, &text);
         self.answer_about(
             by,
             "commands.succes.cmd_alert.message_send",

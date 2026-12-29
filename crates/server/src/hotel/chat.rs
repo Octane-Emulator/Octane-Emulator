@@ -6,8 +6,9 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
-use crate::chat::{self, Entry, Ignored, Said, Tone, Verdict, packet};
+use crate::chat::{self, Entry, Ignored, Said, Tone, Verdict, Wording, packet};
 use crate::command::Typed;
+use crate::habits::PIRATE;
 use crate::session::Session;
 use crate::store::Desk;
 
@@ -20,6 +21,16 @@ const NOT_IGNORED: &str = "acc_unignorable";
 
 /// What it counts for to ignore somebody.
 const IGNORES: &str = "SelfModIgnoreSeen";
+
+/// Something about to be said.
+#[derive(Debug, Clone)]
+pub(super) struct Utterance {
+    /// How, and to whom.
+    pub(super) voice: Voice,
+    pub(super) wording: Wording,
+    /// The colour it is written in, or nothing.
+    pub(super) colour: String,
+}
 
 impl Hotel {
     /// Somebody says something in the room they are in.
@@ -61,62 +72,92 @@ impl Hotel {
             room,
             from: account.id,
             to,
-            text: wording.written,
+            text: wording.written.clone(),
             at: now.seconds(),
         };
         let mute_for = self.house.chat.mute_for_reported;
-        if wording.is_reported {
+        if let Some(word) = &wording.is_reported {
             self.report_by_itself(id, "Automatic WordFilter", said.text.clone(), now);
+            self.tell_staff_of(id, word);
         }
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
-        if wording.is_reported && mute(session, &self.desk, mute_for, now) {
+        if wording.is_reported.is_some() && mute(session, &self.desk, mute_for, now) {
             self.write_down_said(entry);
             return;
         }
+        let utterance = Utterance {
+            voice,
+            wording,
+            colour: said.colour,
+        };
+        // Only a command is not written down.
+        if self.utter(id, room, utterance, now) {
+            self.write_down_said(entry);
+        }
+    }
+
+    /// Somebody says something, if they may. Says whether it was that, and not a command.
+    pub(super) fn utter(
+        &mut self,
+        id: ConnectionId,
+        room: i32,
+        utterance: Utterance,
+        now: Moment,
+    ) -> bool {
+        let Utterance {
+            voice,
+            wording,
+            colour,
+        } = utterance;
         // Whoever is in too much of a hurry has said nothing at all.
         if !self.has_paused(id, now) {
-            self.write_down_said(entry);
-            return;
+            return true;
         }
         // It counts when somebody is there to hear it, whatever becomes of it.
-        if self.open.get(&room).is_some_and(|open| open.crowd > 1) {
-            self.strive(entry.from, Goal::Talk, now);
+        if self.open.get(&room).is_some_and(|open| open.crowd > 1)
+            && let Some(user) = self.user_on(id)
+        {
+            self.strive(user, Goal::Talk, now);
         }
         // What somebody says counts even if they are muted, as in the emulator.
         if !wording.text.is_empty() && self.raids_with_words(id, now) {
-            self.write_down_said(entry);
-            return;
+            return true;
         }
         if self.is_hushed(id) {
-            self.write_down_said(entry);
             self.act(id, Command::SayNothing);
-            return;
+            return true;
         }
 
         if let Some(left) = self.hushed_for(id, now) {
-            self.write_down_said(entry);
             self.tell(id, packet::muted(left));
             self.act(id, Command::SayNothing);
-            return;
+            return true;
         }
 
         let verdict = self.pace(id, wording.text.is_empty(), now);
         if verdict == Verdict::Said
+            && self.house.habits.has_eggs
+            && wording.text.eq_ignore_ascii_case(PIRATE)
+        {
+            self.act(id, Command::SayNothing);
+            self.turn_pirate(id, now);
+            return true;
+        }
+        if verdict == Verdict::Said
             && !matches!(voice, Voice::Whisper(_))
-            && let Some(typed) = Typed::read(&entry.text)
+            && let Some(typed) = Typed::read(&wording.written)
             && let Some(instruction) = self.vocabulary.meaning(typed.word())
         {
             self.act(id, Command::SayNothing);
             if self.carry_out(id, instruction, &typed, now) {
-                return;
+                return false;
             }
         }
-        self.write_down_said(entry);
         if self.is_silenced_by_hiding(id) {
             self.act(id, Command::SayNothing);
-            return;
+            return true;
         }
 
         let stirs = self.stirred_by(id, wording.bubble);
@@ -125,13 +166,14 @@ impl Hotel {
             text: wording.text,
             emotion: wording.emotion,
             bubble: wording.bubble,
-            colour: said.colour,
+            colour,
             stirs,
         };
         match verdict {
             Verdict::Said => self.act(id, |visit| Command::Say(visit, Box::new(line))),
             Verdict::Dropped | Verdict::Muted(_) => self.act(id, Command::SayNothing),
         }
+        true
     }
 
     /// Has it written down what somebody has said, if the hotel keeps that.

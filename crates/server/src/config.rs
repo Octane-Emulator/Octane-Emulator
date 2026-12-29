@@ -359,6 +359,7 @@ mod tests {
             include_str!("profile/mod.rs"),
             include_str!("likeness/mod.rs"),
             include_str!("returning/mod.rs"),
+            include_str!("habits.rs"),
         ];
         let source: String = sources
             .iter()

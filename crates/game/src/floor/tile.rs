@@ -66,6 +66,27 @@ pub struct Tile {
     allows_stacking: bool,
 }
 
+/// What clients are told of how high things stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tells {
+    /// How high something would sit, and where nothing may be put.
+    #[default]
+    Stacks,
+    /// Only the floor, as if nothing stood on it and everything went anywhere.
+    Floor,
+}
+
+impl Tells {
+    /// What they are told of a square.
+    #[must_use]
+    pub fn of(self, tile: Tile) -> i16 {
+        match self {
+            Self::Stacks => tile.height_code(),
+            Self::Floor => tile.floor_code(),
+        }
+    }
+}
+
 impl Tile {
     /// A tile as the room's model describes it, with nothing on it yet.
     #[must_use]
@@ -159,5 +180,11 @@ impl Tile {
         } else {
             height::encode(0.0, true)
         }
+    }
+
+    /// The same for a hotel whose clients are only told of the floor, whatever stands on it.
+    #[must_use]
+    pub fn floor_code(self) -> i16 {
+        height::encode(f64::from(self.model_height), false)
     }
 }

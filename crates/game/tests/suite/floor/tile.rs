@@ -1,7 +1,7 @@
 //! One square of floor.
 
 use polaris_game::floor::height;
-use polaris_game::floor::tile::{Position, Tile, TileState};
+use polaris_game::floor::tile::{Position, Tells, Tile, TileState};
 
 fn open(model_height: u8) -> Tile {
     Tile::new(Position::new(1, 1), model_height, TileState::Open)
@@ -116,4 +116,16 @@ fn squares_touch_when_they_are_within_one_each_way() {
     assert!(middle.is_adjacent(Position::new(4, 5)));
     assert!(!middle.is_adjacent(Position::new(7, 5)));
     assert!(!middle.is_adjacent(Position::new(5, 3)));
+}
+
+#[test]
+fn a_hotel_may_tell_only_of_the_floor() {
+    let mut tile = Tile::new(Position::new(1, 1), 3, TileState::Open);
+    tile.set_stack_height(5.5);
+    assert_eq!(Tells::Stacks.of(tile), height::encode(5.5, false));
+    assert_eq!(Tells::Floor.of(tile), height::encode(3.0, false));
+    tile.refuse_stacking();
+    assert_eq!(Tells::Floor.of(tile), height::encode(3.0, false));
+    let nothing = Tile::new(Position::new(1, 1), 0, TileState::Invalid);
+    assert_eq!(Tells::Floor.of(nothing), 0);
 }

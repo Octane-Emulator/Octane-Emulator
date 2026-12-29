@@ -11,7 +11,6 @@ use super::{ORIGIN, is_somebody};
 use crate::account::packet as account;
 use crate::chat::Ignored;
 use crate::chat::packet::silenced;
-use crate::command::packet::alert;
 use crate::friend::packet::asks;
 use crate::housekeeping::on_one_line;
 use crate::housekeeping::records::RankChange;
@@ -88,7 +87,7 @@ impl Hotel {
         if let Some(id) = self.here(user) {
             if is_allowed {
                 let text = self.texts.say("rcon.alert.user.change_username", "");
-                self.tell(id, alert(&text));
+                self.put_before(id, &text);
             }
             self.show_themselves(user);
         }

@@ -5,7 +5,7 @@ use polaris_net::ConnectionId;
 use polaris_game::Item;
 
 use super::{Hotel, Outcome, Typist};
-use crate::command::{Typed, packet};
+use crate::command::Typed;
 use crate::furniture::packet::{inventory, out_of_date};
 use crate::hotel::discarding::{category_of, is_chest};
 use crate::hotel::ledger::MOVABLES;
@@ -50,7 +50,7 @@ impl Hotel {
             let (name, otherwise) = what.question;
             let question = self.say_about(name, otherwise, ("%generic.yes%", &yes));
             if self.crowd(by.room) > CROWD {
-                self.tell_each([by.id], &packet::alert(&question));
+                self.put_before(by.id, &question);
             } else {
                 self.notify(by.id, question);
             }

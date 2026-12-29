@@ -14,7 +14,6 @@ use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::bot::{Visitor, packet, read_patter};
 use crate::chat::settle;
-use crate::command::packet::alert;
 use crate::store::StoreError;
 
 /// Whoever holds this may put bots down and pick them up in rooms of others.
@@ -165,7 +164,7 @@ impl Hotel {
     /// Tells somebody that they have as many bots as they may keep.
     fn tell_of_limit(&self, visit: VisitId) {
         if let Some(visit) = self.visits.get(&visit) {
-            self.tell(visit.id, alert(&self.bot_limit()));
+            self.put_before(visit.id, &self.bot_limit());
         }
     }
 

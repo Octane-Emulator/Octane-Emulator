@@ -24,8 +24,8 @@ pub enum Judgement {
     Shown(String),
     /// Nobody is to read any of it.
     Hidden,
-    /// Nobody is to read any of it, and whoever wrote it is to answer for it.
-    Reported,
+    /// Nobody is to read any of it, and whoever wrote it is to answer for this word.
+    Reported(String),
 }
 
 /// The words, and how they are looked for.
@@ -79,8 +79,9 @@ impl WordFilter {
         let read_first = plain(text).to_lowercase();
         let has = |word: &Word| read.contains(&word.text) || read_first.contains(&word.text);
 
-        if self.words.iter().any(|word| word.is_reported && has(word)) {
-            return Judgement::Reported;
+        let mut words = self.words.iter();
+        if let Some(word) = words.find(|word| word.is_reported && has(word)) {
+            return Judgement::Reported(word.text.clone());
         }
         if self.words.iter().any(|word| word.hides && has(word)) {
             return Judgement::Hidden;

@@ -7,7 +7,6 @@ use polaris_game::Rights;
 use super::{Hotel, Moment, Typist, key, may};
 use crate::account::Account;
 use crate::command::Typed;
-use crate::command::packet::alert;
 use crate::date::DateFormat;
 use crate::hotel::Message;
 use crate::hotel::moderation::News;
@@ -82,7 +81,7 @@ impl Hotel {
                 );
             }
         }
-        self.tell(by.id, alert(&told));
+        self.put_before(by.id, &told);
     }
 
     fn time_of(&self, at: i64) -> String {

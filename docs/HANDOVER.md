@@ -20,6 +20,8 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
+Small settings: what somebody is greeted with, the older window, rooms without a clock, the door of public rooms, two jokes, and the first three searches. What was "Not here yet" in `ARCHITECTURE.md` and is here by now is gone from there.
+
 Frank (`room/bot/escort.rs` in `game`, `bot/manners.rs` in `server`).
 
 Before that treasure hunts (`crates/server/src/treasure/`).

@@ -6,7 +6,6 @@ use super::entrance::key;
 use super::moderation::{News, SUPPORT, level};
 use super::{Hotel, Message, Moment, chat};
 use crate::account::Ban;
-use crate::command::packet::alert;
 use crate::moderation::packet::{self, Clock, Verdict as Ending};
 use crate::moderation::records::{Caution, Deed, NewBan, Reach, Sanction, Tally};
 use crate::moderation::{Measure, Origin, Penalty, Subject, until};
@@ -151,7 +150,7 @@ impl Hotel {
                 "supporttools.not_ticket_owner",
                 "You are not the moderator currently handling the ticket.",
             );
-            self.tell(id, alert(&text));
+            self.put_before(id, &text);
             return;
         }
         let mut tickets: Vec<i32> = Vec::new();
@@ -358,7 +357,7 @@ impl Hotel {
     /// Tells somebody something, wherever they are, if they are here.
     fn tell_user(&self, user: i32, text: &str) {
         if let Some(&id) = self.connections.get(&user) {
-            self.tell(id, alert(text));
+            self.put_before(id, text);
         }
     }
 
@@ -573,7 +572,7 @@ impl Hotel {
             if let Some(guest) = self.guest_mut(id) {
                 guest.account.may_trade = false;
             }
-            self.tell(id, alert(reason));
+            self.put_before(id, reason);
         }
     }
 

@@ -678,10 +678,9 @@ impl Hotel {
                 plays: false,
             },
         );
-        self.desk
-            .note(key(place), "who came to a room", move |store| {
-                store.entered(place, user, came_at)
-            });
+        if self.house.habits.logs_visits {
+            write_down_entry(&self.desk, place, user, came_at);
+        }
         open.crowd = open.crowd.saturating_add(1);
         write_down_crowd(&self.desk, place, open.crowd);
         // Where they may not hurry they stop doing so, for good.
@@ -1079,6 +1078,13 @@ pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
     });
 }
 
+/// Has the database take down who has come to which room.
+fn write_down_entry(desk: &Desk, room: i32, user: i32, at: i64) {
+    desk.note(key(room), "who came to a room", move |store| {
+        store.entered(room, user, at)
+    });
+}
+
 /// Has the database take down how many people are in a room.
 fn write_down_crowd(desk: &Desk, room: i32, people: i32) {
     desk.note(key(room), "how many are in a room", move |store| {
@@ -1110,8 +1116,8 @@ fn settings(
             allow_walkthrough: room.allows_walkthrough,
             approach_occupied: house.approaches_the_taken,
         },
-        leave_by_door: room.leaves_by_door,
-        idling: Some(house.idling.with_choice(room.idling.choice())),
+        leave_by_door: house.lets_out_by_door(room),
+        idling: house.idling_in(room),
         wall_height: room.wall_height,
         furniture: house.furniture,
         rollers: RollerRules {
@@ -1119,6 +1125,7 @@ fn settings(
             carries: house.rollers_carry,
         },
         pyramids_wait: house.pyramids_wait,
+        tells: house.tells,
         music: house.music,
         plants: house.plants,
         banzai: house.banzai,

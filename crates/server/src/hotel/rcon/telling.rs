@@ -22,7 +22,7 @@ impl Hotel {
         let Some(id) = self.here(user) else {
             return Reply::new(Outcome::NoUser, "");
         };
-        self.tell(id, alert(text));
+        self.put_before(id, text);
         Reply::done()
     }
 

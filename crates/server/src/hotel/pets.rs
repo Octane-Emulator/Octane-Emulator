@@ -10,7 +10,6 @@ use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::account::Rank;
-use crate::command::packet::alert;
 use crate::furniture::packet::out_of_date;
 use crate::pet::{Whereabouts, packet::whereabouts};
 use crate::room::RoomRecord;
@@ -289,7 +288,7 @@ impl Hotel {
     /// Tells somebody that they have as many pets as they may keep.
     fn tell_of_pet_limit(&self, visit: VisitId) {
         if let Some(visit) = self.visits.get(&visit) {
-            self.tell(visit.id, alert(&self.pet_limit()));
+            self.put_before(visit.id, &self.pet_limit());
         }
     }
 

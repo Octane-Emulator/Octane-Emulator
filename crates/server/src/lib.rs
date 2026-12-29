@@ -64,6 +64,7 @@ pub mod goal;
 pub mod guide;
 pub mod guild;
 pub mod habbicon;
+pub mod habits;
 pub mod hotel;
 pub mod house;
 pub mod housekeeping;

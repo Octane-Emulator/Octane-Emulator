@@ -5,7 +5,6 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
-use crate::command::packet::alert;
 use crate::purse::Currency;
 use crate::shop::deal::{deal as window, no_deal};
 use crate::shop::notice::{self, Setback};
@@ -194,7 +193,7 @@ impl Hotel {
             return self.tell(id, notice::too_poor(lacks.0, lacks.1, deal.currency));
         }
         if guest.account.is_safety_locked && (credits > 0 || points > 0) {
-            self.tell(id, alert(&self.lock_text()));
+            self.put_before(id, &self.lock_text());
             return self.tell(id, failure);
         }
         let offer = offer.record.id;

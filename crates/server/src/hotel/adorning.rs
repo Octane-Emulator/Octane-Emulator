@@ -174,7 +174,7 @@ impl Hotel {
             ),
             Objection::MayNotAdvertise => {
                 let text = self.texts.say("hotel.error.roomads.nopermission", "");
-                self.tell(id, alert(&text));
+                self.put_before(id, &text);
             }
             Objection::BoxIsRented => self.notify(
                 id,

@@ -16,6 +16,8 @@ type Conn = Prepared<PooledConn>;
 
 /// For how long a visit to a room is remembered here: three days.
 const VISITS_KEPT: i64 = 259_200;
+/// The searches everybody has to begin with.
+const FIRST: [&str; 3] = ["official-root", "my", "favorites"];
 
 /// The rooms, with the group each belongs to and what is on in it. The one value is the time.
 const LISTINGS: &str = "SELECT r.id, r.name, r.description, r.owner_id, r.owner_name, r.state, \
@@ -431,7 +433,12 @@ pub(crate) fn personal(conn: &mut Conn, user: i32) -> Result<Personal, StoreErro
         "SELECT id, search_code, filter FROM users_saved_searches WHERE user_id = ? ORDER BY id",
         (user,),
     )?;
+    let has_first: Option<Option<bool>> = conn.exec_first(
+        "SELECT has_gotten_default_saved_searches FROM users_settings WHERE user_id = ? LIMIT 1",
+        (user,),
+    )?;
     Ok(Personal {
+        lacks_first: has_first.is_some_and(|has| has != Some(true)),
         window,
         blocks: blocks
             .into_iter()
@@ -523,6 +530,22 @@ pub(crate) fn keep_search(
             column: "id",
             problem: "a search has no number".to_owned(),
         })
+}
+
+/// Gives somebody the searches everybody has to begin with, and writes down that they have had them.
+pub(crate) fn give_first_searches(conn: &mut Conn, user: i32) -> Result<Vec<Saved>, StoreError> {
+    conn.exec_drop(
+        "UPDATE users_settings SET has_gotten_default_saved_searches = 1 WHERE user_id = ?",
+        (user,),
+    )?;
+    let given = FIRST.iter().map(|&view| {
+        Ok(Saved {
+            id: keep_search(conn, user, view, "")?,
+            view: view.to_owned(),
+            text: String::new(),
+        })
+    });
+    given.collect()
 }
 
 /// Forgets a search of somebody's.

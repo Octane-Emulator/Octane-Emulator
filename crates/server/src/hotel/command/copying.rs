@@ -4,7 +4,7 @@ use polaris_game::{Command, Rights};
 
 use super::Typist;
 use crate::command::Typed;
-use crate::command::packet::{alert, forward};
+use crate::command::packet::forward;
 use crate::hotel::Hotel;
 use crate::hotel::entrance::key;
 use crate::hotel::ledger::MOVABLES;
@@ -60,7 +60,7 @@ impl Hotel {
             let question = question
                 .replace("%generic.yes%", &yes)
                 .replace("%roomname%", &open.record.name);
-            return self.tell(by.id, alert(&question));
+            return self.put_before(by.id, &question);
         }
         let (room, by) = (by.room, by.clone());
         self.ask_then(

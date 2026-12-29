@@ -49,6 +49,7 @@ mod goals;
 mod guide;
 mod guilds;
 mod habbicons;
+mod habits;
 mod horses;
 mod housekeeping;
 mod insignia;
@@ -677,6 +678,7 @@ pub struct Hotel {
     /// Who may come back.
     returning: returning::Returning,
     sundry: sundry::Sundry,
+    ceremonies: habits::Ceremonies,
     raids: raid::Raids,
     /// Who has lines of chat translated.
     translator: Translator,
@@ -829,6 +831,7 @@ impl Hotel {
             names: HashMap::new(),
             callers: mentions::Callers::default(),
             sundry: sundry::Sundry::default(),
+            ceremonies: habits::Ceremonies::default(),
             raids: raid::Raids::default(),
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
             treasure: knowledge.hunts.into(),
@@ -890,6 +893,7 @@ impl Hotel {
                     self.keep_time(Moment::now());
                     self.count_time(Moment::now());
                     self.tend_returning(Moment::now());
+                    self.hold_ceremonies(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -933,6 +937,7 @@ impl Hotel {
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
             .chain([self.lobby.wakes_at()])
             .chain(self.returning.wakes_at())
+            .chain(self.ceremonies.wakes_at())
             .chain(self.effects_at)
             .chain(self.owning.wakes_at())
             .chain(self.clubs_at)

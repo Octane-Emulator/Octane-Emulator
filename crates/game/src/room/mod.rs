@@ -142,7 +142,7 @@ pub use wired::{
     WiredPass, WiredRules,
 };
 
-use crate::floor::{Direction, Layout, Position};
+use crate::floor::{Direction, Layout, Position, Tells};
 use crate::furniture::placing::Limits;
 use crate::furniture::wired::Action;
 use crate::furniture::{
@@ -194,6 +194,8 @@ pub struct Settings {
     pub rollers: RollerRules,
     /// How many seconds a pyramid stays as it is at most.
     pub pyramids_wait: usize,
+    /// What clients are told of how high things stand.
+    pub tells: Tells,
     /// What is settled about furniture that people step onto.
     pub gear: Arc<Gear>,
     /// What is settled about jukeboxes.
@@ -238,6 +240,7 @@ impl Default for Settings {
             furniture: Limits::default(),
             rollers: RollerRules::default(),
             pyramids_wait: 18,
+            tells: Tells::default(),
             gear: Arc::default(),
             music: MusicRules::default(),
             plants: PlantRules::default(),
@@ -497,7 +500,7 @@ impl<C: Client> Room<C> {
     fn describe_to_newcomer(&mut self, welcome: &[Packet]) {
         let layout = &self.ground.layout;
         let mut packets = vec![
-            packet::height_map(layout),
+            packet::height_map(layout, self.settings.tells),
             packet::floor_model(layout, self.settings.wall_height),
         ];
         if !self.residents.is_empty() {
@@ -1011,6 +1014,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Reconnect(visit, client) => self.reconnect(visit, client),
             Command::Vanish(visit, is_unseen) => self.vanish(visit, is_unseen),
+            Command::Crickey(visit, line) => self.turn_crocodile(visit, &line),
             Command::TakeShape(visit, shape) => self.take_shape(visit, shape),
             Command::LeadOn(visit, whom) => self.lead_on(visit, whom),
             Command::LookInto(visit, item, clicked) => self.look_into(visit, item, clicked),

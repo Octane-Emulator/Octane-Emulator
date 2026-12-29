@@ -9,7 +9,7 @@ use super::bot::{Bot, BotId, Trade};
 use super::chat::{Line, Voice};
 use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
-use crate::floor::{Layout, Position, height};
+use crate::floor::{Layout, Position, Tells, height};
 use crate::furniture::ItemId;
 use crate::walking::{StatusRecord, Unit};
 
@@ -117,7 +117,7 @@ pub fn hotel_view() -> Result<Packet, WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when the packet comes out too large to send.
-pub fn height_map(layout: &Layout) -> Result<Packet, WriteError> {
+pub fn height_map(layout: &Layout, tells: Tells) -> Result<Packet, WriteError> {
     let width = i32::from(layout.width());
     let squares = width * i32::from(layout.length());
     let bytes = usize::from(layout.width()) * usize::from(layout.length()) * 2;
@@ -126,7 +126,7 @@ pub fn height_map(layout: &Layout) -> Result<Packet, WriteError> {
     packet.write_i32(width);
     packet.write_i32(squares);
     for tile in layout.tiles() {
-        packet.write_i16(tile.height_code());
+        packet.write_i16(tells.of(*tile));
     }
     Packet::seal(packet)
 }

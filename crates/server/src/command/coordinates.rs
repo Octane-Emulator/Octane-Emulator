@@ -1,7 +1,7 @@
 use polaris_game::floor::{Direction, Position, Tile, TileState, height};
 use polaris_game::room::{Answer, Survey};
 
-use super::packet;
+use super::packet::Window;
 use crate::knowledge::Texts;
 
 /// The words somebody is told in where they stand.
@@ -14,12 +14,13 @@ pub struct Words {
     yes: String,
     no: String,
     nowhere: String,
+    window: Window,
 }
 
 impl Words {
     /// The words of a hotel.
     #[must_use]
-    pub fn new(texts: &Texts) -> Self {
+    pub fn new(texts: &Texts, window: Window) -> Self {
         Self {
             title: texts.say(
                 "commands.generic.cmd_coords.title",
@@ -31,6 +32,7 @@ impl Words {
             yes: texts.say("generic.yes", "Yes"),
             no: texts.say("generic.no", "No"),
             nowhere: texts.say("generic.tile.not.exists", "Tile does not exist!"),
+            window,
         }
     }
 
@@ -49,7 +51,7 @@ impl Words {
             Some(_) => self.yes,
             None => self.no,
         };
-        Answer::Packets(vec![packet::alert(&format!(
+        Answer::Packets(vec![self.window.show(&format!(
             "{}\r\nx: {x}\ry: {y}\rz: {z}\r{}: {}\r{}: {}\r{}: {is_sitting}\r\
              Tile State: {}\rTile Walkable: {}\rTile relative height: {}\rTile stack height: {}",
             self.title,
@@ -72,7 +74,7 @@ impl Words {
             return Answer::Notice(self.nowhere);
         };
         let Position { x, y } = tile.position();
-        Answer::Packets(vec![packet::alert(&format!(
+        Answer::Packets(vec![self.window.show(&format!(
             "{}\r\nx: {x}\ry: {y}\rz: {}\rTile State: {}\rTile Relative Height: {}\r\
              Tile Stack Height: {}\rTile Walkable: {}\r",
             self.title,

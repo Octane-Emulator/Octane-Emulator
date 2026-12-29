@@ -2,6 +2,7 @@
 
 use polaris_protocol::{Packet, WriteError};
 
+use super::chat::Line;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId, Visitor};
 use super::wired::{Cause, Event, Who};
@@ -69,6 +70,25 @@ impl<C: Client> Room<C> {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
             visitor.guise.leads = whom;
         }
+    }
+
+    /// Shows somebody as a crocodile to whoever is here, and tells them this. The room itself does not remember it.
+    pub(super) fn turn_crocodile(&self, visit: VisitId, line: &Line) {
+        let Some(visitor) = self.visitor(visit) else {
+            return;
+        };
+        let unit = &visitor.unit;
+        self.tell_one(
+            visit,
+            packet::line(line, unit.id(), &visitor.profile.name_style),
+        );
+        let crocodile = Shape {
+            species: 2,
+            breed: 1,
+            colour: "FFFFFF".to_owned(),
+        };
+        self.tell(packet::user_removed(unit.id()));
+        self.tell(pet::packet::person(&visitor.profile, unit, &crocodile));
     }
 
     /// Somebody looks like an animal from now on.

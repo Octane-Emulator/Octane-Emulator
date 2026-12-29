@@ -488,13 +488,11 @@ impl Hotel {
         let by = (account.id, account.name.clone());
         for number in tickets {
             let Some(ticket) = self.watch.tickets.get_mut(&number).filter(|_| number > 0) else {
-                self.tell(
-                    id,
-                    alert(&self.texts.say(
-                        "support.ticket.picked.failed",
-                        "Picking issue failedd: <br>Ticket already picked or does not exist!",
-                    )),
+                let text = self.texts.say(
+                    "support.ticket.picked.failed",
+                    "Picking issue failedd: <br>Ticket already picked or does not exist!",
                 );
+                self.put_before(id, &text);
                 continue;
             };
             if ticket.condition == Condition::Picked {

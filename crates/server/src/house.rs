@@ -14,8 +14,8 @@ use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, MusicRules, PlantRules,
-    mystery_colour,
+    BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, MusicRules, PlantRules,
+    Tells, mystery_colour,
 };
 use polaris_net::{Origins, Proxies};
 use polaris_photo::{Limits as SceneLimits, Places};
@@ -40,6 +40,7 @@ use crate::furniture::drawing::Drawings;
 use crate::gamedata::{GamedataCare, Usual};
 use crate::guide::GuideCare;
 use crate::guild::GuildCare;
+use crate::habits::Habits;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::likeness::AlbumCare;
 use crate::looks::LooksCare;
@@ -59,6 +60,7 @@ use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
 use crate::respect::RespectCare;
 use crate::returning::ReturnCare;
+use crate::room::RoomRecord;
 use crate::room::drawing::Bounds;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
@@ -301,6 +303,14 @@ pub struct House {
     pub hides_treasure: bool,
     /// How it deals with people whose line drops.
     pub returning: ReturnCare,
+    /// Small choices about how it treats people.
+    pub habits: Habits,
+    /// Whether people fall asleep and are sent out in rooms whose owner has not chosen that.
+    pub minds_idlers: bool,
+    /// Whether people leave public rooms by the door.
+    pub opens_public_doors: bool,
+    /// What clients are told of how high things stand.
+    pub tells: Tells,
     /// Where the hotel is, for the time of day.
     pub timezone: String,
     /// How long people may do nothing in a room.
@@ -451,6 +461,10 @@ impl House {
             calendar: CalendarCare::read(settings),
             hides_treasure: settings.flag("hotel.treasurehunt.enabled", true),
             returning: ReturnCare::new(settings),
+            habits: Habits::read(settings),
+            minds_idlers: settings.flag("hotel.rooms.auto.idle", true),
+            opens_public_doors: settings.flag("hotel.room.public.doortile.kick", false),
+            tells: tells(settings),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
@@ -470,10 +484,7 @@ impl House {
             club_achievement: settings.text("subscriptions.hc.achievement", "VipHC"),
             turns_freely: turns_freely(settings),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
-            adverts: AdvertCare {
-                hosts: settings.text("room.background.allowed_hosts", ""),
-                keeps_https: settings.flag("camera.use.https", false),
-            },
+            adverts: adverts(settings),
             building: building(settings),
             timezone: settings.text("hotel.timezone", "UTC"),
             idling: idling(settings),
@@ -717,6 +728,35 @@ fn limits(settings: &Settings) -> Limits {
         max_failures: settings.number("login.sso.max_failures", 10),
         failure_window: seconds("login.sso.failure_window_sec", 300),
         block: seconds("login.sso.block_sec", 600),
+    }
+}
+
+impl House {
+    /// How long people may do nothing in a room, or `None` for as long as they like.
+    pub(crate) fn idling_in(&self, room: &RoomRecord) -> Option<IdleRules> {
+        let choice = room.idling.choice();
+        let is_minded = self.minds_idlers || choice != IdleChoice::default();
+        is_minded.then(|| self.idling.with_choice(choice))
+    }
+
+    /// Whether people leave a room who step onto the square in front of its door.
+    pub(crate) const fn lets_out_by_door(&self, room: &RoomRecord) -> bool {
+        room.leaves_by_door && (!room.is_public || self.opens_public_doors)
+    }
+}
+
+fn tells(settings: &Settings) -> Tells {
+    if settings.flag("custom.stacking.enabled", false) {
+        Tells::Floor
+    } else {
+        Tells::Stacks
+    }
+}
+
+fn adverts(settings: &Settings) -> AdvertCare {
+    AdvertCare {
+        hosts: settings.text("room.background.allowed_hosts", ""),
+        keeps_https: settings.flag("camera.use.https", false),
     }
 }
 
@@ -1463,5 +1503,25 @@ mod tests {
         assert_eq!(limits("99999", "99999"), (2_048, 16_384, 50));
         assert_eq!(limits("-1", "0"), (1, 1, 50));
         assert_eq!(limits("many", ""), (2_048, 4_096, 50));
+    }
+
+    #[test]
+    fn some_rooms_have_no_clock_and_no_way_out() {
+        let mut house = House::default();
+        let mut room = crate::sample::room(1);
+        room.leaves_by_door = true;
+        assert_eq!(house.idling_in(&room), Some(house.idling));
+        house.minds_idlers = false;
+        assert_eq!(house.idling_in(&room), None);
+        room.idling.sleeps = true;
+        room.idling.sleeps_after = 60;
+        let rules = house.idling_in(&room);
+        assert_eq!(rules.map(|rules| rules.sleep_after), Some(120));
+
+        assert!(house.lets_out_by_door(&room));
+        room.is_public = true;
+        assert!(!house.lets_out_by_door(&room));
+        house.opens_public_doors = true;
+        assert!(house.lets_out_by_door(&room));
     }
 }
