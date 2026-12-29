@@ -78,7 +78,7 @@ impl Hotel {
     }
 
     /// Whether whoever has typed something may do something to this user, or it is themselves.
-    fn may_act_on_or_is(&self, by: &Typist, other: &Subject) -> bool {
+    pub(super) fn may_act_on_or_is(&self, by: &Typist, other: &Subject) -> bool {
         other.user == by.user || self.ranks.may_act_on(by.rank, other.rank)
     }
 

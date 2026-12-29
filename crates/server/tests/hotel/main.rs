@@ -84,6 +84,8 @@ mod lending;
 mod lending_memory;
 mod letters;
 mod letting;
+mod likeness;
+mod likeness_memory;
 mod links;
 mod looks;
 mod looks_memory;

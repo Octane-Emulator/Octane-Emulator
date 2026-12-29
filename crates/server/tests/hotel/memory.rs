@@ -287,6 +287,7 @@ pub(crate) struct Tables {
     pub(crate) calendars: crate::calendar_memory::Calendars,
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
+    pub(crate) wall: crate::likeness_memory::Wall,
     /// The badges people have drawn.
     pub(crate) emblems: Vec<polaris_server::emblem::Emblem>,
     /// Where those go and what they cost.

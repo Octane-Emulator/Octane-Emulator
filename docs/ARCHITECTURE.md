@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1536 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1544 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -298,7 +298,7 @@ The hotel's key follows from `nitro.secure.master_key`, and is the same as the e
 `golden/whisper.txt` has 300 secrets, 60 keys of pages, 3,000 requests whole and broken, and what became of some 270 questions for files, all from the emulator's own handlers. Two more recordings
 with other chances agreed as well.
 
-Not here yet: the emulator's other pages: pictures for a profile, and how the hotel is doing.
+Not here yet: the emulator's page about how the hotel is doing.
 
 ## Where the settings come from
 
@@ -1334,6 +1334,23 @@ and nobody waits for it: the first who comes in has none.
 | An icon that the database has and the hotel does not | is bought, and refused by the database | is theirs already |
 | The settings a client is told | each is asked of the database by itself | all are of one moment |
 
+### Pictures that people put on their profiles
+
+A banner of 1280 by 220 points and a background of 1280 by 1380. The client cuts them to size and sends them to `/profile-images/upload` ([`likeness`](../crates/server/src/likeness/mod.rs)); it is written
+anew as a JPEG, so that nothing else that was in the file is kept. A banner may also move: then the client sends the GIF and where somebody has put it, and each picture of it is placed here
+([`strip`](../crates/photo/src/strip.rs)), at half the size. Somebody keeps the last six of each kind (`library`, `select`), and can have two colours with a card over them instead (`style`).
+`options` says what of the gallery somebody may pick, and why not the rest. Staff take pictures down with `:profileimage` and in their own window.
+
+| | The emulator | Here |
+|---|---|---|
+| The file, its row and who shows it | one after the other | the row and who shows it go together, and the file goes again when that fails |
+| A laced GIF of four rows or fewer | loses rows: Java's own reader mixes them up | is seen as in a browser |
+| The colours of an animated banner of more than 256 | are chosen by Java | are chosen otherwise, as near |
+| Folder, pause and what is on | are read again now and then | when the hotel opens, as with all that belongs to web pages |
+
+`golden/likeness.txt` has 43 pictures that move, placed in all sorts of ways, whose points are all exactly the emulator's; pictures that stay, which come within what two JPEGs of the same differ; and
+what of them is refused.
+
 ### Badges that people draw
 
 Somebody draws a badge of 40 by 40 points in the client, which sends it to `/api/badges/custom` with what it was let in with ([`emblem`](../crates/server/src/emblem/mod.rs)). It becomes a GIF in the folder that
@@ -1774,7 +1791,6 @@ long it is, and then sends home whoever is below `hotel.maintenance.min_rank`; t
 Compared with the emulator's own classes: every packet of it, with 176 answers. What each action decides, and in which order, was
 read from the emulator and is held by the tests over a real connection. It was not compared by running both.
 
-Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; and RCON.
 
 ## The database of a hotel that already exists
 
@@ -2346,7 +2362,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 141 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 142 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 

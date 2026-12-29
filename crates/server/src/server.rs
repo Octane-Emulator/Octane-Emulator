@@ -18,7 +18,10 @@ use crate::emblem::page::Emblems;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::knowledge::Knowledge;
+use crate::likeness::AlbumCare;
+use crate::likeness::page::Likenesses;
 use crate::pages::{Page, Pages};
+use crate::profile::ProfileCare;
 use crate::rcon::RconCare;
 use crate::rcon::listen::listen;
 use crate::reception::{Reception, ReceptionCare};
@@ -87,6 +90,7 @@ pub async fn run(
     let origins = house.origins.clone();
     let rcon = house.rcon.clone();
     let website = house.website.clone();
+    let profiles = (house.album.clone(), house.profiles);
 
     let sealing = reception.sealing.clone();
     let asked = Arc::clone(&store);
@@ -126,6 +130,7 @@ pub async fn run(
         proxies: config.proxies.clone(),
         reception,
         origins,
+        profiles,
     };
     let web = tokio::task::spawn_blocking(move || front.open());
     let web = web.await.map_err(|_| StoreError::Panicked)?;
@@ -174,6 +179,7 @@ struct Front {
     proxies: Proxies,
     reception: ReceptionCare,
     origins: Origins,
+    profiles: (AlbumCare, ProfileCare),
 }
 
 impl Front {
@@ -192,9 +198,16 @@ impl Front {
         let reception = Reception::new(store, hotel, self.reception, self.origins);
         let guard = reception.guard();
         let standings = Standings::new(Arc::clone(&self.store), guard.clone());
+        let (store, hotel) = (Arc::clone(&self.store), self.hotel.clone());
+        let likenesses = Likenesses::new(store, hotel, guard.clone(), self.profiles);
+        likenesses.tidy();
         let emblems = Emblems::new(self.store, self.hotel, guard);
-        let pages: Vec<Box<dyn Page>> =
-            vec![Box::new(website), Box::new(emblems), Box::new(standings)];
+        let pages: Vec<Box<dyn Page>> = vec![
+            Box::new(website),
+            Box::new(emblems),
+            Box::new(standings),
+            Box::new(likenesses),
+        ];
         let pages: Arc<dyn Answers> = Arc::new(Pages::new(pages, Arc::new(reception)));
         match Whisper::new(Arc::clone(&pages), whisper) {
             Some(whisper) => Arc::new(whisper),

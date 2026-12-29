@@ -129,6 +129,7 @@ pub enum Verb {
     RoomGift,
     RoomSpecialEffect,
     TakeBadge,
+    ProfilePicture,
     UpdatePlugins,
     Subscription,
     PoweredBy,
@@ -191,7 +192,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 141] = [
+pub(super) static ALL: [Instruction; 142] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -761,6 +762,12 @@ pub(super) static ALL: [Instruction; 141] = [
         "cmd_roomfx",
         "roomfx",
         "RoomSpecialEffectCommand"
+    ),
+    permitted!(
+        ProfilePicture,
+        "cmd_profileimage",
+        "profileimage;profilepicture",
+        "ProfileImageCommand"
     ),
     permitted!(
         TakeBadge,

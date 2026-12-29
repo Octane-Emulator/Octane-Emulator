@@ -118,19 +118,36 @@ pub enum Part {
 }
 
 impl Part {
+    /// All of them.
+    pub const ALL: [Self; 7] = [
+        Self::Background,
+        Self::Stand,
+        Self::Overlay,
+        Self::Card,
+        Self::Border,
+        Self::Banner,
+        Self::Accent,
+    ];
+
+    /// What it is called.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Background => "background",
+            Self::Stand => "stand",
+            Self::Overlay => "overlay",
+            Self::Card => "card",
+            Self::Border => "border",
+            Self::Banner => "banner",
+            Self::Accent => "accent",
+        }
+    }
+
     /// The one with this name in the database.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        Some(match name.to_ascii_lowercase().as_str() {
-            "background" => Self::Background,
-            "stand" => Self::Stand,
-            "overlay" => Self::Overlay,
-            "card" => Self::Card,
-            "border" => Self::Border,
-            "banner" => Self::Banner,
-            "accent" => Self::Accent,
-            _ => return None,
-        })
+        let mut parts = Self::ALL.into_iter();
+        parts.find(|part| part.name().eq_ignore_ascii_case(name))
     }
 }
 
@@ -167,16 +184,43 @@ impl Gallery {
         Self(parts.into_iter().collect())
     }
 
+    /// Whether there is nothing in it.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The numbers there are of a part, the lowest first.
+    #[must_use]
+    pub fn of(&self, part: Part) -> Vec<i32> {
+        let all = self.0.keys().filter(|(other, _)| *other == part);
+        let mut numbers: Vec<i32> = all.map(|&(_, number)| number).collect();
+        numbers.sort_unstable();
+        numbers
+    }
+
     /// Whether somebody may pick this.
     #[must_use]
     pub fn allows(&self, chooser: Chooser, part: Part, number: i32) -> bool {
-        number == 0
-            || self.0.is_empty()
-            || self.0.get(&(part, number)).is_some_and(|reserve| {
-                chooser.rank >= reserve.rank
-                    && (chooser.is_in_club || !reserve.is_for_club)
-                    && (chooser.is_ambassador || !reserve.is_for_ambassadors)
-            })
+        self.refuses(chooser, part, number).is_none()
+    }
+
+    /// Why somebody may not pick this, as the client knows it, if they may not.
+    #[must_use]
+    pub fn refuses(&self, chooser: Chooser, part: Part, number: i32) -> Option<&'static str> {
+        if number == 0 || self.0.is_empty() {
+            return None;
+        }
+        let Some(reserve) = self.0.get(&(part, number)) else {
+            return Some("unknown");
+        };
+        if reserve.is_for_club && !chooser.is_in_club {
+            Some("hc")
+        } else if reserve.is_for_ambassadors && !chooser.is_ambassador {
+            Some("ambassador")
+        } else {
+            (chooser.rank < reserve.rank).then_some("rank")
+        }
     }
 }
 

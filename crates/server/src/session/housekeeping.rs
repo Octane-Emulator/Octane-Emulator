@@ -230,8 +230,8 @@ pub enum HousekeepingRequest {
     },
     /// Nobody but those of the highest rank may use this window from now on, or everybody may again.
     LockDown(bool),
-    /// A picture of somebody's is to be taken away.
-    RemovePicture(i32),
+    /// A picture of somebody's is to be taken away, and perhaps they are to put up no more.
+    RemovePicture(i32, bool),
 }
 
 impl HousekeepingRequest {
@@ -268,7 +268,7 @@ impl HousekeepingRequest {
             | Self::Maintain { .. }
             | Self::EditWords { .. }
             | Self::LockDown(_) => AREA_HOTEL,
-            Self::RemovePicture(_) => AREA_PICTURES,
+            Self::RemovePicture(..) => AREA_PICTURES,
         })
     }
 
@@ -313,8 +313,7 @@ impl HousekeepingRequest {
             LIFT_BAN => Self::LiftBan(body.read_i32()?),
             REMOVE_PICTURE => {
                 let picture = body.read_i32()?;
-                body.read_bool()?;
-                Self::RemovePicture(picture)
+                Self::RemovePicture(picture, body.read_bool()?)
             }
             _ => return Self::read_of_hotel(header, body),
         }))

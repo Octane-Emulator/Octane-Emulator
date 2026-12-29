@@ -41,6 +41,7 @@ use crate::gamedata::{GamedataCare, Usual};
 use crate::guide::GuideCare;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
+use crate::likeness::AlbumCare;
 use crate::looks::LooksCare;
 use crate::market::{CollectibleCare, MarketCare};
 use crate::mention::MentionCare;
@@ -217,6 +218,8 @@ pub struct House {
     pub looks: LooksCare,
     /// Which parts the window about somebody has.
     pub profiles: ProfileCare,
+    /// The pictures people put on theirs.
+    pub album: AlbumCare,
     /// What another name costs.
     pub naming: NamingCare,
     /// What is settled about people who are new.
@@ -429,6 +432,7 @@ impl House {
             drawing: Bounds::read(settings),
             looks: LooksCare::read(settings),
             profiles: ProfileCare::read(settings),
+            album: AlbumCare::read(settings),
             naming: NamingCare::read(settings),
             newcomers: NewcomerCare::read(settings),
             mentions: MentionCare::read(settings),

@@ -39,6 +39,7 @@ mod housekeeping;
 mod insignia;
 mod inventory;
 mod lending;
+mod likeness;
 mod looks;
 mod market;
 mod moderation;

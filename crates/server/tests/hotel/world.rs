@@ -291,19 +291,23 @@ impl World {
         method: &str,
         path: &str,
         headers: &str,
-        body: &str,
+        body: impl AsRef<[u8]>,
     ) -> WebAnswer {
+        let body = body.as_ref();
         let mut stream = TcpStream::connect(self.address).await.unwrap();
         let length = body.len();
         let request = format!(
             "{method} {path} HTTP/1.1\r\n{FORWARDED}: 203.0.113.7\r\nConnection: close\r\n\
-             Content-Length: {length}\r\n{headers}\r\n{body}"
+             Content-Length: {length}\r\n{headers}\r\n"
         );
+        // Whoever has read enough may hang up before all of it is there.
         stream.write_all(request.as_bytes()).await.unwrap();
-        let mut told = String::new();
-        let reading = stream.read_to_string(&mut told);
+        stream.write_all(body).await.unwrap();
+        let mut told = Vec::new();
+        let reading = stream.read_to_end(&mut told);
         // Hashing a password takes a while on a machine that is busy with other tests.
         timeout(PATIENCE * 4, reading).await.unwrap().unwrap();
+        let told = String::from_utf8_lossy(&told);
         let (head, body) = told.split_once("\r\n\r\n").expect("an answer");
         WebAnswer {
             status: head[9..12].parse().unwrap(),

@@ -332,7 +332,10 @@ impl Manner {
             b"close"
         };
         header("Connection", connection);
-        if let Some(page) = &self.page {
+        // What anybody may read says so itself.
+        let is_open = |(name, _): &(&str, String)| *name == "Access-Control-Allow-Origin";
+        let page = self.page.as_ref();
+        if let Some(page) = page.filter(|_| !reply.headers.iter().any(is_open)) {
             header("Access-Control-Allow-Origin", page.as_bytes());
             header("Access-Control-Allow-Credentials", b"true");
         }

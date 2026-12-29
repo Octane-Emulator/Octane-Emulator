@@ -289,6 +289,7 @@ impl Hotel {
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
             Verb::GiveBadge => self.give_badge(by, typed),
+            Verb::ProfilePicture => self.see_to_pictures(by, typed),
             Verb::TakeBadge => self.take_badge(by, typed),
             Verb::MassBadge => self.give_badge_to_many(by, typed, Many::Hotel),
             Verb::RoomBadge => self.give_badge_to_many(by, typed, Many::Room),

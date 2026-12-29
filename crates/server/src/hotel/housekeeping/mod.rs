@@ -337,9 +337,8 @@ impl Hotel {
                 value,
             } => self.permit(by, &permission, rank, value),
             HousekeepingRequest::LockDown(is_on) => self.lock_down(by, is_on),
-            HousekeepingRequest::RemovePicture(_) => {
-                // Nobody has pictures of their own on their profile yet.
-                self.refuse_act(&by, "profile_image.remove", INVALID);
+            HousekeepingRequest::RemovePicture(picture, bars) => {
+                self.take_picture_down(by, picture, bars);
             }
         }
     }

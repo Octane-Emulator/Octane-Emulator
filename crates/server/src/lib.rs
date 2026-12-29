@@ -71,6 +71,7 @@ mod inventory;
 mod json;
 pub mod knowledge;
 pub mod lending;
+pub mod likeness;
 pub mod link;
 pub mod looks;
 pub mod market;

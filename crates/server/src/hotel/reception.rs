@@ -36,6 +36,9 @@ impl Hotel {
                 let may = guest.map(|guest| !guest.account.is_safety_locked);
                 answer.try_send(may).ok();
             }
+            Enquiry::Chooses(user, answer) => {
+                answer.try_send(self.chooser(user, now)).ok();
+            }
             Enquiry::Decorated(user, paid) => {
                 if let Some((booking, line)) = paid.map(|paid| *paid) {
                     if let Some(guest) = self.guest_called(user) {

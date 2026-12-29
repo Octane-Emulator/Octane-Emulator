@@ -1,6 +1,7 @@
 //! Pictures, and what is done with a whole one.
 
-use polaris_badge::Pixel;
+use jpeg_encoder::{ColorType, Encoder, EncodingError, SamplingFactor};
+use polaris_badge::{Pixel, share};
 
 use crate::area::Area;
 use crate::ink::Ink;
@@ -143,6 +144,30 @@ impl Picture {
             ..Self::blank((half(width), half(height)))
         }
         .redrawn()
+    }
+
+    /// The same as a JPEG, on white where one can see through it.
+    ///
+    /// # Errors
+    ///
+    /// [`EncodingError`] when it is larger than one can be.
+    pub fn jpeg(&self) -> Result<Vec<u8>, EncodingError> {
+        const QUALITY: u8 = 90;
+        let side = |side: u32| {
+            let error = || EncodingError::Write("it is too large".to_owned());
+            u16::try_from(side).map_err(|_| error())
+        };
+        let points = self.points.iter().flat_map(|&[red, green, blue, opacity]| {
+            let white = share(u8::MAX, u8::MAX - opacity);
+            [red, green, blue].map(|colour| share(colour, opacity).saturating_add(white))
+        });
+        let points: Vec<u8> = points.collect();
+        let mut file = Vec::new();
+        let mut encoder = Encoder::new(&mut file, QUALITY);
+        encoder.set_sampling_factor(SamplingFactor::F_2_2);
+        let (width, height) = (side(self.width)?, side(self.height)?);
+        encoder.encode(&points, width, height, ColorType::Rgb)?;
+        Ok(file)
     }
 
     /// The same as it is once it has been drawn on a blank one. Colours of what one can see through come out a little

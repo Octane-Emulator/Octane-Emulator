@@ -33,6 +33,67 @@ fn listed(prefix: &Prefix) -> String {
 }
 
 impl Hotel {
+    /// Takes what somebody shows on their profile, and has them put up no more or lets them again.
+    pub(super) fn see_to_pictures(&self, by: &Typist, typed: &Typed) {
+        let action = typed.argument(1).unwrap_or_default().to_lowercase();
+        let (text, otherwise) = match action.as_str() {
+            "remove" => (
+                "commands.succes.cmd_profileimage.remove",
+                "The profile pictures of %username% were removed.",
+            ),
+            "block" => (
+                "commands.succes.cmd_profileimage.block",
+                "The profile pictures of %username% were removed and they can no longer upload.",
+            ),
+            "unblock" => (
+                "commands.succes.cmd_profileimage.unblock",
+                "%username% can upload profile pictures again.",
+            ),
+            _ => ("", ""),
+        };
+        let Some(name) = typed.argument(0).filter(|_| !text.is_empty()) else {
+            return self.answer(
+                by,
+                "commands.error.cmd_profileimage.usage",
+                "Use :profileimage <username> <remove|block|unblock>",
+            );
+        };
+        let called = name.to_owned();
+        self.ask_who(by, name, move |hotel, by, whom, _| {
+            let Some(whom) = whom else {
+                return hotel.answer_about(
+                    by,
+                    "commands.error.cmd_profileimage.not_found",
+                    "There is no user called %username%.",
+                    ("%username%", &called),
+                );
+            };
+            if !hotel.may_act_on_or_is(by, &whom) {
+                return hotel.refuse(by);
+            }
+            let (album, operator, by) = (hotel.house.album.clone(), by.user, by.clone());
+            let user = whom.user;
+            hotel.ask_then(
+                key(user),
+                move |store| {
+                    if action != "unblock" {
+                        album.clear(store, user, operator)?;
+                    }
+                    if action != "remove" {
+                        store.bar_likeness(user, action == "block")?;
+                    }
+                    Ok(())
+                },
+                move |hotel, done, _| match done {
+                    Ok(()) => {
+                        hotel.answer_about(&by, text, otherwise, ("%username%", &whom.name));
+                    }
+                    Err(error) => tracing::error!(user, %error, "somebody's pictures stay"),
+                },
+            );
+        });
+    }
+
     /// Somebody types something about those.
     pub(super) fn run_prefixes(&self, by: &Typist, verb: Verb, typed: &Typed) {
         match verb {

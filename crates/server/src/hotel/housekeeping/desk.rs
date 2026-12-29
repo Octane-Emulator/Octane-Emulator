@@ -48,6 +48,9 @@ fn recipient(whom: &str) -> (&str, &str) {
     }
 }
 
+/// What it is called to take somebody's picture.
+const REMOVES_PICTURE: &str = "profile_image.remove";
+
 impl Hotel {
     /// Says something to everybody, to somebody, in a room or to the staff.
     pub(super) fn address(&self, by: &Operator, what: &str, whom: &str, now: Moment) {
@@ -218,6 +221,36 @@ impl Hotel {
                 Ok(store.revoke_ban(ban, at)?.then_some(user).ok_or(NONE))
             },
             move |_, _, user, _| Act::new(Target::User(user), format!("ban={ban}")).numbered(ban),
+        );
+    }
+
+    /// Takes a picture that somebody has put on their profile, and perhaps has them put up no more.
+    pub(super) fn take_picture_down(&self, by: Operator, picture: i32, bars: bool) {
+        if picture <= 0 {
+            return self.refuse_act(&by, REMOVES_PICTURE, INVALID);
+        }
+        let (guard, album) = (self.guard(&by), self.house.album.clone());
+        let operator = by.user;
+        self.have_done(
+            Task::new(by, REMOVES_PICTURE, WATCH),
+            move |store| {
+                let Some(likeness) = store.likeness(picture)? else {
+                    return Ok(Err(INVALID));
+                };
+                if !guard.may_target(store, likeness.user)? {
+                    return Ok(Err(TOO_HIGH));
+                }
+                album.remove(store, &likeness, operator)?;
+                if bars {
+                    store.bar_likeness(likeness.user, true)?;
+                }
+                Ok(Ok(likeness.user))
+            },
+            move |_, _, user, _| {
+                let bars = if bars { " block=1" } else { "" };
+                let detail = format!("picture={picture}{bars}");
+                Act::new(Target::User(user), detail).numbered(picture)
+            },
         );
     }
 

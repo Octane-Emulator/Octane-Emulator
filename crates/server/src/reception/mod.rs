@@ -42,6 +42,7 @@ use polaris_session::Ticket;
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
 use crate::pages::{reply, wrong};
+use crate::profile::Chooser;
 use crate::purse::{Booked, Booking};
 use crate::store::{Store, StoreError};
 
@@ -71,6 +72,8 @@ pub enum Enquiry {
     LoggedOut(i32),
     /// Whether somebody is in, and if they are, whether they may spend anything.
     MaySpend(i32, SyncSender<Option<bool>>),
+    /// Who somebody is, as far as it matters for what they may pick for their profile, if they are in.
+    Chooses(i32, SyncSender<Option<Chooser>>),
     /// Somebody has other badges, and may have paid for that.
     Decorated(i32, Option<Box<(Booking, Booked)>>),
     /// Somebody has another name, and has to come in again with it.

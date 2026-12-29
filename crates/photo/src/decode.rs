@@ -1,6 +1,6 @@
 //! Reading pictures from files.
 
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 
 use polaris_badge::Pixel;
 use zune_jpeg::JpegDecoder;
@@ -97,13 +97,42 @@ fn gif(file: &[u8], fits: Fits<'_>) -> Result<Picture, NotAPicture> {
     let frame = frame.ok_or_else(|| unreadable("it is empty"))?;
     let (width, height) = (frame.width.into(), frame.height.into());
     check((width, height), fits)?;
-    let mut bytes = vec![0; decoder.buffer_size()];
-    decoder.read_into_buffer(&mut bytes).map_err(unreadable)?;
+    let is_laced = frame.interlaced;
+    let bytes = frame_points(&mut decoder, (is_laced, height)).map_err(unreadable)?;
     Ok(Picture {
         width,
         height,
         points: points(&bytes, |point: Pixel| point),
     })
+}
+
+/// The points of the picture that comes next in a GIF, which may be laced and is this high.
+///
+/// The library can put the rows of a laced one in order itself, but now and then takes a small one that is whole for one
+/// that is cut off.
+pub(crate) fn frame_points<R: Read>(
+    decoder: &mut gif::Decoder<R>,
+    (is_laced, height): (bool, u32),
+) -> Result<Vec<u8>, gif::DecodingError> {
+    let mut bytes = vec![0; decoder.buffer_size()];
+    if !decoder.fill_buffer(&mut bytes)? {
+        return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into());
+    }
+    if !is_laced {
+        return Ok(bytes);
+    }
+    let length = decoder.line_length().max(1);
+    let height = usize::try_from(height).unwrap_or(0);
+    let rows = [(0, 8), (4, 8), (2, 4), (1, 2)];
+    let rows = rows
+        .into_iter()
+        .flat_map(|(first, step)| (first..height).step_by(step));
+    let mut ordered = vec![0; bytes.len()];
+    for (row, line) in rows.zip(bytes.chunks_exact(length)) {
+        let to = ordered.iter_mut().skip(row * length);
+        to.zip(line).for_each(|(to, byte)| *to = *byte);
+    }
+    Ok(ordered)
 }
 
 fn jpeg(file: &[u8], fits: Fits<'_>) -> Result<Picture, NotAPicture> {

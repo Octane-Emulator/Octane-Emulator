@@ -137,6 +137,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Tests that wait for a recording are run by nobody.** Three of them had been failing for days: one recording was older than the emulator, one test compared with a sign Java trims away, and one hotel
   gave everybody their respects of the day. After a pull of the emulator, and before a hand-over, play all of them again with `--ignored`.
 - **Compiled classes of the emulator can be older than its source.** Have the compiler prefer the source (`-Xprefer:source`) when something is recorded.
+- **`gif` takes some small laced pictures for cut off that are whole.** `frame_points` in `crates/photo/src/decode.rs` reads one in one go and puts the rows in order itself.
+- **Run a new recording with several seeds before trusting it.** That fault, and one in Java's own reader, only showed in some.
+- **Java draws a picture larger by adding up steps that are a little too short**, so that where a point is right between two it is the first of them. Asking Java for a handful of sizes and printing
+  where it differs said so within a minute.
 - **`ring` uses a secret key for an agreement once.** For a key that lasts, as that of the hotel for encrypted requests, there is `p256`.
 - **What the emulator makes of a secret can be made here too**, even with Java's own random numbers: they always go on the same way from the same beginning. It is worth it, or a hotel that moves
   over has another key than before.

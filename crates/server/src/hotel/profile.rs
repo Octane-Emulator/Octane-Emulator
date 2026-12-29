@@ -6,6 +6,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
+use crate::account::Account;
 use crate::account::packet::preferences;
 use crate::command::packet::kicked;
 use crate::friend::Whom;
@@ -21,7 +22,22 @@ const SEES_ALL: &str = "acc_supporttool";
 /// How many people somebody can block.
 const MOST_BLOCKED: usize = 500;
 
+/// Somebody, as far as it matters for what they may pick.
+fn chooser(account: &Account, now: Moment) -> Chooser {
+    Chooser {
+        rank: account.rank.id,
+        is_in_club: account.is_in_club(now.seconds()),
+        is_ambassador: account.rank.holds("acc_ambassador"),
+    }
+}
+
 impl Hotel {
+    /// The same for a page, of somebody who is there.
+    pub(super) fn chooser(&self, user: i32, now: Moment) -> Option<Chooser> {
+        let guest = self.guest(self.here(user)?)?;
+        Some(chooser(&guest.account, now))
+    }
+
     /// Somebody asks something about people.
     pub(super) fn look_at(&mut self, id: ConnectionId, request: ProfileRequest, now: Moment) {
         match request {
@@ -172,11 +188,7 @@ impl Hotel {
                     return;
                 };
                 let account = &mut guest.account;
-                let chooser = Chooser {
-                    rank: account.rank.id,
-                    is_in_club: account.is_in_club(now.seconds()),
-                    is_ambassador: account.rank.holds("acc_ambassador"),
-                };
+                let chooser = chooser(account, now);
                 let setting = settle(choice, account.setting(), &gallery, chooser, care);
                 if setting == account.setting() {
                     return;

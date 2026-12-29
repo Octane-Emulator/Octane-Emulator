@@ -2,6 +2,8 @@
 
 use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::account::{Grant, Rank, Ranks};
+use polaris_server::likeness::Kind;
+use polaris_server::likeness::records::Likeness;
 use polaris_server::navigator::Category;
 use polaris_server::purse::{Currency, Purse};
 use polaris_server::room::Access;
@@ -929,4 +931,47 @@ async fn whether_the_hotel_is_closed_may_be_typed() {
     world.change(|tables| with(tables, 3, |_| ()));
     three.offer("a-ticket-for-3").await;
     assert_eq!(text(&mut three, ALERT).await, "New rooms");
+}
+
+#[tokio::test]
+async fn a_picture_on_a_profile_is_taken_down() {
+    let world = World::open(careful(), |tables| {
+        staffed(tables);
+        for (id, user) in [(1, 2), (2, 1)] {
+            tables.wall.all.push(Likeness {
+                id,
+                user,
+                kind: Kind::Banner,
+                file: format!("{user}_banner_0123456789abcdef.jpg"),
+                made: 1,
+            });
+        }
+    })
+    .await;
+    let mut helper = world.log_in(8).await;
+    let remove = |picture: i32, bars: bool| {
+        move |body: &mut PacketWriter| {
+            body.write_i32(picture);
+            body.write_bool(bars);
+        }
+    };
+    let action = "profile_image.remove";
+    let unknown = order(&mut helper, 9133, remove(3, true)).await;
+    assert_eq!(unknown, refused(action, "invalid_input"));
+    // Pictures cannot be taken faster than one in half a second.
+    let pause = std::time::Duration::from_millis(600);
+    tokio::time::sleep(pause).await;
+    let theirs = order(&mut helper, 9133, remove(2, true)).await;
+    assert_eq!(theirs, refused(action, "rank_too_high"));
+    tokio::time::sleep(pause).await;
+    let taken = order(&mut helper, 9133, remove(1, true)).await;
+    assert_eq!(taken, done(action, 1));
+    let (left, is_barred) = world.change(|tables| {
+        let wall = &tables.wall;
+        (wall.all.len(), wall.shown[&2].is_barred)
+    });
+    assert_eq!((left, is_barred), (1, true));
+    world
+        .wait_for(|tables| has(tables, "picture=1 block=1"))
+        .await;
 }

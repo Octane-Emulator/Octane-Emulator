@@ -66,6 +66,7 @@ use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::insignia::records::InsigniaRecords;
 use crate::lending::records::LoanRecords;
+use crate::likeness::records::LikenessRecords;
 use crate::link::{Endpoint, Networks};
 use crate::looks::records::LooksRecords;
 use crate::market::{
@@ -195,6 +196,7 @@ pub trait Store:
     + NamingRecords
     + NewcomerRecords
     + HabbiconRecords
+    + LikenessRecords
     + ProfileRecords
     + LooksRecords
     + PlanRecords
