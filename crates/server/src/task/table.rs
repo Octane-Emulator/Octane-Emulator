@@ -1,7 +1,7 @@
 //! The tasks of the day in the database.
 
 use mysql::{PooledConn, Row, TxOpts};
-use polaris_game::Goal;
+use polaris_game::{Goal, OpenTo};
 use polaris_persistence::Prepared;
 
 use super::{Effort, Efforts, OnDay, Status, Task};
@@ -22,7 +22,7 @@ const KEEP: &str = "INSERT INTO users_daily_tasks (user_id, task_id, task_day, r
 /// All there are, without those for something nobody knows.
 pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Task>, StoreError> {
     let rows: Vec<Row> = conn.exec(
-        "SELECT id, code, goal_type, required_repeats, is_bonus, reward_type, reward_extra, \
+        "SELECT id, code, goal_type, goal_data, required_repeats, is_bonus, reward_type, reward_extra, \
              reward_amount, catalog_name, image_version, sort_order \
          FROM daily_tasks WHERE enabled = 1 ORDER BY is_bonus, sort_order, id",
         (),
@@ -42,6 +42,10 @@ fn read(row: &mut Columns) -> Result<Option<Task>, StoreError> {
         );
         return Ok(None);
     };
+    let open_to = match goal {
+        Goal::Wired => OpenTo::named(&row.get_or("goal_data", String::new())?),
+        _ => OpenTo::None,
+    };
     Ok(Some(Task {
         id,
         code: row.get("code")?,
@@ -56,6 +60,7 @@ fn read(row: &mut Columns) -> Result<Option<Task>, StoreError> {
         page: row.get("catalog_name")?,
         image: row.get("image_version")?,
         order: row.get("sort_order")?,
+        open_to,
     }))
 }
 

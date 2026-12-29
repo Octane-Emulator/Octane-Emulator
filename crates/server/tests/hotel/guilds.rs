@@ -135,11 +135,11 @@ pub(crate) async fn enter<const COUNT: usize>(
     for user in users {
         let mut client = world.log_in(user).await;
         client.go_to(1).await;
-        // It is the last they hear on coming in, which may take a while.
-        client.until(MAY_PROTECT).await;
         clients.push(client);
     }
     for client in &mut clients {
+        // The last of all that comes with being in a room.
+        client.until(MAY_PROTECT).await;
         client.so_far().await;
     }
     clients.try_into().ok().unwrap()

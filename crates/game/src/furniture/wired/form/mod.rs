@@ -1,23 +1,60 @@
 //! Reading a form somebody has filled in to set a box.
 
 mod alias;
+mod approach;
+mod bot;
+mod chest;
+mod contract;
+mod directive;
+mod film;
+mod game;
 mod gauge;
+mod gift;
+mod happening;
+mod leaderboard;
 mod link;
+mod log;
+mod look;
+mod media;
+mod menu;
+mod person;
+mod place;
+mod progress;
 mod selector;
 mod shared;
+mod style;
+mod supply;
 mod table;
 mod terms;
+mod treat;
 mod variable;
+mod web;
+mod window;
 mod wording;
 
 pub use table::{Holdings, TableFault};
 pub use terms::Terms;
 
+use super::approach::ApproachFault;
+use super::bot::CueFault;
+use super::chest::ChestFault;
+use super::directive::DirectiveKind;
+use super::enrolling::GuildFault;
+use super::film::{FilmFault, Speech as FilmSpeech};
 use super::flight::{Curve, Shape, Throw};
+use super::game::{GameFault, PlayKind};
+use super::gift::{GiftFault, GiftLimits};
+use super::hours::Zone;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+use super::label::Label;
+use super::leaderboard::LeaderboardFault;
 use super::letters::length;
 use super::link::LinkFault;
+use super::look::LookFault;
+use super::media::{Advert, AdvertLimits, MediaFault};
+use super::menu::MenuFault;
 use super::path::{Detour, Heading, Turn};
+use super::pursuit::Pursuit;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::setup::{
     Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
@@ -27,8 +64,12 @@ use super::setup::{
 use super::sheet;
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
+use super::style::StyleFault;
+use super::supply::SupplyFault;
 use super::table::{LayoutFault, TableLimits};
+use super::treat::TreatFault;
 use super::variable::{Captions, Holder, NameFault, Variable};
+use super::window::WindowFault;
 use super::wording::InsertFault;
 use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
@@ -42,6 +83,9 @@ const LONGEST_TIME: i32 = 172_800;
 /// How long what is typed may be, in the client's units. What numbers are called has a limit of its own, which
 /// whoever typed it is told.
 const LONGEST_TEXT: usize = 1_024;
+
+/// The same for those that take more.
+const LONGEST_LONG_TEXT: usize = 32_768;
 
 /// How many sources of furniture there may be on a form, whether the box goes by them or not. Only that of an effect
 /// that sends frames through Links has more.
@@ -82,8 +126,30 @@ pub struct Form {
     pub captions: String,
     /// What was typed after a name, as messages may have it in them.
     pub notice: String,
+    /// What was typed after a name, as a bot may say it in this hotel.
+    pub line: String,
+    /// What was typed, as people may be told it who get something.
+    pub praise: String,
+    /// What was typed for a board, as everybody in the room may read it.
+    pub board: String,
+    /// What was typed, as a tag that people may have in this hotel.
+    pub tag: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
+    /// The same for what people are made to say, for whom all bubbles are for somebody to choose or not.
+    pub own_bubble: i32,
+    /// What was typed, as people may be told it who are not to say anything.
+    pub hush: String,
+    /// What was typed after a name, as it may be on a button that everybody sees in this hotel.
+    pub label: String,
+    /// The user who fills it in, if they may have a box carry out the command that was typed.
+    pub commander: Option<i32>,
+    /// What was typed, as a room may be advertised with it in this hotel.
+    pub advert: Advert,
+    /// What was typed, line by line as anybody may be shown it in this hotel.
+    pub script: String,
+    /// The clocks somebody has typed the name of, if there are any by that.
+    pub zone: Option<Zone>,
 }
 
 /// How far people may go in setting boxes.
@@ -93,10 +159,18 @@ pub struct FormLimits {
     pub picks: usize,
     /// How long an effect may wait, in half seconds.
     pub delay: i32,
+    /// How long the name of a bot may be on one, in the client's units.
+    pub names: usize,
     /// How many variables of each sort a room may remember for good.
     pub lasting: Lastings,
     /// How much there may be of tables.
     pub tables: TableLimits,
+    /// How much boxes may give people at once.
+    pub gifts: GiftLimits,
+    /// How long the two texts may be that a room is advertised with.
+    pub adverts: AdvertLimits,
+    /// Whether anybody may have boxes open anything in the clients of others, and not only what harms nobody.
+    pub opens_anything: bool,
 }
 
 /// How many variables a room may remember for good, by what has them.
@@ -125,8 +199,12 @@ impl Default for FormLimits {
         Self {
             picks: 20,
             delay: LONGEST_DELAY,
+            names: 100,
             lasting: Lastings::default(),
             tables: TableLimits::default(),
+            gifts: GiftLimits::default(),
+            adverts: AdvertLimits::default(),
+            opens_anything: false,
         }
     }
 }
@@ -136,6 +214,8 @@ impl Default for FormLimits {
 pub enum Fault {
     /// Too much furniture was picked, which the client does not allow by itself.
     TooManyPicks,
+    /// Something was picked that is only a double, and gone when the room closes.
+    Double,
     /// The furniture is to come from somewhere it cannot for this box.
     FurniSource,
     /// The people are to come from somewhere they cannot.
@@ -180,6 +260,42 @@ pub enum Fault {
     Insert(InsertFault),
     /// Something about Links.
     Link(LinkFault),
+    /// Something about what bots or pets are to do.
+    Cue(CueFault),
+    /// Something about what a box is to give people.
+    Gift(GiftFault),
+    /// Something about chests.
+    Chest(ChestFault),
+    /// Something about games.
+    Game(GameFault),
+    /// Something about boards beside variables.
+    Leaderboard(LeaderboardFault),
+    /// Somebody wants a key out of a box that is not theirs, or that is in a room which is not.
+    NoKey,
+    /// Something about furniture that comes or goes.
+    Supply(SupplyFault),
+    /// Something about what a room is heard and seen by.
+    Media(MediaFault),
+    /// Something about what is done for people.
+    Treat(TreatFault),
+    /// Something about what finds its own way.
+    Approach(ApproachFault),
+    /// Something about groups.
+    Guild(GuildFault),
+    /// Something about how furniture and people are to look.
+    Look(LookFault),
+    /// Something about what people are to wear.
+    Style(StyleFault),
+    /// Something about buttons in menus.
+    Menu(MenuFault),
+    /// Something about the view of people.
+    Film(FilmFault),
+    /// Something about windows.
+    Window(WindowFault),
+    /// Something other than tiles that are there to be clicked was picked for a trigger that waits for that.
+    NotClickTiles,
+    /// There is no such colour for the mark on what somebody says.
+    Colour,
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -232,6 +348,7 @@ impl Fault {
         }
         Some(match self {
             Self::TooManyPicks => return None,
+            Self::Double => "wiredfurni.error.temp_furni_not_allowed".to_owned(),
             Self::FurniSource => "wiredfurni.error.invalid_furni_source".to_owned(),
             Self::UserSource => "wiredfurni.error.invalid_user_source".to_owned(),
             Self::Delay => "wiredfurni.error.invalid_delay".to_owned(),
@@ -259,9 +376,13 @@ impl Fault {
             Self::Incomplete(family) => {
                 format!("There was an error while saving that {}", named(*family))
             }
-            Self::TooFewNumbers(EffectKind::Move | EffectKind::Join | EffectKind::StepTogether) => {
-                "invalid data".to_owned()
-            }
+            Self::TooFewNumbers(
+                EffectKind::Move
+                | EffectKind::Join
+                | EffectKind::StepTogether
+                | EffectKind::Play(PlayKind::Enlist)
+                | EffectKind::Direct(_),
+            ) => "invalid data".to_owned(),
             Self::TooFewNumbers(_) => "Invalid data".to_owned(),
             Self::StartDirection => "Start direction is invalid".to_owned(),
             Self::Detour => "Blocked action is invalid".to_owned(),
@@ -274,6 +395,24 @@ impl Fault {
             }
             Self::Insert(fault) => fault.text().to_owned(),
             Self::Link(fault) => fault.text().to_owned(),
+            Self::Cue(fault) => fault.text().to_owned(),
+            Self::Gift(fault) => fault.text().to_owned(),
+            Self::Chest(fault) => fault.text().to_owned(),
+            Self::Game(fault) => fault.text()?.to_owned(),
+            Self::Leaderboard(fault) => fault.text().to_owned(),
+            Self::NoKey => "wiredfurni.error.invalid_api_keys".to_owned(),
+            Self::Supply(fault) => fault.text().to_owned(),
+            Self::Media(fault) => fault.text().to_owned(),
+            Self::Treat(fault) => fault.text().to_owned(),
+            Self::Approach(fault) => fault.text().to_owned(),
+            Self::Guild(fault) => fault.text().to_owned(),
+            Self::Look(fault) => fault.text().to_owned(),
+            Self::Style(fault) => fault.text().to_owned(),
+            Self::Menu(fault) => fault.text().to_owned(),
+            Self::Film(fault) => fault.text().to_owned(),
+            Self::Window(fault) => fault.text().to_owned(),
+            Self::NotClickTiles => "wiredfurni.error.require_click_tiles".to_owned(),
+            Self::Colour => "wiredfurni.error.speech_visibility.invalid_color".to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -305,6 +444,7 @@ impl Fault {
     pub(super) const fn bound(&self) -> Option<(&'static str, usize)> {
         Some(match self {
             Self::TooMuchText => ("limit", selector::NAMES_LENGTH),
+            Self::Film(FilmFault::TooMuchText) => ("limit", FilmSpeech::LONGEST),
             Self::TooManyCaptions => ("limit", Captions::LONGEST),
             Self::NameTooLong => ("max_username_length", selector::NAME_LENGTH),
             Self::TooManyNames => ("max_usernames", selector::NAMES),
@@ -324,6 +464,23 @@ struct Reading<'a> {
 }
 
 impl Form {
+    /// Whether what is typed on it is no longer than it may be on that of some kind of box.
+    pub(crate) fn is_short_enough(&self, kind: BoxKind) -> bool {
+        let most = if kind.takes_long_text() {
+            LONGEST_LONG_TEXT
+        } else {
+            LONGEST_TEXT
+        };
+        length(&self.text) <= most
+    }
+
+    /// Has an effect wait as long as it can if that is not as long as the form says. Whoever has filled it in did so where it
+    /// may have been otherwise.
+    pub(crate) fn shorten_delay(&mut self, limits: &FormLimits) {
+        let most = limits.delay.min(LONGEST_DELAY);
+        self.delay = Delay::nearest(self.delay).within(most).number();
+    }
+
     /// Reads the form for a box that was set to something `before`.
     ///
     /// # Errors
@@ -346,13 +503,17 @@ impl Form {
         if self.picks.len() > most || self.second_picks.len() > most {
             return Err(Fault::TooManyPicks);
         }
+        let mut picks = self.picks.iter().chain(&self.second_picks);
+        if picks.any(|&pick| ItemId::new(pick).is_double()) {
+            return Err(Fault::Double);
+        }
         let reading = Reading {
             form: self,
             arrangement,
             kind,
             picks: made_out(&self.picks, kind, arrangement),
             second_picks: made_out(&self.second_picks, kind, arrangement),
-            furni_sources: self.checked_sources(before)?,
+            furni_sources: self.checked_sources(before, terms)?,
         };
         match kind {
             BoxKind::Trigger(kind) => reading.trigger(kind, terms).map(Setup::Trigger),
@@ -370,12 +531,15 @@ impl Form {
                 } else {
                     delay
                 };
-                let deed = reading.deed(kind, terms)?;
+                let deed = reading.deed(kind, terms)?.after(before);
                 // What the hotel does not let anybody wait for is cut short without a word.
                 let delay = delay.within(limits.delay);
                 // Those that send something through Links do not wait for less than half a second.
                 let is_fine = delay.number() < 0;
-                let delay = if is_fine && matches!(kind, EffectKind::Message | EffectKind::Frame) {
+                // Who hears a line is said while it is, or not at all.
+                let is_at_once = kind == EffectKind::Direct(DirectiveKind::Audience);
+                let is_through_links = matches!(kind, EffectKind::Message | EffectKind::Frame);
+                let delay = if is_at_once || (is_fine && is_through_links) {
                     Delay::default()
                 } else {
                     delay
@@ -383,7 +547,7 @@ impl Form {
                 Ok(Setup::Effect(Effect { delay, deed }))
             }
             BoxKind::Condition { what, is_negated } => {
-                let check = reading.check(what, terms)?;
+                let check = reading.check(what, terms)?.after(before);
                 Ok(Setup::Condition(Condition { is_negated, check }))
             }
             BoxKind::Extra(kind) => reading.extra(kind, before, terms).map(Setup::Extra),
@@ -392,12 +556,21 @@ impl Form {
             BoxKind::Reference => reading.reference(terms).map(Setup::Reference),
             BoxKind::Echo => reading.echo(terms).map(Setup::Echo),
             BoxKind::Pointer => reading.pointer(terms).map(Setup::Pointer),
+            BoxKind::Pursuit(aim) => {
+                let fresh = Pursuit::fresh(aim);
+                let before = match before {
+                    Setup::Pursuit(before) => before,
+                    _ => &fresh,
+                };
+                let target = reading.number(0);
+                Ok(Setup::Pursuit(Pursuit::typed(&self.text, target, before)))
+            }
         }
     }
 
     /// The sources of furniture, one for each lot the box is about, if they are all allowed. One that
     /// is not is let through where it is what the box was set to already.
-    fn checked_sources(&self, before: &Setup) -> Result<Vec<i32>, Fault> {
+    fn checked_sources(&self, before: &Setup, terms: &Terms<'_>) -> Result<Vec<i32>, Fault> {
         let lots = before.kind().traits().furni;
         let mut sources = self.furni_sources.clone();
         if !lots.is_empty() {
@@ -412,19 +585,22 @@ impl Form {
             }
         }
 
-        // Nothing here brings along somebody who was walked up to or clicked.
+        // Only a trigger on the same square brings along somebody a bot has got to, or somebody who was clicked. A button
+        // brings them along itself.
+        let has_met = before.kind() == BoxKind::Trigger(TriggerKind::BotMeets) || terms.has_met();
+        let has_tapped =
+            before.kind() == BoxKind::Extra(ExtraKind::Button) || terms.has_somebody_clicked();
         let people = before.kind().traits().people.len();
         let users = self
             .user_sources
             .iter()
             .take(if people == 0 { usize::MAX } else { people });
-        let is_absent = |&source: &i32| {
-            matches!(
-                UserSource::of(source),
-                Some(UserSource::Reached | UserSource::Clicked)
-            )
+        let is_absent = |source: &i32| match UserSource::of(*source) {
+            Some(UserSource::Reached) => !has_met,
+            Some(UserSource::Clicked) => !has_tapped,
+            _ => false,
         };
-        if users.copied().any(|source| is_absent(&source)) {
+        if users.into_iter().any(is_absent) {
             return Err(Fault::UserSource);
         }
         Ok(sources)
@@ -488,6 +664,13 @@ impl Reading<'_> {
     fn users(&self) -> UserSource {
         let usual = self.kind.traits().people.first().map(|people| people.usual);
         let number = self.form.user_sources.first().copied().or(usual);
+        number.and_then(UserSource::of).unwrap_or_default()
+    }
+
+    /// The people of one lot.
+    fn people_in(&self, lot: usize) -> UserSource {
+        let usual = self.kind.traits().people.get(lot).map(|lot| lot.usual);
+        let number = self.form.user_sources.get(lot).copied().or(usual);
         number.and_then(UserSource::of).unwrap_or_default()
     }
 
@@ -574,23 +757,7 @@ impl Reading<'_> {
             Ok::<_, Fault>(beat.steps(steps))
         };
         Ok(match kind {
-            TriggerKind::Says => {
-                let matching = match self.number(1) {
-                    Some(1) => Matching::Whole,
-                    Some(2) => Matching::Anything,
-                    _ => Matching::Contains,
-                };
-                Trigger::Says(Keyword {
-                    key: if matching == Matching::Anything {
-                        String::new()
-                    } else {
-                        self.form.keyword.clone()
-                    },
-                    matching,
-                    by_owner: self.is_ticked(0),
-                    is_hidden: self.is_ticked(2),
-                })
-            }
+            TriggerKind::Says => Trigger::Says(self.keyword()),
             TriggerKind::WalksOn => Trigger::WalksOn(self.furni_from(self.trigger_source())),
             TriggerKind::WalksOff => Trigger::WalksOff(self.furni_from(self.trigger_source())),
             TriggerKind::Clicks => Trigger::Clicks(self.furni_from(self.trigger_source())),
@@ -609,11 +776,48 @@ impl Reading<'_> {
             TriggerKind::Enters => Trigger::Enters(self.form.text.clone()),
             TriggerKind::Leaves => Trigger::Leaves(self.form.text.clone()),
             TriggerKind::Collides => Trigger::Collides,
+            TriggerKind::BotArrives => Trigger::BotArrives {
+                bots: self.awaited_bots(),
+                picks: self.furni_from(self.trigger_source()),
+            },
+            TriggerKind::BotMeets => Trigger::BotMeets(self.awaited_bots()),
             TriggerKind::Signalled => Trigger::Signalled(self.listening()?),
             TriggerKind::Varied => Trigger::Varied(self.varied(terms)?),
             TriggerKind::Message => Trigger::Message(self.links()?),
             TriggerKind::Frame => Trigger::Frame(self.intake(terms)?),
+            TriggerKind::Dealt | TriggerKind::Undealt => {
+                self.dealt(kind == TriggerKind::Undealt)?
+            }
+            TriggerKind::Began | TriggerKind::Over => Trigger::Round {
+                is_over: kind == TriggerKind::Over,
+            },
+            TriggerKind::Won | TriggerKind::Lost => Trigger::Result {
+                has_won: kind == TriggerKind::Won,
+            },
+            TriggerKind::Scored => self.scored()?,
+            TriggerKind::Ticked => self.ticked()?,
+            TriggerKind::Acts => Trigger::Acts(self.action()),
+            TriggerKind::Happens(kind) => Trigger::Happens(self.happening(kind, terms)?),
         })
+    }
+
+    /// What somebody is to say.
+    fn keyword(&self) -> Keyword {
+        let matching = match self.number(1) {
+            Some(1) => Matching::Whole,
+            Some(2) => Matching::Anything,
+            _ => Matching::Contains,
+        };
+        Keyword {
+            key: if matching == Matching::Anything {
+                String::new()
+            } else {
+                self.form.keyword.clone()
+            },
+            matching,
+            by_owner: self.is_ticked(0),
+            is_hidden: self.is_ticked(2),
+        }
     }
 
     fn is_antenna(&self, id: ItemId) -> bool {
@@ -661,6 +865,9 @@ impl Reading<'_> {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
             },
+            EffectKind::Note | EffectKind::NoteOtherwise => {
+                Deed::Note(self.note(kind == EffectKind::NoteOtherwise)?)
+            }
             EffectKind::Teleport => Deed::Teleport {
                 picks: self.furni_present()?,
                 users: self.users(),
@@ -686,15 +893,7 @@ impl Reading<'_> {
             EffectKind::Chase => Deed::Chase(self.furni_present()?),
             EffectKind::Flee => Deed::Flee(self.furni_present()?),
             EffectKind::Patrol => Deed::Patrol(self.patrol()?),
-            EffectKind::Join => {
-                let [side, gap] = self.demand_numbers(kind, 2)?;
-                self.demand_all()?;
-                Deed::Join {
-                    picks: self.furni_from(self.furni_source(0)),
-                    side,
-                    gap: Deed::gap(gap),
-                }
-            }
+            EffectKind::Join => self.join()?,
             EffectKind::Shift => self.shift()?,
             EffectKind::Raise => self.raise()?,
             EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
@@ -709,6 +908,45 @@ impl Reading<'_> {
                 signal: self.signal()?,
                 is_negative: kind == EffectKind::SignalOtherwise,
             },
+            EffectKind::WalkTo
+            | EffectKind::Sit
+            | EffectKind::LieDown
+            | EffectKind::Hurry
+            | EffectKind::Push
+            | EffectKind::PushFar
+            | EffectKind::Freeze
+            | EffectKind::Thaw
+            | EffectKind::Bring
+            | EffectKind::PutOn
+            | EffectKind::Gather => self.deed_to_people(kind)?,
+            EffectKind::Give => self.give(terms)?,
+            EffectKind::Take => self.take(terms)?,
+            EffectKind::Change => self.change(terms)?,
+            EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
+            EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind, terms)?)),
+            EffectKind::Grant(kind) => Deed::Grant(self.gift(kind, terms)?),
+            EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
+            EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
+            EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
+            EffectKind::Play(kind) => Deed::Play(self.play(kind, terms)?),
+            EffectKind::Progress(kind) => Deed::Progress(Box::new(self.progress(kind, terms)?)),
+            EffectKind::Enrol(kind) => Deed::Enrol(self.enrolling(kind, terms)?),
+            EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind)?)),
+            EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
+            EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind, terms)?)),
+            EffectKind::Supply(kind) => Deed::Supply(Box::new(self.supply(kind, terms)?)),
+            EffectKind::Media(kind) => Deed::Media(Box::new(self.media(kind, terms)?)),
+            EffectKind::Treat(kind) => Deed::Treat(Box::new(self.treat(kind, terms)?)),
+            EffectKind::Approach(kind) => Deed::Approach(Box::new(self.approach(kind)?)),
+            EffectKind::Direct(kind) => Deed::Direct(Box::new(self.directive(kind)?)),
+            EffectKind::Film(kind) => Deed::Film(Box::new(self.film(kind, terms)?)),
+            EffectKind::Window { opens } => Deed::Window(self.window_deed(opens)?),
+        })
+    }
+
+    /// The same for one that has people go somewhere, or stay where they are.
+    fn deed_to_people(&self, kind: EffectKind) -> Result<Deed, Fault> {
+        Ok(match kind {
             EffectKind::WalkTo => Deed::WalkTo {
                 picks: self.furni_present()?,
                 users: self.users(),
@@ -737,10 +975,7 @@ impl Reading<'_> {
                 resume: self.resume(),
             },
             EffectKind::Gather => self.gather()?,
-            EffectKind::Give => self.give(terms)?,
-            EffectKind::Take => self.take(terms)?,
-            EffectKind::Change => self.change(terms)?,
-            EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
+            _ => return Err(Fault::TooFewNumbers(kind)),
         })
     }
 
@@ -779,7 +1014,7 @@ impl Reading<'_> {
         for looks in &mut was.looks {
             looks.wall = None;
             let item = self.arrangement.item(looks.id);
-            if !item.is_some_and(|item| item.definition.kind.yields.to_restoring) {
+            if !item.is_some_and(Item::is_restorable) {
                 Looks::NO_STATE.clone_into(&mut looks.state);
             }
         }
@@ -814,6 +1049,17 @@ impl Reading<'_> {
             users: self.users(),
             message: self.form.farewell.clone(),
         }
+    }
+
+    /// Moving the furniture that set the trigger off next to other furniture.
+    fn join(&self) -> Result<Deed, Fault> {
+        let [side, gap] = self.demand_numbers(EffectKind::Join, 2)?;
+        self.demand_all()?;
+        Ok(Deed::Join {
+            picks: self.furni_from(self.furni_source(0)),
+            side,
+            gap: Deed::gap(gap),
+        })
     }
 
     /// Moving furniture to other furniture, which is the second lot.
@@ -990,6 +1236,7 @@ impl Reading<'_> {
                     quantifier: for_all(self.is_ticked(0)),
                 }
             }
+            CheckKind::MovesFit => Check::MovesFit,
             CheckKind::Before => Check::Before(self.time()?),
             CheckKind::After => Check::After(self.time()?),
             CheckKind::Crowd => {
@@ -1007,6 +1254,19 @@ impl Reading<'_> {
                 Check::Survey(Box::new(survey))
             }
             CheckKind::Aged => self.aged()?,
+            CheckKind::Badge { is_worn } => self.has_badge(is_worn),
+            CheckKind::Fund(of) => self.has_fund(of),
+            CheckKind::Stock => self.has_stock(),
+            CheckKind::Stored { is_by_sort } => self.stored(is_by_sort, terms)?,
+            CheckKind::Game(kind) => Check::Game(self.game_check(kind)?),
+            CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
+            CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
+            CheckKind::Person(kind) => Check::Person(Box::new(self.person(kind, terms)?)),
+            CheckKind::Filmed => Check::Filmed {
+                users: self.users(),
+                quantifier: self.quantifier(),
+            },
+            CheckKind::Windows => Check::Windows(self.window_check()?),
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
             CheckKind::Holding => self.people(Being::Holding(self.being()?)),
@@ -1123,8 +1383,19 @@ impl Reading<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind, before, terms)?)),
+            ExtraKind::Leaderboard => Extra::Leaderboard(Some(Box::new(self.leaderboard(terms)?))),
+            ExtraKind::WebApi => Extra::WebApi(Box::new(self.web_keys(before, terms))),
+            ExtraKind::Button => Extra::Button(Box::new(self.button(terms)?)),
+            ExtraKind::Achievements => Extra::Achievements(self.achievements(terms)?),
+            // It is not set by a form, and any that comes changes nothing.
+            ExtraKind::Label => match before {
+                Setup::Extra(label @ Extra::Label(_)) => label.clone(),
+                _ => Extra::Label(Label::default()),
+            },
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
+            ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking(terms)?)),
+            ExtraKind::Contract(kind) => Extra::Contract(Box::new(self.contract(kind, before)?)),
             ExtraKind::Captions => Extra::Captions(self.captions(terms)?),
             ExtraKind::Levels => Extra::Levels(self.levels(before)?),
             ExtraKind::Calendar => Extra::Calendar(self.calendar(before)),

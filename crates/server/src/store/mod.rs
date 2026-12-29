@@ -14,12 +14,13 @@ mod mysql;
 use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
-use polaris_game::furniture::wired::SharedId;
+use polaris_game::furniture::highscore::Marking;
+use polaris_game::furniture::wired::{SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::room::profile::Gender;
-use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
+use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
@@ -27,12 +28,15 @@ pub use self::desk::{Desk, Errands, Failure};
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
+use crate::badge::records::BadgeRecords;
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::calendar::records::CalendarRecords;
 use crate::camera::{Exposure, Purchase};
 use crate::chat::records::WordRecords;
 use crate::chat::{Bubble, Entry, Word};
+use crate::chest::Emptied;
+use crate::chest::records::ChestRecords;
 use crate::cinema::records::CinemaRecords;
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
@@ -65,6 +69,7 @@ use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::habbicon::records::HabbiconRecords;
+use crate::handout::records::PrizeRecords;
 use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::insignia::records::InsigniaRecords;
@@ -119,7 +124,7 @@ use crate::treasure::records::TreasureRecords;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 use crate::website::records::WebsiteRecords;
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
-use crate::wired::{Remembered, RememberedTable};
+use crate::wired::{Masks, Remembered, RememberedTable};
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -160,6 +165,17 @@ pub enum StoreError {
     Panicked,
 }
 
+/// The code of the error that there is no such table.
+const NO_SUCH_TABLE: u16 = 1146;
+
+/// What a table says, or `None` when there is no such table, as in hotels whose database is older than it.
+pub(crate) fn if_there<T>(said: Result<T, ::mysql::Error>) -> Result<Option<T>, StoreError> {
+    match said {
+        Err(::mysql::Error::MySqlError(error)) if error.code == NO_SUCH_TABLE => Ok(None),
+        said => Ok(Some(said?)),
+    }
+}
+
 impl From<::mysql::Error> for StoreError {
     fn from(error: ::mysql::Error) -> Self {
         Self::Database(error.into())
@@ -174,6 +190,9 @@ pub trait Store:
     + ModerationRecords
     + HousekeepingRecords
     + ReceptionRecords
+    + BadgeRecords
+    + PrizeRecords
+    + ChestRecords
     + RconRecords
     + BountyRecords
     + EventRecords
@@ -713,6 +732,20 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError>;
 
+    /// Writes down how what is on a board for the best scores has changed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn mark_scores(&self, board: ItemId, marking: &Marking) -> Result<(), StoreError>;
+
+    /// Drops what is written on boards that are gone.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn clear_lost_scores(&self) -> Result<(), StoreError>;
+
     /// Which playlists there are, each with the number of the sort of screen, or of the one screen, it is for.
     ///
     /// # Errors
@@ -782,6 +815,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn name_of(&self, user: i32) -> Result<Option<String>, StoreError>;
+
+    /// Who some users are: their names and how they look. Those there are not are left out.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn faces(&self, users: &[i32]) -> Result<Vec<Face>, StoreError>;
+
+    /// The keys for programs in the boxes of a room, whether it is open or not.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn web_keys(&self, room: i32) -> Result<Vec<WebKeys>, StoreError>;
 
     /// What may be in a box of some colour, or of none, that two people open: what the shop sells, and how likely each
     /// is.
@@ -1188,6 +1235,45 @@ pub trait Store:
     /// [`StoreError`] when it is not done.
     fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError>;
 
+    /// Makes copies of an article for somebody. There are none if there is no such article.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when none is made.
+    fn make_furniture(
+        &self,
+        user: i32,
+        article: i32,
+        amount: u8,
+    ) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// Makes copies of an article for somebody who gives them to themselves, in this state if it is any: all of them, or none
+    /// if there is no such article, there is only so much of it, or they cannot have so many.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when none is made.
+    fn donate(
+        &self,
+        user: i32,
+        article: i32,
+        state: &str,
+        amount: u16,
+    ) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// Takes copies from somebody for good, but for those that are not theirs any more or are in a room. If there was
+    /// anything in them, somebody has that now: who, and what. `None` when that cannot be given to them, and then none
+    /// is taken.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when none of them is taken.
+    fn take_furniture(
+        &self,
+        user: i32,
+        items: &[ItemId],
+    ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError>;
+
     /// These may press pads in a room from now on.
     ///
     /// # Errors
@@ -1313,7 +1399,8 @@ pub trait Store:
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError>;
+    fn discard_run_out(&self, item: ItemId, now: i64)
+    -> Result<Option<(i32, Emptied)>, StoreError>;
 
     /// Has somebody rent a copy of theirs for longer, or have it for good, and pay for it. `None` when it has run
     /// out already or they cannot pay.
@@ -1885,6 +1972,20 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError>;
 
+    /// Notes the tags somebody has.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError>;
+
+    /// Notes how somebody likes the creator tools, and whether whispers from wired furniture are off.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_menu(&self, user: i32, menu: &str, are_whispers_off: bool) -> Result<(), StoreError>;
+
     /// Notes whether somebody wants to hear nothing of what bots say.
     ///
     /// # Errors
@@ -2018,6 +2119,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError>;
+
+    /// Notes who may do what with the boxes in a room, and by which clocks they go.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_wired_rules(&self, room: i32, masks: Masks, timezone: &str) -> Result<(), StoreError>;
 
     /// Notes that somebody likes a room.
     ///

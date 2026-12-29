@@ -14,15 +14,24 @@ use style::{LEVEL_WITH_BAR, Style, has_segments, styles};
 
 use super::kind::GaugeKind;
 use super::variable::{Holder, Standing, Variable};
-use crate::furniture::ItemId;
+use crate::furniture::{ItemId, TeamColour};
 
 /// What is said of a gauge beside its numbers: a word for what, and the word for that.
 pub(crate) type Notes = BTreeMap<&'static str, String>;
 
-/// The colours that depend on whoever has the variable: on their level, and on their team. Which colour that of a team is
-/// clients are not told yet, for nobody is on one here.
+/// The colours that depend on whoever has the variable: on their level, and on their team.
 const BY_LEVEL: i32 = 1_001;
 const BY_TEAM: i32 = 1_002;
+
+/// The colour of a team as clients draw it.
+const fn drawn(team: TeamColour) -> &'static str {
+    match team {
+        TeamColour::Red => "#df291e",
+        TeamColour::Green => "#36b24a",
+        TeamColour::Blue => "#3b7de3",
+        TeamColour::Yellow => "#ffd83d",
+    }
+}
 
 /// The greatest number where there is none.
 const USUAL_MOST: i32 = 100;
@@ -336,20 +345,25 @@ impl Gauge {
     }
 
     /// What the client is told beside the number of somebody, if this is a badge how far they have got with it. One that has
-    /// the colour of a level says that of the first where there are no levels.
-    pub(crate) fn notes(&self, standing: Option<Standing>) -> Notes {
+    /// the colour of a level says that of the first where there are no levels, and one that has the colour of their team says
+    /// which that is, if they are in one.
+    pub(crate) fn notes(&self, standing: Option<Standing>, team: Option<TeamColour>) -> Notes {
         let is_badge = self.kind == GaugeKind::Level;
+        let team = team.filter(|_| self.looks.color == BY_TEAM);
+        let colour = team.map(|team| ("delegated_color", drawn(team).to_owned()));
+        let mut notes: Notes = colour.into_iter().collect();
         if !is_badge && self.looks.color != BY_LEVEL {
-            return Notes::new();
+            return notes;
         }
         let standing = standing.filter(|_| is_badge);
         let (level, highest) = standing.map_or((1, 1), |now| (now.level, now.highest));
         let is_highest = standing.is_some_and(|now| now.is_highest);
-        Notes::from([
+        notes.extend([
             ("current_level", level.to_string()),
             ("max_level", highest.to_string()),
             ("is_maxed", is_highest.to_string()),
-        ])
+        ]);
+        notes
     }
 }
 

@@ -9,6 +9,7 @@ use polaris_server::promise::Promise;
 use polaris_server::sample;
 use polaris_server::trade::TradeCare;
 
+use crate::doings::stack;
 use crate::memory::Tables;
 use crate::people::*;
 use crate::world::{Client, World};
@@ -326,6 +327,31 @@ async fn whoever_leaves_calls_it_off() {
     two.until(BEGUN).await;
     two.say(2341, |_| {}).await;
     assert_eq!(numbers(&mut one, STOPPED).await, [2, 0]);
+}
+
+#[tokio::test]
+async fn boxes_know_who_is_trading() {
+    let is_trading = r#"{"targetType":0,"variableToken":"internal:@is_trading","variableItemId":0,"itemIds":[],"userSource":0,"furniSource":0,"quantifier":0}"#;
+    let boxes = [
+        ("wf_trg_says_something", r#"{"key":"hi"}"#),
+        ("wf_cnd_has_var", is_trading),
+        ("wf_act_show_message", r#"{"message":"at the table"}"#),
+        ("wf_act_neg_show_message", r#"{"message":"done"}"#),
+    ];
+    let world = World::open(market(), |tables| {
+        traders(tables);
+        stack(tables, 10, &boxes);
+    })
+    .await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    talk(&mut one, "hi").await;
+    assert_eq!(line(&mut one, WHISPER).await.0, "at the table");
+    talk(&mut two, "hi").await;
+    assert_eq!(line(&mut two, WHISPER).await.0, "at the table");
+    two.say(2341, |_| {}).await;
+    one.until(STOPPED).await;
+    talk(&mut one, "hi").await;
+    assert_eq!(line(&mut one, WHISPER).await.0, "done");
 }
 
 #[tokio::test]

@@ -226,7 +226,7 @@ async fn somebody_gets_money_and_loses_it() {
     let credits = |world: &World| world.change(|tables| tables.bookings.last().cloned());
     one.until(CREDITS).await;
     let booking = credits(&world).unwrap();
-    assert_eq!((booking.by, booking.amount), (0, 50));
+    assert_eq!((booking.by, booking.amount), (None, 50));
     assert_eq!(booking.currency, Currency::CREDITS);
     assert_eq!(
         (booking.what, &*booking.reason),

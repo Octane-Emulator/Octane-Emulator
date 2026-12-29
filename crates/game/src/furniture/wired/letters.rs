@@ -28,7 +28,7 @@ pub(super) fn fold(letter: char) -> char {
 }
 
 /// Whether two texts are the same but for capitals.
-pub(super) fn is_same(one: &str, other: &str) -> bool {
+pub(crate) fn is_same(one: &str, other: &str) -> bool {
     one.chars().map(fold).eq(other.chars().map(fold))
 }
 

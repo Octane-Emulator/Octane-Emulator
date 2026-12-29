@@ -158,8 +158,6 @@ fn what_cannot_be_given_can_be_asked_for_again() {
     assert!(!hotel.store.has_claimed(1, "box").unwrap());
     assert_eq!(ask(true), (Outcome::Claimed, 1));
     assert_eq!(ask(true), (Outcome::Had, 0));
-    assert!(!hotel.store.is_numbered(5).unwrap());
     hotel.run("UPDATE items SET limited_data = '10:1', room_id = 4;");
-    assert!(hotel.store.is_numbered(5).unwrap());
     assert_eq!(hotel.store.much_in(1, 4).unwrap(), 1);
 }

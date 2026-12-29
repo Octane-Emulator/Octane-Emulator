@@ -168,7 +168,7 @@ fn scrambled(packet: &Packet) -> Option<Packet> {
 
 impl<C: Client> Room<C> {
     /// Something is asked about being filmed.
-    pub(super) fn film(&mut self, what: Filming) {
+    pub(super) fn be_filmed(&mut self, what: Filming) {
         match what {
             Filming::Goes(is_on) => {
                 self.film = Film {
@@ -241,7 +241,7 @@ impl<C: Client> Room<C> {
         packets.extend(panes.into_iter().map(Ok));
         let arrangement = &self.ground.arrangement;
         packets.push(furniture_packet::wall_items(arrangement.wall_items()));
-        let hides_wired = self.settings.wired.are_hidden || arrangement.rules(Rule::HiddenWired);
+        let hides_wired = self.settings.wired.hides_boxes || arrangement.rules(Rule::HiddenWired);
         let floor = arrangement.floor_items();
         let floor: Vec<_> = floor
             .filter(|item| !hides_wired || !guise::is_wired(item))

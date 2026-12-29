@@ -173,13 +173,13 @@ impl Hotel {
     }
 
     /// Tells somebody of badges they have just been given by somebody of this name.
-    pub(super) fn tell_new_badges(&self, id: ConnectionId, badges: &[NewBadge], giver: &str) {
+    pub(super) fn tell_new_badges(&mut self, id: ConnectionId, badges: &[NewBadge], giver: &str) {
         let received = self.texts.say(
             "commands.generic.cmd_badge.received",
             "Yahoooo! You've received a badge!",
         );
         for badge in badges {
-            self.tell(id, notice::badge_from(badge, giver));
+            self.badge_here(id, badge, giver);
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }

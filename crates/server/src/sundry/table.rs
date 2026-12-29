@@ -234,12 +234,4 @@ impl SundryRecords for MySqlStore {
         work.commit()?;
         Ok((Outcome::Claimed, receipt))
     }
-
-    fn is_numbered(&self, article: i32) -> Result<bool, StoreError> {
-        let any: Option<i32> = self.conn()?.exec_first(
-            "SELECT 1 FROM items WHERE item_id = ? AND limited_data <> '0:0' LIMIT 1",
-            (article,),
-        )?;
-        Ok(any.is_some())
-    }
 }

@@ -1,6 +1,5 @@
 //! How often people may respect others and scratch pets in a day, and what they say of themselves.
 
-pub mod packet;
 pub mod records;
 mod table;
 
@@ -109,7 +108,8 @@ pub struct Refilled {
 pub type Replenished = Option<Booked>;
 
 /// Splits what somebody says of themselves as the reference implementation does.
-pub(crate) fn tags_of(tags: &str) -> Vec<String> {
+#[must_use]
+pub fn tags_of(tags: &str) -> Vec<String> {
     if tags.is_empty() {
         return vec![String::new()];
     }

@@ -137,22 +137,34 @@ impl WordFilter {
     }
 }
 
-/// A text with a word replaced wherever it is in it, or `None` when it is nowhere.
+/// A text with a word replaced wherever it is in it, or `None` when it is nowhere. There can be much text and there are many
+/// words, most of which are not in it, and so nothing is written anew before one is found.
 fn replace_ignoring_case(text: &str, word: &Word) -> Option<String> {
-    let mut replaced = String::with_capacity(text.len());
-    let mut found = false;
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
+    let first = word.text.chars().next()?;
+    let mut replaced = String::new();
+    let mut done = 0;
+    for (at, letter) in text.char_indices() {
+        if at < done || !begins(letter, first) {
+            continue;
+        }
+        let rest = text.get(at..).unwrap_or_default();
         if let Some(after) = after_word(rest, &word.text) {
+            replaced.push_str(text.get(done..at).unwrap_or_default());
             replaced.push_str(&word.replacement);
-            rest = after;
-            found = true;
-        } else {
-            replaced.push(c);
-            rest = rest.strip_prefix(c).unwrap_or_default();
+            done = text.len() - after.len();
         }
     }
-    found.then_some(replaced)
+    // A word is never empty, and so something is done once one was found.
+    (done > 0).then(|| replaced + text.get(done..).unwrap_or_default())
+}
+
+/// Whether a letter in whichever size begins with a small one.
+fn begins(letter: char, first: char) -> bool {
+    if letter.is_ascii() {
+        letter.to_ascii_lowercase() == first
+    } else {
+        letter.to_lowercase().next() == Some(first)
+    }
 }
 
 /// What follows a word in small letters that a text begins with, in whichever.
@@ -240,6 +252,14 @@ mod tests {
         assert_eq!(filter.replace("Mon ÉLAN"), "Mon ");
         assert_eq!(filter.replace("Dam nation, 1st"), "Dam nation, 1st");
         assert_eq!(filter.replace("dam"), "dam");
+        assert_eq!(filter.replace("damdamndamn"), "damdarndarn");
+        // One capital can be two small letters, and a word has to be all of them.
+        let word = |text: &str| Word {
+            text: text.to_owned(),
+            ..Word::default()
+        };
+        let odd = WordFilter::new([word("i\u{307}s"), word("i")], false);
+        assert_eq!(odd.replace("\u{130}S \u{130} I"), " \u{130} ");
     }
 
     #[test]

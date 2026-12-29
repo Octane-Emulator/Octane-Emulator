@@ -36,6 +36,8 @@ pub struct WebRequest {
     pub path: String,
     /// All it asks for, as it was sent.
     pub target: String,
+    /// What follows a `?`, or nothing.
+    pub query: String,
     /// Whoever asks, as far as a proxy can be believed.
     pub address: IpAddr,
     /// Whoever is at the other end of the connection, which may be a proxy.
@@ -57,10 +59,12 @@ impl WebRequest {
     /// A request without headers.
     #[must_use]
     pub fn new(method: &str, target: &str, address: IpAddr, body: Vec<u8>) -> Self {
-        let path = target.split(['?', '#']).next().unwrap_or_default();
+        let asked = target.split('#').next().unwrap_or_default();
+        let (path, query) = asked.split_once('?').unwrap_or((asked, ""));
         Self {
             method: method.to_owned(),
             path: path.to_owned(),
+            query: query.to_owned(),
             target: target.to_owned(),
             address,
             peer: address,
@@ -72,9 +76,10 @@ impl WebRequest {
 
     /// The same with another header, if this can be one.
     #[must_use]
-    pub fn with_header(mut self, name: &'static str, value: &str) -> Self {
-        if let Ok(value) = HeaderValue::from_str(value) {
-            self.headers.insert(HeaderName::from_static(name), value);
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        let name = HeaderName::from_bytes(name.as_bytes());
+        if let (Ok(name), Ok(value)) = (name, HeaderValue::from_str(value)) {
+            self.headers.insert(name, value);
         }
         self
     }
@@ -85,6 +90,7 @@ impl WebRequest {
         Self {
             method: self.method.clone(),
             path: self.path.clone(),
+            query: self.query.clone(),
             target: self.target.clone(),
             address: self.address,
             peer: self.peer,
@@ -119,6 +125,12 @@ pub trait Answers: fmt::Debug + Send + Sync + 'static {
 
     /// What is said when there are too many requests to answer this one.
     fn busy(&self) -> WebReply;
+
+    /// Whether the answers for a path say by themselves which pages may read them. What a browser asks before it asks for
+    /// something there is answered as well then.
+    fn speaks_for_itself(&self, _path: &str) -> bool {
+        false
+    }
 }
 
 /// The web side of a server.
@@ -136,6 +148,12 @@ impl Web {
             answers,
             seats: Arc::new(Semaphore::new(at_a_time.max(1))),
         }
+    }
+
+    /// See [`Answers::speaks_for_itself`].
+    pub(crate) fn speaks_for_itself(&self, head: &Head) -> bool {
+        let path = head.target.split(['?', '#']).next().unwrap_or_default();
+        self.answers.speaks_for_itself(path)
     }
 
     /// Answers a request, unless there is no getting to it in time.
@@ -284,6 +302,8 @@ pub(crate) struct Manner {
     /// Whether the length is told and nothing else.
     is_brief: bool,
     pub(crate) goes_on: bool,
+    /// Whether the answer says by itself which pages may read it.
+    pub(crate) is_plain: bool,
     /// The page, if it may read the answer.
     page: Option<HeaderValue>,
     /// The headers it says it is going to send.
@@ -298,6 +318,7 @@ impl Manner {
         Self {
             is_brief: head.method == "HEAD",
             goes_on: head.may_go_on(),
+            is_plain: false,
             page: page.filter(may_read).cloned(),
             asked: asked.filter(|asked| !asked.is_empty()).cloned(),
         }
@@ -332,6 +353,11 @@ impl Manner {
             b"close"
         };
         header("Connection", connection);
+        if self.is_plain {
+            out.extend_from_slice(b"\r\n");
+            out.extend_from_slice(self.shown(reply));
+            return out;
+        }
         // What anybody may read says so itself.
         let is_open = |(name, _): &(&str, String)| *name == "Access-Control-Allow-Origin";
         let page = self.page.as_ref();
@@ -355,10 +381,13 @@ impl Manner {
             b"X-Nitro-Sec, X-Nitro-Key-Fp, X-Nitro-Derive-Fp",
         );
         out.extend_from_slice(b"\r\n");
-        if !self.is_brief {
-            out.extend_from_slice(&reply.body);
-        }
+        out.extend_from_slice(self.shown(reply));
         out
+    }
+
+    /// What is sent of the body.
+    fn shown<'a>(&self, reply: &'a WebReply) -> &'a [u8] {
+        if self.is_brief { &[] } else { &reply.body }
     }
 }
 

@@ -21,11 +21,11 @@ const PUCK: ItemId = ItemId::new(6);
 /// The first tile. The others come after it, row by row.
 const TILE: i32 = 20;
 
-const NOTHING: [&str; 0] = [];
+pub(super) const NOTHING: [&str; 0] = [];
 
 /// What people ask of a clock.
 pub(super) const START: i32 = 1;
-const SET: i32 = 2;
+pub(super) const SET: i32 = 2;
 
 pub(super) fn thing(kind: &str, id: ItemId, position: Position, state: &str) -> FloorItem {
     let mut item = item(kind, id, state);

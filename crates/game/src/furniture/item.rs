@@ -6,9 +6,13 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use super::chest::Chest;
 use super::crest::Crest;
 use super::definition::Definition;
-use super::kind::{Footing, Usage};
+use super::dial::Dial;
+use super::highscore::HighScores;
+use super::kind::{Clock, Footing, Nature, Usage};
+use super::window::Window;
 use crate::floor::{Direction, Position};
 
 /// The state of a piece that is open, or on.
@@ -44,6 +48,18 @@ pub struct ItemId {
 impl ItemId {
     /// The first of the numbers that clients know what is on loan by. All after it are for that too.
     pub const FIRST_ON_LOAN: i32 = 2_147_418_112;
+    /// The first of the numbers of what is only a double of something else. The client knows by them that it is one,
+    /// and nothing in the database has any of them.
+    pub const FIRST_DOUBLE: i32 = 2_147_401_728;
+    /// The last of them.
+    pub const LAST_DOUBLE: i32 = 2_147_418_111;
+
+    /// Whether it is that of a double, which is there for as long as the room is open. Two rooms may each have one
+    /// with the same number.
+    #[must_use]
+    pub const fn is_double(self) -> bool {
+        self.id >= Self::FIRST_DOUBLE && self.id <= Self::LAST_DOUBLE
+    }
 
     /// The copy with this number, which clients call the same.
     #[must_use]
@@ -188,6 +204,12 @@ pub struct Item {
     pub video: Option<String>,
     /// How long it still has, if it is a plant in a room. The room counts that down.
     pub growth: Option<Growth>,
+    /// What is in it, if it is a chest.
+    pub chest: Option<Arc<Chest>>,
+    /// What is on it, if it is a board for the best scores.
+    pub scores: Option<Arc<HighScores>>,
+    /// The window it has, if it has one and somebody has said what is in that.
+    pub window: Option<Arc<Window>>,
 }
 
 /// How long a plant still has, in seconds.
@@ -212,6 +234,46 @@ impl Item {
                 ..(**to).clone()
             })
         };
+    }
+
+    /// A copy with nothing out of the ordinary about it.
+    #[must_use]
+    pub const fn plain(
+        id: ItemId,
+        definition: Arc<Definition>,
+        owner: Owner,
+        state: String,
+    ) -> Self {
+        Self {
+            id,
+            definition,
+            owner,
+            borrower: None,
+            state,
+            limited: None,
+            rented_for: -1,
+            allows_underpass: false,
+            stage: Stage::Untouched,
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
+            chest: None,
+            scores: None,
+            window: None,
+        }
+    }
+
+    /// The window it has, if it has any: a new one, if nobody has said what is in it.
+    #[must_use]
+    pub fn window(&self) -> Option<Arc<Window>> {
+        let Nature::Window(kind) = self.definition.kind.nature else {
+            return None;
+        };
+        let own = self.window.clone();
+        let own = own.filter(|window| window.kind() == kind);
+        Some(own.unwrap_or_else(|| Arc::new(Window::new(kind))))
     }
 
     /// Its state as it is written down: with its colour, if it has one.
@@ -242,6 +304,40 @@ impl Item {
         match self.stage {
             Stage::Unwrapped => self.id.shown().wrapping_neg(),
             Stage::Untouched | Stage::Bursting | Stage::Open | Stage::Busy => self.id.shown(),
+        }
+    }
+
+    /// Whether wired puts it back into the state it was in. It does with a chest whose lid it moves.
+    #[must_use]
+    pub fn is_restorable(&self) -> bool {
+        let is_steered = self.chest.as_ref().is_some_and(|chest| chest.is_steered());
+        let is_clock = matches!(self.definition.kind.nature, Nature::Clock(_));
+        (self.definition.kind.yields.to_restoring && !is_clock) || is_steered
+    }
+
+    /// Its state, as wired compares it with that of others. That of a clock is what it is set to, whatever is on it.
+    #[must_use]
+    pub fn settled_state(&self) -> Cow<'_, str> {
+        self.settled(&self.state)
+    }
+
+    /// Whether it is in a state that was recorded, as wired sees it.
+    #[must_use]
+    pub fn is_in_state(&self, recorded: &str) -> bool {
+        if self.definition.kind.nature == Nature::Clock(Clock::Down) {
+            // The emulator forgets what a clock was set to when the room opens, and records what was on it.
+            let (own, then) = (Dial::read(&self.state), Dial::read(recorded));
+            if then.set_to == 0 {
+                return own.set_to == 0 || own.set_to == then.now;
+            }
+        }
+        self.settled_state() == self.settled(recorded)
+    }
+
+    fn settled<'a>(&self, state: &'a str) -> Cow<'a, str> {
+        match self.definition.kind.nature {
+            Nature::Clock(clock) => Cow::Owned(Dial::read(state).reset(clock).text()),
+            _ => Cow::Borrowed(state),
         }
     }
 

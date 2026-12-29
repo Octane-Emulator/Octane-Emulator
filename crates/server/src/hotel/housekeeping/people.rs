@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::super::entrance::key;
 use super::super::sanctions::Verdict;
-use super::super::{Hotel, Moment, chat};
+use super::super::{Hotel, Moment};
 use super::{Act, FAILED, INVALID, NOBODY, NOT_HERE, Operator, TOO_HIGH, TOO_LONG, Task};
 use crate::account::packet as account_packet;
 use crate::furniture::packet::{BADGE, things_are_new};
@@ -243,9 +243,7 @@ impl Hotel {
             Ok(id) => id,
             Err(why) => return self.refuse_act(by, ACTION, why),
         };
-        if let Some(session) = self.sessions.get_mut(&id) {
-            chat::mute(session, &self.desk, seconds(minutes, A_MINUTE), now);
-        }
+        self.keep_quiet(id, seconds(minutes, A_MINUTE), now);
         self.tell_why(id, reason);
         let detail = format!("minutes={minutes} reason={}", on_one_line(reason));
         self.finish_act(by, ACTION, &Act::new(Target::User(user), detail), now);
@@ -376,15 +374,20 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
+        let before = guest.account.rank.badge.clone();
         guest.hold(&rank);
+        let has_lost_one = guest.lose_badge(&before);
         if let Some(badge) = badge {
             let received = self.texts.say(
                 "commands.generic.cmd_badge.received",
                 "Yahoooo! You've received a badge!",
             );
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
+        }
+        if has_lost_one {
+            self.show_badges(id);
         }
         if let Some(account) = self.guest(id).map(|guest| &guest.account) {
             self.tell(id, account_packet::permissions(account, now.seconds()));
@@ -494,7 +497,7 @@ impl Hotel {
             move |hotel, _, (), _| {
                 if let Some(&id) = hotel.connections.get(&user) {
                     if let Some(guest) = hotel.guest_mut(id) {
-                        guest.account.may_trade = false;
+                        guest.account.let_trade(false);
                     }
                     hotel.tell_why(id, &reason);
                 }

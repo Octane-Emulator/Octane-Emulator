@@ -11,6 +11,7 @@ use super::curios::cycles_of;
 use super::ground::Ground;
 use super::profile::NameStyle;
 use super::visitor::{Client, Departure, VisitId, Visitor};
+use super::wired::{Cause, Who};
 use super::{Room, packet};
 use crate::floor::Direction;
 use crate::furniture::wired::Action;
@@ -68,12 +69,23 @@ pub enum Order {
     StayPut(bool),
     /// Fall asleep.
     Sleep,
+    /// Fall asleep, or wake up if they are asleep, and be told which it is.
+    GoAway(Box<Away>),
     /// Say something that somebody else has written for them, which the whole room hears.
     Recite(Box<Line>),
     /// The same, as if nobody in particular had said it: how their name is written does not show.
     Dub(Box<Line>),
     /// Leave the room, by the door if they can get there in time.
     GetOut,
+}
+
+/// What somebody is told who goes away for a while.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Away {
+    /// That they are away now.
+    pub gone: String,
+    /// That they are back.
+    pub back: String,
 }
 
 /// Which way somebody makes somebody else go.
@@ -163,14 +175,8 @@ impl<C> Visitor<C> {
                 self.unit.allow_walking(!stays);
                 Vec::new()
             }
-            Order::Sleep => {
-                self.idleness.doze();
-                self.bearing
-                    .stop_dancing(unit)
-                    .into_iter()
-                    .chain([packet::user_idle(unit, true)])
-                    .collect()
-            }
+            // It takes the room for that.
+            Order::Sleep | Order::GoAway(_) => Vec::new(),
             Order::Recite(line) => vec![packet::line(&line, unit, &self.profile.name_style)],
             Order::Dub(line) => vec![packet::line(&line, unit, &NameStyle::default())],
             Order::GetOut => {
@@ -221,6 +227,20 @@ impl<C> Visitor<C> {
 }
 
 impl<C: Client> Room<C> {
+    /// Has somebody fall asleep, or wakes them.
+    fn doze_or_wake(&mut self, visit: VisitId, away: Away) {
+        let Some(visitor) = self.visitor(visit) else {
+            return;
+        };
+        if visitor.idleness.is_asleep() {
+            self.wake(Who::Visitor(visit));
+            self.notify(visit, away.back);
+        } else {
+            self.fall_asleep(visit);
+            self.notify(visit, away.gone);
+        }
+    }
+
     /// Has somebody do something.
     pub(super) fn order(&mut self, visit: VisitId, order: Order) {
         let is_to_go = order == Order::GetOut;
@@ -240,23 +260,38 @@ impl<C: Client> Room<C> {
         if is_not_for_riders && self.rides(visit) {
             return;
         }
-        let now = self.wired.now();
+        let order = match order {
+            Order::Sleep => return self.fall_asleep(visit),
+            Order::GoAway(away) => return self.doze_or_wake(visit, *away),
+            order => order,
+        };
+        let held = match order {
+            Order::Hold(item) => item,
+            _ => 0,
+        };
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
         let was = (visitor.is_seated(), visitor.is_lying());
+        let was_dancing = visitor.bearing.is_dancing();
         let told = visitor.obey(order, &mut self.ground);
         // Wired takes no notice of somebody lying down on the floor.
-        match (was, (visitor.is_seated(), visitor.is_lying())) {
-            ((false, _), (true, _)) => visitor.lately = Some((Action::Sit, now)),
-            ((true, _) | (_, true), (false, false)) => {
-                visitor.lately = Some((Action::Stand, now));
-            }
-            _ => {}
-        }
+        let acted = match (was, (visitor.is_seated(), visitor.is_lying())) {
+            ((false, _), (true, _)) => Some(Action::Sit),
+            ((true, _) | (_, true), (false, false)) => Some(Action::Stand),
+            _ => None,
+        };
         let has_no_way = visitor.unit.path().count() <= 1;
+        let is_dancing = visitor.bearing.is_dancing();
         for packet in told {
             self.tell(packet);
+        }
+        self.notice_dancing(visit, was_dancing, is_dancing);
+        if held > 0 {
+            self.befall(Cause::TookItem, Who::Visitor(visit));
+        }
+        if let Some(action) = acted {
+            self.has_acted(visit, action);
         }
         if is_to_go && (has_no_way || self.settings.is_public) {
             self.show_out(Departure::Kicked, |visitor| visitor.visit == visit);

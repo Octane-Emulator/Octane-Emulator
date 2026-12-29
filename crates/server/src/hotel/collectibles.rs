@@ -320,7 +320,7 @@ impl Hotel {
             "Yahoooo! You've received a badge!",
         );
         for badge in &receipt.badges {
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }
@@ -584,7 +584,9 @@ impl Hotel {
         let Some(guest) = self.guest_called(user) else {
             return;
         };
-        let (look, gender) = (guest.account.figure.clone(), guest.account.gender);
+        // What they have on for a while is not theirs to keep.
+        let own = guest.own_figure.as_ref().unwrap_or(&guest.account.figure);
+        let (look, gender) = (own.clone(), guest.account.gender);
         let at = Moment::now().seconds();
         self.ask_then(
             key(user),
@@ -601,6 +603,7 @@ impl Hotel {
                 if let Some(guest) = hotel.guest_mut(id) {
                     guest.account.figure.clone_from(&figure);
                     guest.account.gender = gender;
+                    guest.own_figure = None;
                 }
                 hotel.tell(id, looks_like(&figure, gender));
                 hotel.act(id, |visit| Command::Appear(visit, figure, gender));

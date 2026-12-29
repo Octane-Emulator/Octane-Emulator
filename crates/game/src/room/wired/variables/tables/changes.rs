@@ -7,13 +7,14 @@ use super::super::{Keeper, VariableEntry, Varied};
 use super::reading::Bearer;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Exchange, Handling, Layout, Moments, Operand, Operation, Origins, Subject, Table, TableNews,
-    Upkeep, Variable,
+    Exchange, Handling, Layout, Moments, Operand, Operation, Subject, Table, TableNews, Upkeep,
+    Variable,
 };
 use crate::room::Room;
 use crate::room::chance::Chance;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event};
+use crate::room::wired::monitor::About;
 use crate::room::wired::stack::Scene;
 
 /// How many rows and columns can be written down because of what one effect does.
@@ -70,12 +71,22 @@ impl<C: Client> Room<C> {
 
     /// Whether there is time left for something that is about so many tables, goes through so many rows and has so many
     /// written down.
-    pub(super) fn allows_work(&mut self, tables: usize, rows: usize, written: usize) -> bool {
+    ///
+    /// The variable is only named if there is not.
+    pub(super) fn allows_work(
+        &mut self,
+        variable: ItemId,
+        (tables, rows, written): (usize, usize, usize),
+    ) -> bool {
         let work = rows.div_ceil(ROWS_A_PIECE) + written.div_ceil(WRITTEN_A_PIECE);
         let work = u32::try_from(work).unwrap_or(u32::MAX);
         (1..=self.table_limits().tables).contains(&tables)
             && written <= MOST_WRITTEN
-            && self.wired.meter.admits_work(work)
+            && self.admits_work(
+                work,
+                "array work budget",
+                About::new("array", variable.get()),
+            )
     }
 
     /// Does something with a table something has, if there is room for what comes of it: `what` is told how many numbers
@@ -141,6 +152,16 @@ impl<C: Client> Room<C> {
         news: TableNews,
         scene: &Scene,
     ) {
+        let event = self.table_event(variable, bearer, news);
+        self.interject(&Event {
+            who: event.who.or(scene.event.who),
+            scope: scene.scope,
+            ..event.by_wired()
+        });
+    }
+
+    /// What has become of a table, as something that triggers wait for.
+    pub(super) fn table_event(&self, variable: ItemId, bearer: Bearer, news: TableNews) -> Event {
         let who = match bearer.target {
             Target::Lasting(keeper @ Keeper::Somebody(_)) => self.who_is(keeper),
             _ => None,
@@ -154,16 +175,14 @@ impl<C: Client> Room<C> {
             holder: bearer.target.holder(),
             became: Moments::NONE,
             numbers: (0, 0),
-            origin: Origins::WIRED,
+            origin: self.wired.values.origin(),
             table: Some(news),
         };
-        let event = Event::new(Cause::Varied, who.or(scene.event.who)).by_wired();
-        self.interject(&Event {
+        Event {
             varied: Some(varied),
             item,
-            scope: scene.scope,
-            ..event
-        });
+            ..Event::new(Cause::Varied, who)
+        }
     }
 
     /// Whether there is time left to give or take the tables of a variable.
@@ -174,7 +193,7 @@ impl<C: Client> Room<C> {
             self.written(bearer.target, variable, 1 + cells)
         });
         let written = written.sum();
-        self.allows_work(bearers.len(), 0, written)
+        self.allows_work(variable, (bearers.len(), 0, written))
     }
 
     /// Gives a table to whatever an effect is about. It has nothing in it then: what has one already only gets it anew
@@ -286,7 +305,7 @@ impl<C: Client> Room<C> {
             self.written(bearer.target, variable, columns + 1)
         });
         let written = written.sum();
-        if !self.allows_work(bearers.len(), rows, written) {
+        if !self.allows_work(variable, (bearers.len(), rows, written)) {
             return;
         }
         for bearer in bearers {
@@ -367,7 +386,7 @@ impl<C: Client> Room<C> {
             self.written(own.bearer.target, variable, count)
         });
         let written = written.sum();
-        if !self.allows_work(prepared.len(), rows, written) {
+        if !self.allows_work(variable, (prepared.len(), rows, written)) {
             return true;
         }
 

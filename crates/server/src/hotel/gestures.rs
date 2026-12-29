@@ -12,7 +12,6 @@ use crate::purse::{Booking, Currency, Name};
 use crate::rcon::order::Respects;
 use crate::respect::{
     LAST_SIGN, Refilled, Replenished, is_action, is_action_of_club, is_dance, is_dance_of_club,
-    packet,
 };
 use crate::session::GestureRequest;
 use crate::store::StoreError;
@@ -53,7 +52,7 @@ impl Hotel {
                 }
             }
             GestureRequest::Replenish => self.replenish(id),
-            GestureRequest::Tags(unit) => self.act(id, |visit| Command::AskTags(visit, unit)),
+            GestureRequest::Tags(unit) => self.act(id, |visit| Command::ShowTags(visit, unit)),
         }
     }
 
@@ -158,23 +157,6 @@ impl Hotel {
         self.strive(user, Goal::ReplenishRespect, now);
     }
 
-    /// Somebody wants to know what this user says of themselves, who goes by this number in the room.
-    pub(super) fn tell_tags(&self, visit: VisitId, unit: i32, user: i32) {
-        let Some(id) = self.visits.get(&visit).map(|visit| visit.id) else {
-            return;
-        };
-        self.ask_then(
-            key(user),
-            move |store| store.own_tags(user),
-            move |hotel, tags, _| match tags {
-                Ok(tags) => hotel.tell(id, packet::tags(unit, &tags.unwrap_or_default())),
-                Err(error) => {
-                    tracing::error!(user, %error, "nobody knows what they say of themselves");
-                }
-            },
-        );
-    }
-
     /// Asks whether everybody is to have their day's worth of respects again, if it is time to look.
     pub(super) fn begin_day(&mut self, now: Moment) {
         if self.day_ends_at.is_none_or(|at| at > now.instant) {
@@ -226,6 +208,14 @@ impl Hotel {
             if let Some(guest) = self.guest(id) {
                 self.tell(id, account_packet::user_data(&guest.account, &self.house));
             }
+        }
+    }
+
+    /// These are the tags of somebody now, whatever room they go to next.
+    pub(super) fn tagged(&mut self, user: i32, tags: Vec<String>) {
+        let id = self.connections.get(&user).copied();
+        if let Some(guest) = id.and_then(|id| self.guest_mut(id)) {
+            guest.account.tags = tags;
         }
     }
 }

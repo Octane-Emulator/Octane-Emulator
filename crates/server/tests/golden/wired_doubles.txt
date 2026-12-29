@@ -1,0 +1,2330 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/moves.rs.
+furniture 1 default 1 1 1.0 0010 1
+furniture 2 default 1 1 0.0 1100 1
+furniture 3 default 2 2 0.1 1100 2
+furniture 4 default 1 1 1.0 1000 3
+furniture 5 default 2 1 0.8 1000 2
+furniture 6 default 1 1 1.5 0000 1
+furniture 7 gate 1 1 1.0 1000 2
+furniture 8 trophy 1 1 0.6 1000 1
+furniture 9 stack_helper 1 1 0.0 1000 1
+furniture 10 default 1 3 0.4 1100 1
+furniture 11 default 1 3 0.9 0001 1
+furniture 12 default 2 2 1.05 1100 1
+furniture 20 default 1 1 0.15 1100 99
+room 0 0000000000/0000000000/00000x0000/0000000000/0000000000/000x000000/0x00000000/0000x00000 4
+item 101 10 1 0 0.0 4 0
+item 102 7 4 4 0.0 2 1
+item 103 5 4 0 0.0 2 0
+item 104 12 1 4 0.0 4 0
+item 105 3 3 0 0.8 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[104,105],"itemIds2":[101],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":101,"baseItemId":10,"x":1,"y":3,"z":0.5,"rotation":4,"extradata":"0"},{"itemId":104,"baseItemId":12,"x":1,"y":4,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":105,"baseItemId":3,"x":3,"y":0,"z":0.8,"rotation":6,"extradata":"0"},{"itemId":103,"baseItemId":5,"x":6,"y":7,"z":2.5,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":1,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 1 7 11
+* 1640 0 1 7 0.0 3 3 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 5 11
+* 1640 1 1 5 1.05 3 3 /flatctrl 0
+> walk 0 4 3 11
+* 1640 0 4 3 0.0 1 1 /flatctrl 5
+> click 1 103
+* 1534 d0 3 0 0.9 6 0 0 
+* 1534 d1 6 7 0.0 0 0 0 
+* 1992 wired.error
+* 3776 104 1 3 0.0 4 0 2
+* 3776 105 2 0 0.8 6 0 2
+* 3776 d0 3 0 0.8 6 0 0
+* 3776 d1 6 7 2.5 0 0 0
+* 558 01,03,268 01,04,268 01,05,0 02,00,230 02,01,230 02,03,268 02,04,268 02,05,0 03,00,230 03,01,230 04,00,230 04,01,230 06,07,844 07,07,844
+* 1640 1 1 5 0.0 3 3 /flatctrl 0
++ 1640 1 1 5 0.0 3 3 /flatctrl 0
+= 104 1 3 0.0 4 0
+= 105 2 0 0.8 6 0
+> walk 0 1 1 11
+* 1640 0 1 1 0.4 6 6 /flatctrl 5
+> click 0 104
+* 1534 d2 3 0 0.9 6 0 0 
+* 1534 d3 6 7 3.3 0 0 0 
+* 1992 wired.error
+* 3776 d2 3 0 0.8 6 0 0
+* 3776 d3 6 7 2.5 0 0 0
+* 558 03,00,230 03,01,230 04,00,230 04,01,230 06,07,844 07,07,844
+> click 1 90
+> walk 0 3 0 11
+* 1640 0 3 0 0.9 2 2 /flatctrl 5
+> click 0 90
+> walk 0 1 3 11
+* 1640 0 1 3 1.05 4 4 /flatctrl 5
+> click 0 90
+room 1 0000000000/0000000000/0000000000/0000000000/000x000000/0000000000/0x00000000/0000000000 4
+item 101 12 4 1 0.0 0 0
+item 102 12 2 2 0.0 0 0
+item 103 10 4 5 0.0 0 0
+item 104 4 4 4 0.0 6 2
+item 105 9 6 1 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[105,103],"itemIds2":[],"intParams":[1,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":105,"baseItemId":9,"x":6,"y":1,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":102,"baseItemId":12,"x":2,"y":2,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":true,"location":1,"altitude":0,"offsetX":1,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_set_altitude 9 2 1.0 {"operator":1,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 5 11
+* 1640 0 4 5 0.4 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 4 11
+* 1640 1 2 4 0.0 2 2 /flatctrl 0
+> click 1 102
+* 1534 d0 3 3 0.0 0 0 0 
+* 3776 105 3 3 0.0 0 0.0 2
+* 3776 103 3 5 0.0 0 0 2
+* 558 03,03,0 03,05,102 03,06,102 03,07,102 04,05,0 04,06,0 04,07,0 06,01,0
+* 1640 0 4 5 0.0 2 2 /flatctrl 5
++ 1640 0 4 5 0.0 2 2 /flatctrl 5
+= 103 3 5 0.0 0 0
+= 105 3 3 0.0 0 0.0
+> click 0 103
+* 1534 d1 5 4 0.0 0 0 0 
+* 1992 wired.error
+* 3776 105 5 4 0.0 0 0.0 2
+* 558 03,03,0 05,04,0
+= 105 5 4 0.0 0 0.0
+> click 1 90
+* 3776 101 4 1 0.0 0 0 2
+* 3776 102 2 2 0.0 0 0 2
+* 558 02,02,268 02,03,268 03,02,268 03,03,0 04,01,268 04,02,268 05,01,268 05,02,268
+> click 0 90
+* 3776 101 4 1 0.0 0 0 2
+* 3776 102 2 2 0.0 0 0 2
+* 558 02,02,268 02,03,268 03,02,268 03,03,0 04,01,268 04,02,268 05,01,268 05,02,268
+> click 1 102
+* 1534 d2 3 3 0.0 0 0 0 
+* 3776 105 3 5 0.0 0 0.0 2
+* 558 03,03,0 03,05,0 05,04,0
+= 105 3 5 0.0 0 0.0
+> click 1 105
+* 1534 d3 3 3 0.0 0 0 0 
+* 558 03,03,0
+> click 1 102
+* 1534 d4 3 3 0.0 0 0 0 
+* 558 03,03,0
+> click 1 101
+> click 1 105
+> click 0 104
+* 1534 d5 5 4 0.0 0 0 0 
+* 558 05,04,0
+room 2 0000000000/0000000000/00000x0000/0000000000/0000000000/00000x0000/0000x00000/0000000000 4
+item 101 4 3 3 0.0 2 2
+item 102 2 3 5 0.0 2 0
+item 103 1 6 0 0.0 4 0
+item 104 2 2 7 0.0 6 0
+item 105 5 3 2 0.0 4 0
+item 106 1 6 5 0.0 0 0
+item 107 6 1 6 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":107,"baseItemId":6,"x":1,"y":6,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":106,"baseItemId":1,"x":6,"y":5,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":105,"baseItemId":5,"x":3,"y":2,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":101,"baseItemId":4,"x":5,"y":6,"z":0.5,"rotation":4,"extradata":"2"}],"targetIsUser":true,"location":0,"altitude":2,"offsetX":0,"offsetY":-2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":105,"baseItemId":5,"x":3,"y":2,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":106,"baseItemId":1,"x":6,"y":5,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":104,"baseItemId":2,"x":2,"y":7,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":107,"baseItemId":6,"x":5,"y":2,"z":0.0,"rotation":4,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":2,"offsetX":2,"offsetY":-1,"offsetAltitude":25,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[104],"filterExisting":false,"invert":true,"delay":0}
+box 506 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 4 5 11
+* 1640 0 4 5 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 6 5 4
+* 1640 1 3 4 0.0 2 2 /flatctrl 0/mv 4,4,0.0
+> click 0 90
++ 1640 1 4 4 0.0 2 2 /flatctrl 0/mv 5,4,0.0
+> click 0 102
+* 1534 d0 1 4 0.0 0 0 0 
+* 1534 d1 6 3 0.0 0 0 0 
+* 1534 d2 3 0 0.0 4 0 0 
+* 1992 wired.error
+* 558 01,04,-32768 03,00,204 04,00,204 06,03,-32768
++ 1640 1 5 4 0.0 3 3 /flatctrl 0/mv 6,5,0.0
+> click 0 90
+* 1451 d0,d1,d2 -1 false
+* 558 01,04,0 03,00,0 04,00,0 06,03,0
++ 1640 1 6 5 0.0 0 0 /flatctrl 0/sit 1.0
+> walk 1 3 2 11
+* 1640 1 6 5 0.0 0 0 /flatctrl 0/sit 1.0
+> walk 0 1 6 11
+room 3 0000000000/0000000000/0000000000/0000000000/000x000000/0000000000/0000000000/0000000000 4
+item 101 6 1 3 0.0 4 0
+item 102 9 0 7 0.0 2 0
+item 103 7 5 7 0.0 2 0
+item 104 1 3 1 0.0 6 0
+item 105 4 4 0 0.0 2 2
+item 106 10 4 5 0.0 0 0
+item 107 8 6 2 0.0 4 x
+item 108 2 2 0 0.0 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":105,"baseItemId":4,"x":3,"y":1,"z":2.0,"rotation":6,"extradata":"2"},{"itemId":108,"baseItemId":2,"x":2,"y":0,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":103,"baseItemId":7,"x":5,"y":7,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":-1,"offsetY":-2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":104,"baseItemId":1,"x":3,"y":1,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":true,"location":1,"altitude":0,"offsetX":-3,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,105],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 2 1 11
+* 1640 0 2 1 0.0 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 0 4
+* 1640 1 1 1 0.0 1 1 /flatctrl 0/mv 2,0,0.0
+> click 0 103
+* 1534 d0 4 5 0.4 2 0 0 
+* 558 04,05,358
++ 1640 1 2 0 0.0 1 1 /flatctrl 0
+> click 1 106
+* 1992 wired.error
+> click 0 101
+> walk 1 0 7 11
+> click 1 90
+* 1451 d0 -1 false
+* 558 04,05,102
+> click 1 90
+> click 0 105
+* 1534 d1 4 5 0.4 2 0 0 
+* 558 04,05,358
+> click 1 105
+* 1992 wired.error
+> click 0 106
+> click 0 90
+* 1451 d1 -1 false
+* 558 04,05,102
+room 4 0000000000/0000000000/000x00x000/000000x000/0000000000/0000000000/0000000000/0000000000 4
+item 101 3 1 6 0.0 4 1
+item 102 4 3 6 0.0 0 1
+item 103 7 2 5 0.0 2 1
+item 104 1 1 1 0.0 0 0
+item 105 5 0 5 0.0 6 0
+item 106 4 0 5 0.8 2 2
+item 107 1 2 0 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":105,"baseItemId":5,"x":5,"y":0,"z":2.0,"rotation":0,"extradata":"0"},{"itemId":106,"baseItemId":4,"x":6,"y":8,"z":2.0,"rotation":4,"extradata":"2"},{"itemId":102,"baseItemId":4,"x":3,"y":6,"z":0.0,"rotation":0,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-2,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 1 5 11
+* 1640 0 1 5 0.0 3 3 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 1 3
+* 1640 1 1 2 0.0 0 0 /flatctrl 0/mv 1,1,0.0
+> click 0 90
++ 1640 1 1 1 0.0 0 0 /flatctrl 0/sit 1.0
+> walk 1 1 1 11
+* 1640 1 1 1 0.0 0 0 /flatctrl 0/sit 1.0
+> click 1 103
+* 1534 d0 4 7 0.0 4 2 0 
+* 1992 wired.error
+* 558 04,07,256
+> walk 1 0 5 1
+> walk 1 0 6 4
+> click 1 90
+> click 0 103
+* 1534 d1 4 7 1.0 4 2 0 
+* 558 04,07,512
+room 5 0000000000/00000x0000/0000000000/0000000000/000000x000/0000000000/00x0000000/0000000000 4
+item 101 10 2 3 0.0 0 0
+item 102 4 6 7 0.0 2 1
+item 103 10 4 2 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":102,"baseItemId":4,"x":3,"y":1,"z":2.0,"rotation":0,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":4,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[103],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 6 4 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 6 7 11
+> walk 1 6 7 11
+> click 1 101
+* 1534 d0 7 1 0.0 0 1 0 
+* 558 07,01,256
+> walk 0 6 7 11
+> click 0 103
+* 1534 d1 7 1 1.0 0 1 0 
+* 3776 d1 7 1 0.0 0 1 0
+* 558 07,01,256
+> click 1 90
+> click 0 101
+* 1534 d2 7 1 1.0 0 1 0 
+* 3776 d2 7 1 0.0 0 1 0
+* 558 07,01,256
+room 6 00000x0000/00x0000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 3 4 1 0.0 4 1
+item 102 9 2 5 0.0 4 0
+item 103 7 0 6 0.0 6 0
+item 104 11 4 1 0.1 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":7,"x":0,"y":6,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":102,"baseItemId":9,"x":2,"y":1,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":101,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":4,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":-3,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,104],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":1,"horizontalDistance":2,"verticalDirection":0,"verticalDistance":2,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 5 2 11
+* 1640 0 5 2 0.1 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 6 11
+> walk 0 0 6 11
+> click 0 102
+* 1534 d0 0 3 0.0 6 0 0 
+* 558 00,03,256
+> click 0 90
+* 3999 1 0 6 2 4 0.0 0.0 103 6 500 0 0 0
+* 558 00,06,0 02,04,256
+= 103 2 4 0.0 6 0
+> walk 0 4 0 11
+* 1640 0 4 0 0.0 1 1 /flatctrl 5
+> walk 1 5 2 11
+* 1640 1 5 2 0.1 0 0 /flatctrl 0
+> click 1 90
+> click 1 102
+* 1992 wired.error
+> click 0 90
+> walk 0 2 6 11
+* 1640 0 2 6 0.0 5 5 /flatctrl 5
+room 7 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 8 3 5 0.0 4 x
+item 102 7 2 6 0.0 6 1
+item 103 10 0 1 0.0 0 0
+item 104 4 1 2 0.0 6 1
+item 105 1 3 2 0.0 2 0
+item 106 3 5 5 0.0 2 0
+item 107 12 5 0 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[102],"itemIds2":[107],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[101],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 6 0 11
+* 1640 0 6 0 1.05 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 3 2 4
+* 1640 1 3 2 0.0 2 2 /flatctrl 0/sit 1.0
+> click 1 103
+* 3776 102 5 0 1.05 6 1 2
+* 558 02,06,0 05,00,524
++ 1640 1 3 2 0.0 2 2 /flatctrl 0/sit 1.0
+= 102 5 0 1.05 6 1
+> walk 1 5 0 11
+* 1640 1 5 0 2.05 0 0 /flatctrl 0
+> click 1 90
+> click 1 103
+> click 0 102
+> click 0 101
+> click 0 104
+> walk 0 5 1 11
+* 1640 0 5 1 1.05 5 5 /flatctrl 5
+room 8 00000x0000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 1 4 1 0.0 6 0
+item 102 6 2 0 0.0 6 0
+item 103 11 3 7 0.0 6 0
+item 104 12 4 4 0.0 2 0
+item 105 11 2 5 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[104,105],"itemIds2":[],"intParams":[1,3],"text":"","furniSources":[0,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":102,"baseItemId":6,"x":0,"y":6,"z":1.5,"rotation":0,"extradata":"0"},{"itemId":104,"baseItemId":12,"x":0,"y":6,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":false,"moveThroughFurni":false,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[101,104],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":1,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":2,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 3 7 11
+* 1640 0 3 7 0.0 2 2 /flatctrl 5/lay 0.9 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 0 2
+> walk 0 1 4 11
+* 1640 0 1 4 0.0 6 6 /flatctrl 5
+> walk 0 4 4 4
+* 1640 0 4 4 1.05 2 2 /flatctrl 5
+> walk 0 5 4 11
+* 1640 0 5 4 1.05 2 2 /flatctrl 5
+> click 1 104
+* 3999 1 4 4 1 3 0.0 0.0 104 2 500 0 0 0
+* 558 01,03,268 01,04,268 02,03,268 02,04,268 04,04,0 04,05,0 05,04,0 05,05,0
+* 1640 0 5 4 0.0 2 2 /flatctrl 5
++ 1640 0 5 4 0.0 2 2 /flatctrl 5
+= 104 1 3 0.0 2 0
+> click 0 105
+* 3999 1 2 5 4 4 0.0 0.0 105 0 500 0 0 0
+* 558 02,05,0 02,06,0 02,07,0 04,04,-32768 04,05,-32768 04,06,-32768
+= 105 4 4 0.0 0 0
+> click 0 105
+> click 1 101
+* 3999 1 4 1 1 2 0.0 0.0 101 6 500 0 0 0
+* 558 01,02,-32768 04,01,0
+= 101 1 2 0.0 6 0
+room 9 0000000000/0x0x000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 3 0 6 0.0 0 0
+item 102 10 0 5 0.0 2 0
+item 103 10 1 3 0.0 6 0
+item 104 8 6 3 0.0 2 x
+item 105 4 6 1 0.0 6 1
+item 106 10 0 0 0.0 2 0
+item 107 4 1 7 0.1 0 0
+item 108 11 3 5 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":3,"x":0,"y":6,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":106,"baseItemId":10,"x":0,"y":0,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":102,"baseItemId":10,"x":0,"y":5,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":105,"baseItemId":4,"x":5,"y":2,"z":2.5,"rotation":4,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":-1,"offsetAltitude":-25,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":101,"baseItemId":3,"x":0,"y":6,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":1,"offsetX":-2,"offsetY":2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":true,"moveThroughFurni":true,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[107],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_set_altitude 9 2 1.0 {"operator":0,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 5 11
+* 1640 0 0 5 0.4 4 4 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 7 11
+> click 0 104
+* 1534 d0 4 1 0.0 4 1 0 
+* 1992 wired.error
+* 3776 d0 4 1 0.0 4 1 0
+* 558 04,01,256
+> click 1 90
+* 3776 105 6 1 0.5 6 1 2
+* 3776 107 1 7 0.6 0 0 2
+* 3776 d0 4 1 0.5 4 1 0
+* 558 01,07,409 04,01,384 06,01,384
+= 105 6 1 0.5 6 1
+= 107 1 7 0.6 0 0
+> click 0 90
+* 3776 105 6 1 1.0 6 1 2
+* 3776 107 1 7 1.1 0 0 2
+* 3776 d0 4 1 1.0 4 1 0
+* 558 01,07,537 04,01,512 06,01,512
+= 105 6 1 1.0 6 1
+= 107 1 7 1.1 0 0
+> walk 1 0 3 11
+* 1640 1 0 3 0.0 0 0 /flatctrl 0
+> click 0 102
+* 1534 d1 4 1 2.0 4 1 0 
+* 3776 d1 4 1 1.75 4 1 0
+* 558 04,01,704
+> walk 0 4 6 11
+* 1640 0 4 6 0.0 2 2 /flatctrl 5
+> click 1 107
+* 1534 d2 4 1 2.75 4 1 0 
+* 3776 d2 4 1 2.5 4 1 0
+* 558 04,01,896
+> click 1 90
+* 3776 105 6 1 1.5 6 1 2
+* 3776 107 1 7 1.6 0 0 2
+* 3776 d0 4 1 1.5 4 1 0
+* 3776 d1 4 1 2.25 4 1 0
+* 3776 d2 4 1 3.0 4 1 0
+* 558 01,07,665 04,01,1024 06,01,640
+= 105 6 1 1.5 6 1
+= 107 1 7 1.6 0 0
+room 10 0000000000/0000000000/0000000000/0000000000/0000000000/0000x00000/0000000000/0000000000 4
+item 101 4 1 0 0.0 6 2
+item 102 5 0 7 0.0 4 1
+item 103 1 0 5 0.0 6 0
+item 104 2 2 2 0.0 6 0
+item 105 4 6 0 0.0 0 0
+item 106 1 4 0 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":106,"baseItemId":1,"x":6,"y":2,"z":1.0,"rotation":2,"extradata":"0"},{"itemId":104,"baseItemId":2,"x":2,"y":2,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":0,"offsetX":-1,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,105,101],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":0,"verticalDistance":0,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 2 3 11
+* 1640 0 2 3 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 3 4
+* 1640 1 1 4 0.0 2 2 /flatctrl 0
+> click 1 106
+> click 0 105
+> walk 0 1 0 11
+> click 0 90
+* 3999 1 9 7 7 7 0.0 0.0 90 0 500 0 0 0 ; 1 2 2 0 2 0.0 0.0 104 6 500 0 0 0 ; 1 9 0 7 0 0.0 0.0 500 0 500 0 0 0 ; 1 9 0 7 0 0.5 0.5 501 0 500 0 0 0 ; 1 9 2 7 2 0.0 0.0 502 0 500 0 0 0 ; 1 9 2 7 2 0.5 0.5 503 0 500 0 0 0 ; 1 9 2 7 2 1.0 1.0 504 0 500 0 0 0
+* 558 00,02,0 02,02,0 07,00,256 07,02,384 07,07,38 09,00,0 09,02,0 09,07,0
+= 104 0 2 0.0 6 0
+= 90 7 7 0.0 0 0
+> click 0 90
+* 3999 1 7 7 5 7 0.0 0.0 90 0 500 0 0 0 ; 1 7 0 5 0 0.0 0.0 500 0 500 0 0 0 ; 1 7 0 5 0 0.5 0.5 501 0 500 0 0 0 ; 1 7 2 5 2 0.0 0.0 502 0 500 0 0 0 ; 1 7 2 5 2 0.5 0.5 503 0 500 0 0 0 ; 1 7 2 5 2 1.0 1.0 504 0 500 0 0 0
+* 558 05,00,256 05,02,384 05,07,38 07,00,0 07,02,0 07,07,0
+= 90 5 7 0.0 0 0
+> click 0 90
+* 3999 1 5 7 3 7 0.0 0.0 90 0 500 0 0 0 ; 1 5 0 3 0 0.0 0.0 500 0 500 0 0 0 ; 1 5 0 3 0 0.5 0.5 501 0 500 0 0 0 ; 1 5 2 3 2 0.0 0.0 502 0 500 0 0 0 ; 1 5 2 3 2 0.5 0.5 503 0 500 0 0 0 ; 1 5 2 3 2 1.0 1.0 504 0 500 0 0 0
+* 558 03,00,256 03,02,384 03,07,38 05,00,0 05,02,0 05,07,0
+= 90 3 7 0.0 0 0
+> click 0 101
+> walk 0 0 6 11
+* 1640 0 0 6 0.0 5 5 /flatctrl 5
+room 11 0000000000/0000000000/0000000000/0000x00000/0000000000/0000000000/000000x000/00x000x000 4
+item 101 4 3 5 0.0 4 1
+item 102 1 0 5 0.0 4 0
+item 103 11 2 1 0.0 0 0
+item 104 10 6 0 0.0 4 0
+item 105 10 1 0 0.0 0 0
+item 106 4 4 4 0.0 6 2
+item 107 11 6 1 0.4 0 0
+item 108 1 5 4 0.0 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":4,"x":3,"y":5,"z":0.0,"rotation":4,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[106],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 7 11
+* 1640 0 4 7 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 5 11
+* 1640 1 4 5 0.0 1 1 /flatctrl 0
+> click 0 90
+* 1453 90,1
+* 558 09,07,38
+= 90 9 7 0.0 0 1
+> click 1 105
+* 1534 d0 3 7 0.0 4 1 0 
+* 558 03,07,256
+> click 0 90
+* 1453 90,2
+* 558 09,07,38
+= 90 9 7 0.0 0 2
+> walk 0 6 2 11
+* 1640 0 6 1 0.4 0 0 /flatctrl 5/lay 0.9
+> click 0 90
+* 1453 90,3
+* 558 09,07,38
+= 90 9 7 0.0 0 3
+room 12 0000000000/0000000000/0000000000/0000000000/0000000000/00000x0000/0000000000/0000000000 4
+item 101 4 3 2 0.0 4 2
+item 102 10 5 0 0.0 0 0
+item 103 3 4 3 0.0 2 1
+item 104 4 4 2 0.0 4 2
+item 105 6 1 7 0.0 2 0
+item 106 10 3 1 1.0 0 0
+item 107 10 6 0 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[105],"itemIds2":[104],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[101,105],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_set_altitude 9 2 1.0 {"operator":0,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 1 7 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 2 11
+> click 1 103
+* 3999 1 1 7 4 2 0.0 1.0 105 2 500 0 0 0
+* 558 01,07,0 04,02,-32768
+= 105 4 2 1.0 2 0
+> click 1 90
+* 3776 90 9 7 0.5 0 0 2
+* 3776 102 5 0 0.5 0 0 2
+* 3776 103 4 3 0.5 2 1 2
+* 3776 106 3 1 1.5 0 0 2
+* 3776 107 6 0 0.5 0 0 2
+* 558 03,01,486 03,02,486 03,03,486 04,03,153 04,04,153 05,00,230 05,01,230 05,02,230 05,03,153 05,04,153 06,00,230 06,01,230 06,02,230 09,00,384 09,02,512 09,07,166
+= 102 5 0 0.5 0 0
+= 103 4 3 0.5 2 1
+= 106 3 1 1.5 0 0
+= 107 6 0 0.5 0 0
+= 90 9 7 0.5 0 0
+> walk 0 4 2 11
+> click 0 90
+* 3776 90 9 7 1.0 0 0 2
+* 3776 102 5 0 1.0 0 0 2
+* 3776 103 4 3 1.0 2 1 2
+* 3776 106 3 1 2.0 0 0 2
+* 3776 107 6 0 1.0 0 0 2
+* 558 03,01,614 03,02,614 03,03,614 04,03,281 04,04,281 05,00,358 05,01,358 05,02,358 05,03,281 05,04,281 06,00,358 06,01,358 06,02,358 09,00,512 09,02,640 09,07,294
+= 102 5 0 1.0 0 0
+= 103 4 3 1.0 2 1
+= 106 3 1 2.0 0 0
+= 107 6 0 1.0 0 0
+= 90 9 7 1.0 0 0
+> click 0 101
+> click 0 90
+* 3776 90 9 7 1.5 0 0 2
+* 3776 102 5 0 1.5 0 0 2
+* 3776 103 4 3 1.5 2 1 2
+* 3776 106 3 1 2.5 0 0 2
+* 3776 107 6 0 1.5 0 0 2
+* 558 03,01,742 03,02,742 03,03,742 04,03,409 04,04,409 05,00,486 05,01,486 05,02,486 05,03,409 05,04,409 06,00,486 06,01,486 06,02,486 09,00,640 09,02,768 09,07,422
+= 102 5 0 1.5 0 0
+= 103 4 3 1.5 2 1
+= 106 3 1 2.5 0 0
+= 107 6 0 1.5 0 0
+= 90 9 7 1.5 0 0
+> click 0 107
+> click 0 90
+* 3776 90 9 7 2.0 0 0 2
+* 3776 102 5 0 2.0 0 0 2
+* 3776 103 4 3 2.0 2 1 2
+* 3776 106 3 1 3.0 0 0 2
+* 3776 107 6 0 2.0 0 0 2
+* 558 03,01,870 03,02,870 03,03,870 04,03,537 04,04,537 05,00,614 05,01,614 05,02,614 05,03,537 05,04,537 06,00,614 06,01,614 06,02,614 09,00,768 09,02,896 09,07,550
+= 102 5 0 2.0 0 0
+= 103 4 3 2.0 2 1
+= 106 3 1 3.0 0 0
+= 107 6 0 2.0 0 0
+= 90 9 7 2.0 0 0
+> click 1 102
+> click 0 90
+room 13 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/000x000000 4
+item 101 4 2 5 0.0 2 0
+item 102 2 5 7 0.0 6 0
+item 103 2 2 4 0.0 6 0
+item 104 11 4 5 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":2,"x":2,"y":4,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":101,"baseItemId":4,"x":2,"y":5,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":102,"baseItemId":2,"x":1,"y":6,"z":2.0,"rotation":2,"extradata":"0"},{"itemId":104,"baseItemId":11,"x":4,"y":5,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":-1,"offsetY":0,"offsetAltitude":125,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":false,"moveThroughFurni":true,"moveThroughUsers":true,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[101],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 6 11
+* 1640 0 4 6 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 7 3
+* 1640 1 2 6 0.0 2 2 /flatctrl 0/mv 3,6,0.0
+> click 0 102
+* 1534 d0 1 4 0.0 6 0 0 
+* 1534 d1 1 5 0.0 2 0 0 
+* 1534 d2 0 6 0.0 2 0 0 
+* 1992 wired.error
+* 3776 d0 1 4 1.25 6 0 0
+* 3776 d1 1 5 1.25 2 0 0
+* 3776 d2 0 6 1.25 2 0 0
+* 558 00,06,320 01,04,320 01,05,576
++ 1640 1 3 6 0.0 3 3 /flatctrl 0/mv 4,7,0.0
+> click 0 90
+* 1453 101,1 d1,1
+* 558 01,05,576 02,05,256
++ 1640 1 4 7 0.0 3 3 /flatctrl 0
+= 101 2 5 0.0 2 1
+> click 0 90
+* 1453 101,2 d1,2
+* 558 01,05,576 02,05,256
+= 101 2 5 0.0 2 2
+> click 1 102
+* 1534 d3 1 4 1.25 6 0 0 
+* 1534 d4 1 5 2.25 2 0 0 
+* 1534 d5 0 6 1.25 2 0 0 
+* 3776 d3 1 4 2.5 6 0 0
+* 3776 d4 1 5 3.5 2 0 0
+* 3776 d5 0 6 2.5 2 0 0
+* 558 00,06,640 01,04,640 01,05,1152
+> click 0 103
+* 1534 d6 1 4 2.5 6 0 0 
+* 1534 d7 1 5 4.5 2 0 0 
+* 1534 d8 0 6 2.5 2 0 0 
+* 3776 d6 1 4 3.75 6 0 0
+* 3776 d7 1 5 5.75 2 0 0
+* 3776 d8 0 6 3.75 2 0 0
+* 558 00,06,960 01,04,960 01,05,1728
+> click 0 102
+* 1534 d9 1 4 3.75 6 0 0 
+* 1534 d10 1 5 6.75 2 0 0 
+* 1534 d11 0 6 3.75 2 0 0 
+* 3776 d9 1 4 5.0 6 0 0
+* 3776 d10 1 5 8.0 2 0 0
+* 3776 d11 0 6 5.0 2 0 0
+* 558 00,06,1280 01,04,1280 01,05,2304
+room 14 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 1 1 0 0.0 4 0
+item 102 1 5 1 0.0 0 0
+item 103 1 0 1 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":102,"baseItemId":1,"x":7,"y":1,"z":2.0,"rotation":6,"extradata":"0"},{"itemId":101,"baseItemId":1,"x":2,"y":5,"z":1.5,"rotation":2,"extradata":"0"},{"itemId":103,"baseItemId":1,"x":3,"y":3,"z":2.5,"rotation":6,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":3,"offsetY":2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_move_furni_towards 9 0 1.0 {"itemIds":[103],"itemIds2":[101],"intParams":[0,2],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":false,"moveThroughFurni":false,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[103,101,102],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_set_altitude 9 2 1.0 {"operator":1,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 2 11
+* 1640 0 0 2 0.0 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 2 11
+* 1640 1 2 2 0.0 1 1 /flatctrl 0
+> walk 1 6 5 11
+* 1640 1 6 5 0.0 2 2 /flatctrl 0
+> click 1 102
+* 1534 d0 5 7 0.0 2 0 0 
+* 1992 wired.error
+* 558 05,07,-32768
+> click 1 103
+> click 0 103
+> click 1 101
+> walk 1 3 6 1
+* 1640 1 6 5 0.0 5 5 /flatctrl 0/mv 5,6,0.0
+room 15 0000000000/0000000000/0x00000000/0000000000/0000000000/0000000000/0000000000/000000x000 4
+item 101 9 4 7 0.0 0 0
+item 102 10 2 1 0.0 6 0
+item 103 1 3 7 0.0 2 0
+item 104 4 1 0 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":1,"x":3,"y":7,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":104,"baseItemId":4,"x":7,"y":1,"z":1.5,"rotation":4,"extradata":"0"},{"itemId":102,"baseItemId":10,"x":1,"y":4,"z":1.0,"rotation":4,"extradata":"0"},{"itemId":101,"baseItemId":9,"x":4,"y":7,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":3,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":101,"baseItemId":9,"x":7,"y":5,"z":2.5,"rotation":2,"extradata":"0"},{"itemId":102,"baseItemId":10,"x":7,"y":2,"z":0.5,"rotation":2,"extradata":"0"},{"itemId":103,"baseItemId":1,"x":3,"y":7,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":true,"location":1,"altitude":0,"offsetX":-1,"offsetY":-4,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,102],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 2 1 11
+* 1640 0 2 1 0.4 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 0 11
+> click 0 102
+* 1534 d0 4 4 0.0 4 0 0 
+* 1534 d1 7 7 0.0 0 0 0 
+* 1992 wired.error
+* 558 04,04,102 04,05,102 04,06,102 07,07,0
+> walk 1 3 7 11
+* 1640 1 3 7 0.0 2 2 /flatctrl 0/sit 1.0
+> click 1 90
+* 1451 d0 -1 false
+* 558 04,04,0 04,05,0 04,06,0
+> click 1 102
+* 1534 d2 4 4 0.0 4 0 0 
+* 1534 d3 7 7 0.0 0 0 0 
+* 1992 wired.error
+* 1534 d4 2 3 0.0 2 0 0 
+* 1534 d5 2 0 0.0 2 0 0 
+* 558 02,00,102 02,03,0 03,00,102 04,00,102 04,04,102 04,05,102 04,06,102 07,07,0
+> click 1 101
+* 1534 d6 4 4 0.4 4 0 0 
+* 1534 d7 7 7 0.0 0 0 0 
+* 1534 d8 2 3 0.0 2 0 0 
+* 1534 d9 2 0 0.4 2 0 0 
+* 558 02,00,204 02,03,0 03,00,204 04,00,204 04,04,204 04,05,204 04,06,204 07,07,0
+> click 1 90
+* 1451 d2,d5,d6,d9 -1 false
+* 558 02,00,0 03,00,0 04,00,0 04,04,0 04,05,0 04,06,0
+> click 1 104
+* 1534 d10 4 4 0.0 4 0 0 
+* 1534 d11 7 7 0.0 0 0 0 
+* 1534 d12 2 3 0.0 2 0 0 
+* 1534 d13 2 0 0.0 2 0 0 
+* 558 02,00,102 02,03,0 03,00,102 04,00,102 04,04,102 04,05,102 04,06,102 07,07,0
+> click 0 101
+* 1534 d14 4 4 0.4 4 0 0 
+* 1534 d15 7 7 0.0 0 0 0 
+* 558 04,04,204 04,05,204 04,06,204 07,07,0
+> walk 1 3 4 2
+* 1640 1 3 6 0.0 0 0 /flatctrl 0/mv 3,5,0.0
+> click 1 101
++ 1640 1 3 5 0.0 0 0 /flatctrl 0/mv 3,4,0.0
+room 16 0000000000/0000000000/00x0000000/0000000000/0000000000/0000000000/0000x0x000/0000000000 4
+item 101 12 3 2 0.0 0 0
+item 102 11 3 0 0.0 6 0
+item 103 11 1 7 0.0 6 0
+item 104 5 1 3 0.0 0 1
+item 105 12 0 0 0.0 0 0
+item 106 12 2 3 1.05 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[105,104],"itemIds2":[106],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[105],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":1,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 1 1 11
+* 1640 0 1 1 1.05 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 2 11
+* 1640 1 0 2 0.0 0 0 /flatctrl 0
+> click 1 104
+* 3999 1 1 3 2 3 0.0 2.1 104 0 500 0 0 0
+* 558 01,03,0 02,03,742 03,03,742
+= 104 2 3 2.1 0 1
+> click 1 106
+> click 0 103
+> click 0 106
+> click 0 90
+* 3999 1 3 0 5 1 0.0 0.0 102 6 500 0 0 0 ; 1 2 3 4 4 2.1 0.0 104 0 500 0 0 0
+* 558 02,03,537 03,00,0 03,03,537 04,00,0 04,04,204 05,00,0 05,01,-32768 05,04,204 06,01,-32768 07,01,-32768
+= 102 5 1 0.0 6 0
+= 104 4 4 0.0 0 1
+> click 0 104
+* 3999 1 4 4 2 3 0.0 2.1 104 0 500 0 0 0
+* 558 02,03,742 03,03,742 04,04,0 05,04,0
+= 104 2 3 2.1 0 1
+> click 1 106
+room 17 0000x00000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 11 6 5 0.0 4 0
+item 102 6 5 6 0.0 6 0
+item 103 4 4 5 0.0 4 1
+item 104 5 5 4 0.0 0 1
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":11,"x":6,"y":5,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":102,"baseItemId":6,"x":5,"y":6,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":0,"offsetX":-1,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,103],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 6 5 11
+* 1640 0 6 5 0.0 0 0 /flatctrl 5/lay 0.9 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 5 6 2
+> click 0 101
+* 1534 d0 4 7 0.0 6 0 0 
+* 1992 wired.error
+* 558 04,07,-32768
+> click 1 104
+* 1534 d1 3 6 0.0 6 0 0 
+* 558 03,06,-32768
+> walk 1 6 4 2
+> click 1 101
+> click 0 90
+* 3999 1 5 6 3 7 0.0 0.0 102 6 500 0 0 0 ; 1 4 5 2 6 0.0 0.0 103 4 500 0 0 0 ; 1 3 6 1 7 0.0 0.0 d1 6 500 0 0 0
+* 558 01,07,-32768 02,06,256 03,06,0 03,07,-32768 04,05,0 05,06,0
+= 102 3 7 0.0 6 0
+= 103 2 6 0.0 4 1
+> click 0 101
+> click 1 101
+> click 0 90
+* 3999 1 2 6 0 7 0.0 0.0 103 4 500 0 0 0
+* 558 00,07,256 02,06,0
+= 103 0 7 0.0 4 1
+> click 0 101
+> click 0 103
+room 19 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 12 4 0 0.0 6 0
+item 102 3 2 4 0.0 4 1
+item 103 4 0 5 0.0 6 0
+item 104 11 5 5 0.0 0 0
+item 105 2 3 0 0.0 6 0
+item 106 11 4 1 1.05 4 0
+item 107 2 6 6 0.0 2 0
+item 108 10 1 2 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":106,"baseItemId":11,"x":4,"y":1,"z":1.05,"rotation":4,"extradata":"0"},{"itemId":107,"baseItemId":2,"x":6,"y":6,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":103,"baseItemId":4,"x":2,"y":3,"z":1.5,"rotation":0,"extradata":"0"},{"itemId":101,"baseItemId":12,"x":2,"y":3,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":1,"offsetY":1,"offsetAltitude":-25,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[102,108,106],"filterExisting":false,"invert":true,"delay":0}
+box 505 wf_act_set_altitude 9 2 1.0 {"operator":0,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 5 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 5 1 11
+* 1640 1 5 1 1.05 3 3 /flatctrl 0
+> click 1 106
+* 1534 d0 5 2 0.0 4 0 0 
+* 1534 d1 7 7 0.0 2 0 0 
+* 1534 d2 3 4 0.1 0 0 0 
+* 1534 d3 3 4 1.8 0 0 0 
+* 3776 d0 5 2 0.8 4 0 0
+* 3776 d1 7 7 0.8 2 0 0
+* 3776 d2 3 4 0.8 0 0 0
+* 3776 d3 3 4 0.8 0 0 0
+* 558 03,04,473 03,05,473 04,04,473 04,05,473 05,02,-32768 05,03,-32768 05,04,-32768 07,07,204
+> walk 1 4 2 4
+* 1640 1 4 1 1.05 0 0 /flatctrl 0/lay 0.9
+> click 0 104
+* 1534 d4 7 7 0.8 2 0 0 
+* 1534 d5 3 4 1.85 0 0 0 
+* 1534 d6 3 4 1.85 0 0 0 
+* 1992 wired.error
+* 3776 d4 7 7 0.0 2 0 0
+* 3776 d5 3 4 0.0 0 0 0
+* 3776 d6 3 4 0.0 0 0 0
+* 558 03,04,473 03,05,473 04,04,473 04,05,473 07,07,204
+> walk 0 6 7 11
+* 1640 0 6 6 0.0 4 4 /flatctrl 5/mv 6,7,0.0
+> click 0 90
+* 3776 90 9 7 0.5 0 0 2
+* 3776 101 4 0 0.5 6 0 2
+* 3776 103 0 5 0.5 6 0 2
+* 3776 105 3 0 0.5 6 0 2
+* 3776 107 6 6 0.5 2 0 2
+* 3776 d1 7 7 1.3 2 0 0
+* 3776 d2 3 4 1.3 0 0 0
+* 3776 d3 3 4 1.3 0 0 0
+* 3776 d4 7 7 0.5 2 0 0
+* 3776 d5 3 4 0.5 0 0 0
+* 3776 d6 3 4 0.5 0 0 0
+* 558 00,05,384 03,00,128 03,04,601 03,05,601 04,00,396 04,01,-32768 04,04,601 04,05,601 05,00,396 05,01,396 06,06,128 07,07,332 09,00,512 09,02,512 09,07,166
+* 1640 1 4 1 1.05 0 0 /flatctrl 0/lay 0.9
++ 1640 0 6 7 0.0 4 4 /flatctrl 5 ; 1 4 1 1.05 0 0 /flatctrl 0/lay 0.9
+= 101 4 0 0.5 6 0
+= 103 0 5 0.5 6 0
+= 105 3 0 0.5 6 0
+= 107 6 6 0.5 2 0
+= 90 9 7 0.5 0 0
+> click 1 105
+* 1534 d7 7 7 1.3 2 0 0 
+* 1534 d8 3 4 2.35 0 0 0 
+* 1534 d9 3 4 2.35 0 0 0 
+* 1992 wired.error
+* 3776 d7 7 7 0.25 2 0 0
+* 3776 d8 3 4 0.25 0 0 0
+* 3776 d9 3 4 0.25 0 0 0
+* 558 03,04,601 03,05,601 04,04,601 04,05,601 07,07,332
+> click 0 90
+* 3776 90 9 7 1.0 0 0 2
+* 3776 101 4 0 1.0 6 0 2
+* 3776 103 0 5 1.0 6 0 2
+* 3776 105 3 0 1.0 6 0 2
+* 3776 107 6 6 1.0 2 0 2
+* 3776 d1 7 7 1.8 2 0 0
+* 3776 d2 3 4 1.8 0 0 0
+* 3776 d3 3 4 1.8 0 0 0
+* 3776 d4 7 7 1.0 2 0 0
+* 3776 d5 3 4 1.0 0 0 0
+* 3776 d6 3 4 1.0 0 0 0
+* 3776 d7 7 7 0.75 2 0 0
+* 3776 d8 3 4 0.75 0 0 0
+* 3776 d9 3 4 0.75 0 0 0
+* 558 00,05,512 03,00,256 03,04,729 03,05,729 04,00,524 04,01,524 04,04,729 04,05,729 05,00,524 05,01,524 06,06,256 07,07,460 09,00,640 09,02,640 09,07,294
+* 1640 1 4 1 2.05 0 0 /flatctrl 0
++ 1640 1 4 1 2.05 0 0 /flatctrl 0
+= 101 4 0 1.0 6 0
+= 103 0 5 1.0 6 0
+= 105 3 0 1.0 6 0
+= 107 6 6 1.0 2 0
+= 90 9 7 1.0 0 0
+room 20 0000000000/0000000000/0000000000/0000000000/00000x0000/0x00000000/0000000000/0000000000 4
+item 101 10 6 5 0.0 0 0
+item 102 4 5 5 0.0 0 0
+item 103 1 3 6 0.0 2 0
+item 104 2 3 4 0.0 6 0
+item 105 3 3 2 0.0 2 0
+item 106 10 2 2 0.0 0 0
+item 107 8 6 3 0.0 6 x
+item 108 12 5 1 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":1,"x":0,"y":3,"z":0.5,"rotation":2,"extradata":"0"},{"itemId":105,"baseItemId":3,"x":3,"y":2,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":106,"baseItemId":10,"x":0,"y":4,"z":1.5,"rotation":0,"extradata":"0"},{"itemId":102,"baseItemId":4,"x":5,"y":5,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":4,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,101,104],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 3 2 11
+* 1640 0 3 2 0.1 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 2 1
+* 1640 1 0 4 0.0 1 1 /flatctrl 0/mv 1,3,0.0
+> click 0 103
+* 1534 d0 4 4 0.0 2 0 0 
+* 1534 d1 7 3 0.0 2 0 0 
+* 1534 d2 4 5 0.0 0 0 0 
+* 1534 d3 9 6 0.0 0 0 0 
+* 558 04,04,-32768 04,05,102 04,06,102 04,07,102 07,03,25 07,04,25 08,03,25 08,04,25 09,06,256
++ 1640 1 1 3 0.0 2 2 /flatctrl 0/mv 2,3,0.4
+> click 1 108
+* 1534 d4 7 3 0.1 2 0 0 
+* 1534 d5 4 5 0.4 0 0 0 
+* 1534 d6 9 6 1.0 0 0 0 
+* 1992 wired.error
+* 558 04,05,204 04,06,204 04,07,204 07,03,51 07,04,51 08,03,51 08,04,51 09,06,512
++ 1640 1 2 3 0.4 2 2 /flatctrl 0/mv 3,3,0.1
+> walk 0 5 6 11
+* 1640 0 5 6 0.0 3 3 /flatctrl 5 ; 1 4 2 0.1 1 1 /flatctrl 0
+> click 1 106
+* 1534 d7 7 3 0.2 2 0 0 
+* 1534 d8 4 5 0.8 0 0 0 
+* 1534 d9 9 6 2.0 0 0 0 
+* 1992 wired.error
+* 558 04,05,307 04,06,307 04,07,307 07,03,76 07,04,76 08,03,76 08,04,76 09,06,768
+> walk 0 3 7 11
+* 1640 0 3 7 0.0 3 3 /flatctrl 5
+room 22 0000000000/0000x00000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 11 4 2 0.0 2 0
+item 102 1 5 6 0.0 0 0
+item 103 4 4 5 0.0 6 0
+item 104 5 1 4 0.0 4 0
+item 105 9 2 0 0.0 0 0
+item 106 11 1 0 0.0 0 0
+item 107 12 2 1 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[101],"itemIds2":[101],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[103,104,105],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":1,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 3 11
+* 1640 0 4 3 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 2 3
+* 1640 1 2 2 1.05 2 2 /flatctrl 0/mv 3,2,1.05
+> click 0 105
++ 1640 1 3 2 1.05 2 2 /flatctrl 0/mv 4,2,0.0
+> click 0 106
++ 1640 1 4 2 0.0 2 2 /flatctrl 0/lay 0.9
+> click 0 107
+> walk 0 4 2 3
+> click 1 90
+* 3999 1 4 5 6 6 0.0 0.0 103 6 500 0 0 0 ; 1 1 4 3 5 0.0 0.0 104 4 500 0 0 0
+* 558 01,04,0 02,04,0 03,05,204 04,05,204 06,06,256
+= 103 6 6 0.0 6 0
+= 104 3 5 0.0 4 0
+> click 1 106
+> click 0 107
+> click 0 102
+> click 1 104
+> click 0 101
+room 23 000000x000/000000x000/0x00000000/0000000000/0000000000/0000x00000/0000000000/0000000000 4
+item 101 6 6 5 0.0 0 0
+item 102 10 2 3 0.0 4 0
+item 103 3 3 3 0.0 4 0
+item 104 11 0 0 0.0 0 0
+item 105 1 2 0 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":104,"baseItemId":11,"x":0,"y":0,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":102,"baseItemId":10,"x":2,"y":3,"z":0.0,"rotation":4,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":1,"offsetY":0,"offsetAltitude":100,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[105],"filterExisting":false,"invert":true,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 0 0 11
+* 1640 0 0 0 0.0 0 0 /flatctrl 5/lay 0.9 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 6 2 11
+* 1640 1 6 2 0.0 2 2 /flatctrl 0
+> click 0 105
+* 1534 d0 3 3 0.1 4 0 0 
+* 3776 d0 3 3 1.1 4 0 0
+* 558 03,03,384 03,04,384 03,05,384
+> click 0 102
+* 1534 d1 3 3 1.5 4 0 0 
+* 3776 d1 3 3 2.5 4 0 0
+* 558 03,03,742 03,04,742 03,05,742
+> walk 1 0 0 11
+> walk 0 2 3 4
+* 1640 0 2 3 0.4 4 4 /flatctrl 5
+> click 1 90
+* 1451 d0,d1 -1 false
+* 558 03,03,25 03,04,25 03,05,0
+> click 0 101
+* 1534 d2 3 3 0.1 4 0 0 
+* 3776 d2 3 3 1.1 4 0 0
+* 558 03,03,384 03,04,384 03,05,384
+> click 0 102
+* 1534 d3 3 3 1.5 4 0 0 
+* 3776 d3 3 3 2.5 4 0 0
+* 558 03,03,742 03,04,742 03,05,742
+> click 0 102
+* 1534 d4 3 3 2.9 4 0 0 
+* 3776 d4 3 3 3.9 4 0 0
+* 558 03,03,1100 03,04,1100 03,05,1100
+> walk 0 1 6 3
+* 1640 0 1 5 0.0 4 4 /flatctrl 5/mv 1,6,0.0
+room 24 0000000000/00000x0000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 11 6 4 0.0 0 0
+item 102 3 1 1 0.0 4 1
+item 103 2 2 5 0.0 6 0
+item 104 10 1 0 0.0 2 0
+item 105 4 5 2 0.0 2 2
+item 106 12 5 2 1.0 6 0
+item 107 7 5 0 0.0 2 0
+item 108 12 0 6 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":108,"baseItemId":12,"x":0,"y":6,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":-3,"offsetAltitude":75,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_move_furni_towards 9 0 1.0 {"itemIds":[105],"itemIds2":[],"intParams":[1,3],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[104,106],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_set_altitude 9 2 1.0 {"operator":1,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 2 6 11
+* 1640 0 2 6 0.0 3 3 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 7 11
+* 1640 1 0 7 1.05 4 4 /flatctrl 0
+> walk 1 0 7 11
+> click 1 106
+* 1534 d0 0 3 0.0 2 0 0 
+* 3776 d0 0 3 0.75 2 0 0
+* 3999 1 5 2 2 5 0.0 0.0 105 2 500 0 0 0
+* 558 00,03,460 00,04,460 01,03,460 01,04,460 02,05,256 05,02,524
+= 105 2 5 0.0 2 2
+> walk 1 0 7 11
+> walk 1 6 4 3
+* 1640 1 2 7 0.0 1 1 /flatctrl 0/mv 3,6,0.0
+> click 1 90
+* 3776 104 1 0 0.0 2 0 2
+* 3776 106 5 2 0.5 6 0 2
+* 3776 108 0 6 0.0 2 0 2
+* 3776 d0 0 3 0.25 2 0 0
+* 558 00,03,332 00,04,332 00,06,268 00,07,268 01,00,102 01,03,332 01,04,332 01,06,268 01,07,268 02,00,102 03,00,102 05,02,396 05,03,396 06,02,396 06,03,396
++ 1640 1 3 6 0.0 1 1 /flatctrl 0/mv 4,5,0.0
+= 106 5 2 0.5 6 0
+> click 1 90
+* 3776 104 1 0 0.0 2 0 2
+* 3776 106 5 2 0.0 6 0 2
+* 3776 108 0 6 0.0 2 0 2
+* 3776 d0 0 3 0.0 2 0 0
+* 558 00,03,268 00,04,268 00,06,268 00,07,268 01,00,102 01,03,268 01,04,268 01,06,268 01,07,268 02,00,102 03,00,102 05,02,268 05,03,268 06,02,268 06,03,268
++ 1640 1 4 5 0.0 1 1 /flatctrl 0/mv 5,4,0.0
+= 106 5 2 0.0 6 0
+> click 0 90
+* 3776 104 1 0 0.0 2 0 2
+* 3776 106 5 2 0.0 6 0 2
+* 3776 108 0 6 0.0 2 0 2
+* 3776 d0 0 3 0.0 2 0 0
+* 558 00,03,268 00,04,268 00,06,268 00,07,268 01,00,102 01,03,268 01,04,268 01,06,268 01,07,268 02,00,102 03,00,102 05,02,268 05,03,268 06,02,268 06,03,268
++ 1640 1 5 4 0.0 2 2 /flatctrl 0/mv 6,4,0.0
+> walk 0 0 7 2
+* 1640 0 1 7 1.05 6 6 /flatctrl 5/mv 0,7,1.05 ; 1 6 4 0.0 0 0 /flatctrl 0/lay 0.9
+> walk 0 1 5 11
+* 1640 0 1 5 0.0 0 0 /flatctrl 5
+> click 0 90
+* 3776 104 1 0 0.0 2 0 2
+* 3776 106 5 2 0.0 6 0 2
+* 3776 108 0 6 0.0 2 0 2
+* 3776 d0 0 3 0.0 2 0 0
+* 558 00,03,268 00,04,268 00,06,268 00,07,268 01,00,102 01,03,268 01,04,268 01,06,268 01,07,268 02,00,102 03,00,102 05,02,268 05,03,268 06,02,268 06,03,268
+room 25 0000000000/0000000000/00x0000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 10 4 7 0.0 6 0
+item 102 10 2 4 0.0 4 0
+item 103 4 6 5 0.0 2 1
+item 104 10 2 0 0.0 6 0
+item 105 2 0 0 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[105],"itemIds2":[104],"intParams":[0,2],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_xtra_mov_physics 9 0 1.0 {"keepAltitude":true,"moveThroughFurni":false,"moveThroughUsers":true,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 2 1 11
+* 1640 0 2 1 0.0 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 1 11
+* 1640 1 0 1 0.0 0 0 /flatctrl 0
+> click 0 90
+> click 1 105
+* 3999 1 0 0 2 0 0.0 0.0 105 2 500 0 0 0
+* 558 00,00,0 02,00,102
+= 105 2 0 0.0 2 0
+> click 1 102
+> click 1 104
+> click 1 90
+> click 0 102
+> click 0 104
+room 26 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 3 2 4 0.0 6 1
+item 102 8 3 6 0.0 0 x
+item 103 3 3 2 0.0 6 0
+item 104 4 1 4 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":102,"baseItemId":8,"x":2,"y":0,"z":0.0,"rotation":0,"extradata":"x"}],"targetIsUser":false,"location":1,"altitude":0,"offsetX":1,"offsetY":-4,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":0,"verticalDistance":0,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 3 4 11
+* 1640 0 3 4 0.1 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 5 3
+* 1640 1 2 5 0.1 2 2 /flatctrl 0
+> click 0 90
+* 3999 1 9 7 7 7 0.0 0.0 90 0 500 0 0 0 ; 1 2 4 0 4 0.0 1.0 101 6 500 0 0 0 ; 1 3 2 1 2 0.0 0.0 103 6 500 0 0 0 ; 1 9 0 7 0 0.0 0.0 500 0 500 0 0 0 ; 1 9 0 7 0 0.5 0.5 501 0 500 0 0 0 ; 1 9 2 7 2 0.0 0.0 502 0 500 0 0 0 ; 1 9 2 7 2 0.5 0.5 503 0 500 0 0 0 ; 1 9 2 7 2 1.0 1.0 504 0 500 0 0 0
+* 558 00,04,281 00,05,281 01,02,25 01,03,25 01,04,281 01,05,281 02,02,25 02,03,25 02,04,0 02,05,0 03,02,0 03,03,0 03,04,0 03,05,0 04,02,0 04,03,0 07,00,256 07,02,384 07,07,38 09,00,0 09,02,0 09,07,0
+* 1640 0 3 4 0.0 2 2 /flatctrl 5 ; 1 2 5 0.0 2 2 /flatctrl 0
++ 1640 0 3 4 0.0 2 2 /flatctrl 5 ; 1 2 5 0.0 2 2 /flatctrl 0
+= 101 0 4 1.0 6 1
+= 103 1 2 0.0 6 0
+= 90 7 7 0.0 0 0
+> click 1 102
+> click 0 101
+> walk 1 3 7 11
+* 1640 1 3 7 0.0 3 3 /flatctrl 0
+> click 0 90
+* 3999 1 7 7 5 7 0.0 0.0 90 0 500 0 0 0 ; 1 7 0 5 0 0.0 0.0 500 0 500 0 0 0 ; 1 7 0 5 0 0.5 0.5 501 0 500 0 0 0 ; 1 7 2 5 2 0.0 0.0 502 0 500 0 0 0 ; 1 7 2 5 2 0.5 0.5 503 0 500 0 0 0 ; 1 7 2 5 2 1.0 1.0 504 0 500 0 0 0
+* 558 05,00,256 05,02,384 05,07,38 07,00,0 07,02,0 07,07,0
+= 90 5 7 0.0 0 0
+> click 1 90
+* 3999 1 5 0 3 0 0.0 0.0 500 0 500 0 0 0 ; 1 5 0 3 0 0.5 0.5 501 0 500 0 0 0 ; 1 5 2 3 2 0.0 0.0 502 0 500 0 0 0 ; 1 5 2 3 2 0.5 0.5 503 0 500 0 0 0 ; 1 5 2 3 2 1.0 1.0 504 0 500 0 0 0
+* 558 03,00,256 03,02,384 05,00,0 05,02,0
+> click 1 104
+> click 0 90
+* 3999 1 3 0 1 0 0.0 0.0 500 0 500 0 0 0 ; 1 3 0 1 0 0.5 0.5 501 0 500 0 0 0 ; 1 3 2 1 2 0.0 0.1 502 0 500 0 0 0 ; 1 3 2 1 2 0.5 0.6 503 0 500 0 0 0 ; 1 3 2 1 2 1.0 1.1 504 0 500 0 0 0
+* 558 01,00,256 01,02,409 03,00,0 03,02,0
+> click 0 103
+> click 1 104
+room 27 0x00000000/0000000000/00000xx000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 5 2 3 0.0 6 1
+item 102 1 4 2 0.0 6 0
+item 103 7 1 3 0.0 4 1
+item 104 4 1 1 0.0 6 2
+item 105 3 2 1 0.0 4 1
+item 106 4 3 5 0.0 2 2
+item 107 2 1 4 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[106,104],"itemIds2":[],"intParams":[1,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_move_furni_towards 9 0 1.0 {"itemIds":[102,104],"itemIds2":[],"intParams":[1,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104,102],"filterExisting":false,"invert":true,"delay":0}
+box 506 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 1 1 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 1 11
+> click 0 104
+* 3776 106 1 5 0.0 2 2 2
+* 3776 104 0 3 0.0 6 2 2
+* 3776 102 1 3 1.0 6 0 2
+* 558 00,03,256 01,01,0 01,03,-32768 01,05,256 03,05,0 04,02,0
+= 102 1 3 1.0 6 0
+= 104 0 3 0.0 6 2
+= 106 1 5 0.0 2 2
+> click 1 90
+> click 0 90
+> click 1 107
+> click 0 90
+> click 0 107
+> click 1 90
+> click 1 106
+room 29 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 10 0 0 0.0 6 0
+item 102 12 0 0 0.4 4 0
+item 103 4 2 5 0.0 2 0
+item 104 11 0 3 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":10,"x":0,"y":1,"z":2.5,"rotation":0,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":1,"offsetX":-1,"offsetY":0,"offsetAltitude":3400,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[101],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_set_altitude 9 2 1.0 {"operator":0,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 0 11
+* 1640 0 0 0 1.4500000000000002 6 6 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 0 2
+* 1640 1 1 4 0.0 2 2 /flatctrl 0/mv 2,4,0.0
+> click 0 90
+* 3776 101 0 0 0.5 6 0 2
+* 558 00,00,371 01,00,371 02,00,230
+* 1640 0 0 0 1.4500000000000002 6 6 /flatctrl 5
++ 1640 0 0 0 1.4500000000000002 6 6 /flatctrl 5 ; 1 2 4 0.0 1 1 /flatctrl 0/mv 3,3,0.0
+= 101 0 0 0.5 6 0
+> click 1 90
+* 3776 101 0 0 1.0 6 0 2
+* 558 00,00,371 01,00,371 02,00,358
+* 1640 0 0 0 1.4500000000000002 6 6 /flatctrl 5
++ 1640 0 0 0 1.4500000000000002 6 6 /flatctrl 5 ; 1 3 3 0.0 7 7 /flatctrl 0/mv 2,2,0.0
+= 101 0 0 1.0 6 0
+> walk 0 0 0 1
+* 1640 1 2 2 0.0 0 0 /flatctrl 0/mv 2,1,0.0
+> click 1 104
++ 1640 1 2 1 0.0 0 0 /flatctrl 0
+> click 1 101
++ 1640 1 2 1 0.0 0 0 /flatctrl 0
+> click 0 90
+* 3776 101 0 0 1.5 6 0 2
+* 558 00,00,486 01,00,486 02,00,486
+* 1640 0 0 0 1.9 6 6 /flatctrl 5
++ 1640 0 0 0 1.9 6 6 /flatctrl 5
+= 101 0 0 1.5 6 0
+> click 0 102
+> click 0 101
+> click 0 103
+> walk 0 0 1 1
+* 1640 0 0 0 1.9 4 4 /flatctrl 5/mv 0,1,1.4500000000000002
+room 30 0000x00000/0000000000/00x0000000/0000000000/000000x000/000000x000/0000000000/0000000000 4
+item 101 2 1 3 0.0 0 0
+item 102 2 4 4 0.0 6 0
+item 103 9 3 5 0.0 0 0
+item 104 3 2 6 0.0 6 1
+item 105 3 1 4 0.0 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":2,"x":1,"y":3,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":105,"baseItemId":3,"x":1,"y":4,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":102,"baseItemId":2,"x":4,"y":7,"z":1.5,"rotation":4,"extradata":"0"},{"itemId":103,"baseItemId":9,"x":2,"y":3,"z":2.5,"rotation":4,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":3,"offsetY":-3,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_move_furni_towards 9 0 1.0 {"itemIds":[103],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 4 4 11
+* 1640 0 4 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 2 2
+* 1640 1 1 3 0.0 2 2 /flatctrl 0/mv 2,3,0.0
+> click 1 105
+* 3999 1 3 5 3 4 0.0 0.0 103 0 500 0 0 0
+* 558 03,04,0 03,05,0
++ 1640 1 2 3 0.0 1 1 /flatctrl 0/mv 3,2,0.0
+= 103 3 4 0.0 0 0.0
+> click 0 103
++ 1640 1 3 2 0.0 2 2 /flatctrl 0/mv 4,2,0.0
+> walk 1 3 5 1
+* 1640 1 4 2 0.0 5 5 /flatctrl 0/mv 3,3,0.0
+> click 1 90
++ 1640 1 3 3 0.0 5 5 /flatctrl 0/mv 2,4,0.1
+> click 1 102
++ 1640 1 2 4 0.1 3 3 /flatctrl 0/mv 3,5,0.0
+room 31 0000000000/0000000000/0000000000/0000000000/0000000000/0000xx0000/0000000000/0000000000 4
+item 101 10 1 4 0.0 4 0
+item 102 1 5 1 0.0 4 0
+item 103 10 2 1 0.0 4 0
+item 104 5 1 3 0.4 4 1
+item 105 7 3 2 0.0 2 0
+item 106 9 0 2 0.0 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[102,106],"itemIds2":[],"intParams":[1,2],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[101,104,103],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 5 2 11
+* 1640 0 5 2 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 2 3
+> click 0 103
+* 3999 1 0 2 2 2 0.0 0.0 106 6 500 0 0 0
+* 558 00,02,0 02,02,0
+= 106 2 2 0.0 6 0.0
+> walk 1 2 3 4
+> click 0 101
+* 3999 1 2 2 4 1 0.0 0.0 106 6 500 0 0 0
+* 558 02,02,102 04,01,0
+= 106 4 1 0.0 6 0.0
+> click 1 90
+> click 1 103
+* 3999 1 5 1 3 3 0.0 0.0 102 4 500 0 0 0 ; 1 4 1 3 3 0.0 0.0 106 6 500 0 0 0
+* 558 03,03,0 04,01,0 05,01,0
+= 102 3 3 0.0 4 0
+= 106 3 3 0.0 6 0.0
+> click 0 106
+* 3999 1 3 3 4 3 0.0 0.0 102 4 500 0 0 0 ; 1 3 3 4 3 0.0 0.0 106 6 500 0 0 0
+* 558 03,03,0 04,03,0
+= 102 4 3 0.0 4 0
+= 106 4 3 0.0 6 0.0
+> walk 0 1 4 11
+* 1640 0 1 4 0.4 6 6 /flatctrl 5
+> click 0 103
+* 3999 1 4 3 2 4 0.0 0.0 102 4 500 0 0 0 ; 1 4 3 2 4 0.0 0.0 106 6 500 0 0 0
+* 558 02,04,0 04,03,0
+= 102 2 4 0.0 4 0
+= 106 2 4 0.0 6 0.0
+room 32 00000x0000/000000x000/000x000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 1 6 0 0.0 2 0
+item 102 6 6 7 0.0 6 0
+item 103 3 4 3 0.0 6 0
+item 104 1 0 2 0.0 4 0
+item 105 10 2 2 0.0 0 0
+item 106 4 0 3 0.0 2 1
+item 107 3 4 6 0.0 4 0
+item 108 2 4 5 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":106,"baseItemId":4,"x":0,"y":3,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":false,"location":1,"altitude":1,"offsetX":-1,"offsetY":-1,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,101],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_set_altitude 9 2 1.0 {"operator":2,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 2 11
+* 1640 0 4 2 0.0 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 3 11
+> click 1 108
+* 1534 d0 3 4 0.0 2 1 0 
+* 3776 d0 3 4 0.5 2 1 0
+* 558 03,04,384
+> click 1 90
+* 3776 101 6 0 0.5 2 0 2
+* 3776 102 6 7 0.5 6 0 2
+* 3776 104 0 2 0.5 4 0 2
+* 558 00,02,-32768 06,00,-32768 06,07,-32768
+= 101 6 0 0.5 2 0
+= 102 6 7 0.5 6 0
+= 104 0 2 0.5 4 0
+> click 1 90
+* 3776 101 6 0 0.5 2 0 2
+* 3776 102 6 7 0.5 6 0 2
+* 3776 104 0 2 0.5 4 0 2
+* 558 00,02,-32768 06,00,-32768 06,07,-32768
+> click 1 90
+* 3776 101 6 0 0.5 2 0 2
+* 3776 102 6 7 0.5 6 0 2
+* 3776 104 0 2 0.5 4 0 2
+* 558 00,02,-32768 06,00,-32768 06,07,-32768
+> walk 0 6 4 11
+* 1640 0 6 4 0.0 3 3 /flatctrl 5
+> click 1 107
+* 1534 d1 3 5 0.0 2 1 0 
+* 3776 d1 3 5 0.5 2 1 0
+* 558 03,05,384
+room 34 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 4 3 6 0.0 0 2
+item 102 1 1 1 0.0 4 0
+item 103 4 1 4 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":4,"x":3,"y":6,"z":0.0,"rotation":0,"extradata":"2"},{"itemId":102,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":103,"baseItemId":4,"x":1,"y":4,"z":0.0,"rotation":4,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":2,"offsetX":0,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":101,"baseItemId":4,"x":3,"y":6,"z":0.0,"rotation":0,"extradata":"2"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[101,102],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_set_altitude 9 2 1.0 {"operator":1,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 2 6 11
+* 1640 0 2 6 0.0 3 3 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 3 6 11
+> click 1 102
+* 1534 d0 3 7 0.0 0 2 0 
+* 1534 d1 1 2 0.0 4 0 0 
+* 1534 d2 1 5 0.0 4 0 0 
+* 1534 d3 3 6 1.0 0 2 0 
+* 3776 d3 3 6 0.0 0 2 0
+* 558 01,02,-32768 01,05,256 03,06,256 03,07,256
+> walk 1 1 2 2
+* 1640 1 1 3 0.0 0 0 /flatctrl 0/mv 1,2,0.0
+> click 1 103
+* 1534 d4 3 7 1.0 0 2 0 
+* 1534 d5 1 5 1.0 4 0 0 
+* 1992 wired.error
+* 1534 d6 3 6 1.0 0 2 0 
+* 3776 d4 3 7 0.0 0 2 0
+* 3776 d5 1 5 0.0 4 0 0
+* 3776 d6 3 6 0.0 0 2 0
+* 558 01,05,256 03,06,256 03,07,256
++ 1640 1 1 2 0.0 4 4 /flatctrl 0/sit 1.0
+> click 0 101
+* 1534 d7 3 7 1.0 0 2 0 
+* 1534 d8 1 5 1.0 4 0 0 
+* 1534 d9 3 6 1.0 0 2 0 
+* 3776 d7 3 7 0.0 0 2 0
+* 3776 d8 1 5 0.0 4 0 0
+* 3776 d9 3 6 0.0 0 2 0
+* 558 01,05,256 03,06,256 03,07,256
++ 1640 1 1 2 0.0 4 4 /flatctrl 0/sit 1.0
+> walk 1 1 5 4
+room 36 0000000000/0000000000/0000000000/0000000000/0000x00000/0000000000/0000x00000/0000000000 4
+item 101 2 0 0 0.0 0 0
+item 102 3 1 0 0.0 0 1
+item 103 5 2 2 0.0 6 0
+item 104 9 6 1 0.0 2 0
+item 105 4 0 1 0.0 0 1
+item 106 10 3 3 0.0 6 0
+item 107 10 0 3 0.8 2 0
+item 108 12 3 0 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":5,"x":4,"y":1,"z":2.5,"rotation":2,"extradata":"0"}],"targetIsUser":true,"location":1,"altitude":0,"offsetX":1,"offsetY":3,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[108,106],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 0 0 11
+* 1640 0 0 0 0.0 6 6 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 3 3 11
+* 1640 1 3 3 0.4 1 1 /flatctrl 0
+> click 1 90
+> click 0 90
+> walk 1 0 2 11
+* 1640 1 0 2 0.0 6 6 /flatctrl 0
+> click 0 90
+> click 0 90
+> click 1 90
+> click 1 108
+* 1534 d0 1 5 0.0 2 0 0 
+* 558 01,05,204 01,06,204
+> click 0 90
+room 37 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 10 1 1 0.0 0 0
+item 102 4 2 4 0.0 0 1
+item 103 2 0 0 0.0 2 0
+item 104 2 3 6 0.0 0 0
+item 105 5 0 6 0.0 4 1
+item 106 1 6 6 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":2,"x":0,"y":0,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":104,"baseItemId":2,"x":6,"y":1,"z":2.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":104,"baseItemId":2,"x":3,"y":6,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":102,"baseItemId":4,"x":2,"y":4,"z":0.0,"rotation":0,"extradata":"1"},{"itemId":103,"baseItemId":2,"x":0,"y":0,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-4,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 0 6 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 0 0 11
+* 1640 1 0 0 0.0 0 0 /flatctrl 0
+> walk 0 0 1 11
+* 1640 0 0 1 0.0 0 0 /flatctrl 5
+> click 1 101
+* 1534 d0 6 2 0.0 6 0 0 
+* 1992 wired.error
+* 558 06,02,0
+> click 0 102
+* 1534 d1 6 2 0.0 6 0 0 
+* 558 06,02,0
+> click 1 101
+* 1534 d2 6 2 0.0 6 0 0 
+* 558 06,02,0
+> click 0 90
+> click 1 101
+* 1534 d3 6 2 0.0 6 0 0 
+* 558 06,02,0
+> walk 0 1 5 11
+* 1640 0 1 5 0.0 4 4 /flatctrl 5
+room 38 0000000000/0000000000/0000000000/0x000xx000/0000000000/0000000000/0000000000/0000x00000 4
+item 101 12 1 6 0.0 2 0
+item 102 1 6 7 0.0 6 0
+item 103 12 4 5 0.0 2 0
+item 104 1 1 5 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":12,"x":4,"y":5,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":-1,"offsetY":-2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_move_furni_towards 9 0 1.0 {"itemIds":[103],"itemIds2":[103],"intParams":[0,4],"text":"","furniSources":[0,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":true,"moveThroughFurni":true,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 1 2 11
+* 1640 0 1 2 0.0 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 5 11
+* 1640 1 4 5 1.05 2 2 /flatctrl 0
+> walk 1 4 5 2
+> click 0 90
+* 3999 1 1 5 0 6 0.0 0.0 104 2 500 0 0 0
+* 558 00,06,-32768 01,05,0
+= 104 0 6 0.0 2 0
+> click 0 104
+* 1534 d0 3 3 0.0 2 0 0 
+* 3999 1 0 6 3 6 0.0 0.0 104 2 500 0 0 0
+* 558 00,06,0 03,03,268 03,04,268 03,06,-32768 04,03,268 04,04,268
+= 104 3 6 0.0 2 0
+> click 0 103
+* 1534 d1 3 3 1.05 2 0 0 
+* 558 03,03,537 03,04,537 04,03,537 04,04,537
+> click 1 90
+* 3999 1 3 6 2 7 0.0 1.05 104 2 500 0 0 0
+* 558 02,07,-32768 03,06,0
+= 104 2 7 1.05 2 0
+> click 0 104
+* 1534 d2 3 3 2.1 2 0 0 
+* 3999 1 2 7 3 7 1.05 1.05 104 2 500 0 0 0
+* 558 02,07,268 03,03,806 03,04,806 03,07,-32768 04,03,806 04,04,806
+= 104 3 7 1.05 2 0
+room 39 0000000000/0000000000/0000000000/0000000000/0000000000/000x00x000/000000x000/00000x0000 4
+item 101 10 4 3 0.0 6 0
+item 102 7 2 3 0.0 4 0
+item 103 2 5 2 0.0 0 0
+item 104 2 5 6 0.0 6 0
+item 105 1 1 1 0.0 0 0
+item 106 9 6 2 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[105,106],"itemIds2":[106],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_xtra_mov_physics 9 0 1.0 {"keepAltitude":true,"moveThroughFurni":true,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,101],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 6 3 11
+* 1640 0 6 3 0.4 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 5 2 2
+* 1640 1 1 3 0.0 1 1 /flatctrl 0/mv 2,2,0.0
+> click 1 101
+* 3999 1 1 1 6 2 0.0 0.0 105 0 500 0 0 0
+* 558 01,01,0 06,02,0
++ 1640 1 2 2 0.0 2 2 /flatctrl 0/mv 3,2,0.0
+= 105 6 2 0.0 0 0
+> walk 1 5 0 3
+* 1640 1 5 0 0.0 1 1 /flatctrl 0
+> walk 1 6 2 11
+* 1640 1 6 2 0.0 0 0 /flatctrl 0/sit 1.0
+> click 0 90
+> click 1 90
+> click 1 105
+> click 1 90
+> click 0 102
+> walk 0 4 2 11
+* 1640 0 4 2 0.0 6 6 /flatctrl 5
+room 40 0000000000/0000000000/0000000000/0000x00000/0000000000/0000000000/0000000000/0000000000 4
+item 101 12 5 5 0.0 4 0
+item 102 10 5 2 0.0 0 0
+item 103 1 1 6 0.0 0 0
+item 104 3 2 1 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":12,"x":5,"y":5,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":104,"baseItemId":3,"x":1,"y":2,"z":2.5,"rotation":2,"extradata":"0"},{"itemId":103,"baseItemId":1,"x":1,"y":2,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":102,"baseItemId":10,"x":5,"y":2,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":-1,"offsetY":1,"offsetAltitude":100,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104,101],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 6 5 11
+* 1640 0 6 5 1.05 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 7 1
+* 1640 1 0 4 0.0 4 4 /flatctrl 0/mv 0,5,0.0
+> click 1 103
+* 1534 d0 4 6 1.05 4 0 0 
+* 1534 d1 0 3 0.0 2 0 0 
+* 1534 d2 0 3 1.1 6 0 0 
+* 1992 wired.error
+* 3776 d0 4 6 1.0 4 0 0
+* 3776 d1 0 3 1.0 2 0 0
+* 3776 d2 0 3 1.0 6 0 0
+* 558 00,03,-32768 00,04,281 01,03,281 01,04,281 04,06,524 04,07,524 05,06,524 05,07,524
++ 1640 1 0 5 0.0 4 4 /flatctrl 0/mv 0,6,0.0
+> click 1 103
+* 1534 d3 4 6 2.05 4 0 0 
+* 3776 d3 4 6 1.0 4 0 0
+* 558 04,06,524 04,07,524 05,06,524 05,07,524
++ 1640 1 0 6 0.0 3 3 /flatctrl 0/mv 1,7,0.0
+> walk 0 4 1 11
+* 1640 0 4 1 0.0 0 0 /flatctrl 5 ; 1 1 7 0.0 3 3 /flatctrl 0
+> click 0 104
+* 1534 d4 4 6 2.05 4 0 0 
+* 1992 wired.error
+* 3776 d4 4 6 1.0 4 0 0
+* 558 04,06,524 04,07,524 05,06,524 05,07,524
+> click 0 104
+* 1534 d5 4 6 2.05 4 0 0 
+* 3776 d5 4 6 1.0 4 0 0
+* 558 04,06,524 04,07,524 05,06,524 05,07,524
+> click 0 103
+* 1534 d6 4 6 2.05 4 0 0 
+* 3776 d6 4 6 1.0 4 0 0
+* 558 04,06,524 04,07,524 05,06,524 05,07,524
+> click 1 90
+* 1451 d2 -1 false
+* 558 00,03,281
+> click 1 90
+> click 0 90
+room 41 000x000000/0000000000/0000x00000/0000x00000/0000000000/0x00000000/0000000000/0000000000 4
+item 101 6 3 1 0.0 2 0
+item 102 10 4 7 0.0 6 0
+item 103 1 1 7 0.0 2 0
+item 104 1 1 0 0.0 0 0
+item 105 2 5 6 0.0 0 0
+item 106 3 5 4 0.0 0 1
+item 107 1 5 2 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[107,105],"itemIds2":[],"intParams":[1,100],"text":"","furniSources":[0,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[107,106],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 5 2 11
+* 1640 0 5 2 0.0 0 0 /flatctrl 5/sit 1.0 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 5 3 11
+* 1640 1 5 3 0.0 1 1 /flatctrl 0
+> click 1 105
+* 3999 1 5 6 5 4 0.0 0.1 105 0 500 0 0 0
+* 558 05,04,25 05,06,0
+= 105 5 4 0.1 0 0
+> click 0 105
+* 3999 1 5 4 6 3 0.1 0.0 105 0 500 0 0 0
+* 558 05,04,25 06,03,0
+= 105 6 3 0.0 0 0
+> click 1 104
+* 3999 1 1 0 4 4 0.0 0.0 104 0 500 0 0 0
+* 558 01,00,0 04,04,-32768
+= 104 4 4 0.0 0 0
+> walk 1 3 4 11
+* 1640 1 3 4 0.0 7 7 /flatctrl 0
+> click 0 104
+* 3999 1 4 4 5 3 0.0 0.0 104 0 500 0 0 0
+* 558 04,04,0 05,03,-32768
+= 104 5 3 0.0 0 0
+> click 0 105
+> click 0 102
+* 3999 1 4 7 6 3 0.0 0.0 102 6 500 0 0 0
+* 558 04,07,0 05,07,0 06,03,102 06,07,0 07,03,102 08,03,102
+= 102 6 3 0.0 6 0
+room 42 0000x00000/000000x000/0000000000/0000000000/0000000000/00000x0000/0000000000/0000000000 4
+item 101 1 3 4 0.0 2 0
+item 102 11 2 1 0.0 0 0
+item 103 5 2 6 0.0 4 0
+item 104 5 5 3 0.0 4 0
+item 105 2 1 5 0.0 6 0
+item 106 12 0 2 0.0 2 0
+item 107 3 4 6 0.0 0 1
+item 108 11 2 5 0.0 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[105,106],"itemIds2":[108],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_move_furni_towards 9 0 1.0 {"itemIds":[102],"itemIds2":[104],"intParams":[0,4],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[108,105,101],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 4 6 11
+* 1640 0 4 6 0.1 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 0 11
+* 1640 1 2 0 0.0 1 1 /flatctrl 0
+> click 0 105
+* 3776 106 0 3 0.0 2 0 2
+* 3776 102 4 1 0.0 0 0 2
+* 558 00,02,0 00,03,268 00,04,268 01,02,0 01,03,268 01,04,268 02,01,0 02,02,0 02,03,0 04,01,-32768 04,02,-32768 04,03,-32768
+= 102 4 1 0.0 0 0
+= 106 0 3 0.0 2 0
+> click 1 101
+> click 0 90
+> click 0 105
+> click 1 103
+> walk 0 2 5 11
+* 1640 0 2 5 0.0 2 2 /flatctrl 5/lay 0.9
+room 43 0000000000/0000x00000/0000x00000/0000000000/0000000000/0000000000/0000x00000/0000000000 4
+item 101 5 5 1 0.0 0 1
+item 102 10 0 0 0.0 6 0
+item 103 1 5 0 0.0 4 0
+item 104 12 0 6 0.0 0 0
+item 105 1 5 4 0.0 0 0
+item 106 8 6 4 0.0 6 x
+item 107 11 3 5 0.0 2 0
+item 108 12 1 0 0.4 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":108,"baseItemId":12,"x":2,"y":8,"z":1.0,"rotation":4,"extradata":"0"},{"itemId":103,"baseItemId":1,"x":5,"y":0,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":104,"baseItemId":12,"x":0,"y":6,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":0,"offsetAltitude":100,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":107,"baseItemId":11,"x":3,"y":5,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":103,"baseItemId":1,"x":5,"y":0,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":-1,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":true,"moveThroughFurni":true,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104],"filterExisting":false,"invert":true,"delay":0}
+box 506 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 5 1 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 1 11
+* 1640 1 2 1 1.4500000000000002 2 2 /flatctrl 0
+> click 1 90
+> walk 0 5 4 11
+* 1640 0 5 4 0.0 0 0 /flatctrl 5/sit 1.0
+> click 0 101
+* 1534 d0 4 0 0.0 4 0 0 
+* 3776 d0 4 0 1.0 4 0 0
+* 558 04,00,-32768
+> click 1 105
+* 1992 wired.error
+> click 1 101
+> click 0 101
+> click 1 106
+> click 0 90
+* 1451 d0 -1 false
+* 558 04,00,0
+room 44 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 2 0 5 0.0 0 0
+item 102 8 3 6 0.0 4 x
+item 103 6 3 4 0.0 4 0
+item 104 6 0 2 0.0 6 0
+item 105 10 3 5 0.0 6 0
+item 106 7 1 0 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":104,"baseItemId":6,"x":0,"y":2,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":1,"offsetX":-1,"offsetY":0,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[104,105],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":0,"verticalDistance":0,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 2 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 3 11
+* 1640 1 1 3 0.0 1 1 /flatctrl 0
+> click 1 106
+* 1534 d0 0 0 0.0 6 0 0 
+* 3776 d0 0 0 0.5 6 0 0
+* 558 00,00,-32768
+> walk 1 0 3 11
+* 1640 1 0 3 0.0 6 6 /flatctrl 0
+> click 1 102
+* 1534 d1 2 6 0.0 6 0 0 
+* 3776 d1 2 6 0.5 6 0 0
+* 558 02,06,-32768
+> walk 1 0 2 11
+> click 0 90
+* 3999 1 3 4 2 4 0.0 0.0 103 4 500 0 0 0 ; 1 3 5 2 5 0.0 0.0 105 6 500 0 0 0 ; 1 2 6 1 6 0.5 0.0 d1 6 500 0 0 0
+* 558 01,06,-32768 02,04,-32768 02,05,102 02,06,0 03,04,0 03,05,102 04,05,102 05,05,0
+= 103 2 4 0.0 4 0
+= 105 2 5 0.0 6 0
+> click 0 104
+> click 0 90
+* 3999 1 2 4 1 4 0.0 0.0 103 4 500 0 0 0 ; 1 2 5 1 5 0.0 0.0 105 6 500 0 0 0 ; 1 1 6 0 6 0.0 0.0 d1 6 500 0 0 0
+* 558 00,06,-32768 01,04,-32768 01,05,102 01,06,0 02,04,0 02,05,102 03,05,102 04,05,0
+= 103 1 4 0.0 4 0
+= 105 1 5 0.0 6 0
+> click 0 105
+* 1534 d2 0 5 0.0 6 0 0 
+* 3776 d2 0 5 0.5 6 0 0
+* 558 00,05,-32768
+room 45 0000000000/0000000000/0x00000000/00000x0000/0000000000/000x000000/0000000000/0000000000 4
+item 101 5 0 7 0.0 0 0
+item 102 7 1 4 0.0 2 0
+item 103 10 0 5 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":10,"x":0,"y":5,"z":0.0,"rotation":2,"extradata":"0"},{"itemId":101,"baseItemId":5,"x":4,"y":1,"z":1.0,"rotation":4,"extradata":"0"},{"itemId":102,"baseItemId":7,"x":2,"y":2,"z":1.5,"rotation":6,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":1,"offsetY":1,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[101],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 1 7 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 0 2
+* 1640 1 1 3 0.0 1 1 /flatctrl 0/mv 2,2,0.0
+> click 0 103
+* 1534 d0 1 6 0.0 2 0 0 
+* 1534 d1 5 2 0.0 4 0 0 
+* 1534 d2 3 3 0.0 6 0 0 
+* 3776 d0 1 6 0.5 2 0 0
+* 3776 d1 5 2 0.5 4 0 0
+* 3776 d2 3 3 0.5 6 0 0
+* 558 01,06,230 02,06,230 03,03,384 03,06,230 05,02,332 06,02,332
++ 1640 1 2 2 0.0 1 1 /flatctrl 0/mv 3,1,0.0
+> click 0 90
+* 1451 d1 -1 false
+* 558 05,02,0 06,02,0
++ 1640 1 3 1 0.0 1 1 /flatctrl 0/mv 4,0,0.0
+> click 1 102
+* 1534 d3 1 6 0.9 2 0 0 
+* 1534 d4 5 2 0.0 4 0 0 
+* 1992 wired.error
+* 3776 d3 1 6 1.4 2 0 0
+* 3776 d4 5 2 0.5 4 0 0
+* 558 01,06,460 02,06,460 03,06,460 05,02,332 06,02,332
++ 1640 1 4 0 0.0 1 1 /flatctrl 0
+> click 1 90
+* 1451 d4 -1 false
+* 558 05,02,0 06,02,0
+> click 1 103
+* 1534 d5 1 6 1.7999999999999998 2 0 0 
+* 1534 d6 5 2 0.0 4 0 0 
+* 3776 d5 1 6 2.3 2 0 0
+* 3776 d6 5 2 0.5 4 0 0
+* 558 01,06,691 02,06,691 03,06,691 05,02,332 06,02,332
+> walk 1 1 5 11
+* 1640 1 1 5 0.4 5 5 /flatctrl 0
+> walk 1 1 2 11
+room 46 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/00000x0000/000x000000 4
+item 101 11 1 0 0.0 2 0
+item 102 3 1 3 0.0 2 0
+item 103 11 4 5 0.0 6 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":11,"x":4,"y":5,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":101,"baseItemId":11,"x":0,"y":1,"z":2.0,"rotation":4,"extradata":"0"},{"itemId":102,"baseItemId":3,"x":1,"y":3,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":3,"offsetY":4,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,103],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":0,"verticalDistance":2,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 3 3 11
+* 1640 0 3 3 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 0 3
+* 1640 1 1 2 0.0 0 0 /flatctrl 0/mv 1,1,0.0
+> click 1 103
+* 1992 wired.error
++ 1640 1 1 1 0.0 0 0 /flatctrl 0/mv 1,0,0.0
+> click 0 90
+* 3999 1 1 3 0 1 0.0 0.0 102 2 500 0 0 0
+* 558 00,01,25 00,02,25 01,01,25 01,02,25 01,03,0 01,04,0 02,03,0 02,04,0
++ 1640 1 1 0 0.0 2 2 /flatctrl 0/lay 0.9
+= 102 0 1 0.0 2 0
+> click 0 90
+> click 0 102
+> click 0 101
+> click 0 103
+> click 0 102
+> walk 1 4 6 4
+* 1640 1 2 3 0.0 3 3 /flatctrl 0/mv 3,4,0.0
+room 47 0000000000/0000000000/0000000000/0000000000/00x0000000/0000000000/0000000000/000x000000 4
+item 101 2 4 5 0.0 6 0
+item 102 4 6 0 0.0 6 0
+item 103 9 4 1 0.0 6 0
+item 104 4 3 6 0.0 0 2
+item 105 3 5 3 0.0 0 0
+item 106 4 4 0 0.0 4 1
+item 107 8 4 6 0.0 2 x
+item 108 2 2 5 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":103,"baseItemId":9,"x":4,"y":1,"z":1.0,"rotation":2,"extradata":"0"},{"itemId":106,"baseItemId":4,"x":4,"y":0,"z":0.0,"rotation":4,"extradata":"1"},{"itemId":105,"baseItemId":3,"x":1,"y":0,"z":2.0,"rotation":2,"extradata":"0"},{"itemId":102,"baseItemId":4,"x":6,"y":0,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-2,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":105,"baseItemId":3,"x":5,"y":3,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":108,"baseItemId":2,"x":0,"y":6,"z":0.5,"rotation":6,"extradata":"0"},{"itemId":101,"baseItemId":2,"x":4,"y":5,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[106,108,103],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 5 3 11
+* 1640 0 5 3 0.1 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 5 11
+* 1640 1 2 5 0.0 2 2 /flatctrl 0
+> walk 1 6 1 11
+* 1640 1 6 1 0.0 1 1 /flatctrl 0
+> click 1 108
+* 1534 d0 2 0 0.0 2 0 0 
+* 1534 d1 4 4 0.1 0 0 0 
+* 1534 d2 3 6 1.0 6 0 0 
+* 558 02,00,0 03,06,256 04,04,51 04,05,51 05,04,51 05,05,51
+> click 0 101
+* 1534 d3 2 0 0.0 2 0 0 
+* 1534 d4 4 4 0.2 0 0 0 
+* 1534 d5 3 6 1.0 6 0 0 
+* 558 02,00,0 03,06,256 04,04,76 04,05,76 05,04,76 05,05,76
+> click 0 105
+* 1534 d6 2 0 0.0 2 0 0 
+* 1534 d7 4 4 0.30000000000000004 0 0 0 
+* 1534 d8 3 6 1.0 6 0 0 
+* 558 02,00,0 03,06,256 04,04,102 04,05,102 05,04,102 05,05,102
+> click 0 90
+* 1451 d0,d2,d3,d5,d6,d8 -1 false
+* 558 02,00,0 03,06,256
+> click 1 103
+* 1534 d9 2 0 0.0 2 0 0 
+* 1534 d10 4 4 0.4 0 0 0 
+* 1534 d11 3 6 1.0 6 0 0 
+* 558 02,00,0 03,06,256 04,04,128 04,05,128 05,04,128 05,05,128
+> click 0 90
+* 1451 d11,d9 -1 false
+* 558 02,00,0 03,06,256
+> click 0 90
+> click 1 101
+* 1534 d12 2 0 0.0 2 0 0 
+* 1534 d13 4 4 0.5 0 0 0 
+* 1534 d14 3 6 1.0 6 0 0 
+* 558 02,00,0 03,06,256 04,04,153 04,05,153 05,04,153 05,05,153
+> click 0 107
+room 48 00x0000000/0000000000/0000000000/00000x0000/0000000000/00x0000000/0000000000/0000000000 4
+item 101 5 1 3 0.0 0 1
+item 102 2 2 3 0.8 0 0
+item 103 3 0 5 0.0 6 0
+item 104 12 2 1 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":102,"baseItemId":2,"x":2,"y":3,"z":0.8,"rotation":0,"extradata":"0"},{"itemId":104,"baseItemId":12,"x":2,"y":8,"z":1.5,"rotation":2,"extradata":"0"},{"itemId":101,"baseItemId":5,"x":1,"y":3,"z":0.0,"rotation":0,"extradata":"1"},{"itemId":103,"baseItemId":3,"x":0,"y":5,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":1,"offsetX":-1,"offsetY":-1,"offsetAltitude":75,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":103,"baseItemId":3,"x":0,"y":5,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":104,"baseItemId":12,"x":5,"y":1,"z":1.5,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":1,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_physics 9 0 1.5 {"keepAltitude":false,"moveThroughFurni":true,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 504 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 505 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[101,104,102],"filterExisting":false,"invert":false,"delay":0}
+box 506 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":1,"horizontalDistance":0,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 5 11
+* 1640 0 0 5 0.1 4 4 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 3 11
+* 1640 1 2 3 0.8 1 1 /flatctrl 0
+> click 0 90
+* 3999 1 1 3 1 4 0.0 0.0 101 0 500 0 0 0 ; 1 2 3 2 4 0.8 0.8 102 0 500 0 0 0
+* 558 01,03,0 01,04,204 02,03,0 02,04,204
+* 1640 1 2 3 0.0 1 1 /flatctrl 0
++ 1640 1 2 3 0.0 1 1 /flatctrl 0
+= 101 1 4 0.0 0 1
+= 102 2 4 0.8 0 0
+> click 0 102
+* 1534 d0 1 2 0.0 0 0 0 
+* 1534 d1 0 2 1.55 0 1 0 
+* 1992 wired.error
+* 1534 d2 1 6 0.1 6 0 0 
+* 1534 d3 6 2 0.0 6 0 0 
+* 3776 d0 1 2 1.55 0 0 0
+* 3776 d1 0 2 0.75 0 1 0
+* 558 00,02,396 01,02,396 01,06,51 01,07,51 02,06,51 02,07,51 06,02,268 06,03,268 07,02,268 07,03,268
+> click 1 104
+* 1534 d4 1 2 1.55 0 0 0 
+* 1534 d5 0 2 1.55 0 1 0 
+* 1534 d6 1 6 0.2 6 0 0 
+* 1534 d7 6 2 1.05 6 0 0 
+* 3776 d5 0 2 0.75 0 1 0
+* 558 00,02,396 01,02,396 01,06,76 01,07,76 02,06,76 02,07,76 06,02,537 06,03,537 07,02,537 07,03,537
+> click 1 103
+* 1534 d8 1 2 1.55 0 0 0 
+* 1534 d9 0 2 1.55 0 1 0 
+* 1534 d10 1 6 0.30000000000000004 6 0 0 
+* 1534 d11 6 2 2.1 6 0 0 
+* 3776 d9 0 2 0.75 0 1 0
+* 558 00,02,396 01,02,396 01,06,102 01,07,102 02,06,102 02,07,102 06,02,806 06,03,806 07,02,806 07,03,806
+> click 1 104
+* 1534 d12 1 2 1.55 0 0 0 
+* 1534 d13 0 2 1.55 0 1 0 
+* 1534 d14 1 6 0.4 6 0 0 
+* 1534 d15 6 2 3.1500000000000004 6 0 0 
+* 3776 d13 0 2 0.75 0 1 0
+* 558 00,02,396 01,02,396 01,06,128 01,07,128 02,06,128 02,07,128 06,02,1075 06,03,1075 07,02,1075 07,03,1075
+> walk 0 5 7 4
+* 1640 0 3 7 0.0 2 2 /flatctrl 5/mv 4,7,0.0
+> click 1 102
+* 1534 d16 1 2 1.55 0 0 0 
+* 1534 d17 0 2 1.55 0 1 0 
+* 1534 d18 1 6 0.5 6 0 0 
+* 1534 d19 6 2 4.2 6 0 0 
+* 3776 d17 0 2 0.75 0 1 0
+* 558 00,02,396 01,02,396 01,06,153 01,07,153 02,06,153 02,07,153 06,02,1344 06,03,1344 07,02,1344 07,03,1344
++ 1640 0 4 7 0.0 2 2 /flatctrl 5/mv 5,7,0.0
+room 49 0000000000/000x00x000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 12 4 5 0.0 6 0
+item 102 4 1 0 0.0 2 2
+item 103 5 6 6 0.0 2 0
+item 104 8 2 3 0.0 0 x
+item 105 7 1 7 0.0 0 1
+item 106 5 5 4 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[104],"itemIds2":[],"intParams":[1,3],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":101,"baseItemId":12,"x":4,"y":5,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":105,"baseItemId":7,"x":6,"y":6,"z":2.5,"rotation":4,"extradata":"1"},{"itemId":104,"baseItemId":8,"x":2,"y":3,"z":0.0,"rotation":0,"extradata":"x"},{"itemId":106,"baseItemId":5,"x":2,"y":5,"z":1.5,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":1,"offsetY":-2,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,102],"filterExisting":false,"invert":true,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 4 4 11
+* 1640 0 4 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 3 11
+> walk 0 2 4 3
+* 1640 0 2 4 0.0 6 6 /flatctrl 5
+> click 1 104
+* 1534 d0 5 3 0.8 6 0 0 
+* 1534 d1 7 4 0.0 4 1 0 
+* 1534 d2 3 3 0.0 6 0 0 
+* 1992 wired.error
+* 3999 1 2 3 1 3 0.0 0.0 104 0 500 0 0 0
+* 558 01,03,153 02,03,0 03,03,204 03,04,204 05,03,473 05,04,473 06,03,473 06,04,473 07,04,256
+= 104 1 3 0.0 0 x
+> click 0 106
+* 1534 d3 5 3 1.85 6 0 0 
+* 1534 d4 3 3 0.8 6 0 0 
+* 558 03,03,409 03,04,409 05,03,742 05,04,742 06,03,742 06,04,742
+> walk 1 1 3 4
+> click 1 103
+* 1534 d5 5 3 2.9000000000000004 6 0 0 
+* 1534 d6 3 3 1.6 6 0 0 
+* 558 03,03,614 03,04,614 05,03,1011 05,04,1011 06,03,1011 06,04,1011
+> walk 1 1 7 4
+* 1640 1 1 7 1.0 4 4 /flatctrl 0
+> click 1 104
+* 1534 d7 5 3 3.95 6 0 0 
+* 1534 d8 3 3 2.4000000000000004 6 0 0 
+* 1992 wired.error
+* 3999 1 1 3 1 6 0.0 0.0 104 0 500 0 0 0
+* 558 01,03,0 01,06,153 03,03,819 03,04,819 05,03,1280 05,04,1280 06,03,1280 06,04,1280
+= 104 1 6 0.0 0 x
+room 50 0000000000/0000000000/0000000000/0000000000/000x000000/0000x00000/0000000000/0000x00000 4
+item 101 5 2 3 0.0 6 0
+item 102 10 4 3 0.0 6 0
+item 103 2 4 6 0.0 6 0
+item 104 3 5 5 0.0 4 1
+item 105 1 2 1 0.0 6 0
+item 106 3 5 6 0.1 4 0
+item 107 1 6 1 0.0 6 0
+item 108 9 6 4 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":101,"baseItemId":5,"x":1,"y":3,"z":0.0,"rotation":2,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":-1,"offsetY":1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":107,"baseItemId":1,"x":6,"y":1,"z":0.0,"rotation":6,"extradata":"0"},{"itemId":103,"baseItemId":2,"x":0,"y":8,"z":1.5,"rotation":2,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":2,"offsetAltitude":3400,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_xtra_mov_no_animation 9 0 1.5 {}
+box 504 wf_xtra_mov_physics 9 0 2.0 {"keepAltitude":true,"moveThroughFurni":true,"moveThroughUsers":true,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 505 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 506 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,108,104],"filterExisting":false,"invert":false,"delay":0}
+box 507 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 3 3 11
+* 1640 0 3 3 0.0 3 3 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 3 3 11
+* 1640 1 2 2 0.0 1 1 /flatctrl 0
+> click 0 105
+* 1534 d0 0 4 0.0 2 0 0 
+* 1534 d1 5 3 0.4 6 0 0 
+* 3776 d1 5 3 34.4 6 0 0
+* 558 00,04,204 00,05,204 05,03,-32768
+> click 0 90
+> click 0 108
+* 1534 d2 0 4 0.8 2 0 0 
+* 1992 wired.error
+* 558 00,04,409 00,05,409
+> walk 0 4 5 1
+> click 1 108
+* 1534 d3 0 4 1.6 2 0 0 
+* 558 00,04,614 00,05,614
+room 51 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 5 4 5 0.0 0 1
+item 102 3 2 1 0.0 6 0
+item 103 3 5 5 0.8 0 1
+item 104 3 1 4 0.0 6 1
+item 105 4 0 1 0.0 0 1
+item 106 1 1 3 0.0 4 0
+item 107 7 6 0 0.0 2 1
+item 108 11 2 4 0.1 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":106,"baseItemId":1,"x":7,"y":6,"z":2.5,"rotation":6,"extradata":"0"},{"itemId":108,"baseItemId":11,"x":2,"y":3,"z":1.5,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":-1,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_physics 9 0 1.0 {"keepAltitude":true,"moveThroughFurni":false,"moveThroughUsers":false,"blockByFurni":false,"moveThroughFurniSource":900,"blockByFurniSource":900,"moveThroughUsersSource":900}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":true,"pickedFurniIds":[101],"filterExisting":false,"invert":true,"delay":0}
+box 505 wf_act_set_altitude 9 2 1.0 {"operator":1,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 2 11
+* 1640 0 4 2 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 2 4 11
+* 1640 1 2 4 0.1 0 0 /flatctrl 0/lay 0.9
+> click 1 90
+* 3776 90 9 7 0.0 0 0 2
+* 3776 102 2 1 0.0 6 0 2
+* 3776 103 5 5 0.3 0 1 2
+* 3776 104 1 4 0.0 6 1 2
+* 3776 105 0 1 0.0 0 1 2
+* 3776 106 1 3 0.0 4 0 2
+* 3776 107 6 0 0.0 2 1 2
+* 3776 108 2 4 0.0 4 0 2
+* 558 00,01,256 01,03,-32768 01,04,25 01,05,25 02,01,25 02,02,25 02,04,-32768 02,05,-32768 02,06,-32768 03,01,25 03,02,25 05,05,204 05,06,102 06,00,256 06,05,102 06,06,102 09,00,256 09,02,256 09,07,38
+* 1640 1 2 4 0.0 0 0 /flatctrl 0/lay 0.9
++ 1640 1 2 4 0.0 0 0 /flatctrl 0/lay 0.9
+= 103 5 5 0.3 0 1
+= 108 2 4 0.0 4 0
+> click 0 108
+* 1534 d0 6 5 0.4 6 0 0 
+* 1992 wired.error
+* 558 06,05,-32768
+> click 0 106
+> click 0 108
+> click 1 90
+* 3776 90 9 7 0.0 0 0 2
+* 3776 102 2 1 0.0 6 0 2
+* 3776 103 5 5 0.0 0 1 2
+* 3776 104 1 4 0.0 6 1 2
+* 3776 105 0 1 0.0 0 1 2
+* 3776 106 1 3 0.0 4 0 2
+* 3776 107 6 0 0.0 2 1 2
+* 3776 108 2 4 0.0 4 0 2
+* 3776 d0 6 5 0.0 6 0 0
+* 558 00,01,256 01,03,-32768 01,04,25 01,05,25 02,01,25 02,02,25 02,04,-32768 02,05,-32768 02,06,-32768 03,01,25 03,02,25 05,05,204 05,06,25 06,00,256 06,05,-32768 06,06,25 09,00,128 09,02,128 09,07,38
+* 1640 1 2 4 0.0 0 0 /flatctrl 0/lay 0.9
++ 1640 1 2 4 0.0 0 0 /flatctrl 0/lay 0.9
+= 103 5 5 0.0 0 1
+> click 1 101
+> click 1 104
+room 52 0000000000/0000000000/0000000000/0000000000/0000000000/00000x0000/0000000000/00x0000000 4
+item 101 5 5 6 0.0 6 0
+item 102 7 4 6 0.0 2 0
+item 103 5 0 2 0.0 4 1
+item 104 2 5 0 0.0 4 0
+item 105 1 6 1 0.0 0 0
+item 106 6 4 6 1.0 4 0
+item 107 1 5 1 0.0 4 0
+item 108 9 3 4 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":106,"baseItemId":6,"x":4,"y":6,"z":1.0,"rotation":4,"extradata":"0"},{"itemId":108,"baseItemId":9,"x":3,"y":4,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":true,"location":0,"altitude":2,"offsetX":-1,"offsetY":4,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":101,"baseItemId":5,"x":5,"y":6,"z":0.0,"rotation":6,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":1,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[107,106,102],"filterExisting":false,"invert":false,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 4 6 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 5 1 11
+* 1640 1 5 1 0.0 4 4 /flatctrl 0/sit 1.0
+> click 1 90
+> click 0 101
+* 1534 d0 6 6 0.0 6 0 0 
+* 558 06,06,204 06,07,204
+> click 1 103
+* 1534 d1 6 6 0.8 6 0 0 
+* 3776 d1 6 6 0.0 6 0 0
+* 558 06,06,204 06,07,204
+> click 0 90
+> walk 0 4 7 11
+* 1640 0 4 7 0.0 2 2 /flatctrl 5
+> click 1 107
+* 1534 d2 6 6 0.8 6 0 0 
+* 3776 d2 6 6 0.0 6 0 0
+* 558 06,06,204 06,07,204
+> click 0 104
+* 1534 d3 6 6 0.8 6 0 0 
+* 3776 d3 6 6 0.0 6 0 0
+* 558 06,06,204 06,07,204
+> walk 0 4 6 11
+> click 0 90
+> click 1 90
+room 53 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/00000x0000/0000000000 4
+item 101 10 1 3 0.0 2 0
+item 102 1 0 0 0.0 6 0
+item 103 1 4 3 0.0 4 0
+item 104 3 2 5 0.0 4 1
+item 105 1 1 4 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[104,103],"itemIds2":[],"intParams":[1,100],"text":"","furniSources":[0,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,104,101],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 0 3 11
+* 1640 0 0 3 0.0 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 3 5 11
+* 1640 1 3 5 0.1 2 2 /flatctrl 0
+> click 1 103
+* 3999 1 4 3 4 4 0.0 0.0 103 4 500 0 0 0
+* 558 04,03,0 04,04,-32768
+= 103 4 4 0.0 4 0
+> click 0 103
+* 3999 1 4 4 1 3 0.0 0.4 103 4 500 0 0 0
+* 558 01,03,-32768 04,04,0
+= 103 1 3 0.4 4 0
+> click 0 90
+> walk 1 5 0 11
+* 1640 1 5 0 0.0 0 0 /flatctrl 0
+> click 1 103
+* 3999 1 1 3 4 1 0.4 0.0 103 4 500 0 0 0
+* 558 01,03,102 04,01,-32768
+= 103 4 1 0.0 4 0
+> walk 1 4 2 11
+* 1640 1 4 2 0.0 5 5 /flatctrl 0
+> click 0 102
+* 3999 1 0 0 0 2 0.0 0.0 102 6 500 0 0 0
+* 558 00,00,0 00,02,-32768
+= 102 0 2 0.0 6 0
+> walk 0 4 2 11
+* 1640 0 3 3 0.4 2 2 /flatctrl 5
+> click 1 103
+room 54 0000000000/0000000000/0000x00000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 2 5 1 0.0 0 0
+item 102 10 3 3 0.0 6 0
+item 103 8 1 3 0.0 4 x
+item 104 4 5 6 0.0 0 2
+item 105 1 6 1 0.0 4 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":105,"baseItemId":1,"x":6,"y":1,"z":0.0,"rotation":4,"extradata":"0"},{"itemId":103,"baseItemId":8,"x":1,"y":3,"z":0.0,"rotation":4,"extradata":"x"},{"itemId":101,"baseItemId":2,"x":5,"y":1,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":104,"baseItemId":4,"x":5,"y":6,"z":0.0,"rotation":0,"extradata":"2"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[103,101,102],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_set_altitude 9 2 1.0 {"operator":1,"altitude":"0.5","delay":0,"itemIds":[],"furniSource":200}
+> walk 0 1 4 11
+* 1640 0 1 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 1 3 1
+> click 0 102
+* 1534 d0 1 3 0.6 4 x 0 
+* 1534 d1 5 1 0.0 0 0 0 
+* 1534 d2 5 6 1.0 0 2 0 
+* 1992 wired.error
+* 3776 d0 1 3 0.0 4 x 0
+* 3776 d2 5 6 0.0 0 2 0
+* 558 01,03,153 05,01,0 05,06,256
+> click 0 90
+* 3776 101 5 1 0.0 0 0 2
+* 3776 102 3 3 0.0 6 0 2
+* 3776 103 1 3 0.0 4 x 2
+* 3776 d0 1 3 0.0 4 x 0
+* 3776 d1 5 1 0.0 0 0 0
+* 558 01,03,153 03,03,102 04,03,102 05,01,0 05,03,102
+> click 1 102
+* 1534 d3 1 3 0.6 4 x 0 
+* 1534 d4 5 1 0.0 0 0 0 
+* 1534 d5 5 6 1.0 0 2 0 
+* 3776 d3 1 3 0.0 4 x 0
+* 3776 d5 5 6 0.0 0 2 0
+* 558 01,03,153 05,01,0 05,06,256
+> click 0 103
+* 1534 d6 1 3 0.6 4 x 0 
+* 1534 d7 5 1 0.0 0 0 0 
+* 1534 d8 5 6 1.0 0 2 0 
+* 3776 d6 1 3 0.0 4 x 0
+* 3776 d8 5 6 0.0 0 2 0
+* 558 01,03,153 05,01,0 05,06,256
+> click 1 104
+* 1534 d9 1 3 0.6 4 x 0 
+* 1534 d10 5 1 0.0 0 0 0 
+* 1534 d11 5 6 1.0 0 2 0 
+* 3776 d9 1 3 0.0 4 x 0
+* 3776 d11 5 6 0.0 0 2 0
+* 558 01,03,153 05,01,0 05,06,256
+room 55 0000000000/0000000000/0000000000/0x00000000/00000x0000/0000000000/0000x00000/0000000000 4
+item 101 11 2 4 0.0 2 0
+item 102 7 0 0 0.0 0 1
+item 103 6 3 0 0.0 2 0
+item 104 9 5 2 0.0 0 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[104,103],"itemIds2":[103],"intParams":[0,100],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,103,101],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":0,"verticalDistance":0,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 0 3 11
+* 1640 0 0 3 0.0 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 3 0 3
+> click 0 90
+* 3999 1 9 7 7 7 0.0 0.0 90 0 500 0 0 0 ; 1 5 2 3 2 0.0 0.0 104 0 500 0 0 0 ; 1 9 0 7 0 0.0 0.0 500 0 500 0 0 0 ; 1 9 0 7 0 0.5 0.5 501 0 500 0 0 0 ; 1 9 2 7 2 0.0 0.0 502 0 500 0 0 0 ; 1 9 2 7 2 0.5 0.5 503 0 500 0 0 0 ; 1 9 2 7 2 1.0 1.0 504 0 500 0 0 0
+* 558 03,02,0 05,02,0 07,00,256 07,02,384 07,07,38 09,00,0 09,02,0 09,07,0
+= 104 3 2 0.0 0 0.0
+= 90 7 7 0.0 0 0
+> walk 0 3 2 11
+> click 0 101
+* 3999 1 3 2 3 0 0.0 0.0 104 0 500 0 0 0
+* 558 03,00,0 03,02,0
+= 104 3 0 0.0 0 0.0
+> click 0 103
+> click 0 103
+> walk 1 3 1 2
+* 1640 1 0 3 0.0 1 1 /flatctrl 0/mv 1,2,0.0
+room 56 0000000000/0x00000000/00000x0000/0000000000/0000000000/000000x000/0000000000/0000000000 4
+item 101 4 2 1 0.0 4 2
+item 102 10 3 4 0.0 4 0
+item 103 10 2 2 0.0 0 0
+item 104 11 1 0 0.0 2 0
+item 105 1 4 4 0.0 4 0
+item 106 11 2 6 0.4 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":104,"baseItemId":11,"x":0,"y":4,"z":1.5,"rotation":4,"extradata":"0"},{"itemId":106,"baseItemId":11,"x":2,"y":6,"z":0.4,"rotation":2,"extradata":"0"},{"itemId":101,"baseItemId":4,"x":2,"y":1,"z":0.0,"rotation":4,"extradata":"2"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":-1,"offsetY":0,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 503 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[104,103],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_act_rel_mov 9 2 1.0 {"horizontalDirection":1,"horizontalDistance":0,"verticalDirection":0,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 2 1 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 0 4
+* 1640 1 3 1 0.0 1 1 /flatctrl 0/mv 4,0,0.0
+> click 1 106
+* 1992 wired.error
++ 1640 1 4 0 0.0 1 1 /flatctrl 0
+> click 0 101
+> walk 0 1 0 11
+* 1640 0 1 0 0.0 2 2 /flatctrl 5/lay 0.9
+> walk 1 2 4 11
+* 1640 1 2 4 0.4 4 4 /flatctrl 0
+> click 1 106
+* 1992 wired.error
+> click 0 105
+> walk 0 2 0 11
+> click 0 90
+* 3999 1 3 4 3 3 0.0 0.0 102 4 500 0 0 0 ; 1 2 2 2 1 0.0 1.0 103 0 500 0 0 0 ; 1 2 6 2 5 0.4 0.4 106 2 500 0 0 0
+* 558 02,01,358 02,02,358 02,03,358 02,04,0 02,05,-32768 02,06,0 03,03,102 03,04,102 03,05,-32768 03,06,0 04,05,-32768 04,06,0
+* 1640 1 2 4 0.0 4 4 /flatctrl 0
++ 1640 1 2 4 0.0 4 4 /flatctrl 0
+= 102 3 3 0.0 4 0
+= 103 2 1 1.0 0 0
+= 106 2 5 0.4 2 0
+> click 1 103
+* 1534 d0 1 6 0.0 2 0 0 
+* 1992 wired.error
+* 3776 d0 1 6 0.5 2 0 0
+* 558 01,06,-32768 02,06,-32768 03,06,-32768
+> walk 0 2 6 11
+* 1640 0 1 6 0.5 2 2 /flatctrl 5/lay 0.9
+room 57 0000000000/0000000000/0000000000/0000000000/00x0000000/0000000000/0000000000/0000000000 4
+item 101 1 5 5 0.0 2 0
+item 102 4 6 1 0.0 0 1
+item 103 7 4 3 0.0 0 1
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_act_move_furni_towards 9 0 0.5 {"itemIds":[103],"itemIds2":[],"intParams":[1,3],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box 502 wf_act_place_furni 9 0 1.0 {"snapshot":[{"itemId":103,"baseItemId":7,"x":5,"y":8,"z":2.0,"rotation":0,"extradata":"1"},{"itemId":102,"baseItemId":4,"x":6,"y":1,"z":0.0,"rotation":0,"extradata":"1"},{"itemId":101,"baseItemId":1,"x":0,"y":0,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":true,"location":1,"altitude":1,"offsetX":-1,"offsetY":1,"offsetAltitude":-50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,103],"filterExisting":false,"invert":true,"delay":0}
+box 505 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"furniSource":200}
+> walk 0 4 4 11
+* 1640 0 4 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 3 2
+* 1640 1 1 3 0.0 2 2 /flatctrl 0/mv 2,3,0.0
+> click 0 101
+* 1534 d0 3 5 0.0 0 1 0 
+* 3776 d0 3 5 1.5 0 1 0
+* 558 03,05,640
++ 1640 1 2 3 0.0 2 2 /flatctrl 0/mv 3,3,0.0
+> click 0 102
+* 1992 wired.error
++ 1640 1 3 3 0.0 2 2 /flatctrl 0/mv 4,3,1.0
+> click 0 101
++ 1640 1 4 3 1.0 2 2 /flatctrl 0
+> click 0 90
+* 1453 90,1
+* 558 09,07,38
+= 90 9 7 0.0 0 1
+> walk 1 6 2 11
+* 1640 1 6 2 0.0 2 2 /flatctrl 0
+> click 0 102
+* 1992 wired.error
+room 58 0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 12 3 1 0.0 0 0
+item 102 9 3 4 0.0 2 0
+item 103 1 4 7 0.0 6 0
+item 104 10 1 3 0.0 6 0
+item 105 4 5 1 0.0 0 1
+item 106 7 0 7 0.0 6 0
+item 107 4 0 5 0.0 6 1
+item 108 6 6 6 0.0 2 0
+item 90 20 9 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_act_place_furni 9 0 0.5 {"snapshot":[{"itemId":107,"baseItemId":4,"x":0,"y":5,"z":0.0,"rotation":6,"extradata":"1"},{"itemId":105,"baseItemId":4,"x":5,"y":1,"z":0.0,"rotation":0,"extradata":"1"}],"targetIsUser":true,"location":0,"altitude":0,"offsetX":1,"offsetY":0,"offsetAltitude":75,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+box 502 wf_xtra_mov_no_animation 9 0 1.0 {}
+box 503 wf_trg_click_furni 9 2 0.0 {"itemIds":[90],"furniSource":100}
+box 504 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102,107],"filterExisting":false,"invert":true,"delay":0}
+box 505 wf_act_remove_furni 9 2 1.0 {"items":[],"furniSource":200,"delay":0}
+> walk 0 5 1 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+> walk 1 4 2 2
+* 1640 1 1 3 0.4 1 1 /flatctrl 0/mv 2,2,0.0
+> click 1 103
+* 1534 d0 1 5 0.0 6 1 0 
+* 1534 d1 6 1 0.0 0 1 0 
+* 3776 d0 1 5 0.75 6 1 0
+* 3776 d1 6 1 0.75 0 1 0
+* 558 01,05,448 06,01,448
++ 1640 1 2 2 0.0 2 2 /flatctrl 0/mv 3,2,1.05
+> click 1 90
++ 1640 1 3 2 1.05 2 2 /flatctrl 0/mv 4,2,1.05
+> click 1 90
++ 1640 1 4 2 1.05 2 2 /flatctrl 0
+> click 0 102
+* 1534 d2 1 5 1.75 6 1 0 
+* 1534 d3 6 1 1.75 0 1 0 
+* 3776 d2 1 5 2.5 6 1 0
+* 3776 d3 6 1 2.5 0 1 0
+* 558 01,05,896 06,01,896
+> click 0 103
+* 1534 d4 1 5 3.5 6 1 0 
+* 1534 d5 6 1 3.5 0 1 0 
+* 3776 d4 1 5 4.25 6 1 0
+* 3776 d5 6 1 4.25 0 1 0
+* 558 01,05,1344 06,01,1344
+> click 0 106
+* 1534 d6 1 5 5.25 6 1 0 
+* 1534 d7 6 1 5.25 0 1 0 
+* 3776 d6 1 5 6.0 6 1 0
+* 3776 d7 6 1 6.0 0 1 0
+* 558 01,05,1792 06,01,1792

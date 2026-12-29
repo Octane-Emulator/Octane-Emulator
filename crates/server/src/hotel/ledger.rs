@@ -7,10 +7,13 @@ use std::sync::mpsc::Sender;
 
 use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
-use polaris_game::{End, Entry, Ledger};
+use polaris_game::{End, Entry, Item, Ledger, Provision};
 
+use super::chests::keep_chest;
 use super::commons::Written;
+use super::entrance::key;
 use super::{Hotel, Message, Moment};
+use crate::furniture::window;
 use crate::store::Desk;
 use crate::wired::stored;
 
@@ -19,15 +22,31 @@ use crate::wired::stored;
 pub(super) const MOVABLES: u64 = u64::MAX;
 
 /// Passes on to the hotel what a room writes down.
+///
+/// The room has them to its end. So the hotel hears that it is gone when they are dropped, however that comes about.
 #[derive(Debug)]
 pub(super) struct Books {
     room: i32,
+    /// Which opening of any room it is.
+    number: u64,
     hotel: Sender<Message>,
 }
 
 impl Books {
-    pub(super) const fn new(room: i32, hotel: Sender<Message>) -> Self {
-        Self { room, hotel }
+    pub(super) const fn new((room, number): (i32, u64), hotel: Sender<Message>) -> Self {
+        Self {
+            room,
+            number,
+            hotel,
+        }
+    }
+}
+
+impl Drop for Books {
+    fn drop(&mut self) {
+        let (room, number) = (self.room, self.number);
+        // Nobody is left to hear it when the hotel has closed.
+        drop(self.hotel.send(Message::RoomGone { room, number }));
     }
 }
 
@@ -41,6 +60,10 @@ impl Ledger for Books {
 
 impl Hotel {
     /// A room has written something down.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what a room can enter, with a line or two for each"
+    )]
     pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
         // Everything in a room that is deleted is about to go back to its owners, or has done so.
         if self.deleted.contains(&room) && !self.is_open(room) {
@@ -59,6 +82,9 @@ impl Hotel {
                 self.name_people(room, visit, &text, &beasts, now);
             }
             Entry::Dressed(visit, outfit) => self.dressed(visit, outfit, now),
+            Entry::Tagged(user, tags) => self.tagged(user, tags),
+            Entry::Muted(visit, until) => self.muted_by_box(room, visit, until),
+            Entry::Commanded { who, by, line } => self.carry_out_for_box(&who, by, &line, now),
             Entry::Feat(feat) => self.did(&feat),
             Entry::Strove(user, goal) => self.strive(user, goal, now),
             Entry::PromiseAsked(visit, item, name, wish) => {
@@ -66,15 +92,8 @@ impl Hotel {
             }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
             Entry::Kitted(visit, outfit) => self.kitted(visit, outfit, now),
-            Entry::CameraOff(is_off) => {
-                if let Some(open) = self.open.get_mut(&room) {
-                    open.forbids_photos = is_off;
-                }
-            }
-            Entry::Toned(colour) => {
-                if let Some(open) = self.open.get_mut(&room) {
-                    open.background = colour;
-                }
+            Entry::CameraOff(_) | Entry::Toned(_) | Entry::RollerSpeed(_) => {
+                self.runs_otherwise(room, &entry);
             }
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
             Entry::Objected(visit, why) => self.objected(visit, &why, now),
@@ -96,7 +115,6 @@ impl Hotel {
             Entry::Respects(by, whom) => self.respects(room, by, whom, now),
             Entry::Redrawn(visit, drawn) => self.redrawn(room, visit, drawn),
             Entry::Hindered(visit, why) => self.hindered(visit, why),
-            Entry::TagsAsked(visit, unit, user) => self.tell_tags(visit, unit, user),
             Entry::Sought(visit, item) => self.find_treasure(visit, item, now),
             Entry::LookedInto(findings) => self.describe_furniture(&findings),
             Entry::Identified(visit, unit, user, look) => self.tell_worn(visit, unit, user, look),
@@ -111,6 +129,8 @@ impl Hotel {
                     visit.plays = plays;
                 }
             }
+            Entry::Gagged(visit, is_gagged) => self.gagged(visit, is_gagged),
+            Entry::WiredStopped(minutes) => self.wired_stopped(room, minutes),
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
             Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
@@ -134,13 +154,43 @@ impl Hotel {
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
             Entry::Sent(shipment) => self.send_on(room, &shipment),
-            Entry::Wished(visit, link, wish, standing) => {
-                self.link_wished(room, visit, link, wish, standing);
-            }
             Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
             Entry::Shared(news) => self.share(room, news),
+            Entry::FacesAsked(users) => self.faces_asked(room, users),
             Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
+            Entry::Provided(provision) => self.provide(room, provision, now),
+            Entry::Granted(visit, boon) => self.endow_from_box(visit, boon),
+            Entry::PrizesChanged(item) => self.handouts.void(item),
+            Entry::Chest(visit, call) => self.chest_called(room, visit, *call, now),
+            Entry::ChestGave(visit, gift) => self.chest_gave(room, visit, *gift, now),
+            Entry::Proposed(visit, invitation) => self.proposed(room, visit, invitation, now),
+            Entry::ChestsAsked(visit, question, insight) => {
+                self.chests_asked(room, visit, question, insight, now);
+            }
+            Entry::Raffled(visit, item, raffle) => self.raffled(visit, item, *raffle, now),
+            Entry::Advanced(_)
+            | Entry::Pursued(..)
+            | Entry::Enrolled(..)
+            | Entry::GuildsAsked(..)
+            | Entry::Wished(..)
+            | Entry::Withdrawn(..)
+            | Entry::DrawnUp(..)
+            | Entry::MaterialAsked(..)
+            | Entry::Built(..) => self.asked_by_wired(room, entry, now),
             entry => self.furniture_entered(entry),
+        }
+    }
+
+    /// Something holds for a room from now on that the hotel goes by as well.
+    fn runs_otherwise(&mut self, room: i32, entry: &Entry) {
+        let Some(open) = self.open.get_mut(&room) else {
+            return;
+        };
+        match *entry {
+            Entry::CameraOff(is_off) => open.forbids_photos = is_off,
+            Entry::Toned(colour) => open.background = colour,
+            Entry::RollerSpeed(speed) => open.record.roller_speed = speed,
+            _ => {}
         }
     }
 }
@@ -158,12 +208,10 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.put(room, &record)
             });
         }
-        Entry::PickedUp(_, item) => {
-            let item = item.clone();
-            desk.note(MOVABLES, "whose furniture is", move |store| {
-                store.put_away(&item)
-            });
+        Entry::PickedUp(_, item) | Entry::Provided(Provision::Return(item)) => {
+            put_away(desk, vec![Item::clone(item)]);
         }
+        Entry::Cleared(items) => put_away(desk, items.clone()),
         &Entry::Discarded(item) => {
             desk.note(MOVABLES, "what is torn off a wall", move |store| {
                 store.discard(item)
@@ -173,6 +221,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
             let (item, setup) = (*item, stored::write(setup));
             desk.note(MOVABLES, "what a box is set to", move |store| {
                 store.wire(item, &setup)
+            });
+        }
+        Entry::WindowSet(item, window) => {
+            let (item, window) = (*item, window::write(window));
+            desk.note(MOVABLES, "what is in a window", move |store| {
+                store.wire(item, &window)
             });
         }
         Entry::Variable(entry) => {
@@ -195,6 +249,24 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.keep_scores(room, &results)
             });
         }
+        Entry::Tagged(user, tags) => {
+            let (user, tags) = (*user, tags.clone());
+            desk.note(key(user), "what tags they have", move |store| {
+                store.keep_tags(user, &tags)
+            });
+        }
+        Entry::HighScores(board, marking) => {
+            let (board, marking) = (*board, marking.clone());
+            desk.note(MOVABLES, "what is on a board", move |store| {
+                store.mark_scores(board, &marking)
+            });
+        }
+        // The command for it writes it down by the same key.
+        &Entry::RollerSpeed(speed) => {
+            desk.note(key(room), "how fast rollers go in a room", move |store| {
+                store.set_roller_speed(room, speed)
+            });
+        }
         &Entry::Grown(plant, is) => {
             desk.note(MOVABLES, "how far a plant is", move |store| {
                 store.keep_plant(plant, is)
@@ -209,20 +281,39 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.light(room, &lights)
             });
         }
-        Entry::Cleared(items) => {
-            let items = items.clone();
-            desk.note(MOVABLES, "whose furniture is", move |store| {
-                items.iter().try_for_each(|item| store.put_away(item))
+        &Entry::PrizesChanged(item) => {
+            desk.note(MOVABLES, "who has won what", move |store| {
+                store.forget_prizes(item)
             });
         }
+        Entry::ChestSet(chest) => keep_chest(desk, chest),
         Entry::Bot(entry) => write_down_bot(desk, room, entry),
         Entry::Pet(entry) => write_down_pet(desk, room, entry),
         // Who may do what in a room is for the hotel to see to, and where something goes.
         Entry::Rights(..)
+        | Entry::Muted(..)
+        | Entry::Gagged(..)
+        | Entry::Commanded { .. }
         | Entry::Sent(_)
         | Entry::Wished(..)
         | Entry::Declared(..)
         | Entry::Consulted(..)
+        | Entry::DrawnUp(..)
+        | Entry::MaterialAsked(..)
+        | Entry::Built(..)
+        | Entry::FacesAsked(_)
+        | Entry::Provided(_)
+        | Entry::Granted(..)
+        | Entry::Proposed(..)
+        | Entry::Withdrawn(..)
+        | Entry::Raffled(..)
+        | Entry::Advanced(_)
+        | Entry::Pursued(..)
+        | Entry::Enrolled(..)
+        | Entry::GuildsAsked(..)
+        | Entry::Chest(..)
+        | Entry::ChestGave(..)
+        | Entry::ChestsAsked(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
         | Entry::Refused(..)
@@ -255,7 +346,6 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::LookedInto(_)
         | Entry::Sought(..)
         | Entry::Respects(..)
-        | Entry::TagsAsked(..)
         | Entry::Redrawn(..)
         | Entry::Hindered(..)
         // It is answered once it is written down.
@@ -265,9 +355,17 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Called(..)
         | Entry::Departed(_)
         | Entry::Plays(..)
+        | Entry::WiredStopped(_)
         | Entry::Relinked(..)
         | Entry::Met(..) => {}
     }
+}
+
+/// Has it taken down that things are with whom they belong to.
+fn put_away(desk: &Desk, items: Vec<Item>) {
+    desk.note(MOVABLES, "whose furniture is", move |store| {
+        items.iter().try_for_each(|item| store.put_away(item))
+    });
 }
 
 /// The same for a bot.

@@ -1,6 +1,5 @@
 //! What people see of each other in the window about somebody, and how they like their own client.
 
-use polaris_game::Rights;
 use polaris_game::room::profile::Introduction;
 use polaris_net::ConnectionId;
 
@@ -39,7 +38,7 @@ impl Hotel {
     }
 
     /// Somebody asks something about people.
-    pub(super) fn look_at(&mut self, id: ConnectionId, request: ProfileRequest, now: Moment) {
+    pub(super) fn look_at(&mut self, id: ConnectionId, request: ProfileRequest) {
         match request {
             ProfileRequest::LookUp(whom) => self.show_portrait(id, whom),
             ProfileRequest::Bonds(user) => self.show_bonds(id, user),
@@ -59,7 +58,7 @@ impl Hotel {
                     self.tell(id, preferences(&guest.account));
                 }
             }
-            ProfileRequest::Prefer(preference) => self.prefer(id, preference, now),
+            ProfileRequest::Prefer(preference) => self.prefer(id, preference),
         }
     }
 
@@ -257,15 +256,13 @@ impl Hotel {
         self.tell(id, packet::blocking(other, is_blocked));
     }
 
-    fn prefer(&mut self, id: ConnectionId, preference: Preference, now: Moment) {
+    fn prefer(&mut self, id: ConnectionId, preference: Preference) {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
         let is_private = matches!(preference, Preference::Privacy(..));
         let user = guest.account.id;
-        let before = guest.account.shown_rights(Rights::Owner);
         preference.settle(&mut guest.account.preferences);
-        let is_switched = guest.account.shown_rights(Rights::Owner) != before;
         let likes = guest.account.preferences.clone();
         self.desk
             .note(key(user), "how they like their client", move |store| {
@@ -273,10 +270,6 @@ impl Hotel {
             });
         if is_private {
             self.tell_friends(id);
-        }
-        // Whether they try rooms out is something else, so they may do something else where they are.
-        if is_switched {
-            self.refresh_rights(id, now);
         }
     }
 }

@@ -90,6 +90,8 @@ pub struct Removed {
     pub guild: Guild,
     /// Who.
     pub user: i32,
+    /// Whether they were in it, and had not only asked.
+    pub was_in: bool,
 }
 
 /// Somebody runs a group from now on, or no longer.
@@ -456,7 +458,39 @@ pub fn remove(
         store.leave_guild(guild.id, user, whom.tie)?;
     }
     let guild = store.guild(guild.id)?;
-    Ok(guild.map(|guild| Removed { guild, user }))
+    let was_in = whom.tie.rank().is_some();
+    Ok(guild.map(|guild| Removed {
+        guild,
+        user,
+        was_in,
+    }))
+}
+
+/// Has somebody be in a group no more without anybody putting them out, if they are in it. Whoever has only asked to be goes
+/// on asking, and the owner stays.
+///
+/// # Errors
+///
+/// [`StoreError`] when the database does not take it.
+pub fn dismiss(store: &dyn Store, guild: &Guild, user: i32) -> Answer<Removed> {
+    let tie = store.tie(guild.id, user)?.map(|member| member.tie);
+    let Some(tie) = tie.filter(|tie| matches!(tie, Tie::Admin | Tie::Member)) else {
+        return Ok(None);
+    };
+    if !store.leave_guild(guild.id, user, tie)? {
+        return Ok(None);
+    }
+    // They are out of it, so that has to be seen to even if nobody can say how the group is now.
+    let now = store.guild(guild.id).unwrap_or_else(|error| {
+        tracing::error!(%error, guild = guild.id, "a group could not be read again");
+        Some(guild.clone())
+    });
+    let was_in = true;
+    Ok(now.map(|guild| Removed {
+        guild,
+        user,
+        was_in,
+    }))
 }
 
 /// Somebody lets somebody come back to a group who might not. Says whether that was so.

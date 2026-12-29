@@ -112,6 +112,10 @@
 ? furni:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling -
 ? internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling
 ? internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling
+? -2107 internal:@projectile.animation.position -
+? furni:@projectile.animation.position internal:@projectile.animation.position -
+? internal:@projectile.animation.position internal:@projectile.animation.position internal:@projectile.animation.position
+? internal:@projectile.animation.position internal:@projectile.animation.position internal:@projectile.animation.position
 ? -200 internal:@index -
 ? user:@index internal:@index -
 ? internal:@index internal:@index internal:@index
@@ -204,6 +208,14 @@
 ? user:@habbicon internal:@habbicon -
 ? internal:@habbicon internal:@habbicon internal:@habbicon
 ? internal:@habbicon internal:@habbicon internal:@habbicon
+? -246 internal:@is_camera_controlled -
+? user:@is_camera_controlled internal:@is_camera_controlled -
+? internal:@is_camera_controlled internal:@is_camera_controlled internal:@is_camera_controlled
+? internal:@is_camera_controlled internal:@is_camera_controlled internal:@is_camera_controlled
+? -247 internal:@wired_effect -
+? user:@wired_effect internal:@wired_effect -
+? internal:@wired_effect internal:@wired_effect internal:@wired_effect
+? internal:@wired_effect internal:@wired_effect internal:@wired_effect
 ? -250 internal:@favourite_group_id -
 ? user:@favourite_group_id internal:@favourite_group_id -
 ? internal:@favourite_group_id internal:@favourite_group_id internal:@favourite_group_id
@@ -783,6 +795,7 @@
 = internal:@projectile.animation.position.y user:@projectile.animation.position.y -2104 ctx:@projectile.animation.position.y room:@projectile.animation.position.y
 = internal:@projectile.animation.position.altitude user:@projectile.animation.position.altitude -2105 ctx:@projectile.animation.position.altitude room:@projectile.animation.position.altitude
 = internal:@projectile.animation.is_travelling user:@projectile.animation.is_travelling -2106 ctx:@projectile.animation.is_travelling room:@projectile.animation.is_travelling
+= internal:@projectile.animation.position user:@projectile.animation.position -2107 ctx:@projectile.animation.position room:@projectile.animation.position
 = internal:@index -200 furni:@index ctx:@index room:@index
 = internal:@gender -206 furni:@gender ctx:@gender room:@gender
 = internal:@level -210 furni:@level ctx:@level room:@level
@@ -801,6 +814,8 @@
 = internal:@is_muted -243 furni:@is_muted ctx:@is_muted room:@is_muted
 = internal:@is_trading -244 furni:@is_trading ctx:@is_trading room:@is_trading
 = internal:@habbicon -245 furni:@habbicon ctx:@habbicon room:@habbicon
+= internal:@is_camera_controlled -246 furni:@is_camera_controlled ctx:@is_camera_controlled room:@is_camera_controlled
+= internal:@wired_effect -247 furni:@wired_effect ctx:@wired_effect room:@wired_effect
 = internal:@favourite_group_id -250 furni:@favourite_group_id ctx:@favourite_group_id room:@favourite_group_id
 = internal:@dance -260 furni:@dance ctx:@dance room:@dance
 = internal:@sign -261 furni:@sign ctx:@sign room:@sign

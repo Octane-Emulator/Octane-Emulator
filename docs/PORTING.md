@@ -7,19 +7,19 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**659 of 719** headers a client may send are read.
+**719 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 37 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 12 more |
-| wired | 16 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredApplySetConditions, WiredArrayInspectionRequest, WiredArrayInspectionUpdate and 27 more |
+| rooms/items | 55 | 55 |  |
+| wired | 49 | 49 |  |
 | users | 45 | 45 |  |
 | housekeeping | 34 | 34 |  |
 | guilds | 33 | 33 |  |
 | modtool | 33 | 33 |  |
 | catalog | 29 | 29 |  |
 | navigator | 29 | 29 |  |
-| rooms/users | 25 | 26 | ClickUser |
+| rooms/users | 26 | 26 |  |
 | friends | 25 | 25 |  |
 | rooms | 25 | 25 |  |
 | collectibles | 23 | 23 |  |
@@ -52,8 +52,8 @@ for, such as wired, games and what happens by the clock.
 | mentions | 4 | 4 |  |
 | rooms/promotions | 4 | 4 |  |
 | traxeditor | 4 | 4 |  |
-| wiredofficial | 0 | 4 | CinematicSpeechCompleted, GetWiredGroups, SkipCameraControl, WiredContextMenuClick |
-| wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
+| wiredofficial | 4 | 4 |  |
+| wiredui | 4 | 4 |  |
 | earnings | 3 | 3 |  |
 | floorplaneditor | 3 | 3 |  |
 | guardians | 3 | 3 |  |

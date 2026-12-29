@@ -25,6 +25,19 @@ pub(super) struct Switchboard {
     windows: HashMap<i32, (i32, ItemId)>,
 }
 
+/// Somebody who wants something with a Link.
+#[derive(Debug, Clone, Copy)]
+pub struct LinkAsker {
+    /// Their connection.
+    id: ConnectionId,
+    /// Who they are.
+    user: i32,
+    /// The room they were in.
+    room: i32,
+    /// The Link.
+    link: ItemId,
+}
+
 impl Hotel {
     /// Somebody wants something with a Link in the room they are in, who may have it or not.
     pub(super) fn link_wished(
@@ -61,27 +74,31 @@ impl Hotel {
             link,
             most: self.house.wired.networks,
         };
+        let asker = LinkAsker {
+            id,
+            user,
+            room,
+            link,
+        };
         self.desk.ask(
             MOVABLES,
             move |store| Ok(Box::new(link::grant(store, by, &wish))),
-            move |granted| Message::WishGranted {
-                id,
-                user,
-                room,
-                link,
-                granted,
-            },
+            move |granted| Message::WishGranted(asker, granted),
         );
     }
 
     /// What somebody wanted with a Link has been seen to.
     pub(super) fn wish_granted(
         &mut self,
-        id: ConnectionId,
-        user: i32,
-        (room, link): (i32, ItemId),
+        by: LinkAsker,
         granted: Result<Box<Granted>, StoreError>,
     ) {
+        let LinkAsker {
+            id,
+            user,
+            room,
+            link,
+        } = by;
         let Ok(granted) = granted else {
             return;
         };

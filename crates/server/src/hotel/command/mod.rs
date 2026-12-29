@@ -145,7 +145,8 @@ impl Hotel {
         }
 
         if is_in_passing {
-            self.act(id, Command::SayNothing);
+            // Nobody who is asleep wakes up by that, for `:afk` minds whether they are.
+            self.act(id, |visit| Command::Type(visit, false));
         }
         let outcome = self.do_as_typed(&by, instruction.verb, typed, now);
         if logs {
@@ -186,8 +187,7 @@ impl Hotel {
             Verb::Teleport => self.leap(by),
             Verb::Freeze => self.freeze(by, typed),
             Verb::Push => self.push(by, typed, now),
-            Verb::Pull => self.pull(by, typed, false, now),
-            Verb::SuperPull => self.pull(by, typed, true, now),
+            Verb::Pull | Verb::SuperPull => self.pull(by, typed, verb == Verb::SuperPull, now),
             Verb::Say => self.put_words_in(by, typed, &doing::SAY, now),
             Verb::Shout => self.put_words_in(by, typed, &doing::SHOUT, now),
             Verb::SayAll => self.have_all_say(by, typed, &doing::SAY, now),
@@ -263,6 +263,7 @@ impl Hotel {
             Verb::PickAllLent => self.tell_room(by.room, Command::ReturnLoans(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
             Verb::ReloadRoom => self.reload_room(by, now),
+            Verb::Wired => self.open_creator_tools(by.id),
             Verb::UnloadRoom => self.unload_room(by),
             Verb::UpdatePlaylists => self.update_playlists(by),
             Verb::UpdateSoundboard => self.gather_sounds(by),

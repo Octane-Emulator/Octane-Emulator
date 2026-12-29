@@ -237,7 +237,7 @@ impl Hotel {
                 let lines: Vec<String> = lines.collect();
                 if let Some(id) = hotel.here(user) {
                     for badge in badges.iter().flatten() {
-                        hotel.tell(id, notice::badge(badge));
+                        hotel.badge_here(id, badge, "");
                     }
                 }
                 let outcome = if has_all {

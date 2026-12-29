@@ -47,7 +47,7 @@ fn prize(id: &str, needed: i32, is_premium: bool, reward: Reward) -> Prize {
 }
 
 /// A track on which it counts to visit rooms, with a prize for anybody and one for those who pay.
-fn track(id: &str) -> Track {
+pub(crate) fn track(id: &str) -> Track {
     Track {
         id: id.to_owned(),
         theme: "blue".to_owned(),
@@ -121,7 +121,7 @@ async fn shown(client: &mut Client) -> (Vec<(String, i32)>, bool, i32) {
 }
 
 /// How often somebody has done what, and how many points they have.
-async fn moved(client: &mut Client) -> (String, i32, i32) {
+pub(crate) async fn moved(client: &mut Client) -> (String, i32, i32) {
     let body = client.until(MOVED).await;
     let mut body = PacketReader::new(&body);
     body.read_string().unwrap();

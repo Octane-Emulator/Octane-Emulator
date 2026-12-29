@@ -11,6 +11,8 @@ pub struct FurnishedFloor<'a> {
     layout: &'a Layout,
     arrangement: &'a Arrangement,
     occupied: &'a Occupied,
+    /// Where there are bots and pets, and no people.
+    figures: &'a [Position],
     /// A square whoever walks may cross though nobody else may.
     crossing: Option<Position>,
     /// Whether they can go onto fences, and if so, over their bars as well.
@@ -32,6 +34,7 @@ impl<'a> FurnishedFloor<'a> {
             layout,
             arrangement,
             occupied,
+            figures: &[],
             crossing: None,
             goes_over: None,
             breeds: false,
@@ -51,6 +54,12 @@ impl<'a> FurnishedFloor<'a> {
             item.item.definition.kind.nature == Nature::ForPets(PetFixture::Breeding)
                 && !self.full_nests.contains(&item.item.id)
         })
+    }
+
+    /// The same, where there are bots and pets on some squares, and no people.
+    #[must_use]
+    pub const fn with_figures(self, figures: &'a [Position]) -> Self {
+        Self { figures, ..self }
     }
 
     /// The floor as somebody finds it who may cross a square that nobody else may.
@@ -80,6 +89,10 @@ impl Grid for FurnishedFloor<'_> {
 
     fn is_occupied(&self, position: Position) -> bool {
         self.occupied.contains(position)
+    }
+
+    fn is_rest_taken(&self, position: Position) -> bool {
+        self.is_occupied(position) && !self.figures.contains(&position)
     }
 
     fn may_override(&self, position: Position) -> bool {

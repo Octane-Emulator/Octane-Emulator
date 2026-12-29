@@ -5,9 +5,10 @@ use polaris_protocol::Packet;
 use super::furniture::Tent;
 use super::{Ears, Emotion, Line, Presence, Voice, mask};
 use crate::floor::{Direction, Position};
+use crate::room::packet::Balloon;
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId, Visitor};
-use crate::room::wired::{Cause, Event, Who};
+use crate::room::wired::{Answer, Audience, Event, Who};
 use crate::room::{Entry, Rights, Room, packet};
 use crate::walking::Status;
 
@@ -65,6 +66,7 @@ impl<C> Visitor<C> {
 /// A line put into packets: for whoever hears it as it is, and what goes around it.
 struct Spoken {
     line: Packet,
+    balloon: Balloon,
     /// The speaker's name with their rank, and without it again.
     title: Option<(Packet, Packet)>,
 }
@@ -92,11 +94,7 @@ impl<C: Client> Room<C> {
 
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
-        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
-        if !self.visitor(visit).is_some_and(is_unfiltered) {
-            let banned = &self.settings.chat.banned_words;
-            line.text = mask::censor(&line.text, banned).into_owned();
-        }
+        line.text = self.censored(visit, line.text);
         let heard = line.text.clone();
         line.text
             .truncate(line.text.trim_end_matches(is_space).len());
@@ -108,28 +106,33 @@ impl<C: Client> Room<C> {
         let is_whispered = matches!(line.voice, Voice::Whisper(_));
         let tent = self.tent_of(visit).filter(|_| !is_whispered);
         let stirs = line.stirs.filter(|_| !is_whispered);
-        // Wired does not hear what is whispered.
-        if !is_whispered
-            && self.wired.waits_for(Cause::Said)
-            && self.answer(&Event::said(
-                Who::Visitor(visit),
-                &heard,
-                line.voice,
-                line.bubble,
-            ))
-        {
-            self.keep_to_oneself(visit, line);
-            self.tell_replies();
-            self.overhear(visit, &said);
-            self.command_pets(visit, &said);
-            stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
-            return;
-        }
-        if !is_whispered && line.text.contains('@') {
-            self.name_aloud(visit, line.text.clone());
-        }
-        let is_heard = self.utter(visit, line, tent.as_ref());
-        self.tell_replies();
+        // Wired hears that something is whispered, and not what.
+        let heard = if is_whispered { "" } else { &heard };
+        let answer = if self.wired.hears_lines() {
+            let who = Who::Visitor(visit);
+            self.answer(&Event::said(who, heard, line.voice, line.bubble))
+        } else {
+            Answer::default()
+        };
+        let audience = answer.audience.filter(|_| !is_whispered);
+        let is_heard = if answer.is_hidden {
+            match &audience {
+                Some(audience) => self.confide(visit, line, tent.as_ref(), audience),
+                None => self.keep_to_oneself(visit, line),
+            }
+            !is_whispered
+        } else {
+            let mark = audience.as_ref().and_then(Audience::mark);
+            let balloon = Balloon {
+                mark,
+                ..Balloon::default()
+            };
+            if !is_whispered && line.text.contains('@') {
+                self.name_aloud(visit, line.text.clone());
+            }
+            self.utter(visit, line, balloon, tent.as_ref(), audience.as_ref())
+        };
+        self.answer_signals();
         if is_heard {
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
@@ -151,16 +154,62 @@ impl<C: Client> Room<C> {
         self.ledger.enter(Entry::Called(visit, text, beasts));
     }
 
-    /// Lets everybody hear a line who can. Says whether bots and pets may hear it as well.
-    fn utter(&mut self, visit: VisitId, line: Line, tent: Option<&Tent>) -> bool {
+    /// Has wired hear a line that nobody else does.
+    pub(in crate::room) fn say_to_wired(&mut self, visit: VisitId, text: &str) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, Voice::Talk);
+        if self.visitor(visit).is_none_or(is_silenced) || !self.wired.hears_lines() {
+            return;
+        }
+        let text = self.censored(visit, text.to_owned());
+        self.answer(&Event::uttered(Who::Visitor(visit), &text));
+        self.answer_signals();
+    }
+
+    /// What somebody says, without the words that the room does not want from them.
+    fn censored(&self, visit: VisitId, text: String) -> String {
+        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
+        if self.visitor(visit).is_some_and(is_unfiltered) {
+            return text;
+        }
+        mask::censor(&text, &self.settings.chat.banned_words).into_owned()
+    }
+
+    /// Has somebody say something because wired has them do it. Whoever hears them talk does, but not wired itself, nor bots
+    /// and pets. Whoever may not say anything does not, and words the room does not want are not in it.
+    pub(in crate::room) fn dub(&mut self, visit: VisitId, mut line: Line, balloon: Balloon) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, line.voice);
+        if self.visitor(visit).is_none_or(is_silenced) || self.is_kept_quiet(visit) {
+            return;
+        }
+        line.text = self.censored(visit, line.text);
+        let tent = self.tent_of(visit);
+        self.utter(visit, line, balloon, tent.as_ref(), None);
+    }
+
+    /// Lets everybody hear a line who can, or only those of them whom wired says. Says whether bots and pets may hear it as
+    /// well.
+    fn utter(
+        &mut self,
+        visit: VisitId,
+        line: Line,
+        balloon: Balloon,
+        tent: Option<&Tent>,
+        audience: Option<&Audience>,
+    ) -> bool {
         let Some(speaker) = self.visitor(visit) else {
             return false;
         };
-        let Some(spoken) = self.put_into_packets(speaker, &line) else {
+        let Some(spoken) = self.put_into_packets(speaker, &line, balloon) else {
             return false;
+        };
+        let is_meant = |listener: &Visitor<C>| {
+            listener.visit == visit || audience.is_none_or(|audience| audience.has(listener.visit))
         };
         let mut hearers = Vec::new();
         for (index, listener) in self.visitors.iter().enumerate() {
+            if !is_meant(listener) {
+                continue;
+            }
             let is_outside = tent.is_some_and(|tent| !tent.contains(&listener.unit.position()));
             if !is_outside
                 && self.reaches(speaker, listener, line.voice)
@@ -171,8 +220,8 @@ impl<C: Client> Room<C> {
             }
         }
         if let Some(tent) = tent {
-            self.tell_of_tent(speaker, &line, tent);
-        } else {
+            self.tell_of_tent(speaker, &line, balloon, tent, is_meant);
+        } else if audience.is_none() {
             self.show_outside(&spoken.line);
         }
         if let Voice::Whisper(to) = line.voice {
@@ -181,12 +230,7 @@ impl<C: Client> Room<C> {
         }
 
         let from = speaker.unit.position();
-        for index in hearers {
-            // Whoever says it stands on the very square, which nobody looks at from there.
-            if let Some(hearer) = self.visitors.get_mut(index) {
-                hearer.glance_at(from);
-            }
-        }
+        self.have_glance(&hearers, from);
         true
     }
 
@@ -199,16 +243,62 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Somebody has done with a line, whether it was said or not: they are awake, and not typing.
-    pub(in crate::room) fn say_nothing(&mut self, visit: VisitId) {
-        let Some(speaker) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+    /// The same, but whom wired says gets it as well, if they are near or in the same tent.
+    fn confide(&mut self, visit: VisitId, mut line: Line, tent: Option<&Tent>, to: &Audience) {
+        let Some(speaker) = self.visitor(visit) else {
             return;
         };
-        let unit = speaker.unit.id();
-        if speaker.idleness.stir() {
-            self.tell_idle(unit, false);
+        line.voice = Voice::Whisper(speaker.profile.id);
+        let balloon = Balloon {
+            mark: to.mark(),
+            ..Balloon::default()
+        };
+        let Some(spoken) = self.put_into_packets(speaker, &line, balloon) else {
+            return;
+        };
+        // Nothing is said of what somebody is called with their rank.
+        let spoken = Spoken {
+            title: None,
+            ..spoken
+        };
+        speaker.client.send(&spoken.line);
+        let from = speaker.unit.position();
+        let far = f64::from(self.settings.chat.distance);
+        let mut hearers = Vec::new();
+        for (index, listener) in self.visitors.iter().enumerate() {
+            let at = listener.unit.position();
+            let is_near = match tent {
+                Some(tent) => tent.contains(&at),
+                None => from.distance(at) <= far,
+            };
+            if listener.visit != visit
+                && to.has(listener.visit)
+                && is_near
+                && !listener.ears.are_shut_to(speaker.profile.id)
+            {
+                self.deliver(speaker, listener, &line, &spoken);
+                hearers.push(index);
+            }
         }
-        self.tell(packet::typing(unit, false));
+        self.have_glance(&hearers, from);
+    }
+
+    /// Has some people look at whoever has said something.
+    fn have_glance(&mut self, hearers: &[usize], at: Position) {
+        for &index in hearers {
+            // Whoever says it stands on the very square, which nobody looks at from there.
+            if let Some(hearer) = self.visitors.get_mut(index) {
+                hearer.glance_at(at);
+            }
+        }
+    }
+
+    /// Somebody has done with a line, whether it was said or not: they are awake, and not typing.
+    pub(in crate::room) fn say_nothing(&mut self, visit: VisitId) {
+        self.wake(Who::Visitor(visit));
+        if let Some(speaker) = self.visitor(visit) {
+            self.tell(packet::typing(speaker.unit.id(), false));
+        }
     }
 
     /// Somebody starts or stops typing.
@@ -262,13 +352,19 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn put_into_packets(&self, speaker: &Visitor<C>, line: &Line) -> Option<Spoken> {
+    fn put_into_packets(
+        &self,
+        speaker: &Visitor<C>,
+        line: &Line,
+        balloon: Balloon,
+    ) -> Option<Spoken> {
         let unit = speaker.unit.id();
         let profile = &speaker.profile;
         let Presence { titled_name, .. } = &speaker.presence;
         let named = |name: &str| self.sound(packet::named(profile.id, unit, name));
         Some(Spoken {
-            line: self.sound(packet::line(line, unit, &profile.name_style))?,
+            line: self.sound(packet::line_in(line, unit, &profile.name_style, balloon))?,
+            balloon,
             title: titled_name
                 .as_deref()
                 .and_then(|titled| Some((named(titled)?, named(&profile.name)?))),
@@ -303,7 +399,7 @@ impl<C: Client> Room<C> {
         if let Some((titled, _)) = title {
             listener.client.send(titled);
         }
-        match self.veiled(speaker, listener, line) {
+        match self.veiled(speaker, listener, line, spoken.balloon) {
             Some(veiled) => listener.client.send(&veiled),
             None => listener.client.send(&spoken.line),
         }
@@ -313,7 +409,13 @@ impl<C: Client> Room<C> {
     }
 
     /// The line as somebody gets it who does not want to read a word that is in it.
-    fn veiled(&self, speaker: &Visitor<C>, listener: &Visitor<C>, line: &Line) -> Option<Packet> {
+    fn veiled(
+        &self,
+        speaker: &Visitor<C>,
+        listener: &Visitor<C>,
+        line: &Line,
+        balloon: Balloon,
+    ) -> Option<Packet> {
         if listener.visit == speaker.visit || listener.ears.masked.is_empty() {
             return None;
         }
@@ -326,7 +428,7 @@ impl<C: Client> Room<C> {
             ..line.clone()
         };
         let style = &speaker.profile.name_style;
-        self.sound(packet::line(&veiled, speaker.unit.id(), style))
+        self.sound(packet::line_in(&veiled, speaker.unit.id(), style, balloon))
     }
 
     /// Shows a whisper to those it is not between who may see it.

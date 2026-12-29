@@ -35,14 +35,21 @@ impl<C: Client> Room<C> {
     pub(super) fn understand(&mut self, visit: VisitId, what: Understanding) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
             visitor.understands = what;
+            // One that has just understood it hears of it even if there is nothing.
+            if what.veils {
+                self.show_veils(visit);
+            }
         }
     }
 
     /// Has somebody hold other rights. Everybody sees it, by what they carry.
     pub(super) fn entitle(&mut self, visit: VisitId, rights: Rights, wired: WiredPass) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
-            visitor.wired = wired;
+            let could_look = std::mem::replace(&mut visitor.wired, wired).may_look;
             visitor.entitle(rights);
+            if could_look != wired.may_look {
+                self.describe_labels(visit);
+            }
         }
     }
 
@@ -50,6 +57,13 @@ impl<C: Client> Room<C> {
     pub(super) fn mute(&mut self, visit: VisitId, until: i64) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
             visitor.muted_until = until;
+        }
+    }
+
+    /// Notes until when somebody may say nothing anywhere.
+    pub(super) fn silence(&mut self, visit: VisitId, until: i64) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.silenced_until = until;
         }
     }
 

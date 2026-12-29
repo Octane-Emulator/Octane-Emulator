@@ -47,6 +47,13 @@ pub trait GuildRecords {
     /// [`StoreError`] when the database cannot say.
     fn guilds_of(&self, user: i32) -> Result<Vec<i32>, StoreError>;
 
+    /// The groups that are somebody's own, by their numbers.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn guilds_owned_by(&self, owner: i32) -> Result<Vec<Guild>, StoreError>;
+
     /// How many groups somebody is in.
     ///
     /// # Errors

@@ -10,12 +10,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
+use polaris_game::furniture::wired::{
+    AdvertLimits, FormLimits, GiftLimits, Lastings, TableLimits, Wardrobe,
+};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, MusicRules, PlantRules,
-    Tells, mystery_colour,
+    AlertLooks, BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, LookLimits,
+    MonitorRules, MusicRules, PlantRules, Tells, mystery_colour,
 };
 use polaris_net::{Origins, Proxies, RateLimitConfig};
 use polaris_photo::{Limits as SceneLimits, Places};
@@ -27,6 +29,7 @@ use crate::camera::darkroom::DarkroomCare;
 use crate::camera::fetch::FetchCare;
 use crate::camera::{CameraCare, Mode};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
+use crate::chest::ChestCare;
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::collectible::CollectorCare;
@@ -74,6 +77,7 @@ use crate::video::YouTube;
 use crate::website::WebsiteCare;
 use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
+use crate::wired::progress::Policy;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
 #[derive(Debug, Clone, Default)]
@@ -333,6 +337,9 @@ pub struct House {
     pub hold_for: u32,
     /// How long a place in a full room is kept for whoever was next in line. No setting changes it.
     pub holds_places_for: Duration,
+    /// How long a room is kept open that nobody has come into since it was opened for a program. It has to be less than
+    /// the half a minute after which rooms close by themselves. No setting changes it.
+    pub stays_open_for: Duration,
     /// The lowest rank that counts as staff.
     pub staff_from: i32,
     /// Whether people may know how the hotel is doing.
@@ -344,7 +351,9 @@ pub struct House {
     /// What holds for pets.
     pub pets: PetCare,
     /// What holds for wired boxes.
-    pub wired: WiredCare,
+    pub wired: Box<WiredCare>,
+    /// What holds for chests.
+    pub chests: ChestCare,
     /// What holds for the navigator.
     pub navigator: NavigatorCare,
     /// How many rooms somebody may have.
@@ -509,12 +518,14 @@ impl House {
             approaches_the_taken: settings.flag("pathfinder.occupied_goal.walk_adjacent", true),
             hold_for: settings.number("hotel.rooms.handitem.time", 10),
             holds_places_for: Duration::from_secs(30),
+            stays_open_for: Duration::from_secs(25),
             staff_from: settings.number("commands.cmd_staffonline.min_rank", 2),
             shows_statistics: settings.flag("info.shown", true),
             chat: etiquette(settings),
             bots: bot_care(settings),
             pets: pet_care(settings),
-            wired: wired_care(settings),
+            wired: Box::new(wired_care(settings)),
+            chests: chest_care(settings),
             drawings: drawings(settings),
             gamedata: GamedataCare::read(settings),
             navigator: navigator_care(settings),
@@ -1067,6 +1078,17 @@ fn building(settings: &Settings) -> (i32, i32) {
     (least.clamp(-HIGHEST, 0), most.clamp(0, HIGHEST))
 }
 
+fn chest_care(settings: &Settings) -> ChestCare {
+    let (credits, diamonds) = ChestCare::default().price;
+    let credits = settings.number("wired.chests.upgrade_cost_credits", credits);
+    let diamonds = settings.number("wired.chests.upgrade_cost_diamonds", diamonds);
+    ChestCare {
+        is_for_its_owner: settings.flag("wired.chests.withdraw_owner_only", true),
+        needs_trading_owner: settings.flag("wired.chests.owner_trade_lock", false),
+        price: (credits.max(0), diamonds.max(0)),
+    }
+}
+
 fn wired_care(settings: &Settings) -> WiredCare {
     let otherwise = FormLimits::default();
     let lasting = |of: &str, otherwise: usize| {
@@ -1077,14 +1099,22 @@ fn wired_care(settings: &Settings) -> WiredCare {
         limits: FormLimits {
             picks: settings.number("hotel.wired.furni.selection.count", otherwise.picks),
             delay: settings.number("hotel.wired.max_delay", otherwise.delay),
+            names: settings.number("hotel.wired.message.max_length", otherwise.names),
             lasting: Lastings {
                 furni: lasting("furni", otherwise.lasting.furni),
                 users: lasting("user", otherwise.lasting.users),
                 room: lasting("global", otherwise.lasting.room),
             },
             tables: table_limits(settings),
+            gifts: GiftLimits::of(
+                settings.number("hotel.wired.reward.max_amount", otherwise.gifts.amount),
+                settings.number("hotel.wired.respect.max_amount", otherwise.gifts.respect),
+            ),
+            adverts: advert_limits(settings, otherwise.adverts),
+            opens_anything: !settings.flag("hotel.wired.link.restrict_namespaces", true),
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
+        line_length: settings.number("hotel.wired.bot.message.max_length", 400),
         message_length: settings
             .number("hotel.wired.show_message.max_length", 400)
             .max(1),
@@ -1094,8 +1124,87 @@ fn wired_care(settings: &Settings) -> WiredCare {
         links: link_rules(settings),
         networks: at_most_networks(settings),
         gauges: at_most_gauges(settings),
+        looks: look_limits(settings),
+        own_chests_only: settings.flag("wired.chests.own_chests_only", false),
+        wardrobe: Arc::new(Wardrobe {
+            offered: Wardrobe::listed(&settings.text("wired.user_effect.allowed", "")),
+            barred: Wardrobe::listed(&settings.text("wired.user_effect.sandbox_blocked", ""))
+                .into_iter()
+                .collect(),
+        }),
+        alerts: if settings.flag("hotel.alert.oldstyle", false) {
+            AlertLooks::Old
+        } else {
+            AlertLooks::Usual
+        },
+        anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
+        achievements: Policy::new(
+            settings.flag("hotel.wired.achievements.enabled", false),
+            &settings.text("hotel.wired.achievements.allowed", ""),
+            settings.number("hotel.wired.achievements.max_per_window", 50),
+            settings.number("hotel.wired.achievements.window_seconds", 3_600),
+        ),
+        tracks: Policy::new(
+            settings.flag("hotel.wired.reward_tracks.enabled", false),
+            &settings.text("hotel.wired.reward_tracks.allowed", ""),
+            settings.number("hotel.wired.reward_tracks.max_per_window", 50),
+            settings.number("hotel.wired.reward_tracks.window_seconds", 3_600),
+        ),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
+        monitor: monitor_rules(settings),
+        held: at_most_held(settings),
+        events: EventCategory::parse_all(&settings.text("navigator.eventcategories", "")),
     }
+}
+
+/// How long the texts may be that boxes advertise rooms with. The database has no room for more than this.
+fn advert_limits(settings: &Settings, otherwise: AdvertLimits) -> AdvertLimits {
+    const LONGEST: AdvertLimits = AdvertLimits {
+        title: 127,
+        text: 1_024,
+    };
+    let title = settings.number(
+        "hotel.wired.set_room_ad.caption_max_length",
+        otherwise.title,
+    );
+    let text = settings.number(
+        "hotel.wired.set_room_ad.description_max_length",
+        otherwise.text,
+    );
+    AdvertLimits {
+        title: title.min(LONGEST.title),
+        text: text.min(LONGEST.text),
+    }
+}
+
+/// How much wired may do in a room, and from when on that is too much. What is below nothing is nothing.
+fn monitor_rules(settings: &Settings) -> MonitorRules {
+    let least = |number: i32| u32::try_from(number).unwrap_or_default();
+    MonitorRules {
+        window: least(settings.number("wired.monitor.usage.window.ms", 1_000)),
+        work: least(settings.number("wired.monitor.usage.limit", 10_000)),
+        waiting: least(settings.number("wired.monitor.delayed.events.limit", 1_000)),
+        average: least(settings.number("wired.monitor.overload.average.ms", 50)),
+        peak: least(settings.number("wired.monitor.overload.peak.ms", 150)),
+        slow_windows: least(settings.number("wired.monitor.overload.consecutive.windows", 2)),
+        busy_percent: least(settings.number("wired.monitor.heavy.usage.percent", 70)),
+        busy_windows: least(settings.number("wired.monitor.heavy.consecutive.windows", 5)),
+        waiting_percent: least(settings.number("wired.monitor.heavy.delayed.percent", 60)),
+        depth: least(settings.number("wired.abuse.max.recursion.depth", 10)),
+        events: least(settings.number("wired.abuse.max.events.per.window", 1_000)),
+        events_window: least(settings.number("wired.abuse.rate.limit.window.ms", 1_000)),
+        stops_for: least(settings.number("wired.abuse.ban.duration.ms", 0)),
+    }
+    .settled()
+}
+
+/// How many variables a person or a piece of furniture can have. If it is none there is no end to it.
+fn at_most_held(settings: &Settings) -> usize {
+    let most = settings.number("wired.variables.holder.max", 200_i32);
+    usize::try_from(most)
+        .ok()
+        .filter(|&most| most > 0)
+        .unwrap_or(usize::MAX)
 }
 
 /// How much there may be of variables that are whole tables, as far as anybody can say so.
@@ -1125,6 +1234,20 @@ fn at_most_networks(settings: &Settings) -> usize {
 fn at_most_gauges(settings: &Settings) -> usize {
     let most = settings.number("wired.variablefx.max.boxes", 25_i32);
     usize::try_from(most).unwrap_or_default()
+}
+
+/// Of how much a room remembers that it looks otherwise than it is, as far as anybody can say so.
+fn look_limits(settings: &Settings) -> LookLimits {
+    const MOST: i32 = 20_000;
+    let or = |usual: usize| i32::try_from(usual).unwrap_or(MOST);
+    let usual = LookLimits::default();
+    let veils = settings.number("wired.opacity.max_states_per_room", or(usual.veils));
+    let others = settings.number("wired.visualization.max_states_per_room", or(usual.others));
+    let within = |number: i32| usize::try_from(number.clamp(1, MOST)).unwrap_or(1);
+    LookLimits {
+        veils: within(veils),
+        others: within(others),
+    }
 }
 
 /// How much may go through the Links of a room, as far as anybody can say so.
@@ -1230,6 +1353,7 @@ fn money_care(settings: &Settings) -> MoneyCare {
     });
     MoneyCare {
         primary,
+        diamonds: Currency::new(settings.number("seasonal.currency.diamond", 5)),
         // Nothing behind the last sign is no currency.
         shown: settings
             .text("seasonal.types", "")
@@ -1341,6 +1465,7 @@ fn watch(settings: &Settings) -> WatchCare {
         reports_forgery: settings.flag("scripter.modtool.tickets", true),
         rules: settings.text("hotel.habboway.url", ""),
         opens_rules: settings.flag("modtools.caution.opens_habbo_way", false),
+        asks_each: settings.flag("modtools.permissions.per_action", false),
         what_people_are: settings.text("hotel.player.name", ""),
     }
 }
@@ -1419,17 +1544,34 @@ fn shop(settings: &Settings) -> ShopCare {
 
 #[cfg(test)]
 mod tests {
+    use polaris_game::MonitorRules;
     use polaris_game::room::pet::Temper;
 
     use super::{House, Settings};
     use crate::chat::OnFlood;
 
-    fn house(settings: &[(&str, &str)]) -> House {
+    fn settings_of(settings: &[(&str, &str)]) -> Settings {
         let settings = settings
             .iter()
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect();
-        House::new(&Settings::new(settings))
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+        Settings::new(settings.collect())
+    }
+
+    fn house(settings: &[(&str, &str)]) -> House {
+        House::new(&settings_of(settings))
+    }
+
+    #[test]
+    fn rooms_remember_as_many_looks_as_the_hotel_lets_them() {
+        let limits = |settings: &[(&str, &str)]| {
+            let limits = super::look_limits(&settings_of(settings));
+            (limits.veils, limits.others)
+        };
+        assert_eq!(limits(&[]), (5_000, 5_000));
+        let veils = "wired.opacity.max_states_per_room";
+        let others = "wired.visualization.max_states_per_room";
+        assert_eq!(limits(&[(veils, "0"), (others, "30000")]), (1, 20_000));
+        assert_eq!(limits(&[(veils, "7"), (others, "many")]), (7, 5_000));
     }
 
     #[test]
@@ -1470,6 +1612,28 @@ mod tests {
         let most = |most| house(&[("wired.variablefx.max.boxes", most)]).wired.gauges;
         assert_eq!([most("3"), most("0"), most("-1")], [3, 0, 0]);
         assert_eq!(house(&[]).wired.gauges, 25);
+    }
+
+    #[test]
+    fn what_wired_may_do_is_for_the_hotel_to_say_as_far_as_it_makes_sense() {
+        let rules = house(&[]).wired.monitor;
+        assert_eq!(rules, MonitorRules::default());
+        let rules = house(&[
+            ("wired.monitor.usage.window.ms", "10"),
+            ("wired.monitor.usage.limit", "-5"),
+            ("wired.monitor.overload.average.ms", "200"),
+            ("wired.monitor.heavy.usage.percent", "150"),
+            ("wired.abuse.ban.duration.ms", "600000"),
+        ]);
+        let rules = rules.wired.monitor;
+        assert_eq!((rules.window, rules.work), (250, 1));
+        assert_eq!((rules.average, rules.peak), (200, 200));
+        assert_eq!((rules.busy_percent, rules.stops_for), (100, 600_000));
+        let held = |most| house(&[("wired.variables.holder.max", most)]).wired.held;
+        assert_eq!(
+            [held("7"), held("0"), held("-1")],
+            [7, usize::MAX, usize::MAX]
+        );
     }
 
     #[test]

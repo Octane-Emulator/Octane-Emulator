@@ -47,7 +47,9 @@ impl<C: Client> Room<C> {
         let with = &having.with;
         let is_own = with.is_variable && with.is_own;
         // What the others go by is only looked up once.
-        let shared = (having.by_number && !is_own)
+        // Even where each has its own, it is told if there is nothing.
+        let shared = having
+            .by_number
             .then(|| self.shared_number(having, scene))
             .flatten();
         let own = |target| match &with.what.variable {
@@ -81,6 +83,11 @@ impl<C: Client> Room<C> {
             return Some(Shared::Fixed(with.number.into()));
         }
         let variable = with.what.variable.as_ref()?;
+        if let Variable::Made(id) = variable
+            && !self.known(*id, with.what.holder)?.has_number
+        {
+            return None;
+        }
         let targets = self.targets(&with.what, scene).into_iter();
         let numbers = targets.filter_map(|target| {
             let number = self.number_of(target, variable, scene)?;
@@ -99,7 +106,8 @@ impl<C: Client> Room<C> {
         scene: &Scene,
         known: impl Fn(T) -> (Option<Keeper>, i32),
     ) -> Vec<T> {
-        let Some(variable) = &ranking.variable else {
+        let mut of = of.peekable();
+        let Some(variable) = ranking.variable.as_ref().filter(|_| of.peek().is_some()) else {
             return of.collect();
         };
         let variable = self.pointed_name(variable, scene);

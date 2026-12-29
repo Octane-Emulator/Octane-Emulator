@@ -4,12 +4,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use ::mysql::PooledConn;
-use polaris_game::furniture::wired::SharedId;
+use polaris_game::furniture::highscore::Marking;
+use polaris_game::furniture::wired::{SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::room::profile::Gender;
-use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
+use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_persistence::{Database, PoolUse, Prepared};
 use polaris_session::Ticket;
 
@@ -20,6 +21,7 @@ use crate::bot::{Visitor, table as bots};
 use crate::bundle::{ForSale, Sale, Sold, table as bundles};
 use crate::camera::{Exposure, Purchase, table as camera};
 use crate::chat::{Bubble, Entry, Word, table as chat};
+use crate::chest::Emptied;
 use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
@@ -39,7 +41,7 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
-use crate::games::table as games;
+use crate::games::{boards, table as games};
 use crate::habbicon::table as habbicons;
 use crate::house::{House, Settings};
 use crate::link::{Endpoint, Networks, table as link};
@@ -75,7 +77,8 @@ use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner, table as wheel};
-use crate::wired::{Remembered, RememberedTable, table as wired};
+use crate::wired::api::boxes;
+use crate::wired::{Masks, Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -121,7 +124,7 @@ impl MySqlStore {
         self
     }
 
-    /// The hotel's settings, by their names.
+    /// The hotel's settings, by their names. Those about wired have a table of their own, which goes before the other.
     ///
     /// # Errors
     ///
@@ -508,6 +511,14 @@ impl Store for MySqlStore {
         games::keep(&mut self.database.conn()?, room, results)
     }
 
+    fn mark_scores(&self, board: ItemId, marking: &Marking) -> Result<(), StoreError> {
+        boards::write(&mut self.database.conn()?, board, marking)
+    }
+
+    fn clear_lost_scores(&self) -> Result<(), StoreError> {
+        boards::clear_lost(&mut self.database.conn()?)
+    }
+
     fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
         video::all(&mut self.database.conn()?)
     }
@@ -549,6 +560,14 @@ impl Store for MySqlStore {
             .database
             .conn()?
             .exec_first("SELECT username FROM users WHERE id = ?", (user,))?)
+    }
+
+    fn faces(&self, users: &[i32]) -> Result<Vec<Face>, StoreError> {
+        wired::faces(&mut self.database.conn()?, users)
+    }
+
+    fn web_keys(&self, room: i32) -> Result<Vec<WebKeys>, StoreError> {
+        boxes::keys_in(&mut self.database.conn()?, room)
     }
 
     fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {
@@ -794,6 +813,33 @@ impl Store for MySqlStore {
         soundboard::order(&mut self.database.conn()?, staff, ids)
     }
 
+    fn make_furniture(
+        &self,
+        user: i32,
+        article: i32,
+        amount: u8,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::make_several(&mut self.database.conn()?, user, article, amount)
+    }
+
+    fn donate(
+        &self,
+        user: i32,
+        article: i32,
+        state: &str,
+        amount: u16,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::donate(&mut self.database.conn()?, user, article, state, amount)
+    }
+
+    fn take_furniture(
+        &self,
+        user: i32,
+        items: &[ItemId],
+    ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
+        furniture::take_several(&mut self.database.conn()?, user, items)
+    }
+
     fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
         soundboard::open(&mut self.database.conn()?, room, openness)
     }
@@ -842,7 +888,11 @@ impl Store for MySqlStore {
         furniture::put_away(&mut self.database.conn()?, item)
     }
 
-    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+    fn discard_run_out(
+        &self,
+        item: ItemId,
+        now: i64,
+    ) -> Result<Option<(i32, Emptied)>, StoreError> {
         furniture::discard_run_out(&mut self.database.conn()?, item.get(), now)
     }
 
@@ -1172,8 +1222,16 @@ impl Store for MySqlStore {
         commands::log(&mut self.database.conn()?, entry)
     }
 
+    fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError> {
+        accounts::keep_tags(&mut self.database.conn()?, user, tags)
+    }
+
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
         accounts::block_alerts(&mut self.database.conn()?, user, are_blocked)
+    }
+
+    fn keep_menu(&self, user: i32, menu: &str, are_whispers_off: bool) -> Result<(), StoreError> {
+        accounts::keep_menu(&mut self.database.conn()?, user, menu, are_whispers_off)
     }
 
     fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
@@ -1250,6 +1308,10 @@ impl Store for MySqlStore {
 
     fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
         settings::save(&mut self.database.conn()?, room)
+    }
+
+    fn set_wired_rules(&self, room: i32, masks: Masks, timezone: &str) -> Result<(), StoreError> {
+        wired::set_rules(&mut self.database.conn()?, room, masks, timezone)
     }
 
     fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {

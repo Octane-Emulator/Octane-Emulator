@@ -3,22 +3,50 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::approach::Approach;
+use super::bot::{Cast, Cue};
 use super::catching::Catcher;
+use super::chest::{Payout, Stocktaking, Stored};
+use super::contract::{Contract, Dealing, Rescission};
+use super::directive::Directive;
+use super::enrolling::Enrolling;
+use super::film::Film;
 use super::flight::{Curve, Throw};
+use super::form::FormLimits;
+use super::game::{GameCheck, Play, Reading as ClockReading, Side};
 use super::gauge::Gauge;
+use super::gift::{Gift, Raffle, Stock, Wealth};
+use super::happening::Happening;
+use super::hours::Timing;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::label::Label;
+use super::leaderboard::Leaderboard;
 use super::link::{Frame, Intake, Letter, Speaker};
+use super::log::Note;
+use super::look::Look;
+use super::media::Media;
+use super::menu::Button;
 use super::path::{Detour, Heading, Turn};
+use super::person::PersonCheck;
+use super::place::PlaceCheck;
+use super::progress::Progress;
+use super::pursuit::Pursuit;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
-use super::selector::{Comparison, Filter, Selector, Sought};
+use super::selector::{Action, Comparison, Filter, Selector, Sought};
 use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
+use super::style::Style;
+use super::supply::Supply;
 use super::table::{Bookmark, Survey, Upkeep};
+use super::treat::Treat;
+use super::tuning::Tuning;
 use super::variable::{
     Age, Calendar, Captions, Echo, Holder, Levels, Maker, Operand, Operation, Order, Pointer,
     Ranking, Subject, VariableWatch,
 };
+use super::web::WebKeys;
+use super::window::{WindowCheck, WindowDeed, windows_of};
 use super::wording::{Insert, Written};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
@@ -44,6 +72,8 @@ pub enum Setup {
     Echo(Echo),
     /// A box that stands for whichever variable is called for.
     Pointer(Pointer),
+    /// A box that has quests or tasks of the day be variables.
+    Pursuit(Pursuit),
 }
 
 /// What a trigger waits for.
@@ -72,6 +102,15 @@ pub enum Trigger {
     Leaves(String),
     /// A piece of furniture that wired moves runs into somebody.
     Collides,
+    /// One of these bots walks onto some furniture.
+    BotArrives {
+        /// The bots.
+        bots: Cast,
+        /// The furniture.
+        picks: Picks,
+    },
+    /// One of these bots gets to somebody it has walked up to.
+    BotMeets(Cast),
     /// A signal comes to an antenna.
     Signalled(Listening),
     /// Something gets a variable or loses it, or it changes.
@@ -80,6 +119,42 @@ pub enum Trigger {
     Message(Vec<ItemId>),
     /// A frame does, of which it takes something.
     Frame(Intake),
+    /// Something has come of a deal, or nothing has.
+    Dealt {
+        /// The contracts it can be by, and the effects that can have done it. If there are none, any can, so those that are gone
+        /// stay in here.
+        by: Vec<ItemId>,
+        /// Whether nothing has to have come of it.
+        has_failed: bool,
+    },
+    /// A clock begins a round of the games, or ends it.
+    Round {
+        /// Whether it ends it.
+        is_over: bool,
+    },
+    /// Somebody is in a team that has won, or in one that has not where another has.
+    Result {
+        /// Whether theirs has.
+        has_won: bool,
+    },
+    /// Somebody has scored, and their team has as much as this by that.
+    Scored {
+        /// How much.
+        score: i32,
+        /// Which team, or any if it is none.
+        side: Side,
+    },
+    /// A clock that counts up comes to some time.
+    Ticked {
+        /// The clocks.
+        picks: Picks,
+        /// The time.
+        time: ClockReading,
+    },
+    /// Somebody does this.
+    Acts(Action),
+    /// Something else happens that people do, or that is done with them.
+    Happens(Happening),
 }
 
 /// What somebody has to say.
@@ -182,6 +257,24 @@ impl Delay {
         if is_sound { Some(Self(number)) } else { None }
     }
 
+    /// The one that is closest to what a number would be if there were such a delay.
+    pub(crate) const fn nearest(number: i32) -> Self {
+        if number >= 0 {
+            return Self(number);
+        }
+        // Half a step more, so that what is left of the last one is a whole one if it is half of one.
+        let steps = number
+            .unsigned_abs()
+            .saturating_add(PULSE.unsigned_abs() >> 1);
+        let steps = steps.div_euclid(PULSE.unsigned_abs()).cast_signed();
+        let number = steps.saturating_mul(PULSE).saturating_neg();
+        Self(if number < Self::LONGEST_FINE {
+            Self::LONGEST_FINE
+        } else {
+            number
+        })
+    }
+
     /// As the client writes it.
     #[must_use]
     pub const fn number(self) -> i32 {
@@ -252,6 +345,8 @@ pub enum Deed {
         /// Whether it does so when the conditions are not met.
         is_negative: bool,
     },
+    /// It writes something down for whoever builds with it.
+    Note(Note),
     /// It takes people to furniture.
     Teleport {
         /// The furniture. Each of them is taken to one piece of it.
@@ -426,6 +521,44 @@ pub enum Deed {
     Message(Letter),
     /// A frame is.
     Frame(Frame),
+    /// Bots do something, or pets.
+    Cue(Box<Cue>),
+    /// People get something of the hotel's, or lose it.
+    Grant(Gift),
+    /// They get one of several prizes.
+    Raffle(Box<Raffle>),
+    /// They get something out of chests.
+    Pay(Box<Payout>),
+    /// They are to deal by a contract.
+    Deal(Box<Dealing>),
+    /// Whoever set it off is not to deal any more.
+    Rescind(Rescission),
+    /// Something is done in the games of the room.
+    Play(Play),
+    /// Furniture comes into the room or goes out of it, or people get some.
+    Supply(Box<Supply>),
+    /// The room is heard and seen.
+    Media(Box<Media>),
+    /// Something is done for people.
+    Treat(Box<Treat>),
+    /// Something finds its own way to something else.
+    Approach(Box<Approach>),
+    /// People get further with something they achieve, or on a reward track.
+    Progress(Box<Progress>),
+    /// They are asked to join a group, or put out of one.
+    Enrol(Enrolling),
+    /// Furniture or people come to look otherwise.
+    Look(Box<Look>),
+    /// Something about the room is adjusted.
+    Tune(Tuning),
+    /// People wear something, or get a tag.
+    Style(Box<Style>),
+    /// People are told something, or have to say or do it.
+    Direct(Box<Directive>),
+    /// The view of people is shown around, or something is shown on it.
+    Film(Box<Film>),
+    /// Windows are opened for them, or closed.
+    Window(WindowDeed),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -724,6 +857,8 @@ pub enum Check {
         /// Whether it has to be so for all of it.
         quantifier: Quantifier,
     },
+    /// Whether all that the effects beside it are about to move can go where it is to.
+    MovesFit,
     /// Whether the clocks of the room have not come to some time yet, in half seconds.
     Before(u32),
     /// Whether they are past it.
@@ -790,6 +925,36 @@ pub enum Check {
     Aged(Age),
     /// What is in tables is as it is to be.
     Survey(Box<Survey>),
+    /// People have something of the hotel's.
+    Wealth {
+        /// What, and how much of it.
+        has: Wealth,
+        /// The people.
+        users: UserSource,
+        /// Whether all of them have to have it.
+        quantifier: Quantifier,
+    },
+    /// Whoever set the trigger off has furniture like some other.
+    Stock(Stock),
+    /// There is so much in chests.
+    Stored(Box<Stored>),
+    /// Something is so of the games of the room.
+    Game(GameCheck),
+    /// It is some time.
+    Timing(Timing),
+    /// Something is so of furniture.
+    Place(PlaceCheck),
+    /// Something is so of people, or they have not been let by before.
+    Person(Box<PersonCheck>),
+    /// Wired shows the view of people around.
+    Filmed {
+        /// The people.
+        users: UserSource,
+        /// Whether that of all of them has to be.
+        quantifier: Quantifier,
+    },
+    /// People have windows open.
+    Windows(WindowCheck),
 }
 
 /// Whether something has to be so for all or for any.
@@ -912,6 +1077,10 @@ pub enum Extra {
     Catch(Catcher),
     /// A row of a table is marked, for the others to go by it.
     Bookmark(Box<Bookmark>),
+    /// A variable is how much of some sorts of furniture there is in chests.
+    Stocktaking(Box<Stocktaking>),
+    /// What people give and get who deal by it.
+    Contract(Box<Contract>),
     /// What the numbers of a variable are called.
     Captions(Captions),
     /// How far one gets with them.
@@ -928,6 +1097,16 @@ pub enum Extra {
     Import(Ticks),
     /// What the variable is that lies with it is drawn beside whoever has it.
     Gauge(Box<Gauge>),
+    /// Everybody is shown a board of those who have the most of the variables that lie with it, once it is set.
+    Leaderboard(Option<Box<Leaderboard>>),
+    /// Programs get at the variables of the room over the web, with these keys.
+    WebApi(Box<WebKeys>),
+    /// It is a button in a menu.
+    Button(Box<Button>),
+    /// Boxes of the room can get people further with these achievements, if the hotel lets them.
+    Achievements(Vec<String>),
+    /// It is a note over a piece of furniture.
+    Label(Label),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1027,6 +1206,55 @@ impl Tally {
 }
 
 impl Setup {
+    /// The prizes of a box, if it has any to be won.
+    const fn raffle(&self) -> Option<&Raffle> {
+        match self {
+            Self::Effect(Effect {
+                deed: Deed::Raffle(raffle),
+                ..
+            }) => Some(raffle),
+            _ => None,
+        }
+    }
+
+    /// Whether other prizes can be won than before.
+    pub(crate) fn has_other_prizes(&self, before: &Self) -> bool {
+        let both = self.raffle().zip(before.raffle());
+        both.is_some_and(|(now, before)| !now.goes_on(before))
+    }
+
+    /// The same with no more given than there may be.
+    #[must_use]
+    pub fn within(self, limits: &FormLimits) -> Self {
+        match self {
+            Self::Effect(Effect {
+                delay,
+                deed: Deed::Grant(gift),
+            }) => Self::Effect(Effect {
+                delay,
+                deed: Deed::Grant(Gift {
+                    what: gift.what.within(limits.gifts),
+                    ..gift
+                }),
+            }),
+            Self::Effect(Effect {
+                delay,
+                deed: Deed::Play(play),
+            }) => Self::Effect(Effect {
+                delay,
+                deed: Deed::Play(play.within(limits.gifts)),
+            }),
+            Self::Effect(Effect {
+                delay,
+                deed: Deed::Media(media),
+            }) => Self::Effect(Effect {
+                delay,
+                deed: Deed::Media(Box::new(media.within(limits.adverts))),
+            }),
+            other => other,
+        }
+    }
+
     /// What a box is set to that nobody has set.
     #[must_use]
     pub fn fresh(kind: BoxKind) -> Self {
@@ -1050,6 +1278,7 @@ impl Setup {
             BoxKind::Reference => Self::Reference(Reference::unset()),
             BoxKind::Echo => Self::Echo(Echo::unset()),
             BoxKind::Pointer => Self::Pointer(Pointer::unset()),
+            BoxKind::Pursuit(aim) => Self::Pursuit(Pursuit::fresh(aim)),
         }
     }
 
@@ -1069,6 +1298,7 @@ impl Setup {
             Self::Reference(_) => BoxKind::Reference,
             Self::Echo(_) => BoxKind::Echo,
             Self::Pointer(_) => BoxKind::Pointer,
+            Self::Pursuit(pursuit) => BoxKind::Pursuit(pursuit.of),
         }
     }
 
@@ -1078,9 +1308,11 @@ impl Setup {
         let has = |picks: &Picks| picks.items.contains(&id);
         match self {
             Self::Trigger(trigger) => match trigger {
-                Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
-                    has(picks)
-                }
+                Trigger::WalksOn(picks)
+                | Trigger::WalksOff(picks)
+                | Trigger::Clicks(picks)
+                | Trigger::BotArrives { picks, .. }
+                | Trigger::Ticked { picks, .. } => has(picks),
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.iter().any(|(item, _)| *item == id)
                 }
@@ -1088,6 +1320,7 @@ impl Setup {
                     has(&listening.antennas) || listening.channel == id.get()
                 }
                 Trigger::Varied(watch) => watch.items.contains(&id),
+                Trigger::Happens(happening) => happening.picks().is_some_and(has),
                 Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
                     links.contains(&id)
                 }
@@ -1099,15 +1332,26 @@ impl Setup {
                 Check::Alike { picks, others, .. } => has(picks) || has(others),
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
-                | Check::Covered { picks, .. } => has(picks),
+                | Check::Covered { picks, .. }
+                | Check::Stock(Stock { picks, .. }) => has(picks),
+                Check::Game(check) => check.picks().is_some_and(has),
+                Check::Person(check) => check.picks().is_some_and(has),
+                Check::Stored(stored) => stored.picks().any(has),
                 Check::Count { items, .. } => items.contains(&id),
                 Check::Has { what, .. } => has(&what.furni),
                 Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
                 Check::Aged(age) => has(&age.what.furni),
                 Check::Survey(survey) => survey.items.contains(&id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
-                    false
-                }
+                Check::Place(check) => check.items().contains(&id),
+                Check::Windows(check) => has(&check.picks),
+                Check::Before(_)
+                | Check::MovesFit
+                | Check::After(_)
+                | Check::Timing(_)
+                | Check::Crowd { .. }
+                | Check::Wealth { .. }
+                | Check::Filmed { .. }
+                | Check::People { .. } => false,
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => has(picks),
@@ -1115,12 +1359,20 @@ impl Setup {
                 Extra::Rank(ranking) => has(&ranking.amount.what.furni),
                 Extra::Insert(insert) => insert.picks().is_some_and(has),
                 Extra::Bookmark(mark) => mark.items.contains(&id),
+                Extra::Stocktaking(stocktaking) => {
+                    has(&stocktaking.sorts) || has(&stocktaking.chests)
+                }
+                Extra::Contract(contract) => contract.is_about(id),
                 Extra::Throw(throw) => throw.items.contains(&id),
                 Extra::Speaker(speaker) => speaker.links.contains(&id),
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
-            Self::Maker(_) | Self::Reference(_) | Self::Echo(_) | Self::Pointer(_) => false,
+            Self::Maker(_)
+            | Self::Reference(_)
+            | Self::Echo(_)
+            | Self::Pointer(_)
+            | Self::Pursuit(_) => false,
         }
     }
 
@@ -1129,14 +1381,21 @@ impl Setup {
         let drop_from = |picks: &mut Picks| picks.items.retain(|item| *item != id);
         match self {
             Self::Trigger(trigger) => match trigger {
-                Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
-                    drop_from(picks);
-                }
+                Trigger::WalksOn(picks)
+                | Trigger::WalksOff(picks)
+                | Trigger::Clicks(picks)
+                | Trigger::BotArrives { picks, .. }
+                | Trigger::Ticked { picks, .. } => drop_from(picks),
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.retain(|(item, _)| *item != id);
                 }
                 Trigger::Signalled(listening) => listening.forget(id),
                 Trigger::Varied(watch) => watch.items.retain(|item| *item != id),
+                Trigger::Happens(happening) => {
+                    if let Some(picks) = happening.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
                 Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
                     links.retain(|link| *link != id);
                 }
@@ -1151,7 +1410,19 @@ impl Setup {
                 }
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
-                | Check::Covered { picks, .. } => drop_from(picks),
+                | Check::Covered { picks, .. }
+                | Check::Stock(Stock { picks, .. }) => drop_from(picks),
+                Check::Game(check) => {
+                    if let Some(picks) = check.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
+                Check::Person(check) => {
+                    if let Some(picks) = check.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
+                Check::Stored(stored) => stored.picks_mut().for_each(drop_from),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
                 Check::Has { what, .. } => drop_from(&mut what.furni),
                 Check::Compares { what, with, .. } => {
@@ -1163,8 +1434,16 @@ impl Setup {
                     drop_from(&mut age.time.what.furni);
                 }
                 Check::Survey(survey) => survey.items.retain(|item| *item != id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
-                }
+                Check::Place(check) => check.items_mut().retain(|item| *item != id),
+                Check::Windows(check) => drop_from(&mut check.picks),
+                Check::Before(_)
+                | Check::MovesFit
+                | Check::After(_)
+                | Check::Timing(_)
+                | Check::Crowd { .. }
+                | Check::Wealth { .. }
+                | Check::Filmed { .. }
+                | Check::People { .. } => {}
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => drop_from(picks),
@@ -1176,6 +1455,11 @@ impl Setup {
                     }
                 }
                 Extra::Bookmark(mark) => mark.items.retain(|item| *item != id),
+                Extra::Stocktaking(stocktaking) => {
+                    drop_from(&mut stocktaking.sorts);
+                    drop_from(&mut stocktaking.chests);
+                }
+                Extra::Contract(contract) => contract.forget(id),
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 Extra::Speaker(speaker) => speaker.links.retain(|link| *link != id),
                 _ => {}
@@ -1185,7 +1469,11 @@ impl Setup {
                     drop_from(picks);
                 }
             }
-            Self::Maker(_) | Self::Reference(_) | Self::Echo(_) | Self::Pointer(_) => {}
+            Self::Maker(_)
+            | Self::Reference(_)
+            | Self::Echo(_)
+            | Self::Pointer(_)
+            | Self::Pursuit(_) => {}
         }
     }
 }
@@ -1207,10 +1495,35 @@ impl Trigger {
             TriggerKind::Enters => Self::Enters(String::new()),
             TriggerKind::Leaves => Self::Leaves(String::new()),
             TriggerKind::Collides => Self::Collides,
+            TriggerKind::BotArrives => Self::BotArrives {
+                bots: Cast::default(),
+                picks: Picks::default(),
+            },
+            TriggerKind::BotMeets => Self::BotMeets(Cast::default()),
             TriggerKind::Signalled => Self::Signalled(Listening::default()),
             TriggerKind::Varied => Self::Varied(VariableWatch::fresh()),
             TriggerKind::Message => Self::Message(Vec::new()),
             TriggerKind::Frame => Self::Frame(Intake::default()),
+            TriggerKind::Dealt | TriggerKind::Undealt => Self::Dealt {
+                by: Vec::new(),
+                has_failed: matches!(kind, TriggerKind::Undealt),
+            },
+            TriggerKind::Began | TriggerKind::Over => Self::Round {
+                is_over: matches!(kind, TriggerKind::Over),
+            },
+            TriggerKind::Won | TriggerKind::Lost => Self::Result {
+                has_won: matches!(kind, TriggerKind::Won),
+            },
+            TriggerKind::Scored => Self::Scored {
+                score: 0,
+                side: Side::NONE,
+            },
+            TriggerKind::Ticked => Self::Ticked {
+                picks: Picks::default(),
+                time: ClockReading::default(),
+            },
+            TriggerKind::Acts => Self::Acts(Action::Wave),
+            TriggerKind::Happens(kind) => Self::Happens(Happening::fresh(kind)),
         }
     }
 
@@ -1230,10 +1543,24 @@ impl Trigger {
             Self::Enters(_) => TriggerKind::Enters,
             Self::Leaves(_) => TriggerKind::Leaves,
             Self::Collides => TriggerKind::Collides,
+            Self::BotArrives { .. } => TriggerKind::BotArrives,
+            Self::BotMeets(_) => TriggerKind::BotMeets,
             Self::Signalled(_) => TriggerKind::Signalled,
             Self::Varied(_) => TriggerKind::Varied,
             Self::Message(_) => TriggerKind::Message,
             Self::Frame(_) => TriggerKind::Frame,
+            Self::Dealt {
+                has_failed: false, ..
+            } => TriggerKind::Dealt,
+            Self::Dealt { .. } => TriggerKind::Undealt,
+            Self::Round { is_over: false } => TriggerKind::Began,
+            Self::Round { .. } => TriggerKind::Over,
+            Self::Result { has_won: true } => TriggerKind::Won,
+            Self::Result { .. } => TriggerKind::Lost,
+            Self::Scored { .. } => TriggerKind::Scored,
+            Self::Ticked { .. } => TriggerKind::Ticked,
+            Self::Acts(_) => TriggerKind::Acts,
+            Self::Happens(happening) => TriggerKind::Happens(happening.kind()),
         }
     }
 }
@@ -1264,6 +1591,52 @@ impl Deed {
         }
     }
 
+    fn say_nothing(is_negative: bool) -> Self {
+        Self::Say {
+            message: Message::default(),
+            is_negative,
+        }
+    }
+
+    fn signal_nobody(is_negative: bool) -> Self {
+        Self::Signal {
+            signal: Signal::default(),
+            is_negative,
+        }
+    }
+
+    fn push_by_one() -> Self {
+        Self::PushFar {
+            users: UserSource::Trigger,
+            push: Push::default(),
+            squares: 1,
+        }
+    }
+
+    fn shift_nowhere() -> Self {
+        Self::Shift {
+            picks: Picks::default(),
+            columns: 0,
+            rows: 0,
+        }
+    }
+
+    fn put_nobody_on() -> Self {
+        Self::PutOn {
+            picks: Picks::default(),
+            users: UserSource::Trigger,
+            resume: Resume::default(),
+        }
+    }
+
+    fn move_nothing() -> Self {
+        Self::Move {
+            picks: Picks::default(),
+            heading: Heading::default(),
+            turn: Turn::default(),
+        }
+    }
+
     fn fresh(kind: EffectKind) -> Self {
         let picks = Picks::default();
         let users = UserSource::Trigger;
@@ -1275,10 +1648,10 @@ impl Deed {
             EffectKind::Shuffle => Self::Shuffle(picks),
             EffectKind::ResetTimers => Self::ResetTimers,
             EffectKind::Dim => Self::Dim,
-            EffectKind::Say | EffectKind::SayOtherwise => Self::Say {
-                message: Message::default(),
-                is_negative: kind == EffectKind::SayOtherwise,
-            },
+            EffectKind::Say => Self::say_nothing(false),
+            EffectKind::SayOtherwise => Self::say_nothing(true),
+            EffectKind::Note => Self::Note(Note::fresh(false)),
+            EffectKind::NoteOtherwise => Self::Note(Note::fresh(true)),
             EffectKind::Teleport => Self::Teleport {
                 picks,
                 users,
@@ -1293,11 +1666,7 @@ impl Deed {
                 is_negative: kind == EffectKind::CallOtherwise,
             },
             EffectKind::Restore => Self::Restore(Snapshot::default()),
-            EffectKind::Move => Self::Move {
-                picks,
-                heading: Heading::default(),
-                turn: Turn::default(),
-            },
+            EffectKind::Move => Self::move_nothing(),
             EffectKind::Chase => Self::Chase(picks),
             EffectKind::Flee => Self::Flee(picks),
             EffectKind::Patrol => Self::Patrol(Patrol::default()),
@@ -1306,11 +1675,7 @@ impl Deed {
                 side: 0,
                 gap: 1,
             },
-            EffectKind::Shift => Self::Shift {
-                picks,
-                columns: 0,
-                rows: 0,
-            },
+            EffectKind::Shift => Self::shift_nowhere(),
             EffectKind::Raise => Self::Raise {
                 picks,
                 lift: Lift::default(),
@@ -1320,10 +1685,8 @@ impl Deed {
                 picks,
                 way: Direction::North,
             },
-            EffectKind::Signal | EffectKind::SignalOtherwise => Self::Signal {
-                signal: Signal::default(),
-                is_negative: kind == EffectKind::SignalOtherwise,
-            },
+            EffectKind::Signal => Self::signal_nobody(false),
+            EffectKind::SignalOtherwise => Self::signal_nobody(true),
             EffectKind::WalkTo => Self::WalkTo {
                 picks,
                 users,
@@ -1336,32 +1699,47 @@ impl Deed {
                 users,
                 push: Push::default(),
             },
-            EffectKind::PushFar => Self::PushFar {
-                users,
-                push: Push::default(),
-                squares: 1,
-            },
+            EffectKind::PushFar => Self::push_by_one(),
             EffectKind::Freeze => Self::Freeze {
                 users,
                 freeze: Freeze::default(),
             },
             EffectKind::Thaw => Self::Thaw(users),
             EffectKind::Bring => Self::Bring { picks, users },
-            EffectKind::PutOn => Self::PutOn {
-                picks,
-                users,
-                resume: Resume::default(),
-            },
+            EffectKind::PutOn => Self::put_nobody_on(),
             EffectKind::Give => Self::give_nothing(),
             EffectKind::Take => Self::Take(Subject::default()),
             EffectKind::Change => Self::change_nothing(),
             EffectKind::Tabulate => Self::Tabulate(Box::default()),
             EffectKind::Message => Self::Message(Letter::fresh()),
             EffectKind::Frame => Self::Frame(Frame::fresh()),
-            EffectKind::Gather => Self::Gather {
-                picks,
-                onto: Picks::default(),
-            },
+            EffectKind::Cue(kind) => Self::Cue(Box::new(Cue::fresh(kind))),
+            EffectKind::Grant(kind) => Self::Grant(Gift::fresh(kind)),
+            EffectKind::Raffle => Self::Raffle(Box::default()),
+            EffectKind::Pay(keeps) => Self::Pay(Box::new(Payout::fresh(keeps))),
+            EffectKind::Deal => Self::Deal(Box::default()),
+            EffectKind::Rescind => Self::Rescind(Rescission::default()),
+            EffectKind::Play(kind) => Self::Play(Play::fresh(kind)),
+            EffectKind::Supply(kind) => Self::Supply(Box::new(Supply::fresh(kind))),
+            EffectKind::Media(kind) => Self::Media(Box::new(Media::fresh(kind))),
+            EffectKind::Treat(kind) => Self::Treat(Box::new(Treat::fresh(kind))),
+            EffectKind::Approach(kind) => Self::Approach(Box::new(Approach::fresh(kind))),
+            EffectKind::Progress(kind) => Self::Progress(Box::new(Progress::fresh(kind))),
+            EffectKind::Enrol(kind) => Self::Enrol(Enrolling::fresh(kind)),
+            EffectKind::Look(kind) => Self::Look(Box::new(Look::fresh(kind))),
+            EffectKind::Tune(kind) => Self::Tune(Tuning::fresh(kind)),
+            EffectKind::Style(kind) => Self::Style(Box::new(Style::fresh(kind))),
+            EffectKind::Direct(kind) => Self::Direct(Box::new(Directive::fresh(kind))),
+            EffectKind::Film(kind) => Self::Film(Box::new(Film::fresh(kind))),
+            EffectKind::Window { opens } => Self::Window(WindowDeed::fresh(opens)),
+            EffectKind::Gather => Self::gather_nothing(),
+        }
+    }
+
+    fn gather_nothing() -> Self {
+        Self::Gather {
+            picks: Picks::default(),
+            onto: Picks::default(),
         }
     }
 
@@ -1375,6 +1753,10 @@ impl Deed {
                 is_negative: false, ..
             } => EffectKind::Say,
             Self::Say { .. } => EffectKind::SayOtherwise,
+            Self::Note(Note {
+                is_negative: false, ..
+            }) => EffectKind::Note,
+            Self::Note(_) => EffectKind::NoteOtherwise,
             Self::Teleport { .. } => EffectKind::Teleport,
             Self::Kick { .. } => EffectKind::Kick,
             Self::Call {
@@ -1414,6 +1796,42 @@ impl Deed {
             Self::Tabulate(_) => EffectKind::Tabulate,
             Self::Message(_) => EffectKind::Message,
             Self::Frame(_) => EffectKind::Frame,
+            Self::Cue(cue) => EffectKind::Cue(cue.act.kind()),
+            Self::Grant(gift) => EffectKind::Grant(gift.what.kind()),
+            Self::Raffle(_) => EffectKind::Raffle,
+            Self::Pay(payout) => EffectKind::Pay(payout.what.keeps()),
+            Self::Deal(_) => EffectKind::Deal,
+            Self::Rescind(_) => EffectKind::Rescind,
+            Self::Play(play) => EffectKind::Play(play.kind()),
+            Self::Supply(supply) => EffectKind::Supply(supply.kind()),
+            Self::Media(media) => EffectKind::Media(media.kind()),
+            Self::Treat(treat) => EffectKind::Treat(treat.kind()),
+            Self::Approach(approach) => EffectKind::Approach(approach.kind()),
+            Self::Progress(progress) => EffectKind::Progress(progress.kind()),
+            Self::Enrol(enrolling) => EffectKind::Enrol(enrolling.kind()),
+            Self::Look(look) => EffectKind::Look(look.kind()),
+            Self::Tune(tuning) => EffectKind::Tune(tuning.kind()),
+            Self::Style(style) => EffectKind::Style(style.kind()),
+            Self::Direct(directive) => EffectKind::Direct(directive.kind()),
+            Self::Film(film) => EffectKind::Film(film.shot.kind()),
+            Self::Window(deed) => EffectKind::Window { opens: deed.opens },
+        }
+    }
+
+    /// The same after the box was set to something else. What was won counts on where it gives the same as before.
+    pub(super) fn after(self, before: &Setup) -> Self {
+        match (self, before) {
+            (
+                Self::Raffle(mut raffle),
+                Setup::Effect(Effect {
+                    deed: Self::Raffle(before),
+                    ..
+                }),
+            ) if raffle.goes_on(before) => {
+                raffle.won = before.won;
+                Self::Raffle(raffle)
+            }
+            (deed, _) => deed,
         }
     }
 
@@ -1430,7 +1848,10 @@ impl Deed {
             } | Self::Signal {
                 is_negative: true,
                 ..
-            }
+            } | Self::Note(Note {
+                is_negative: true,
+                ..
+            })
         )
     }
 
@@ -1452,35 +1873,58 @@ impl Deed {
                 what.needs_somebody() || (by.is_variable && by.what.needs_somebody())
             }
             Self::Tabulate(upkeep) => upkeep.needs_somebody(),
+            Self::Cue(cue) => cue.needs_somebody(),
+            Self::Grant(gift) => matches!(gift.users, UserSource::Trigger),
+            Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
+            Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
+            Self::Play(play) => play.needs_somebody(),
+            Self::Supply(supply) => supply.needs_somebody(),
+            Self::Media(media) => media.needs_somebody(),
+            Self::Treat(treat) => matches!(treat.users(), UserSource::Trigger),
+            Self::Approach(approach) => approach.needs_somebody(),
+            Self::Progress(progress) => progress.needs_somebody(),
+            Self::Enrol(enrolling) => matches!(enrolling.users, UserSource::Trigger),
+            Self::Look(look) => look.needs_somebody(),
+            Self::Style(style) => style.needs_somebody(),
+            Self::Direct(directive) => matches!(directive.users(), UserSource::Trigger),
+            Self::Film(film) => film.needs_somebody(),
+            Self::Window(deed) => matches!(deed.users, UserSource::Trigger),
             _ => false,
         }
     }
 
     /// Whether people read something that other things can be written into.
     pub(crate) const fn is_worded(&self) -> bool {
-        matches!(
-            self,
-            Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. }
-        )
+        match self {
+            Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. } => true,
+            Self::Cue(cue) => cue.is_worded(),
+            Self::Direct(directive) => directive.is_worded(),
+            Self::Treat(treat) => matches!(&**treat, Treat::Hold(_)),
+            _ => false,
+        }
     }
 
-    /// Whether it moves something a step at a time, after which it rests for half a second.
-    pub(crate) const fn is_step(&self) -> bool {
-        matches!(
-            self,
+    /// Whether it rests for half a second after it, as whatever moves something a step at a time does.
+    pub(crate) const fn rests(&self) -> bool {
+        match self {
             Self::Chase(_)
-                | Self::Flee(_)
-                | Self::Patrol(_)
-                | Self::Join { .. }
-                | Self::MoveTogether(_)
-                | Self::StepTogether { .. }
-                | Self::Push { .. }
-                | Self::PushFar { .. }
-                | Self::Gather { .. }
-        )
+            | Self::Flee(_)
+            | Self::Patrol(_)
+            | Self::Join { .. }
+            | Self::MoveTogether(_)
+            | Self::StepTogether { .. }
+            | Self::Push { .. }
+            | Self::PushFar { .. }
+            | Self::Gather { .. }
+            | Self::Approach(_) => true,
+            Self::Cue(cue) => cue.rests(),
+            Self::Treat(treat) => matches!(&**treat, Treat::SendOff(_)),
+            _ => false,
+        }
     }
 
     fn mentions(&self, id: ItemId) -> bool {
+        let has = |picks: &Picks| picks.items.contains(&id);
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
@@ -1503,26 +1947,61 @@ impl Deed {
                 what.furni.items.contains(&id) || by.what.furni.items.contains(&id)
             }
             Self::Tabulate(upkeep) => upkeep.items.contains(&id),
+            Self::Pay(payout) => {
+                payout.chests.items.contains(&id) || payout.amount.what.furni.items.contains(&id)
+            }
+            Self::Deal(dealing) => dealing.picks().any(|picks| picks.items.contains(&id)),
+            Self::Rescind(rescission) => rescission.contracts.items.contains(&id),
+            Self::Play(play) => {
+                let picks = play.picks();
+                picks.is_some_and(|picks| picks.items.contains(&id))
+            }
+            Self::Supply(supply) => supply.picks().into_iter().any(has),
+            Self::Media(media) => media.picks().any(has),
+            Self::Treat(treat) => treat.picks().into_iter().any(has),
+            Self::Approach(approach) => approach.picks().any(has),
+            Self::Look(look) => look.furni.items.contains(&id),
+            Self::Film(film) => film.mentions(id),
+            Self::Window(deed) => deed.picks.items.contains(&id),
+            Self::Tune(tuning) => {
+                let picks = tuning.picks();
+                picks.is_some_and(|picks| picks.items.contains(&id))
+            }
+            Self::Style(style) => {
+                let picks = style.picks();
+                picks.is_some_and(|picks| picks.items.contains(&id))
+            }
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
                 signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
             }
             Self::Message(letter) => letter.links.items.contains(&id),
+            Self::Cue(cue) => cue
+                .act
+                .picks()
+                .is_some_and(|picks| picks.items.contains(&id)),
             Self::Frame(frame) => frame.links.items.contains(&id) || frame.furni.contains(&id),
             Self::ResetTimers
             | Self::Dim
             | Self::Say { .. }
+            | Self::Note(_)
             | Self::Kick { .. }
             | Self::Bid { .. }
             | Self::Push { .. }
             | Self::PushFar { .. }
             | Self::Freeze { .. }
+            | Self::Grant(_)
+            | Self::Raffle(_)
+            | Self::Direct(_)
+            | Self::Progress(_)
+            | Self::Enrol(_)
             | Self::Thaw(_) => false,
         }
     }
 
     fn forget(&mut self, id: ItemId) {
+        let drop_from = |picks: &mut Picks| picks.items.retain(|item| *item != id);
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
@@ -1559,6 +2038,45 @@ impl Deed {
                 signal.furni.items.retain(|item| *item != id);
             }
             Self::Message(letter) => letter.links.items.retain(|link| *link != id),
+            Self::Cue(cue) => {
+                if let Some(picks) = cue.act.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Pay(payout) => {
+                payout.chests.items.retain(|item| *item != id);
+                payout.amount.what.furni.items.retain(|item| *item != id);
+            }
+            Self::Deal(dealing) => {
+                for picks in dealing.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Rescind(rescission) => {
+                rescission.contracts.items.retain(|item| *item != id);
+            }
+            Self::Play(play) => {
+                if let Some(picks) = play.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Supply(supply) => supply.picks_mut().into_iter().for_each(drop_from),
+            Self::Media(media) => media.picks_mut().for_each(drop_from),
+            Self::Treat(treat) => treat.picks_mut().into_iter().for_each(drop_from),
+            Self::Approach(approach) => approach.picks_mut().for_each(drop_from),
+            Self::Look(look) => look.furni.items.retain(|item| *item != id),
+            Self::Film(film) => film.forget(id),
+            Self::Window(deed) => deed.picks.items.retain(|item| *item != id),
+            Self::Tune(tuning) => {
+                if let Some(picks) = tuning.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Style(style) => {
+                if let Some(picks) = style.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
             Self::Frame(frame) => {
                 frame.links.items.retain(|link| *link != id);
                 frame.furni.retain(|item| *item != id);
@@ -1566,17 +2084,41 @@ impl Deed {
             Self::ResetTimers
             | Self::Dim
             | Self::Say { .. }
+            | Self::Note(_)
             | Self::Kick { .. }
             | Self::Bid { .. }
             | Self::Push { .. }
             | Self::PushFar { .. }
             | Self::Freeze { .. }
+            | Self::Grant(_)
+            | Self::Raffle(_)
+            | Self::Direct(_)
+            | Self::Progress(_)
+            | Self::Enrol(_)
             | Self::Thaw(_) => {}
         }
     }
 }
 
 impl Check {
+    /// The same after the box was set to something else. An article that somebody typed stays as long as nothing is picked in
+    /// its place.
+    pub(super) fn after(mut self, before: &Setup) -> Self {
+        if let Self::Stored(stored) = &mut self
+            && let Some(sorts) = &mut stored.sorts
+            && let Setup::Condition(Condition {
+                check: Self::Stored(before),
+                ..
+            }) = before
+            && let Some(before) = &before.sorts
+            && sorts.picks.source == FurniSource::Picked
+            && sorts.picks.items.is_empty()
+        {
+            sorts.article = before.article;
+        }
+        self
+    }
+
     /// Whether there are so many people: from one number to the other, whichever is the greater, and
     /// neither more than a thousand.
     #[must_use]
@@ -1611,11 +2153,40 @@ impl Check {
                 quantifier: Quantifier::All,
             },
             CheckKind::Survey => Self::Survey(Box::default()),
+            CheckKind::Badge { is_worn } => Self::Wealth {
+                has: Wealth::badge(is_worn),
+                users: UserSource::Trigger,
+                quantifier: Quantifier::Any,
+            },
+            CheckKind::Fund(of) => Self::Wealth {
+                has: Wealth::fund(of),
+                users: UserSource::Trigger,
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Stored { is_by_sort } => Self::Stored(Box::new(Stored::fresh(is_by_sort))),
+            CheckKind::Stock => Self::Stock(Stock {
+                quantifier: Quantifier::Any,
+                ..Stock::default()
+            }),
             CheckKind::Aged => Self::Aged(Age {
                 time: Operand::fresh(),
                 ..Age::default()
             }),
             CheckKind::Matches => Self::Matches(Snapshot::default()),
+            CheckKind::Game(kind) => Self::Game(GameCheck::fresh(kind)),
+            CheckKind::Timing(kind) => Self::Timing(Timing::fresh(kind)),
+            CheckKind::Place(kind) => Self::Place(PlaceCheck::fresh(kind)),
+            CheckKind::Person(kind) => Self::Person(Box::new(PersonCheck::fresh(kind))),
+            CheckKind::Filmed => Self::Filmed {
+                users: UserSource::Trigger,
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Windows => Self::Windows(WindowCheck {
+                picks: windows_of(Vec::new()),
+                users: UserSource::Trigger,
+                by_group: false,
+                quantifier: Quantifier::All,
+            }),
             CheckKind::Stands => Self::Stands {
                 picks,
                 users: UserSource::Trigger,
@@ -1629,6 +2200,7 @@ impl Check {
                 picks,
                 quantifier: Quantifier::Any,
             },
+            CheckKind::MovesFit => Self::MovesFit,
             CheckKind::Before => Self::Before(0),
             CheckKind::After => Self::After(0),
             CheckKind::Crowd => {
@@ -1668,9 +2240,16 @@ impl Check {
     const fn kind(&self) -> CheckKind {
         match self {
             Self::Matches(_) => CheckKind::Matches,
+            Self::Game(check) => CheckKind::Game(check.kind()),
+            Self::Timing(timing) => CheckKind::Timing(timing.kind()),
+            Self::Place(check) => CheckKind::Place(check.kind()),
+            Self::Person(check) => CheckKind::Person(check.kind()),
+            Self::Filmed { .. } => CheckKind::Filmed,
+            Self::Windows(_) => CheckKind::Windows,
             Self::Stands { .. } => CheckKind::Stands,
             Self::Occupied { .. } => CheckKind::Occupied,
             Self::Covered { .. } => CheckKind::Covered,
+            Self::MovesFit => CheckKind::MovesFit,
             Self::Before(_) => CheckKind::Before,
             Self::After(_) => CheckKind::After,
             Self::Crowd { .. } => CheckKind::Crowd,
@@ -1680,6 +2259,18 @@ impl Check {
             Self::Compares { .. } => CheckKind::Compares,
             Self::Aged(_) => CheckKind::Aged,
             Self::Survey(_) => CheckKind::Survey,
+            Self::Wealth {
+                has: Wealth::Badge { is_worn, .. },
+                ..
+            } => CheckKind::Badge { is_worn: *is_worn },
+            Self::Wealth {
+                has: Wealth::Fund { of, .. },
+                ..
+            } => CheckKind::Fund(*of),
+            Self::Stock(_) => CheckKind::Stock,
+            Self::Stored(stored) => CheckKind::Stored {
+                is_by_sort: stored.sorts.is_some(),
+            },
             Self::People { are, .. } => match are {
                 Being::Frozen(_) => CheckKind::Frozen,
                 Being::Wearing(_) => CheckKind::Wearing,
@@ -1734,6 +2325,8 @@ impl Extra {
             })),
             ExtraKind::Catch => Self::Catch(Catcher::default()),
             ExtraKind::Bookmark => Self::Bookmark(Box::default()),
+            ExtraKind::Stocktaking => Self::Stocktaking(Box::default()),
+            ExtraKind::Contract(kind) => Self::Contract(Box::new(Contract::fresh(kind))),
             ExtraKind::Captions => Self::Captions(Captions::default()),
             ExtraKind::Levels => Self::Levels(Levels::default()),
             ExtraKind::Calendar => Self::Calendar(Calendar::default()),
@@ -1742,6 +2335,11 @@ impl Extra {
             ExtraKind::Share => Self::Share(Ticks::default()),
             ExtraKind::Import => Self::Import(Ticks::default()),
             ExtraKind::Gauge(kind) => Self::Gauge(Box::new(Gauge::unset(kind))),
+            ExtraKind::Leaderboard => Self::Leaderboard(None),
+            ExtraKind::WebApi => Self::WebApi(Box::default()),
+            ExtraKind::Button => Self::Button(Box::default()),
+            ExtraKind::Achievements => Self::Achievements(Vec::new()),
+            ExtraKind::Label => Self::Label(Label::default()),
         }
     }
 
@@ -1771,6 +2369,8 @@ impl Extra {
             },
             Self::Catch(_) => ExtraKind::Catch,
             Self::Bookmark(_) => ExtraKind::Bookmark,
+            Self::Stocktaking(_) => ExtraKind::Stocktaking,
+            Self::Contract(contract) => ExtraKind::Contract(contract.kind),
             Self::Captions(_) => ExtraKind::Captions,
             Self::Levels(_) => ExtraKind::Levels,
             Self::Calendar(_) => ExtraKind::Calendar,
@@ -1779,6 +2379,11 @@ impl Extra {
             Self::Share(_) => ExtraKind::Share,
             Self::Import(_) => ExtraKind::Import,
             Self::Gauge(gauge) => ExtraKind::Gauge(gauge.kind),
+            Self::Leaderboard(_) => ExtraKind::Leaderboard,
+            Self::WebApi(_) => ExtraKind::WebApi,
+            Self::Button(_) => ExtraKind::Button,
+            Self::Achievements(_) => ExtraKind::Achievements,
+            Self::Label(_) => ExtraKind::Label,
         }
     }
 

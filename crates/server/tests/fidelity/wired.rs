@@ -8,28 +8,50 @@
 //! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
 //! with messages and says more about variables, `wired_linked.txt` for what sends something through Links,
 //! `wired_shared.txt` for what is about more than one room, or all of it, `wired_tables.txt` for all that has to do
-//! with variables that are whole tables, and `wired_aliases.txt` for variables that go by another name and for what shows
-//! them beside whoever has them. A `:` is followed by what a client is shown of
+//! with variables that are whole tables, `wired_aliases.txt` for variables that go by another name and for what shows
+//! them beside whoever has them, `wired_bots.txt` for what has bots and pets do something and waits for a bot, and
+//! `wired_chests.txt` for what gives something out of chests or goes by what is in them. A `:` is followed by what a client is shown of
 //! a box, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form somebody sends in for it
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
 //! another room with its owner and what it is called, and `there` a box in one of those, as the database has it.
+//! `guild` is a group, with its owner and what it is called.
+//! `wired_games.txt` and `wired_highscores.txt` are for games, `wired_places.txt` for conditions about the time and about
+//! where furniture is and how, and `wired_looks.txt` for effects that change how things look and what a room does by
+//! itself.
+//! `fx` is some furniture that gives people effects, with those for men and for women, those it hands out and its state;
+//! `allowed` and `blocked` have the effects that the hotel lets boxes have people wear and those it does not, and `rank` the
+//! rank of whoever sets the boxes from then on. `grants` says of a permission whether they hold it.
+//! `wired_scenes.txt` is for boxes that show the view of people around and for those about windows, and `window` is
+//! furniture with one of those, with its square and what it is set to.
+//! `whose` says who has the box from then on, `wired_panels.txt` is about boards beside variables and the box with keys for
+//! the web.
 //! `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::sheet::{self, Around};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use polaris_game::furniture::chest::{Chest, Inside, Seeds};
+use polaris_game::furniture::wired::sheet::{self, Around, RankedHere};
 use polaris_game::furniture::wired::{
-    BoxKind, Check, Deed, Described, Fault, FormLimits, Holder, Holdings, Lastings, Maker,
-    Neighbour, Offer, Offers, Setup, Terms, Trigger,
+    Bounty, BoxKind, Check, Condition, Deed, Described, EffectKind, Extra, Fault, FormLimits,
+    Holder, Holdings, Lastings, Maker, Neighbour, Offer, Offers, OwnGuild, PersonCheck, PlaceCheck,
+    Setup, Tailor, Terms, Trigger, Wardrobe, WebKeys,
 };
-use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
+use polaris_game::furniture::{
+    Arrangement, Articles, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
+};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::{Packet, PacketReader, WriteError};
 use polaris_server::account::{Account, Grant, Rank};
 use polaris_server::chat::Editor;
+use polaris_server::chest::size;
+use polaris_server::command::Vocabulary;
+use polaris_server::furniture::window;
+use polaris_server::knowledge::Texts;
 use polaris_server::wired::{form, stored};
 use polaris_server::{House, Settings, sample};
 use serde_json::Value;
@@ -46,6 +68,25 @@ const LINKS: &str = include_str!("../golden/wired_linked.txt");
 const COMMON: &str = include_str!("../golden/wired_shared.txt");
 const TABLES: &str = include_str!("../golden/wired_tables.txt");
 const ALIASES: &str = include_str!("../golden/wired_aliases.txt");
+const BOTS: &str = include_str!("../golden/wired_bots.txt");
+const GIFTS: &str = include_str!("../golden/wired_gifts.txt");
+const CHESTS: &str = include_str!("../golden/wired_chests.txt");
+const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
+const GAMES: &str = include_str!("../golden/wired_games.txt");
+const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
+const PANELS: &str = include_str!("../golden/wired_panels.txt");
+const SUPPLIES: &str = include_str!("../golden/wired_supplies.txt");
+const PROGRESS: &str = include_str!("../golden/wired_progress.txt");
+const PLACES: &str = include_str!("../golden/wired_places.txt");
+const LOOKS: &str = include_str!("../golden/wired_looks.txt");
+const TIMES: &str = include_str!("../golden/wired_times.txt");
+const PERSONS: &str = include_str!("../golden/wired_persons.txt");
+const DOINGS: &str = include_str!("../golden/wired_doings.txt");
+const LOGS: &str = include_str!("../golden/wired_logs.txt");
+const SCENES: &str = include_str!("../golden/wired_scenes.txt");
+
+/// Whoever has the box and whoever looks at it, unless the file says that somebody else has it.
+const OWNER: i32 = 2;
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -54,7 +95,7 @@ const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
 
 /// The furniture in the room the boxes are in.
-const FLOOR: [Standing; 12] = [
+const FLOOR: [Standing; 25] = [
     (101, 1, "default", "1", (1, 1), 0.0, 2),
     (102, 1, "default", "0", (2, 1), 0.5, 4),
     (103, 2, "default", "0", (3, 1), 0.0, 0),
@@ -67,11 +108,34 @@ const FLOOR: [Standing; 12] = [
     (112, 9, "antenna", "0", (5, 3), 0.0, 0),
     (113, 9, "wf_link", "0", (1, 5), 0.0, 0),
     (114, 9, "wf_link", "0", (2, 5), 0.0, 0),
+    (160, 15, "game_timer", "0", (1, 2), 0.0, 0),
+    (161, 15, "game_upcounter", "0", (2, 2), 0.0, 0),
+    (162, 15, "game_upcounter", "0", (3, 2), 0.0, 0),
+    (163, 15, "wf_highscore", "0", (1, 4), 0.0, 0),
+    (164, 15, "wf_highscore", "0", (2, 4), 0.0, 0),
+    (165, 15, "wf_highscore", "0", (3, 4), 0.0, 0),
+    (151, 17, "room_invisible_click_tile", "0", (1, 4), 0.0, 0),
+    (152, 17, "room_invisible_click_tile", "0", (2, 4), 0.0, 0),
+    (166, 11, "crackable", "0", (4, 5), 0.0, 0),
+    (167, 11, "wf_room_linker", "0", (5, 5), 0.0, 0),
+    (168, 11, "step_link", "internalLink=12;", (6, 5), 0.0, 0),
+    (169, 11, "information_terminal", "", (6, 4), 0.0, 0),
+    (172, 11, "hopper", "0", (6, 3), 0.0, 0),
 ];
 
+/// The packs of sounds that are in it: the number of each, what it is called, and its square.
+const PACKS: [(i32, &str, (u16, u16)); 2] =
+    [(170, "sound_set_3", (5, 4)), (171, "Sound_Set_80", (4, 4))];
+
 /// What the furniture that was picked for a box is written down as.
-const PICKS: [&str; 9] = [
+const PICKS: [&str; 15] = [
+    "furniIds",
+    "furni",
+    "chestIds",
+    "typeItemIds",
+    "referencePicks",
     "itemIds",
+    "items",
     "pickedFurniIds",
     "targetItemIds",
     "selectedFurniIds",
@@ -111,6 +175,23 @@ const MAKERS: [(i32, &str, &str); 5] = [
     ),
 ];
 
+/// What rooms are listed under there in which something is on.
+pub(crate) const EVENTS: &str =
+    "1,Hottest Events,false;2,Parties & Music,true;5,Trading,true;11,Group Events,true";
+
+/// The boxes for which the emulator has what was picked in no order.
+const IN_NO_ORDER: [&str; 5] = [
+    "owns_furni",
+    "in_range",
+    "same_height",
+    "adjacent_state",
+    "pickup_furni",
+];
+
+pub(crate) fn is_in_no_order(behaviour: &str) -> bool {
+    IN_NO_ORDER.iter().any(|name| behaviour.contains(name))
+}
+
 /// People no box can be about: the whole room, where the client has no such choice. Some boxes keep the
 /// number all the same, and are about whoever set them off.
 const STRAY_USERS: &str = r#""userSource":900"#;
@@ -126,6 +207,16 @@ fn keeps_stray_users(behaviour: &str) -> bool {
         "wf_act_unfreeze",
         "wf_act_furni_to_user",
         "wf_act_user_to_furni",
+        "wf_act_add_tag",
+        "wf_act_remove_tag",
+        "wf_cnd_habbo_has_rank",
+        "wf_cnd_not_habbo_has_rank",
+        "wf_cnd_user_level",
+        "wf_act_mute_triggerer",
+        "wf_act_say_command",
+        "wf_act_click_conf",
+        "wf_act_alert_habbo",
+        "wf_act_set_speech_visibility",
     ];
     behaviour.contains("group") || does.contains(&behaviour)
 }
@@ -145,11 +236,11 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
             mount,
             sprite: 70,
             kind: Kind::of(behaviour, "", ""),
-            service: polaris_game::furniture::Service::default(),
+            service: Service::default(),
             ..(*sample::article(article).definition).clone()
         }),
         owner: Owner {
-            id: 2,
+            id: OWNER,
             name: "Prova".into(),
         },
         state: state.to_owned(),
@@ -162,6 +253,9 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         colour: None,
         video: None,
         growth: None,
+        chest: None,
+        scores: None,
+        window: None,
     }
 }
 
@@ -195,8 +289,105 @@ fn boxes(golden: &'static str) -> Vec<Box> {
     }
 }
 
+/// The chests in the room of a file: the number of each, its behaviour, its square, whose it is and whether wired may do
+/// something with it.
+fn chests(golden: &'static str) -> impl Iterator<Item = FloorItem> {
+    let chests = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("chest "));
+    chests.map(|line| {
+        let words: Vec<&str> = line.split(' ').collect();
+        let [id, x, y, owner] = [0, 2, 3, 4].map(|index| words[index].parse().unwrap());
+        let mut item = item(id, 9, words[1], "0", Mount::Floor);
+        item.owner.id = owner;
+        let Nature::Chest(keeps) = item.definition.kind.nature else {
+            panic!("this is no chest: {line}");
+        };
+        let mut inside = Inside::default();
+        inside.care.answers_wired = words[5] == "1";
+        item.chest = Some(Arc::new(Chest::new(
+            item.id,
+            size(keeps, words[1]),
+            true,
+            Seeds::default(),
+            inside,
+        )));
+        let square = [x, y].map(|at| u16::try_from(at).unwrap());
+        floor_item(item, square.into(), 0.0, 0)
+    })
+}
+
+/// The windows in the room of a file: the number of each, its behaviour, its square and its text.
+fn windows(golden: &'static str) -> impl Iterator<Item = FloorItem> {
+    let windows = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("window "));
+    windows.map(|line| {
+        let words: Vec<&str> = line.splitn(5, ' ').collect();
+        let mut item = item(words[0].parse().unwrap(), 18, words[1], "0", Mount::Floor);
+        let Nature::Window(kind) = item.definition.kind.nature else {
+            panic!("this is no window: {line}");
+        };
+        item.window = Some(Arc::new(window::read(kind, words[4])));
+        let square = [words[2], words[3]].map(|at| at.parse().unwrap());
+        floor_item(item, square.into(), 0.0, 0)
+    })
+}
+
+/// What furniture there is in the hotel of a file, as far as boxes there are about any: the number of each article, and
+/// whether it is for the floor or for walls.
+pub(crate) fn articles(golden: &'static str) -> Articles {
+    let articles = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("article "));
+    let articles = articles.map(|line| {
+        let (article, mount) = line.split_once(' ').unwrap();
+        let mount = if mount == "I" {
+            Mount::Wall
+        } else {
+            Mount::Floor
+        };
+        let made = item(0, article.parse().unwrap(), "default", "0", mount);
+        made.definition
+    });
+    articles.collect()
+}
+
+/// The furniture in the room of a file that gives people effects.
+fn dressers(golden: &'static str) -> impl Iterator<Item = FloorItem> {
+    let dressers = golden.lines().filter_map(|line| line.strip_prefix("fx "));
+    dressers.map(|line| {
+        let words: Vec<&str> = line.splitn(7, ' ').collect();
+        let [id, x, men, women] = [0, 2, 3, 4].map(|index| words[index].parse().unwrap());
+        let mut item = item(id, 16, "default", words[6], Mount::Floor);
+        item.definition = Arc::new(Definition {
+            kind: Kind::of(words[1], "", ""),
+            service: Service {
+                hands_out: Service::hands_out(words[5]),
+                effect_on_men: men,
+                effect_on_women: women,
+                ..Service::default()
+            },
+            ..(*item.definition).clone()
+        });
+        floor_item(item, (x.try_into().unwrap(), 2), 0.0, 0)
+    })
+}
+
+/// The effects that boxes can have people wear in the hotel of a file.
+pub(crate) fn wardrobe(golden: &'static str) -> Wardrobe {
+    let listed = |name: &str| {
+        let mut lists = golden.lines().filter_map(|line| line.strip_prefix(name));
+        Wardrobe::listed(lists.next().unwrap_or_default())
+    };
+    Wardrobe {
+        offered: listed("allowed "),
+        barred: listed("blocked ").into_iter().collect(),
+    }
+}
+
 /// What the other rooms of the owner offer, by what those are called.
-fn neighbours(golden: &'static str) -> Vec<Neighbour> {
+pub(crate) fn neighbours(golden: &'static str) -> Vec<Neighbour> {
     let rooms = golden.lines().filter_map(|line| line.strip_prefix("near "));
     let rooms = rooms.map(|line| {
         let words: Vec<&str> = line.splitn(3, ' ').collect();
@@ -228,7 +419,21 @@ fn neighbours(golden: &'static str) -> Vec<Neighbour> {
     neighbours.collect()
 }
 
-fn arrangement(boxes: &[Box]) -> Arrangement {
+/// The groups of whoever has the boxes.
+pub(crate) fn guilds(golden: &'static str) -> Vec<OwnGuild> {
+    let guilds = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("guild "));
+    let guilds = guilds.map(|line| line.splitn(3, ' ').collect::<Vec<_>>());
+    let guilds = guilds.filter(|words| words[1] == "2");
+    let guilds = guilds.map(|words| OwnGuild {
+        id: words[0].parse().unwrap(),
+        name: words[2].to_owned(),
+    });
+    guilds.collect()
+}
+
+pub(crate) fn arrangement(boxes: &[Box]) -> Arrangement {
     let floor = FLOOR.map(|(id, article, behaviour, state, square, z, rotation)| {
         floor_item(
             item(id, article, behaviour, state, Mount::Floor),
@@ -240,11 +445,16 @@ fn arrangement(boxes: &[Box]) -> Arrangement {
     let boxes = boxes.iter().map(|&(id, behaviour, square, _)| {
         floor_item(item(id, 10, behaviour, "0", Mount::Floor), square, 0.0, 0)
     });
+    let packs = PACKS.map(|(id, name, square)| {
+        let mut pack = item(id, 11, "default", "0", Mount::Floor);
+        name.clone_into(&mut Arc::make_mut(&mut pack.definition).name);
+        floor_item(pack, square, 0.0, 0)
+    });
     let walls = WALLS.map(|(id, state, place)| WallItem {
         item: item(id, 8, "default", state, Mount::Wall),
         place: WallPlace::parse(place).unwrap(),
     });
-    Arrangement::new(floor.into_iter().chain(boxes), walls, false)
+    Arrangement::new(floor.into_iter().chain(packs).chain(boxes), walls, false)
 }
 
 /// Whoever fills in the forms: they may do anything.
@@ -270,6 +480,10 @@ struct Bench {
     boxes: HashMap<ItemId, Setup>,
     /// What the other rooms of the owner offer.
     neighbours: Vec<Neighbour>,
+    /// What furniture there is in the hotel.
+    articles: Articles,
+    /// The groups of whoever has the box.
+    guilds: Vec<OwnGuild>,
     behaviour: &'static str,
     shown: FloorItem,
     setup: Setup,
@@ -277,6 +491,12 @@ struct Bench {
     /// What the room has read of others, which is nothing.
     offers: Offers,
     limits: FormLimits,
+    /// What whoever sets the box may have it give people.
+    bounty: Bounty,
+    /// What boxes can have people wear, and what only some of them may.
+    wardrobe: Wardrobe,
+    reserved: BTreeMap<i32, i32>,
+    rank: i32,
     /// What there is of the variable the box makes.
     holdings: Holdings,
     /// The number of it that something has been given, if there was one to it then.
@@ -284,6 +504,8 @@ struct Bench {
     /// Whether what became of it last is not what became of the emulator's: see [`Bench::read`] and
     /// [`Bench::save`].
     is_apart: bool,
+    /// Whether the emulator shows something on the form that means nothing to the box.
+    shows_more: bool,
     answer: String,
     /// Where the two are not the same.
     faults: Vec<String>,
@@ -293,33 +515,50 @@ impl Bench {
     /// One for a file, with nothing on it yet.
     fn new(golden: &'static str) -> Self {
         // The hotel the file is from has room for longer goodbyes than most.
-        let settings = [("hotel.wired.message.max_length", "512")];
+        let settings = [
+            ("hotel.wired.message.max_length", "512"),
+            ("navigator.eventcategories", EVENTS),
+        ];
         let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
         let house = House::new(&Settings::new(settings.into()));
         let lies = boxes(golden);
-        let arrangement = arrangement(&lies);
+        let mut arrangement = arrangement(&lies);
+        for item in chests(golden)
+            .chain(dressers(golden))
+            .chain(windows(golden))
+        {
+            arrangement.put(item);
+        }
         let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
             let kind = BoxKind::named(behaviour).unwrap();
             let setup = stored::read(kind, text, &arrangement);
-            (ItemId::new(id), setup.unwrap())
+            assert!(setup.is_some() || text.is_empty(), "{behaviour}: {text}");
+            (ItemId::new(id), setup.unwrap_or_else(|| Setup::fresh(kind)))
         });
         let any = item(500, 20, "default", "0", Mount::Floor);
         Self {
             editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
+            limits: house.wired.limits,
+            bounty: Bounty::Everything,
+            wardrobe: wardrobe(golden),
+            reserved: [(102, 5), (136, 5), (178, 5)].into(),
+            rank: 0,
             house,
             author: author(),
             boxes: boxes.collect(),
             neighbours: neighbours(golden),
+            articles: articles(golden),
+            guilds: guilds(golden),
             arrangement,
             behaviour: "",
             shown: floor_item(any, (3, 3), 0.0, 0),
             setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
             is_fresh: true,
             offers: Offers::default(),
-            limits: FormLimits::default(),
             holdings: Holdings::default(),
             number: None,
             is_apart: false,
+            shows_more: false,
             answer: String::new(),
             faults: Vec::new(),
         }
@@ -337,21 +576,107 @@ impl Bench {
     fn compare_text(&mut self, line: usize, theirs: String) {
         let ours = stored::write(&self.setup);
         let has_it_twice = has_a_piece_twice(&theirs) && !has_a_piece_twice(&ours);
-        let ours = in_order(&ours);
+        let is_a_set = is_in_no_order(self.behaviour);
+        let ours = in_order(&ours, is_a_set);
         let is_stray = keeps_stray_users(self.behaviour) && theirs.contains(STRAY_USERS);
         let theirs = if is_stray {
             theirs.replace(STRAY_USERS, r#""userSource":0"#)
         } else {
             theirs
         };
-        let theirs = in_order(&theirs);
-        self.compare(line, &ours, &theirs);
+        // It remembers what is not there for those about chests, and for some others, and shows it.
+        let remembers = [
+            "roll_dice",
+            "opacity_is",
+            "chest",
+            "give_currency",
+            "give_furni",
+            "contract",
+            "act_init_transaction",
+            "act_cancel_transaction",
+            "_cine_",
+            "_ui_",
+            "_open_ui",
+            "_close_ui",
+        ];
+        let remembers = remembers.iter().any(|name| self.behaviour.contains(name));
+        let has_strays = remembers && theirs.contains("999");
+        let theirs = if has_strays {
+            theirs
+                .replace(",999", "")
+                .replace("999,", "")
+                .replace("[999]", "[]")
+        } else {
+            theirs
+        };
+        // It keeps what is on the form of an effect about a group and has nothing to do with that.
+        let is_padded = self.behaviour.ends_with("_group") && {
+            let bare = [r#""text":"""#, r#""itemIds":[]"#, r#""itemIds2":[]"#];
+            !bare.iter().all(|bare| theirs.contains(bare))
+        };
+        // It forgets that it was set before anybody could say who is to stop.
+        let theirs = if self.behaviour.contains("cancel") && !ours.contains("matchCriteria") {
+            theirs.replace(r#""matchCriteria":0,"#, "")
+        } else {
+            theirs
+        };
+        // Those about a gender or about rights were made out of the box for badges, and remember one that means nothing.
+        let theirs = match badge_in(&theirs) {
+            Some(badge) if self.is_plain() => {
+                self.compare(
+                    line,
+                    &ours,
+                    &in_order(&theirs.replace(&badge, r#""badge":"""#), is_a_set),
+                );
+                self.is_apart = true;
+                return;
+            }
+            _ => theirs,
+        };
+        let theirs = self.without_what_means_nothing(&in_order(&theirs, is_a_set));
+        // Who has a box that says of nobody who has set it is only known where it goes off.
+        let ours = if self.behaviour.ends_with("say_command") && !self.is_fresh {
+            ours.replace(r#""configuredByUserId":0"#, r#""configuredByUserId":2"#)
+        } else {
+            ours
+        };
+        if !is_padded {
+            self.compare(line, &ours, &theirs);
+        }
         // The emulator shows such a box with what is not there, or there twice.
-        self.is_apart = is_stray || has_it_twice;
+        self.is_apart = is_stray
+            || has_it_twice
+            || has_strays
+            || is_padded
+            || std::mem::take(&mut self.shows_more);
+    }
+
+    /// The text of a box of the newer sort without what was typed or picked for it if it has no use for that. The
+    /// emulator keeps it, and shows it again.
+    fn without_what_means_nothing(&mut self, theirs: &str) -> String {
+        let has_text = self.behaviour.ends_with("membership");
+        if !has_text && !self.behaviour.ends_with("speech_visibility") {
+            return theirs.to_owned();
+        }
+        let mut fields: serde_json::Map<String, Value> = serde_json::from_str(theirs).unwrap();
+        fields.insert("itemIds".to_owned(), Value::Array(Vec::new()));
+        if !has_text {
+            fields.remove("text");
+        }
+        let without = Value::Object(fields).to_string();
+        self.shows_more = without != theirs;
+        without
     }
 
     fn kind(&self) -> BoxKind {
         self.setup.kind()
+    }
+
+    /// Whether it asks for a gender or for rights.
+    fn is_plain(&self) -> bool {
+        ["habbo_is", "has_rights"]
+            .iter()
+            .any(|name| self.behaviour.contains(name))
     }
 
     /// The variables that the other boxes in the room make.
@@ -362,16 +687,37 @@ impl Bench {
         })
     }
 
+    /// One of them.
+    fn variable(&self, id: ItemId, of: Holder) -> Option<Described<'_>> {
+        Described::one((id, of), &self.arrangement, &self.offers, |id| {
+            self.boxes.get(&id)
+        })
+    }
+
     /// What a client is shown of the box. There is another beside it that hears what people say, and one
     /// somewhere else that sends a signal.
     fn sheet(&self) -> Result<Packet, WriteError> {
         let named = |name: &str| BoxKind::named(name).unwrap();
         let hears = Setup::fresh(named("wf_trg_says_something"));
         let sends = stored::read(named("wf_act_send_signal"), SENDER, &self.arrangement).unwrap();
-        // One that sends a message lies by itself.
-        let beside = (self.behaviour != "wf_act_send_message").then_some(&hears);
+        // One that sends a message lies by itself, and so do those that hand people something or speak on their view.
+        let is_alone = [
+            "wf_act_send_message",
+            "wf_act_give_effect",
+            "wf_act_give_handitem",
+            "wf_act_cine_speech",
+        ];
+        let beside = (!is_alone.contains(&self.behaviour)).then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
-        let around = around.among(&self.neighbours);
+        let around = around.among(&self.neighbours).with_guilds(&self.guilds);
+        let buttons = self.boxes.iter().filter_map(|(&id, setup)| match setup {
+            Setup::Extra(Extra::Button(button)) => Some((id, &**button)),
+            _ => None,
+        });
+        let mut buttons: Vec<_> = buttons.collect();
+        buttons.sort_unstable_by_key(|(id, _)| *id);
+        let around = around.showing(buttons);
+        let around = around.offering(&self.wardrobe);
         let around = around.knowing(self.known(), self.limits.tables);
         // What has the variable of a box in the hotel the file is from: one piece of furniture, one of the people, or
         // the room.
@@ -383,6 +729,9 @@ impl Bench {
         };
         let held = held.filter(|_| self.holdings.has_numbers);
         let around = around.had_by(held.into_iter().collect());
+        let around = around
+            .ranking(self.ranked(self.shown.item.id, &self.setup))
+            .shown_to(OWNER);
         sheet::sheet(
             &self.shown,
             &self.setup,
@@ -390,6 +739,28 @@ impl Bench {
             &around,
             &self.arrangement,
         )
+    }
+
+    /// What a board can rank people by, and which of those in the room it is. The box that is looked at comes after all
+    /// others.
+    fn ranked(&self, id: ItemId, setup: &Setup) -> RankedHere {
+        let is_shown = |setup: &Setup| matches!(setup, Setup::Extra(Extra::Leaderboard(Some(_))));
+        let before = self.boxes.iter().filter(|(other, _)| **other < id);
+        let before = before.filter(|(_, setup)| is_shown(setup)).count();
+        let number = i32::from(is_shown(setup)) * (i32::try_from(before).unwrap() + 1);
+        RankedHere::beside((id, number), &self.arrangement, &self.offers, |id| {
+            self.boxes.get(&id)
+        })
+    }
+
+    /// Whose the box is has changed, or what it is set to. Keys are good for one box of one owner.
+    fn bind(&mut self) {
+        if let Setup::Extra(Extra::WebApi(keys)) = &self.setup {
+            let keys = WebKeys::clone(keys);
+            let item = &self.shown.item;
+            let keys = keys.bound_to(item.id, item.owner.id);
+            self.setup = Setup::Extra(Extra::WebApi(std::boxed::Box::new(keys)));
+        }
     }
 
     /// What a client is shown of another box in the room, `has` being what has the variable it makes.
@@ -402,6 +773,7 @@ impl Bench {
         let around = Around::of(&self.boxes[&id], beside, self.boxes.values());
         let around = around.had_by(holders.collect()).among(&self.neighbours);
         let around = around.knowing(self.known(), self.limits.tables);
+        let around = around.ranking(self.ranked(id, &self.boxes[&id]));
         sheet::sheet(shown, &self.boxes[&id], false, &around, &self.arrangement).unwrap()
     }
 
@@ -425,8 +797,20 @@ impl Bench {
             "wf_act_furni_to_user",
             "wf_act_user_to_furni",
         ];
+        // These forget it, if it is one to the thousandth of a second.
+        let forgets_short_delay = [
+            "wf_act_play_youtube_sound",
+            "wf_act_set_room_ad",
+            "wf_act_teleport_to_room",
+            "wf_act_give_handitem",
+        ];
+        let gives = matches!(
+            self.kind(),
+            BoxKind::Effect(EffectKind::Grant(_) | EffectKind::Raffle | EffectKind::Progress(_))
+        );
         // Those of an old text it keeps as well, however long they are.
         let keeps_any_delay = [
+            "wf_act_join_team",
             "wf_act_sit",
             "wf_act_lay",
             "wf_act_make_fast_walk",
@@ -436,12 +820,29 @@ impl Bench {
         ];
         let is_patrol = self.behaviour == "wf_act_move_to_dir";
         let is_group = self.behaviour.contains("group");
+        // One of the newer sort keeps whatever is written there but a delay below nothing, and a delay that is too long.
+        let is_official = ["user_effect", "user_has_effect"]
+            .iter()
+            .any(|name| self.behaviour.contains(name));
         self.is_apart = setup.is_none()
-            // These two keep any number for a source, and then go by what set them off.
-            || (is_group && text.contains("Source\":77"))
-            || (keeps_negative_delay.contains(&self.behaviour) && text.contains(r#""delay":-4"#))
+            || (is_official
+                && ["999", "[101]", "[900]", "-50", "4000"]
+                    .iter()
+                    .any(|odd| text.contains(odd) && !text.contains(r#"Sources":[101]"#)))
+            || (self.behaviour.ends_with("give_effect") && text.contains("-50"))
+            || (self.behaviour.ends_with("_tag") && text.contains(r#""delay":4000"#))
+            || (["say_command", "mute_triggerer", "click_conf"]
+                .iter()
+                .any(|name| self.behaviour.ends_with(name))
+                && text.contains(r#""delay":4000"#))
+            // These keep any number for a source, and then go by what set them off.
+            || (is_group && (text.contains("Source\":77") || text.contains("Sources\":[77]")))
+            || (self.behaviour.ends_with("_achievement") && text.contains("Source\":77"))
+            || ((gives || keeps_negative_delay.contains(&self.behaviour))
+                && text.contains(r#""delay":-4"#))
             || (keeps_any_delay.contains(&self.behaviour)
                 && (text == "-3" || text.starts_with("4000\t")))
+            || (forgets_short_delay.contains(&self.behaviour) && text.contains(r#""delay":-50"#))
             // It keeps what is no direction and no detour.
             || (is_patrol && text.starts_with("1\t0\t9"))
             || (is_patrol && text.starts_with('{') && !text.contains("start_direction"))
@@ -451,8 +852,12 @@ impl Bench {
                 && [130, 132, 182].iter().any(|id| text.contains(&format!("custom:{id}"))))
             // It writes down the name of a variable that no box can make.
             || text.contains("custom:x");
-        self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
+        let setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
+        self.setup = setup.clone().within(&self.limits);
+        // It gives as much as an old text says, however much that is.
+        self.is_apart |= !text.starts_with('{') && self.setup != setup;
         self.is_fresh = false;
+        self.bind();
     }
 
     /// A form that is refused changes nothing here. The emulator has changed some of the box by the time
@@ -463,18 +868,30 @@ impl Bench {
         let family = self.kind().family();
         let form = form::read(&mut PacketReader::new(&body), family);
         let delay = form.as_ref().map_or(0, |form| form.delay);
+        let sources = form.as_ref().map(|form| form.furni_sources.clone());
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            let terms = Terms::new(self.limits, true);
+            let dictated = Vocabulary::new(&Texts::default());
+            let dictated = dictated.dictated(&form.text, Some(&self.author.rank));
+            form.commander = dictated.map(|_| self.author.id);
+            let lookup = |id, of| self.variable(id, of);
+            let terms = Terms::new(self.limits, true).knowing(&lookup);
+            let terms = terms.giving(self.bounty);
+            let terms = terms.dressing(Tailor {
+                wardrobe: Some(&self.wardrobe),
+                reserved: Some(&self.reserved),
+                rank: self.rank,
+            });
+            let terms = terms.owned_by(self.shown.item.owner.id).asked_by(OWNER);
             let own = self.shown.item.id;
             let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
             let terms = terms.beside(own, boxes.chain([(own, &self.setup)]));
-            let terms = terms.knowing(self.known());
             let stacked = self.arrangement.at(self.shown.position);
             let stacked = stacked.filter_map(|item| self.boxes.get(&item.item.id));
             let terms = terms.stacked_with(stacked).holding(self.holdings);
-            let terms = terms.among(&self.neighbours);
+            let terms = terms.among(&self.neighbours).with_guilds(&self.guilds);
+            let terms = terms.furnished_from(self.articles.clone());
             form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
@@ -484,7 +901,8 @@ impl Bench {
                 let is_kept = is_kept.iter().any(|name| self.behaviour.ends_with(name));
                 self.is_apart = (is_kept && delay < 0)
                     || has_stray_number(&setup, &String::from_utf8_lossy(&body))
-                    || has_stray_options(&setup, &String::from_utf8_lossy(&body));
+                    || has_stray_options(&setup, &String::from_utf8_lossy(&body))
+                    || has_stray_source(&setup, &sources.unwrap_or_default());
                 self.setup = setup;
                 self.is_fresh = false;
                 Some(sheet::saved())
@@ -500,10 +918,36 @@ impl Bench {
     /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
     /// no order, and it is put in one.
     fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
-        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir"];
-        if has_recorded
-            .iter()
-            .any(|name| self.behaviour.contains(name))
+        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir", "owns_furni"];
+        if self.behaviour.contains("triggerer_match") && !self.is_fresh {
+            // The emulator forgets to say where the people come from, and the form is set to something else by that.
+            let users = match &self.setup {
+                Setup::Condition(Condition {
+                    check: Check::Person(check),
+                    ..
+                }) => match &**check {
+                    PersonCheck::Among(likeness) => {
+                        [likeness.users.number(), likeness.among.number()]
+                    }
+                    _ => panic!("this is about something else"),
+                },
+                _ => panic!("this is no condition"),
+            };
+            let code = if self.behaviour.contains("not_") {
+                27
+            } else {
+                26
+            };
+            let said = format!("{:08x}{:08x}{:08x}{code:08x}", 2, users[0], users[1]);
+            assert!(ours.contains(&said), "{ours}");
+            let ours = ours.replace(&said, &format!("{:08x}{code:08x}", 0));
+            self.compare(line, &ours, theirs);
+        } else if ours.contains(EFFECTS) && !self.behaviour.contains("_cine_") {
+            self.compare(line, &effects_in_order(ours), &effects_in_order(theirs));
+        } else if is_in_no_order(self.behaviour)
+            || has_recorded
+                .iter()
+                .any(|name| self.behaviour.contains(name))
         {
             self.compare(
                 line,
@@ -532,7 +976,7 @@ impl Bench {
 /// What a box is written down as, without what makes no difference: the order of furniture that was
 /// recorded, a piece that is there twice, a text that is not there at all, and which way something goes that
 /// goes nowhere.
-fn in_order(text: &str) -> String {
+pub(crate) fn in_order(text: &str, is_a_set: bool) -> String {
     if text.is_empty() {
         return String::new();
     }
@@ -557,6 +1001,9 @@ fn in_order(text: &str) -> String {
     for picks in PICKS {
         if let Some(Value::Array(ids)) = fields.get_mut(picks) {
             keep_once(ids);
+            if is_a_set {
+                ids.sort_by_key(Value::as_i64);
+            }
         }
     }
     if let Some(Value::Array(squares)) = fields.get_mut("tileOffsets") {
@@ -576,6 +1023,13 @@ fn in_order(text: &str) -> String {
             fields.remove(way);
         }
     }
+    // Neither is a variable that nobody has chosen, by either way of saying that.
+    let is_none = |value: &Value| {
+        value
+            .as_str()
+            .is_some_and(|name| ["", "n"].contains(&name.trim()))
+    };
+    fields.retain(|name, value| !(name.starts_with("variableId") && is_none(value)));
     fields.retain(|_, value| *value != Value::String(String::new()));
     Value::Object(fields).to_string()
 }
@@ -616,6 +1070,18 @@ fn has_stray_number(setup: &Setup, body: &str) -> bool {
     has_numbers && typed.is_some_and(|(typed, _)| !is_plain(typed))
 }
 
+/// Whether the emulator keeps a source of furniture there is none of, and goes by what set it off then.
+fn has_stray_source(setup: &Setup, sources: &[i32]) -> bool {
+    let is_kept = matches!(
+        setup,
+        Setup::Condition(own) if matches!(own.check, Check::Place(PlaceCheck::Seen { .. }))
+    );
+    is_kept
+        && sources
+            .first()
+            .is_some_and(|source| ![0, 100, 200, 201].contains(source))
+}
+
 /// Whether the emulator remembers, until its next start, what has to become of a table that a trigger is not about, for it
 /// goes by boxes that were picked.
 fn has_stray_options(setup: &Setup, body: &str) -> bool {
@@ -654,6 +1120,31 @@ fn with_picks_in_order(sheet: &str) -> String {
     let mut picks: Vec<&str> = (0..count).map(|at| &picks[8 * at..8 * at + 8]).collect();
     picks.sort_unstable();
     format!("{header} {} {count} {picks:?} {rest}", &body[..8])
+}
+
+/// What comes before the effects that people can be had to wear.
+const EFFECTS: &str = "000000010000000d";
+
+/// A sheet with those sorted. The emulator goes through the furniture that has some in no order.
+fn effects_in_order(sheet: &str) -> String {
+    let (before, after) = sheet.rsplit_once(EFFECTS).unwrap();
+    let (count, after) = after.split_at(8);
+    let (effects, after) = after.split_at(8 * usize::from_str_radix(count, 16).unwrap());
+    let effects = effects.as_bytes().chunks(8);
+    let mut effects: Vec<&str> = effects
+        .map(|one| std::str::from_utf8(one).unwrap())
+        .collect();
+    effects.sort_unstable();
+    format!("{before} {effects:?} {after}")
+}
+
+/// The badge in a text, with its name, if there is any.
+fn badge_in(text: &str) -> Option<String> {
+    let fields: Option<Value> = serde_json::from_str(text).ok();
+    let badge = fields?.get("badge")?.as_str()?.to_owned();
+    let start = text.find(r#""badge":""#).filter(|_| !badge.is_empty())?;
+    let end = text.find(r#"","userSource""#)?;
+    Some(text[start..=end].to_owned())
 }
 
 /// A packet as the file has it: its number, and the rest of it.
@@ -718,6 +1209,96 @@ fn boxes_about_other_names_and_gauges_are_too() {
     replay(ALIASES);
 }
 
+#[test]
+fn boxes_about_bots_and_pets_are_too() {
+    replay(BOTS);
+}
+
+#[test]
+fn boxes_that_give_people_something_are_too() {
+    replay(GIFTS);
+}
+
+#[test]
+fn boxes_about_chests_are_too() {
+    replay(CHESTS);
+}
+
+#[test]
+fn contracts_and_boxes_about_them_are_too() {
+    replay(CONTRACTS);
+}
+
+#[test]
+fn boxes_about_games_are_too() {
+    replay(GAMES);
+}
+
+#[test]
+fn boxes_about_boards_for_the_best_scores_are_too() {
+    replay(HIGH_SCORES);
+}
+
+#[test]
+fn boxes_that_get_people_further_in_the_hotel_are_too() {
+    replay(PROGRESS);
+}
+
+#[test]
+fn boxes_about_the_time_and_where_furniture_is_are_too() {
+    replay(PLACES);
+}
+
+#[test]
+fn boxes_about_how_things_look_and_what_a_room_does_by_itself_are_too() {
+    replay(LOOKS);
+}
+
+#[test]
+fn conditions_know_what_time_it_is_just_as_well() {
+    let hotel = TimeZone::get("Europe/Amsterdam").unwrap();
+    let nothing = arrangement(&[]);
+    let lines = TIMES.lines().filter(|line| !line.starts_with('#'));
+    let mut count = 0;
+    for line in lines {
+        let words: Vec<&str> = line.splitn(4, ' ').collect();
+        let [at, is_met, behaviour, text] = *words else {
+            panic!("what is this: {line}");
+        };
+        let at = Timestamp::from_millisecond(at.parse().unwrap()).unwrap();
+        let kind = BoxKind::named(behaviour).unwrap();
+        let Some(Setup::Condition(condition)) = stored::read(kind, text, &nothing) else {
+            panic!("this is no condition: {line}");
+        };
+        let Check::Timing(timing) = &condition.check else {
+            panic!("this is not about the time: {line}");
+        };
+        assert_eq!(timing.holds(at, &hotel), is_met == "1", "{line}");
+        count += 1;
+    }
+    assert!(count > 500, "only {count}");
+}
+
+#[test]
+fn boxes_about_who_people_are_and_what_they_wear_are_too() {
+    replay(PERSONS);
+}
+
+#[test]
+fn boxes_about_what_people_do_and_what_they_are_told_are_too() {
+    replay(DOINGS);
+}
+
+#[test]
+fn boxes_that_write_something_down_or_look_whether_furniture_fits_are_too() {
+    replay(LOGS);
+}
+
+#[test]
+fn boards_beside_variables_and_the_box_for_the_web_are_too() {
+    replay(PANELS);
+}
+
 fn replay(golden: &'static str) {
     let mut bench = Bench::new(golden);
     let mut looked = None;
@@ -725,7 +1306,16 @@ fn replay(golden: &'static str) {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" | "lies" | "near" | "there" => {}
+            "#" | "lies" | "near" | "there" | "chest" | "article" | "guild" | "fx" | "allowed"
+            | "blocked" | "window" => {}
+            "rank" => bench.rank = rest.parse().unwrap(),
+            "grants" => {
+                let (permission, is_held) = rest.split_once(' ').unwrap();
+                if is_held == "1" {
+                    let permissions = &mut bench.author.rank.permissions;
+                    permissions.insert(permission.to_owned(), Grant::Held);
+                }
+            }
             "look" => {
                 let (id, has) = rest.split_once(' ').unwrap();
                 looked = Some(bench.look_at(ItemId::new(id.parse().unwrap()), has));
@@ -737,10 +1327,17 @@ fn replay(golden: &'static str) {
                 bench.setup = Setup::fresh(BoxKind::named(behaviour).unwrap());
                 bench.is_fresh = true;
                 bench.is_apart = false;
-                bench.limits = FormLimits::default();
+                bench.limits = bench.house.wired.limits;
+                bench.shown.item.owner.id = OWNER;
+                bench.bind();
             }
             "again" => {
                 bench.another();
+            }
+            // Somebody else has the box now.
+            "whose" => {
+                bench.shown.item.owner.id = rest.parse().unwrap();
+                bench.bind();
             }
             // The same in a room that remembers all it may.
             "full" => {
@@ -749,6 +1346,12 @@ fn replay(golden: &'static str) {
                     furni: 1,
                     users: 1,
                     room: 0,
+                };
+            }
+            "may" => {
+                bench.bounty = match rest {
+                    "1" => Bounty::Everything,
+                    _ => Bounty::Nothing,
                 };
             }
             "holds" => {
@@ -771,7 +1374,9 @@ fn replay(golden: &'static str) {
             ">" => bench.save(rest),
             "*" => {
                 let ours = bench.answer.clone();
-                bench.compare(line_number, &ours, rest);
+                // Whoever has typed prizes that are none is told twice there, the second time that something is wrong.
+                let theirs = rest.split(" ; ").next().unwrap();
+                bench.compare(line_number, &ours, theirs);
             }
             _ => panic!("what is this: {line}"),
         }
@@ -826,4 +1431,14 @@ fn a_box_that_switches_the_dimmer_is_shown_the_same() {
         assert_eq!(line_of(&ours.unwrap()), theirs);
         assert_eq!(stored::write(&setup), written);
     }
+}
+
+#[test]
+fn boxes_that_provide_something_are_too() {
+    replay(SUPPLIES);
+}
+
+#[test]
+fn boxes_that_show_views_around_and_windows_are_too() {
+    replay(SCENES);
 }

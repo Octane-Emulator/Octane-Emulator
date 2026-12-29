@@ -253,7 +253,10 @@ impl Hotel {
                 .err();
                 Ok(cleared)
             },
-            move |cleared| Message::RoomDeleted { room, cleared },
+            move |cleared| Message::RoomDeleted {
+                room,
+                cleared: Box::new(cleared),
+            },
         );
     }
 
@@ -436,7 +439,11 @@ fn clear_away(
 ) -> Result<(), StoreError> {
     let belongings = &mut cleared.belongings;
     store.end_loans(room)?;
-    for item in catalogue.items(store.furniture_in(room)?, now) {
+    for mut item in catalogue.items(store.furniture_in(room)?, now) {
+        // One that is taken out of a room shows nothing until it is somewhere again.
+        if let Some(board) = &mut item.scores {
+            Arc::make_mut(board).go_blank();
+        }
         if item.definition.kind.nature != Nature::Note {
             store.put_away(&item)?;
             belongings.furniture.push(item);

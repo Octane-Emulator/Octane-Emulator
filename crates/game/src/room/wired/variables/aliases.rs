@@ -156,7 +156,11 @@ impl<C: Client> Room<C> {
         let before = self.kept_by_echo(place);
         let is_somebody = matches!(keeper, Keeper::Somebody(_));
         let is_full = is_somebody && before.is_none() && self.has_too_many(keeper);
-        if known.is_fixed || is_full {
+        if known.is_fixed {
+            return false;
+        }
+        if is_full {
+            self.note_full(keeper, id);
             return false;
         }
         let number = number.filter(|_| known.has_number);

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::chest::write_look;
 use super::details::{self, Details};
 use super::dimmer::{Light, Lights};
 use super::gift::Gift;
@@ -107,6 +108,8 @@ fn owners<'a>(
     items: impl Iterator<Item = &'a Item>,
 ) -> Result<(), WriteError> {
     let owners: BTreeMap<i32, &str> = items
+        // What is only a double is nobody's.
+        .filter(|item| !item.id.is_double())
         .map(|item| (item.owner.id, &*item.owner.name))
         .collect();
     packet.write_i32(length(owners.len()));
@@ -188,6 +191,10 @@ pub fn floor_items_removed(items: &[ItemId], by: i32) -> Result<Packet, WriteErr
 pub fn wall_items_removed(items: &[ItemId], by: i32) -> Result<Packet, WriteError> {
     items_removed(WALL_ITEMS_REMOVED, items, by)
 }
+
+/// Whom clients are told that several things were taken by when wired has done it. It is zero when they have all gone
+/// back to their owner.
+pub const WIRED: i32 = -1;
 
 fn items_removed(header: Header, items: &[ItemId], by: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(header, items.len() * 4 + 9);
@@ -478,6 +485,18 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
 ///
 /// [`WriteError`] when the state is too long to send.
 pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    if let Some(chest) = &item.chest {
+        let limited = item.limited.map_or(0, |_| LIMITED_FLAG);
+        write_look(packet, chest, &item.state, limited)?;
+        edition(packet, item);
+        return Ok(());
+    }
+    if let Some(scores) = &item.scores {
+        let limited = item.limited.map_or(0, |_| LIMITED_FLAG);
+        scores.write(packet, &item.state, limited)?;
+        edition(packet, item);
+        return Ok(());
+    }
     let without_tabs;
     let shown = match item.definition.kind.shown {
         Shown::AsSaved if item.definition.kind.nature == Nature::Note => {
@@ -544,11 +563,16 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         packet.write_i32(limited);
         packet.write_string(shown)?;
     }
+    edition(packet, item);
+    Ok(())
+}
+
+/// Which copy of a limited edition something is, if it is one.
+fn edition(packet: &mut PacketWriter, item: &Item) {
     if let Some(limited) = item.limited {
         packet.write_i32(limited.number);
         packet.write_i32(limited.of);
     }
-    Ok(())
 }
 
 /// What the card of a gift says, and whether the box bursts open.

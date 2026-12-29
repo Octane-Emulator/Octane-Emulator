@@ -8,6 +8,7 @@ use crate::club::{Bill, Club, Joined, Joining};
 use crate::housekeeping::{MOST_GIVEN, Target, seconds};
 use crate::lending::Allotment;
 use crate::purse::{Booking, Currency, Verdict};
+use crate::wired::api::Enough;
 
 const A_DAY: i32 = 24 * 3600;
 /// How many pieces of furniture are given at once at most.
@@ -32,7 +33,7 @@ impl Hotel {
             "housekeeping.user.give_credits"
         };
         let mut booking = Booking::grant(user, of, amount, reason);
-        booking.by = by.user;
+        booking.by = Some(by.user);
         booking.note.clone_from(&action);
         self.have_done(
             Task::new(by, action, key(user)),
@@ -88,7 +89,8 @@ impl Hotel {
                 if !is_one {
                     return Ok(Err("housekeeping.error.item_not_found"));
                 }
-                store.give_items(user, article, count).map(Ok)
+                let given = store.give_items(user, article, count)?;
+                Ok(given.map_err(Enough::text))
             },
             move |_, _, (), _| {
                 let detail = format!("itemId={article} quantity={count}");

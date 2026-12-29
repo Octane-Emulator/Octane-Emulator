@@ -79,7 +79,7 @@ pub(crate) fn copy(
         return Ok(None);
     }
     let copies = furniture(&mut work, like, (owner, room))?;
-    repoint(&mut work, room, &copies)?;
+    repoint(&mut work, (owner, room), &copies)?;
     wired(&mut work, like, room, &copies)?;
     work.exec_drop(
         "INSERT IGNORE INTO room_wordfilter (room_id, word) \
@@ -196,14 +196,18 @@ fn furniture(
 }
 
 /// Has the wired boxes work on the copies.
-fn repoint(work: &mut Work<'_>, room: i32, copies: &HashMap<i32, i32>) -> Result<(), StoreError> {
+fn repoint(
+    work: &mut Work<'_>,
+    (owner, room): (i32, i32),
+    copies: &HashMap<i32, i32>,
+) -> Result<(), StoreError> {
     let boxes: Vec<(i32, String)> = work.exec(
         "SELECT id, wired_data FROM items WHERE room_id = ? AND wired_data <> ''",
         (room,),
     )?;
     let boxes = boxes
         .iter()
-        .filter_map(|(id, data)| Some((repointed(data, copies)?, id)));
+        .filter_map(|(id, data)| Some((repointed(data, copies, owner)?, id)));
     Ok(work.exec_batch("UPDATE items SET wired_data = ? WHERE id = ?", boxes)?)
 }
 

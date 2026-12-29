@@ -8,13 +8,12 @@ use polaris_game::room::pet::packet as pet_packet;
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
-use super::front::plain;
 use super::ledger::MOVABLES;
 use super::{Hotel, Moment};
 use crate::achievement::Step;
 use crate::command::packet::forward;
-use crate::furniture::Sort;
 use crate::furniture::packet::{BADGE, items_are_new, out_of_date, things_are_new};
+use crate::furniture::{Sort, StoredItem};
 use crate::prize::luck;
 use crate::room::estate::packet::notice;
 use crate::session::{SundryRequest, packet::notices};
@@ -110,7 +109,7 @@ impl Hotel {
                     poster,
                     count,
                 };
-                self.donate(id, user, &donation, now);
+                self.donate(id, user, &donation);
             }
             SundryRequest::Rooms => self.list_rooms_with(id, user),
             SundryRequest::TakeBack(room) => self.take_all_back(id, user, room, now),
@@ -288,13 +287,13 @@ impl Hotel {
             "Yahoooo! You've received a badge!",
         );
         for badge in &badges {
-            self.tell(id, shop_notice::badge(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, shop_notice::badge_notice(&badge.code, &received));
         }
     }
 
-    fn donate(&self, id: ConnectionId, user: i32, donation: &Donation, now: Moment) {
+    fn donate(&self, id: ConnectionId, user: i32, donation: &Donation) {
         let may = self.guest(id).map(|guest| &guest.account.rank);
         let may = may.is_some_and(|rank| rank.holds(TRIES_OUT));
         let Some(most) = self.house.sundry.donates.filter(|_| may) else {
@@ -312,29 +311,22 @@ impl Hotel {
             return self.tell(id, packet::donated(Donated::Failed));
         };
         let state = engraved(&article.definition.name, &donation.poster);
-        let count = usize::try_from(donation.count).unwrap_or_default();
+        let count = u16::try_from(donation.count).unwrap_or(u16::MAX);
         let article = article.definition.id;
-        let goods = vec![plain(article, state); count];
-        let fauna = self.fauna.clone();
         self.ask_then(
             MOVABLES,
-            move |store| {
-                if store.is_numbered(article)? {
-                    return Ok(None);
-                }
-                store.hand_goods(user, &goods, &fauna, now.seconds())
-            },
+            move |store| store.donate(user, article, &state, count),
             move |hotel, given, now| {
                 let given = given.unwrap_or_else(|error| {
                     tracing::error!(user, %error, "somebody cannot give themselves something");
-                    None
+                    Vec::new()
                 });
-                let what = if let Some(receipt) = given {
-                    tracing::info!(user, article, count, "somebody gives themselves something");
-                    hotel.hand_donation(id, receipt, now);
-                    Donated::Done
-                } else {
+                let what = if given.is_empty() {
                     Donated::Failed
+                } else {
+                    tracing::info!(user, article, count, "somebody gives themselves something");
+                    hotel.hand_donation(id, given, now);
+                    Donated::Done
                 };
                 hotel.tell(id, packet::donated(what));
             },
@@ -342,8 +334,8 @@ impl Hotel {
     }
 
     /// Hands somebody what they give themselves, and tells them of each piece.
-    fn hand_donation(&mut self, id: ConnectionId, receipt: Receipt, now: Moment) {
-        let items = self.catalogue.items(receipt.furniture, now.seconds());
+    fn hand_donation(&mut self, id: ConnectionId, given: Vec<StoredItem>, now: Moment) {
+        let items = self.catalogue.items(given, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
         for item in &items {
             self.tell(id, items_are_new([item.id].into_iter()));

@@ -1,10 +1,11 @@
 //! Everything that stands in a room and hangs on its walls.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use super::crest::Crest;
 use super::definition::Definition;
+use super::highscore::HighScores;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature, Rule};
 use crate::floor::{Direction, Layout, Position, Tile, TileState};
@@ -227,6 +228,19 @@ impl Arrangement {
         }
     }
 
+    /// Puts something else in the window of a piece.
+    pub(crate) fn set_window(&mut self, id: ItemId, window: Arc<super::window::Window>) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.window = Some(window);
+        }
+    }
+
+    /// What is on a board for the best scores, if this is one.
+    pub(crate) fn scores_mut(&mut self, id: ItemId) -> Option<&mut HighScores> {
+        let scores = self.floor.get_mut(&id)?.item.scores.as_mut()?;
+        Some(Arc::make_mut(scores))
+    }
+
     /// Has a screen show the poster of a video, or of none.
     pub(crate) fn set_video(&mut self, id: ItemId, video: Option<String>) {
         if let Some(item) = self.all_mut().find(|item| item.id == id) {
@@ -363,14 +377,6 @@ impl Arrangement {
 
     /// Everything that stands on a piece, and on what stands on that, from the bottom up.
     pub(crate) fn pile_on(&self, base: &FloorItem) -> Vec<FloorItem> {
-        // How far apart what stands on one another may be.
-        const GAP: f64 = 0.01;
-        let is_on = |upper: &FloorItem, lower: &FloorItem| {
-            (upper.z - lower.top()).abs() <= GAP
-                && upper
-                    .footprint()
-                    .any(|square| lower.footprint().any(|other| other == square))
-        };
         let mut others: Vec<&FloorItem> = self
             .floor_items()
             .filter(|item| {
@@ -383,7 +389,7 @@ impl Arrangement {
         loop {
             let (on_it, rest): (Vec<_>, Vec<_>) = others
                 .into_iter()
-                .partition(|item| pile.iter().any(|lower| is_on(item, lower)));
+                .partition(|item| pile.iter().any(|lower| stands_on(item, lower)));
             others = rest;
             if on_it.is_empty() {
                 break;
@@ -393,6 +399,31 @@ impl Arrangement {
         let mut pile: Vec<FloorItem> = pile.into_iter().skip(1).cloned().collect();
         pile.sort_by(|one, other| one.z.total_cmp(&other.z));
         pile
+    }
+
+    /// Whether something stands on one of some pieces, or on what does.
+    fn is_borne_by(&self, item: &FloorItem, pieces: &BTreeSet<ItemId>) -> bool {
+        let is_helper = |item: &FloorItem| item.item.definition.kind.helper.is_some();
+        if is_helper(item) {
+            return false;
+        }
+        let mut seen = BTreeSet::from([item.item.id]);
+        let mut bearers = vec![item];
+        while let Some(upper) = bearers.pop() {
+            for lower in upper.footprint().flat_map(|square| self.at(square)) {
+                let id = lower.item.id;
+                if lower.z > upper.z || !stands_on(upper, lower) || !seen.insert(id) {
+                    continue;
+                }
+                if pieces.contains(&id) {
+                    return true;
+                }
+                if !is_helper(lower) {
+                    bearers.push(lower);
+                }
+            }
+        }
+        false
     }
 
     /// The tile a builder has laid on a square to set the height of things, if there is one.
@@ -405,18 +436,48 @@ impl Arrangement {
     /// where what is there takes nothing on top of it.
     #[must_use]
     pub fn stack_height(&self, tile: &Tile, except: Option<ItemId>) -> Option<f64> {
+        self.stack_height_of(tile, |item| Some(item.item.id) != except)
+    }
+
+    /// How high a piece would stand if it was put down anew where it is, leaving out of account some that are in the air,
+    /// itself among them, and whatever stands on those. Where what is there takes nothing on top of it, it comes to stand
+    /// on the highest thing below it that does, or on the floor.
+    pub(crate) fn resting_height(
+        &self,
+        piece: &FloorItem,
+        in_the_air: &BTreeSet<ItemId>,
+        layout: &Layout,
+    ) -> Option<f64> {
+        let stays = |other: &FloorItem| {
+            !in_the_air.contains(&other.item.id) && !self.is_borne_by(other, in_the_air)
+        };
+        let may_bear =
+            |other: &FloorItem| other.z < piece.z && other.item.definition.allows_stacking;
+        let mut highest = f64::NEG_INFINITY;
+        for square in piece.footprint() {
+            let tile = layout.tile(square)?;
+            let height = self.stack_height_of(tile, stays);
+            let height =
+                height.or_else(|| self.stack_height_of(tile, |it| may_bear(it) && stays(it)))?;
+            highest = highest.max(height);
+        }
+        highest.is_finite().then_some(highest)
+    }
+
+    /// How high something put on a square would stand, going by all that counts.
+    fn stack_height_of(&self, tile: &Tile, counts: impl Fn(&FloorItem) -> bool) -> Option<f64> {
         let position = tile.position();
         let helped = self
             .at(position)
             .filter(|item| item.item.definition.kind.helper.is_some())
-            .filter(|item| Some(item.item.id) != except)
+            .filter(|item| counts(item))
             .map(|item| item.z)
             .reduce(f64::max);
         if helped.is_some() {
             return helped;
         }
 
-        let Some(top) = self.top(position, except) else {
+        let Some(top) = self.top_of(position, &counts) else {
             return Some(f64::from(tile.model_height()));
         };
         if !top.item.definition.allows_stacking {
@@ -424,7 +485,7 @@ impl Arrangement {
         }
         // What stands on something one can walk under does not raise the floor below it.
         if self.may_pass_under(top) && !top.item.holds_people() {
-            let (floor, _) = self.walking_surface(tile, except);
+            let (floor, _) = self.walking_surface(tile, counts);
             if top.z - floor >= HEADROOM {
                 return Some(floor);
             }
@@ -484,7 +545,7 @@ impl Arrangement {
             return TileState::Open;
         }
         let is_passable =
-            self.may_pass_under(top) && top.z - self.walking_surface(tile, None).0 >= HEADROOM;
+            self.may_pass_under(top) && top.z - self.walking_surface(tile, |_| true).0 >= HEADROOM;
         if is_passable {
             TileState::Open
         } else {
@@ -512,11 +573,15 @@ impl Arrangement {
         self.allows_underpass || item.item.allows_underpass
     }
 
-    /// The highest thing on a square that people can be on, and how high its top is; the floor, where
-    /// there is none above it.
-    fn walking_surface(&self, tile: &Tile, except: Option<ItemId>) -> (f64, Option<&FloorItem>) {
+    /// The highest thing on a square of all that counts that people can be on, and how high its top is; the floor,
+    /// where there is none above it.
+    fn walking_surface(
+        &self,
+        tile: &Tile,
+        counts: impl Fn(&FloorItem) -> bool,
+    ) -> (f64, Option<&FloorItem>) {
         self.at(tile.position())
-            .filter(|item| Some(item.item.id) != except && item.item.holds_people())
+            .filter(|item| counts(item) && item.item.holds_people())
             .fold(
                 (f64::from(tile.model_height()), None),
                 |(height, below), item| {
@@ -551,7 +616,7 @@ impl Arrangement {
 
         let mut under_foot = Some(top);
         if self.may_pass_under(top) && !top.item.holds_people() {
-            let (height, item) = self.walking_surface(tile, None);
+            let (height, item) = self.walking_surface(tile, |_| true);
             if top.z - height >= HEADROOM {
                 under_foot = item;
             }
@@ -646,6 +711,16 @@ impl Arrangement {
 /// Whichever reaches highest, and the last of those that reach equally high.
 fn highest<'a>(items: impl Iterator<Item = &'a FloorItem>) -> Option<&'a FloorItem> {
     items.reduce(|best, item| if best.top() > item.top() { best } else { item })
+}
+
+/// Whether a piece stands right on top of another.
+fn stands_on(upper: &FloorItem, lower: &FloorItem) -> bool {
+    // How far apart the two may be.
+    const GAP: f64 = 0.01;
+    (upper.z - lower.top()).abs() <= GAP
+        && upper
+            .footprint()
+            .any(|square| lower.footprint().any(|other| other == square))
 }
 
 /// Whether a bed's lanes lie side by side from left to right.

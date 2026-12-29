@@ -211,6 +211,7 @@ impl Hotel {
             self.tell(id, invitation::count(guest.account.invitations));
         }
         self.receive_newcomer(id);
+        self.find_notices(id, user);
         self.pick_up_where_left(id, now);
         self.count_arrival(id, now);
         self.hang_calendar(id, now);

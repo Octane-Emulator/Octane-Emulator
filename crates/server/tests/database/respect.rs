@@ -71,11 +71,3 @@ fn respects_are_bought_back_or_nothing_is_paid() {
     let money = "SELECT GROUP_CONCAT(amount ORDER BY user_id) FROM users_currency WHERE type = 0";
     assert_eq!(hotel.ask(money), "10,60");
 }
-
-#[test]
-fn what_somebody_says_of_themselves_is_as_it_is_kept() {
-    let Some(hotel) = hotel() else { return };
-    let tags = |user| hotel.store.own_tags(user).unwrap();
-    assert_eq!(tags(1).as_deref(), Some("a;;b;"));
-    assert_eq!((tags(2).as_deref(), tags(3)), (Some(""), None));
-}

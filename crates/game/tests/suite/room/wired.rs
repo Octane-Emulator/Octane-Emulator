@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
-    Aspects, Beat, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
+    Aspects, Beat, Bounty, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
     FurniSource, Holder, Keyword, Lasting, Looks, Maker, Matching, Message, Picks, Quantifier,
     Setup, Snapshot, Tally, Trigger, UserSource, Watch,
 };
@@ -15,18 +15,45 @@ use polaris_game::{
 use polaris_runtime::Room as _;
 
 mod aliases;
+mod boards;
+mod bots;
+mod chests;
+mod clicks;
 mod commons;
+mod contracts;
+mod copying;
+mod creator;
+mod described;
+mod doings;
+mod environment_fidelity;
 mod facts;
 mod finding;
+mod games;
 mod gauges;
+mod labels;
 mod links;
+mod looks;
+mod menus;
 mod moves;
 mod people;
+mod persons;
+mod places;
+mod progress;
+mod provisions;
+mod pursuits;
+mod rankings;
 mod riders;
+mod scenes;
+mod shots;
 mod signals;
+mod supplies;
 mod surroundings;
 mod tables;
+mod tools;
+mod tuning;
 mod variables;
+mod web;
+mod windows;
 mod wording;
 
 use super::stage::{Ear, Pages, arrival, at, enter, line, numbered, settle, tick};
@@ -77,6 +104,9 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             colour: None,
             video: None,
             growth: None,
+            chest: None,
+            scores: None,
+            window: None,
         },
         position,
         rotation: Direction::North,
@@ -264,6 +294,10 @@ impl Stage {
             may_look: true,
             may_set: Sway::Everything,
             is_unkickable: false,
+            bounty: Bounty::Nothing,
+            is_testing: false,
+            tries_out: false,
+            owns_all: false,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));
         ear.take();

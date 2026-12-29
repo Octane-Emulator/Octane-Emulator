@@ -97,6 +97,69 @@
 //!
 //! - `> pick`: the owner picks up a box. One cycle follows.
 //!
+//! `tests/golden/wired_casts.txt` is the same with rooms where boxes have bots and a pet do something, or wait for a bot to
+//! get somewhere. The bots have the numbers from `2` on. Besides the lines of those before it there is:
+//!
+//! - `resident`: a bot, with its number in the hotel, its name, whose it is, its square and its height;
+//! - `pet`: the pet, with its number, its name, its square and its height, and `^ pet` the square it has set out for or is on
+//!   when that is another than before. What else it does is its own affair;
+//! - `* 1446`, `* 1036` and `* 2704`: a line that is said, shouted or whispered, by whom, how wide its bubble is, whether
+//!   that says who it is, and the line. What the second person hears of it is after a `1`;
+//! - `* 2233` and `* 1631`: the dance somebody does from now on, and a gesture;
+//! - `* 374`: a bot that looks different now, with its name and what it wears.
+//!
+//! `tests/golden/wired_doubles.txt` is the same as the first with rooms where boxes put doubles of furniture down and take
+//! them away, and have furniture find its way to people and to other furniture. The doubles are called `d0`, `d1` and
+//! so on in the order they come in, for the emulator uses up a number for one that has no place. Besides the lines of
+//! the first there is:
+//!
+//! - `* 1534` and `* 3776`: a piece that is new, or as it is now, with its square, its height, the way it faces, its state,
+//!   whose it is and, if it is new, what they are called;
+//! - `* 1451`: the doubles that are gone, by whom, and whether they have run out;
+//! - `* 1992`: a box has not done its part, which is told once in a while;
+//! - `* 1453`: the states that are told together.
+//!
+//! Of boxes nothing of that is written down.
+//!
+//! `tests/golden/wired_vistas.txt` is of what conditions ask about the time and about furniture, and of what effects change
+//! about how things look. It has the lines of the one about facts, and besides them, after the number of whoever is told it:
+//!
+//! - `5109`: how much is seen of furniture, each piece with its number, whether it hangs on a wall, how many hundredths of it
+//!   are seen, whether clicks go through it, how it is drawn on its way there, and how long that takes;
+//! - `9468` and `1684`: furniture, or people, and how they shine; and `3664` people, and how little is seen of them;
+//! - `> know`: somebody's client says that it understands the first of these;
+//! - `> arrive`: somebody else comes in, who has the number `2`. `1826` and `1454` is what they are told of all furniture and
+//!   of all people that look otherwise than they are.
+//!
+//! `tests/golden/wired_watched.txt` is of boxes that write something down, or look first whether everything there is to move
+//! can go where it is to. It has the lines of the one about facts, and what the monitor of the room has of it:
+//!
+//! - `$`: how much work there has been in the room so far;
+//! - `!`: what has come up since the line before it, the last first, with its name, how grave it is, the number and the name
+//!   of the box it is about, and why.
+//!
+//! `tests/golden/wired_shots.txt` is of what variables say of furniture that has been thrown and is on its way, of the colour of
+//! furniture that comes in several, and of what boxes have people wear. It has the lines of the one about facts, and besides them:
+//!
+//! - `offered`: the effects the hotel lets boxes give in any room;
+//! - `tint`: the colour a piece has at the beginning, if it has been given one;
+//! - `* 181`: the colour a piece has from now on, and which it is.
+//!
+//! `tests/golden/wired_tools.txt` is of somebody in the creator tools, in rooms like those with tables and like those where
+//! variables go by other names. It has the lines of those, and besides them:
+//!
+//! - `held`: what user `999`, who is not there and whom nobody knows, has of a variable from before, written as after `~`,
+//!   where they are user `9`;
+//! - `> tool`: somebody wants something in the creator tools, by the number of the packet and all that is in it. `room` is
+//!   the number of the room, `u0` that of the first person there, and texts come last;
+//! - `0 2704 tool`: what they are told of it, by the number of the packet. Of all variables there is only how long that is
+//!   and a digest of it, but for the first time in some of the rooms, where all of it is there. `room` and `u0` stand for
+//!   the same as above, and `look` for how somebody looks.
+//!
+//! `tests/golden/wired_ranked.txt` is of people who look at boards beside variables, in rooms like those with tables. It has the
+//! lines of the one about the creator tools, where `2833` is what somebody wants with a board, `1494` all boards there are
+//! and `3979` the rows of one: whose each is, what it says, and `look` for how somebody looks.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -109,26 +172,30 @@ use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::{
-    BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table,
+    BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table, Wardrobe,
 };
-use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
+use polaris_game::furniture::{
+    Articles, Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot,
+};
 use polaris_game::room::bot::{Bot, Lodger};
 use polaris_game::room::chat::{Emotion, Line, Voice};
-use polaris_game::room::pet::Words;
+use polaris_game::room::pet::{Lodging, Needs, Pet, Words};
 use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
-    Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, Pace, Position, Presence, Rights, Room,
-    Rules, Settings, SharedNews, TableEntry, Told, Understanding, VariableEntry, VisitId,
-    WiredCommand, WiredPass, WiredRules,
+    Face, Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, MonitorRules, MonitorWish, Pace,
+    Pocket, Position, Presence, Rights, Room, Rules, Settings, SharedNews, Sway, TableEntry, Told,
+    Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
 use polaris_server::account::Account;
+use polaris_server::furniture::palette;
 use polaris_server::sample;
 use polaris_server::wired::stored;
 
 use crate::screen::{self, Screen};
+use crate::tools;
 
 const MOVES: &str = include_str!("../golden/wired_moves.txt");
 const THROWS: &str = include_str!("../golden/wired_throws.txt");
@@ -138,9 +205,19 @@ const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
 const POSTS: &str = include_str!("../golden/wired_posts.txt");
 const COMMONS: &str = include_str!("../golden/wired_commons.txt");
 const LISTS: &str = include_str!("../golden/wired_lists.txt");
+const CASTS: &str = include_str!("../golden/wired_casts.txt");
 const GAUGES: &str = include_str!("../golden/wired_gauges.txt");
+const DOUBLES: &str = include_str!("../golden/wired_doubles.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
+const RANKED: &str = include_str!("../golden/wired_ranked.txt");
+const TOOLS: &str = include_str!("../golden/wired_tools.txt");
+const VISTAS: &str = include_str!("../golden/wired_vistas.txt");
+const WATCHED: &str = include_str!("../golden/wired_watched.txt");
+const SHOTS: &str = include_str!("../golden/wired_shots.txt");
+
+/// The numbers of the boxes in a room. Which light they show is of no matter where things come and go.
+const BOXES: std::ops::RangeInclusive<i32> = 500..=600;
 
 /// The names of the two who walk about.
 const NAMES: [&str; 2] = ["Prova", "Altra"];
@@ -164,6 +241,19 @@ enum Subject {
     Values,
     /// All of it together.
     Facts,
+    /// The same, with what bots say and do where they do it.
+    Casts,
+    /// Where furniture goes, and what comes and goes.
+    Doubles,
+    /// Where people and furniture go, what people read, and what the monitor of the room has of it.
+    Monitor,
+}
+
+impl Subject {
+    /// Whether each packet with states is written down by itself, and not the last state of each piece.
+    const fn keeps_states_apart(self) -> bool {
+        matches!(self, Self::Facts | Self::Casts | Self::Monitor)
+    }
 }
 
 /// What somebody has heard: of each square and each person the last, and of furniture everything.
@@ -176,14 +266,27 @@ struct Heard {
     /// The states that furniture has got.
     states: BTreeMap<i32, String>,
     messages: Vec<String>,
+    /// What the monitor has.
+    monitor: Vec<String>,
     /// What was told of the variables there are.
     list: Listing,
     /// What their client shows beside people and furniture.
     screen: Screen,
     /// Whether there is a bot, which was in the room before anybody and so has the first number.
     has_bot: bool,
-    /// Whether each packet with states is written down by itself, and not the last state of each piece.
-    keeps_states_apart: bool,
+    /// How many there are, and how many pets.
+    bots: i32,
+    pets: i32,
+    /// The square a pet is on, or that it is stepping onto.
+    pet_at: String,
+    /// What it is written down for.
+    subject: Option<Subject>,
+    /// Whether they are being told something in the creator tools, and whether they have asked for somebody by the number
+    /// they go by in the room.
+    is_in_tools: bool,
+    asks_by_unit: bool,
+    /// The doubles that were seen, in the order they came in.
+    doubles: Vec<i32>,
 }
 
 /// The variables a client is told of, which may come in several packets.
@@ -219,7 +322,15 @@ impl Listing {
 
 impl Heard {
     /// The number the recording has for somebody.
-    const fn number(&self, unit: i32) -> i32 {
+    fn number(&self, unit: i32) -> i32 {
+        if self.subject == Some(Subject::Casts) {
+            // The bots were there before the people, and come after them there.
+            return match unit - self.bots {
+                before if before < 0 => unit + 2,
+                pet if pet < self.pets => PET,
+                person => person - self.pets,
+            };
+        }
         match (self.has_bot, unit) {
             (true, 0) => 2,
             (true, person) => person - 1,
@@ -227,12 +338,71 @@ impl Heard {
         }
     }
 
+    fn keeps_states_apart(&self) -> bool {
+        self.subject.is_some_and(Subject::keeps_states_apart)
+    }
+
+    /// What somebody says, and how the bubble looks.
+    fn note_line(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let who = self.number(body.read_i32().unwrap());
+        let text = body.read_string().unwrap().into_owned();
+        body.read_bytes(12).unwrap();
+        body.read_string().unwrap();
+        body.read_i32().unwrap();
+        for _ in 0..7 {
+            body.read_string().unwrap();
+        }
+        let width = body.read_i32().unwrap();
+        let is_anonymous = i32::from(body.read_bool().unwrap());
+        body.read_i32().unwrap();
+        // What pets say is theirs to say.
+        if who != PET {
+            self.moves
+                .push(format!("{header} {who} {width} {is_anonymous} {text}"));
+        }
+    }
+
+    /// What a bot does, or somebody because of one.
+    fn note_cast(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        match header {
+            1631 | 2233 => {
+                let who = self.number(body.read_i32().unwrap());
+                let what = body.read_i32().unwrap();
+                self.moves.push(format!("{header} {who} {what}"));
+            }
+            374 => {
+                body.read_bytes(8).unwrap();
+                let name = body.read_string().unwrap();
+                body.read_string().unwrap();
+                body.read_bytes(16).unwrap();
+                let figure = body.read_string().unwrap();
+                if !NAMES.contains(&&*name) {
+                    self.moves.push(format!("374 {name} {figure}"));
+                }
+                // Where they are is told of otherwise.
+                body.read_bytes(body.remaining()).unwrap();
+            }
+            _ => self.note_line(header, body),
+        }
+    }
+
+    /// Something is told in the creator tools, or of a board.
+    fn note_tool(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let by_unit = self.asks_by_unit;
+        let told = tools::told(header, body, |unit| self.number(unit), by_unit);
+        self.messages.push(format!("2704 tool {header} {told}"));
+    }
+
     fn note(&mut self, packet: &Packet) {
         let (frame, _) = polaris_protocol::frame::decode(packet.frame())
             .unwrap()
             .unwrap();
         let mut body = PacketReader::new(frame.body);
-        match packet.header().get() {
+        let header = packet.header().get();
+        if self.subject == Some(Subject::Doubles) && self.note_double(header, &mut body) {
+            return;
+        }
+        match header {
             558 => {
                 for _ in 0..body.read_u8().unwrap() {
                     let (x, y) = (body.read_u8().unwrap(), body.read_u8().unwrap());
@@ -241,38 +411,36 @@ impl Heard {
                         .insert(format!("{x:02},{y:02}"), height.to_string());
                 }
             }
+            header @ (374 | 1036 | 1446 | 1631 | 2233 | 2704)
+                if self.subject == Some(Subject::Casts) =>
+            {
+                self.note_cast(header, &mut body);
+            }
             1640 => {
                 for _ in 0..body.read_i32().unwrap() {
                     self.note_status(&mut body);
                 }
             }
-            1167 => {
-                let who = self.number(body.read_i32().unwrap());
-                let [effect, wait] = [(); 2].map(|()| body.read_i32().unwrap());
-                self.moves.push(format!("1167 {who} {effect} {wait}"));
-            }
-            1474 => {
-                let who = self.number(body.read_i32().unwrap());
-                let what = body.read_i32().unwrap();
-                self.moves.push(format!("1474 {who} {what}"));
-            }
-            3207 => {
-                let way = [(); 4].map(|()| body.read_i32().unwrap().to_string());
-                assert_eq!(body.read_i32().unwrap(), 1, "one piece goes somewhere");
-                let id = body.read_i32().unwrap();
-                let heights = [(); 2].map(|()| body.read_string().unwrap().into_owned());
-                assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
-                let (way, heights) = (way.join(" "), heights.join(" "));
-                self.moves.push(format!("3207 {id} {way} {heights}"));
-            }
+            1167 => self.note_numbers::<2>(header, &mut body),
+            1474 => self.note_numbers::<1>(header, &mut body),
+            3207 => self.note_roll(&mut body),
             1453 => self.note_states(&mut body),
+            181 => self.note_colour(&mut body),
             2376 => {
                 let [id, state] = [(); 2].map(|()| body.read_i32().unwrap());
-                if self.keeps_states_apart {
+                if self.keeps_states_apart() {
                     self.moves.push(format!("2376 {id} {state}"));
                 } else {
                     self.states.insert(id, state.to_string());
                 }
+            }
+            header if tools::is_told(header, self.is_in_tools) => self.note_tool(header, &mut body),
+            header if tools::HEADERS.contains(&header) => return,
+            // What somebody is told of this who comes in is only written down of whoever does last.
+            header @ (1454 | 1684 | 1826 | 3664 | 5109 | 9468)
+                if matches!(self.subject, None | Some(Subject::Facts)) =>
+            {
+                self.note_looks(header, &mut body);
             }
             header @ screen::FACES..=screen::READINGS_GONE => {
                 let mut screen = std::mem::take(&mut self.screen);
@@ -289,6 +457,7 @@ impl Heard {
                 self.list.note(frame.body);
                 return;
             }
+            5101 => self.note_monitor(&mut body),
             3776 => {
                 let id = body.read_i32().unwrap();
                 self.moves.push(format!("3776 {id}"));
@@ -322,6 +491,170 @@ impl Heard {
         );
     }
 
+    /// Somebody, and some numbers about them.
+    fn note_numbers<const N: usize>(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let who = self.number(body.read_i32().unwrap());
+        let numbers = [(); N].map(|()| body.read_i32().unwrap().to_string());
+        self.moves
+            .push(format!("{header} {who} {}", numbers.join(" ")));
+    }
+
+    /// What a piece of furniture is called.
+    fn piece(&mut self, id: i32) -> String {
+        if !ItemId::new(id).is_double() {
+            return id.to_string();
+        }
+        let known = self.doubles.iter().position(|&double| double == id);
+        let place = known.unwrap_or_else(|| {
+            self.doubles.push(id);
+            self.doubles.len() - 1
+        });
+        format!("d{place}")
+    }
+
+    /// What comes and goes, and how it is. Says whether it was that.
+    fn note_double(&mut self, header: u16, body: &mut PacketReader<'_>) -> bool {
+        let said = match header {
+            1451 => {
+                let count = body.read_i32().unwrap();
+                let gone = (0..count).map(|_| body.read_i32().unwrap());
+                let gone: Vec<i32> = gone.collect();
+                let mut gone: Vec<String> = gone.into_iter().map(|id| self.piece(id)).collect();
+                gone.sort();
+                let by = body.read_i32().unwrap();
+                format!("{} {by} {}", gone.join(","), body.read_bool().unwrap())
+            }
+            1453 => {
+                let count = body.read_i32().unwrap();
+                let mut states = Vec::new();
+                for _ in 0..count {
+                    let id = body.read_i32().unwrap();
+                    assert_eq!(body.read_i32().unwrap(), 0);
+                    let state = body.read_string().unwrap().into_owned();
+                    if !BOXES.contains(&id) {
+                        let state = if state.is_empty() { "-" } else { &state };
+                        states.push(format!("{},{state}", self.piece(id)));
+                    }
+                }
+                if states.is_empty() {
+                    return true;
+                }
+                states.sort();
+                states.join(" ")
+            }
+            1534 | 3776 => {
+                let number = body.read_i32().unwrap();
+                let id = self.piece(number);
+                body.read_i32().unwrap();
+                let [x, y, way] = [(); 3].map(|()| body.read_i32().unwrap());
+                let z = body.read_string().unwrap().into_owned();
+                body.read_string().unwrap();
+                body.read_bytes(8).unwrap();
+                let state = body.read_string().unwrap().into_owned();
+                let state = if state.is_empty() { "-" } else { &state };
+                let [_, _, owner] = [(); 3].map(|()| body.read_i32().unwrap());
+                let name = if header == 1534 {
+                    format!(" {}", body.read_string().unwrap())
+                } else {
+                    String::new()
+                };
+                if BOXES.contains(&number) {
+                    return true;
+                }
+                format!("{id} {x} {y} {z} {way} {state} {owner}{name}")
+            }
+            1992 => body.read_string().unwrap().into_owned(),
+            _ => return false,
+        };
+        self.moves.push(format!("{header} {said}"));
+        true
+    }
+
+    /// A piece that slides as if it was on a roller.
+    fn note_roll(&mut self, body: &mut PacketReader<'_>) {
+        let way = [(); 4].map(|()| body.read_i32().unwrap().to_string());
+        assert_eq!(body.read_i32().unwrap(), 1, "one piece goes somewhere");
+        let id = body.read_i32().unwrap();
+        let heights = [(); 2].map(|()| body.read_string().unwrap().into_owned());
+        assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
+        let (way, heights) = (way.join(" "), heights.join(" "));
+        self.moves.push(format!("3207 {id} {way} {heights}"));
+    }
+
+    /// The colour that some pieces have from now on.
+    fn note_colour(&mut self, body: &mut PacketReader<'_>) {
+        assert_eq!(body.read_i32().unwrap(), 1, "it is one colour");
+        let count = body.read_i32().unwrap();
+        let ids = (0..count).map(|_| body.read_i32().unwrap().to_string());
+        let ids = ids.collect::<Vec<_>>().join(",");
+        let [red, green, blue] = [(); 3].map(|()| body.read_i16().unwrap());
+        self.moves.push(format!("181 {red},{green},{blue} {ids}"));
+    }
+
+    /// How something looks to them.
+    fn note_looks(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let numbers = |body: &mut PacketReader<'_>, layout: &str| {
+            let numbers = layout.chars().map(|field| match field {
+                'b' => i32::from(body.read_bool().unwrap()).to_string(),
+                _ => body.read_i32().unwrap().to_string(),
+            });
+            numbers.collect::<Vec<_>>().join(",")
+        };
+        let count = |body: &mut PacketReader<'_>| 0..body.read_i32().unwrap();
+        let who = |id: i32| match header {
+            1454 | 1684 | 3664 => self.number(id),
+            _ => id,
+        };
+        let (veil, glow) = ("ibi", "iiiii");
+        let told = match header {
+            5109 => {
+                assert_eq!(numbers(body, "ii"), "1,1", "of this version, and this room");
+                let all = count(body).map(|_| format!(" {}", numbers(body, "ibibii")));
+                all.collect::<String>()
+            }
+            1454 | 1826 => {
+                let mut told = String::new();
+                for (what, layout) in [("veil", veil), ("glow", glow)] {
+                    for _ in count(body) {
+                        let id = who(body.read_i32().unwrap());
+                        write!(told, " {what},{id},{}", numbers(body, layout)).unwrap();
+                    }
+                }
+                told
+            }
+            _ => {
+                let ids = count(body).map(|_| who(body.read_i32().unwrap()).to_string());
+                let ids = ids.collect::<Vec<_>>().join(",");
+                let layout = if header == 3664 { veil } else { glow };
+                format!(" {ids} {}", numbers(body, layout))
+            }
+        };
+        self.messages.push(format!("{header}{told}"));
+    }
+
+    /// What the monitor of the room has.
+    fn note_monitor(&mut self, body: &mut PacketReader<'_>) {
+        self.monitor.push(format!("$ {}", body.read_i32().unwrap()));
+        // The rules, and what each thing there is came up for last.
+        body.read_bytes(4 + 1 + 14 * 4).unwrap();
+        for _ in 0..body.read_i32().unwrap() {
+            for _ in 0..3 {
+                body.read_string().unwrap();
+            }
+            body.read_i32().unwrap();
+        }
+        for _ in 0..body.read_i32().unwrap() {
+            let [trouble, level] = [(); 2].map(|()| body.read_string().unwrap());
+            body.read_i32().unwrap();
+            let [why, name] = [(); 2].map(|()| body.read_string().unwrap());
+            let id = body.read_i32().unwrap();
+            // The bot goes by its number, which is another here.
+            let why = why.replace("#0", "#2");
+            self.monitor
+                .push(format!("! {trouble} {level} {id} {name} {why}"));
+        }
+    }
+
     /// Where somebody is, and what they do there.
     fn note_status(&mut self, body: &mut PacketReader<'_>) {
         let who = self.number(body.read_i32().unwrap());
@@ -336,6 +669,13 @@ impl Heard {
         let statuses = body.read_string().unwrap();
         let mut statuses: Vec<&str> = statuses.split('/').filter(|s| !s.is_empty()).collect();
         statuses.sort_unstable();
+        if who == PET {
+            let step = statuses.iter().find_map(|s| s.strip_prefix("mv "));
+            let at = step.map_or(record, |step| step.replace(',', " "));
+            let at: Vec<&str> = at.split(' ').take(2).collect();
+            self.pet_at = at.join(" ");
+            return;
+        }
         self.people.insert(who, record + "/" + &statuses.join("/"));
     }
 
@@ -348,7 +688,7 @@ impl Heard {
             let state = if state.is_empty() { "-" } else { &state };
             self.states.insert(id, state.to_owned());
         }
-        if self.keeps_states_apart {
+        if self.keeps_states_apart() {
             let states = std::mem::take(&mut self.states).into_iter();
             let states: Vec<_> = states.map(|(id, state)| format!("{id},{state}")).collect();
             self.moves.push(format!("1453 {}", states.join(" ")));
@@ -356,7 +696,7 @@ impl Heard {
     }
 
     /// One of the movements in a packet of them.
-    fn movement(&self, body: &mut PacketReader<'_>) -> String {
+    fn movement(&mut self, body: &mut PacketReader<'_>) -> String {
         let sort = body.read_i32().unwrap();
         let mut entry = vec![sort.to_string()];
         if sort == 3 {
@@ -371,8 +711,13 @@ impl Heard {
             let who = self.number(body.read_i32().unwrap());
             entry.push(format!("u{who}"));
         }
-        for _ in 0..if is_somebody { 4 } else { 6 } {
-            entry.push(body.read_i32().unwrap().to_string());
+        for place in 0..if is_somebody { 4 } else { 6 } {
+            let number = body.read_i32().unwrap();
+            entry.push(if place == 0 && !is_somebody {
+                self.piece(number)
+            } else {
+                number.to_string()
+            });
         }
         // What goes along with somebody ends with a one and who they are.
         if let [.., along, with] = entry.as_mut_slice()
@@ -399,7 +744,12 @@ impl Heard {
         let moves = self.moves.iter().map(|said| format!("{sign} {said}"));
         let mut lines: Vec<String> = moves.collect();
         match subject {
-            Subject::Moves | Subject::People | Subject::Facts => {
+            Subject::Moves
+            | Subject::People
+            | Subject::Facts
+            | Subject::Casts
+            | Subject::Doubles
+            | Subject::Monitor => {
                 lines.extend(together("558", squares.collect(), " "));
             }
             Subject::States | Subject::Values => {
@@ -469,7 +819,14 @@ fn definition(words: &[&str]) -> Definition {
         is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(behaviour, "", ""),
-        service: polaris_game::furniture::Service::default(),
+        service: polaris_game::furniture::Service {
+            colours: if *behaviour == "recolorable" {
+                palette("piece")
+            } else {
+                Vec::new()
+            },
+            ..polaris_game::furniture::Service::default()
+        },
         drawing: Drawing::of(facings),
     }
 }
@@ -495,6 +852,9 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             colour: None,
             video: None,
             growth: None,
+            chest: None,
+            scores: None,
+            window: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::from_rotation(rotation.parse().unwrap()),
@@ -517,10 +877,15 @@ struct Scene {
     /// What the boxes are set to.
     boxes: Vec<(ItemId, BoxKind, &'static str)>,
     bots: Vec<Lodger>,
+    pets: Vec<Lodging>,
     /// The two who walk about.
     persons: [Account; 2],
     /// What the owner's client is told of variables, if that is written down.
     list: Option<&'static str>,
+    /// The effects boxes may give in any room.
+    offered: Vec<i32>,
+    /// What somebody has who is not there.
+    held: Vec<(Keeper, ItemId, Held)>,
     /// The room that it goes by, if there is one.
     other: Other,
 }
@@ -592,6 +957,7 @@ fn held(number: &str, since: &str, changed: &str) -> Held {
 fn laid(id: &str, behaviour: &'static str, place: [&str; 3]) -> (BoxKind, FloorItem) {
     let kind = Kind::of(behaviour, "", "");
     let definition = Definition {
+        name: behaviour.to_owned(),
         title: behaviour.to_owned(),
         ..definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"])
     };
@@ -610,8 +976,11 @@ impl Scene {
             floor: Vec::new(),
             boxes: Vec::new(),
             bots: Vec::new(),
+            pets: Vec::new(),
             persons: [sample::account(2), sample::account(3)],
             list: None,
+            offered: Vec::new(),
+            held: Vec::new(),
             other: Other::default(),
         };
         for line in lines {
@@ -640,13 +1009,7 @@ impl Scene {
                         .push(piece(id, &catalogue[what], [x, y, z, rotation], state));
                 }
                 ["person", who, gender, score, club, group] => {
-                    let person = &mut scene.persons[who.parse::<usize>().unwrap()];
-                    person.gender = match gender {
-                        "M" => Gender::Male,
-                        _ => Gender::Female,
-                    };
-                    person.achievement_score = score.parse().unwrap();
-                    person.club.until = club.parse().unwrap();
+                    scene.know(who, gender, [score, club]);
                     assert_eq!(group, "0", "nobody has a favourite group");
                 }
                 ["has", item, who, number, since, changed] => {
@@ -654,7 +1017,40 @@ impl Scene {
                     let held = held(number, since, changed);
                     scene.other.held.push((item, keeper(who), held));
                 }
+                ["held", item, who, number, since, changed] => {
+                    let item = ItemId::new(item.parse().unwrap());
+                    scene
+                        .held
+                        .push((keeper(who), item, held(number, since, changed)));
+                }
                 ["list", bytes] => scene.list = Some(bytes),
+                ["offered", effects] => {
+                    let effects = effects.split(',').map(|effect| effect.parse().unwrap());
+                    scene.offered = effects.collect();
+                }
+                ["tint", id, colour] => scene.tint(id, colour),
+                ["pet", id, name, x, y, z] => scene.pets.push(Lodging {
+                    pet: Pet {
+                        name: name.to_owned(),
+                        needs: Needs {
+                            happiness: 60,
+                            ..Needs::default()
+                        },
+                        ..sample::pet(id.parse().unwrap(), 2)
+                    },
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
+                ["resident", id, name, owner, x, y, z] => scene.bots.push(Lodger {
+                    bot: Bot {
+                        name: name.to_owned(),
+                        ..sample::bot(id.parse().unwrap(), owner.parse().unwrap())
+                    },
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
                 ["bot", x, y, z] => scene.bots.push(Lodger {
                     bot: Bot {
                         name: "bot".to_owned(),
@@ -676,11 +1072,36 @@ impl Scene {
     }
 }
 
+impl Scene {
+    /// Says of somebody whether they are a man, and what they have reached.
+    fn know(&mut self, who: &str, gender: &str, [score, club]: [&str; 2]) {
+        let person = &mut self.persons[who.parse::<usize>().unwrap()];
+        person.gender = match gender {
+            "M" => Gender::Male,
+            _ => Gender::Female,
+        };
+        person.achievement_score = score.parse().unwrap();
+        person.club.until = club.parse().unwrap();
+    }
+
+    /// Gives a piece the colour it begins with.
+    fn tint(&mut self, id: &str, colour: &str) {
+        let number = u32::from_str_radix(colour, 16).unwrap();
+        let [_, red, green, blue] = number.to_be_bytes();
+        let id = ItemId::new(id.parse().unwrap());
+        let mut floor = self.floor.iter_mut();
+        let piece = floor.find(|piece| piece.item.id == id).unwrap();
+        piece.item.colour = Some([red, green, blue]);
+    }
+}
+
 /// A room of the recording, with both people in it.
 struct Stage {
     room: Room<Ear>,
     ears: [Ear; 2],
     pages: Pages,
+    /// Where the pet was when that was written down last.
+    pet_was: String,
     /// How every piece is, in the order they came in.
     things: Vec<(i32, String)>,
     /// How often either has clicked.
@@ -695,6 +1116,40 @@ struct Stage {
     references: Vec<(ItemId, SharedId, Holder)>,
 }
 
+/// What holds in every one of the rooms.
+fn settings(articles: Articles) -> Settings {
+    Settings {
+        name: "m".to_owned(),
+        walking: Rules {
+            max_step_height: 1.1,
+            diagonals: true,
+            allow_walkthrough: false,
+            ..Rules::default()
+        },
+        leave_by_door: false,
+        idling: None,
+        owner: Owner {
+            id: 2,
+            name: NAMES[0].into(),
+        },
+        zone: TimeZone::get("Europe/Amsterdam").unwrap(),
+        // Nobody puts down what they hold there.
+        hold_for: None,
+        wired: WiredRules {
+            zone: TimeZone::get("Europe/Amsterdam").unwrap(),
+            articles,
+            // All that is done in a room is counted together.
+            monitor: MonitorRules {
+                window: 100_000_000,
+                work: 1_000_000,
+                ..MonitorRules::default()
+            },
+            ..WiredRules::default()
+        },
+        ..Settings::default()
+    }
+}
+
 impl Stage {
     fn set(
         catalogue: &HashMap<&str, Arc<Definition>>,
@@ -706,8 +1161,11 @@ impl Stage {
             floor,
             boxes,
             bots,
+            pets,
             persons,
             list,
+            offered,
+            held,
             other,
         } = Scene::read(catalogue, lines);
 
@@ -728,28 +1186,12 @@ impl Stage {
             _ => None,
         });
         let references: Vec<_> = references.collect();
-        let settings = Settings {
-            walking: Rules {
-                max_step_height: 1.1,
-                diagonals: true,
-                allow_walkthrough: false,
-                ..Rules::default()
-            },
-            leave_by_door: false,
-            idling: None,
-            owner: Owner {
-                id: 2,
-                name: NAMES[0].into(),
-            },
-            // Nobody puts down what they hold there.
-            hold_for: None,
-            wired: WiredRules {
-                zone: TimeZone::get("Europe/Amsterdam").unwrap(),
-                ..WiredRules::default()
-            },
-            ..Settings::default()
-        };
         let pages = Pages::default();
+        let mut settings = settings(catalogue.values().map(Arc::clone).collect());
+        settings.wired.wardrobe = Arc::new(Wardrobe {
+            offered,
+            ..Wardrobe::default()
+        });
         let room = Room::new(
             RoomId::new(1),
             layout.expect("a room has a floor"),
@@ -757,11 +1199,18 @@ impl Stage {
             arrangement,
             pages.clone(),
         );
-        let has_bot = !bots.is_empty();
+        let has_bot = !bots.is_empty() || subject == Subject::Casts;
+        let count = i32::try_from(bots.len()).unwrap();
+        let pet_count = i32::try_from(pets.len()).unwrap();
+        let pet_at = pets.first().map(|pet| pet.position);
+        let pet_at = pet_at.map_or(String::new(), |at| format!("{} {}", at.x, at.y));
         let ear = || {
             Ear(Arc::new(Mutex::new(Heard {
                 has_bot,
-                keeps_states_apart: subject == Subject::Facts,
+                bots: count,
+                pets: pet_count,
+                pet_at: pet_at.clone(),
+                subject: Some(subject),
                 ..Heard::default()
             })))
         };
@@ -769,13 +1218,15 @@ impl Stage {
         let opened = OPENED * 1_000 - if has_bot { 500 } else { 0 };
         let room = room
             .with_wired(setups, Arc::default())
-            .with_variables([], opened)
+            .with_variables(held.clone(), opened)
             .with_loan(other.loan(&references))
-            .with_bots(bots);
+            .with_bots(bots)
+            .with_pets(pets);
         let mut stage = Self {
             room,
             ears: [ear(), ear()],
             pages,
+            pet_was: pet_at,
             things,
             clicks: [0; 2],
             subject,
@@ -784,6 +1235,10 @@ impl Stage {
             other,
             references,
         };
+        for (keeper, item, held) in held {
+            let (_, _, words) = remembered(&VariableEntry::Kept(keeper, item, held));
+            stage.held.insert((item, keeper), words);
+        }
         let has: Vec<_> = stage.other.held.clone();
         for (item, keeper, held) in has {
             stage.hears(&VariableEntry::Kept(keeper, item, held));
@@ -870,19 +1325,25 @@ impl Stage {
         }
         if matches!(
             self.subject,
-            Subject::People | Subject::Values | Subject::Facts
+            Subject::People | Subject::Values | Subject::Facts | Subject::Casts
         ) {
             self.heard('*');
         }
     }
 
-    /// Lets one of the two in. The client of the first understands more than that of the second.
+    /// Lets one of the two in.
     fn enter(&mut self, who: usize, account: &Account, rights: Rights) {
+        let ear = self.ears[who].clone();
+        self.admit(who, NAMES[who], account, rights, ear);
+    }
+
+    /// Lets somebody in. The client of the first understands more than that of anybody else.
+    fn admit(&mut self, who: usize, name: &str, account: &Account, rights: Rights, client: Ear) {
         self.room.apply(Command::Enter(Box::new(Arrival {
             by: None,
             visit: visit(who),
             profile: Profile {
-                name: NAMES[who].to_owned(),
+                name: name.to_owned(),
                 groups: if who == 0 { vec![5] } else { Vec::new() },
                 ..account.profile(GroupRole::None)
             },
@@ -896,20 +1357,30 @@ impl Stage {
             },
             wired: WiredPass {
                 may_look: who == 0,
+                may_set: if who == 0 {
+                    Sway::Everything
+                } else {
+                    Sway::Nothing
+                },
                 ..WiredPass::default()
             },
+            pocket: pocket(who),
+            headway: polaris_game::Headway::default(),
             understands: Understanding {
                 bends: true,
                 jumps: who == 0,
+                veils: true,
             },
             muted_until: 0,
+            silenced_until: 0,
             effect: 0,
             effect_for: 0,
             pace: Pace::Walk,
             welcome: Vec::new(),
             afterword: Vec::new(),
+            sent: None,
             poll: None,
-            client: self.ears[who].clone(),
+            client,
         })));
     }
 
@@ -919,6 +1390,7 @@ impl Stage {
             skipped: 0,
         });
         self.deliver();
+        self.say_who_they_are();
     }
 
     /// Has somebody do something, and what comes of it that goes through a Link come out again.
@@ -953,33 +1425,75 @@ impl Stage {
     fn heard(&self, sign: char) -> Vec<String> {
         let [mut heard, other] = self.ears.each_ref().map(|ear| {
             let mut heard = ear.0.lock().unwrap();
-            let (has_bot, keeps_states_apart) = (heard.has_bot, heard.keeps_states_apart);
+            let (has_bot, subject) = (heard.has_bot, heard.subject);
+            let (bots, pets) = (heard.bots, heard.pets);
+            let pet_at = heard.pet_at.clone();
             let screen = std::mem::take(&mut heard.screen);
+            let doubles = heard.doubles.clone();
             std::mem::replace(
                 &mut *heard,
                 Heard {
                     screen,
                     has_bot,
-                    keeps_states_apart,
+                    bots,
+                    pets,
+                    pet_at,
+                    subject,
+                    doubles,
                     ..Heard::default()
                 },
             )
         });
         let of_people = |said: &&String| said.starts_with("5110 1");
-        let understood: Vec<&String> = heard.moves.iter().filter(|s| !of_people(s)).collect();
-        assert_eq!(understood, other.moves.iter().collect::<Vec<_>>());
+        let is_said = |said: &&String| {
+            let headers = ["1036 ", "1446 ", "2704 "];
+            headers.iter().any(|header| said.starts_with(header))
+        };
+        let of_both = heard.moves.iter().filter(|said| !is_said(said));
+        let understood: Vec<&String> = of_both.filter(|s| !of_people(s)).collect();
+        let (said, theirs): (Vec<&String>, Vec<&String>) = other.moves.iter().partition(is_said);
+        assert_eq!(understood, theirs);
         assert_eq!(heard.states, other.states);
         let mut lines = Vec::new();
         let read = [std::mem::take(&mut heard.messages), other.messages];
         let of_both = heard.lines(sign, self.subject);
-        if self.subject == Subject::Moves {
+        if matches!(self.subject, Subject::Moves | Subject::Doubles) {
             lines.extend(of_both);
         } else {
             let [first, second] = read;
             lines.extend(first.iter().map(|said| format!("0 {said}")));
             lines.extend(of_both);
             lines.extend(second.iter().map(|said| format!("1 {said}")));
+            lines.extend(said.iter().map(|said| format!("1 {said}")));
         }
+        lines
+    }
+
+    /// Somebody wants something in the creator tools, or with a board.
+    fn use_tools(&mut self, who: &str, header: &str, words: &[&str]) -> Vec<String> {
+        let who: usize = who.parse().unwrap();
+        let unit = |who: i32| if self.has_bot() { (who + 1) % 3 } else { who };
+        let (wish, asks_by_unit) = tools::wish(header, words, unit);
+        {
+            let mut heard = self.ears[who].0.lock().unwrap();
+            (heard.is_in_tools, heard.asks_by_unit) = (true, asks_by_unit);
+        }
+        if let Some(wish) = wish {
+            self.apply(wish.of(visit(who)).into());
+            self.say_who_they_are();
+        }
+        self.ears[who].0.lock().unwrap().is_in_tools = false;
+        let mut lines = self.heard('*');
+        self.tick();
+        lines.extend(self.heard('+'));
+        lines
+    }
+
+    /// What came of something at once, and what in the cycle after.
+    fn at_once_and_after(&mut self) -> Vec<String> {
+        let mut lines = self.heard('*');
+        self.tick();
+        lines.extend(self.heard('+'));
         lines
     }
 
@@ -996,10 +1510,7 @@ impl Stage {
             }
             ["share", words @ ..] => {
                 self.share(words);
-                let mut lines = self.heard('*');
-                self.tick();
-                lines.extend(self.heard('+'));
-                lines
+                self.at_once_and_after()
             }
             ["say", who, ..] => {
                 let said = line.splitn(3, ' ').nth(2).unwrap();
@@ -1016,19 +1527,13 @@ impl Stage {
                     };
                     self.apply(Command::Say(visit(who), Box::new(line)));
                 }
-                let mut lines = self.heard('*');
-                self.tick();
-                lines.extend(self.heard('+'));
-                lines
+                self.at_once_and_after()
             }
             ["use", who, item] => {
                 let item = ItemId::new(item.parse().unwrap());
                 let who: usize = who.parse().unwrap();
                 self.apply(Command::Use(visit(who), item));
-                let mut lines = self.heard('*');
-                self.tick();
-                lines.extend(self.heard('+'));
-                lines
+                self.at_once_and_after()
             }
             ["click", who, item] => {
                 let item = ItemId::new(item.parse().unwrap());
@@ -1037,22 +1542,43 @@ impl Stage {
                 if self.clicks[who] <= CLICKS {
                     self.apply(Command::Click(visit(who), item));
                 }
-                let mut lines = self.heard('*');
-                self.tick();
-                lines.extend(self.heard('+'));
-                lines
+                self.at_once_and_after()
             }
+            ["tool", who, header, words @ ..] => self.use_tools(who, header, words),
             ["pick", id] => {
                 let id = ItemId::new(id.parse().unwrap());
                 self.apply(Command::PickUp(visit(0), id));
-                let mut lines = self.heard('*');
-                self.tick();
-                lines.extend(self.heard('+'));
-                lines
+                self.at_once_and_after()
             }
+            ["know", who] => {
+                let who = visit(who.parse().unwrap());
+                let understands = Understanding {
+                    veils: true,
+                    ..Understanding::default()
+                };
+                self.apply(Command::Understand(who, understands));
+                self.at_once_and_after()
+            }
+            ["arrive"] => self.arrive(),
             _ => panic!("nothing one can do: {line}"),
         };
-        lines.extend(self.written_down());
+        let written = self.written_down(&lines);
+        lines.extend(written);
+        let pet_at = self.ears[0].0.lock().unwrap().pet_at.clone();
+        if pet_at != self.pet_was {
+            lines.push(format!("^ pet {pet_at}"));
+            self.pet_was = pet_at;
+        }
+        if self.subject == Subject::Monitor {
+            for wish in [
+                MonitorWish::Everything { clears: false },
+                MonitorWish::Clear,
+            ] {
+                self.apply(WiredCommand::Watch(visit(0), wish).into());
+            }
+            let mut heard = self.ears[0].0.lock().unwrap();
+            lines.append(&mut heard.monitor);
+        }
         for (who, ear) in self.ears.iter().enumerate() {
             let news = ear.0.lock().unwrap().screen.news();
             lines.extend(news.iter().map(|news| format!("^ {who} {news}")));
@@ -1060,8 +1586,64 @@ impl Stage {
         lines
     }
 
+    fn has_bot(&self) -> bool {
+        self.ears[0].0.lock().unwrap().has_bot
+    }
+
+    /// Tells the room of those it has asked for, whom nobody knows.
+    fn say_who_they_are(&mut self) {
+        let mut asked = Vec::new();
+        self.pages.0.lock().unwrap().retain(|entry| match entry {
+            Entry::FacesAsked(users) => {
+                asked.extend(users.iter().map(|&user| Face {
+                    user,
+                    ..Face::default()
+                }));
+                false
+            }
+            _ => true,
+        });
+        if !asked.is_empty() {
+            self.apply(WiredCommand::HearFaces(asked).into());
+        }
+    }
+
+    /// Somebody else comes in, and says what they are told of how things look.
+    fn arrive(&mut self) -> Vec<String> {
+        let ear = Ear(Arc::default());
+        ear.0.lock().unwrap().has_bot = self.ears[0].0.lock().unwrap().has_bot;
+        self.admit(2, "Terza", &sample::account(4), Rights::None, ear.clone());
+        self.apply(Command::Understand(
+            visit(2),
+            Understanding {
+                veils: true,
+                ..Understanding::default()
+            },
+        ));
+        let told = std::mem::take(&mut ear.0.lock().unwrap().messages);
+        let told = told.into_iter().filter(|told| !told.starts_with("2704"));
+        told.map(|told| format!("2 {told}")).collect()
+    }
+
+    /// The dice that roll by now, by what was told. Nobody writes that down, but there they have another state.
+    fn rolling(&self, told: &[String]) -> Vec<i32> {
+        let last = |is_it: &dyn Fn(&str) -> bool| told.iter().rposition(|line| is_it(line));
+        let is_rolling = |&(id, _): &&(i32, String)| {
+            let (alone, among) = (format!(" 2376 {id} -1"), format!("{id},-1"));
+            let rolls = last(&|line| {
+                let is_among = line.contains(" 1453 ") && line.split(' ').any(|word| word == among);
+                line.ends_with(&alone) || is_among
+            });
+            let rests = last(&|line| line.ends_with(&format!(" 3776 {id}")));
+            rolls.is_some() && rolls > rests
+        };
+        let rolling = self.things.iter().filter(is_rolling);
+        rolling.map(|&(id, _)| id).collect()
+    }
+
     /// What has been written down since this was last asked and was not so before.
-    fn written_down(&mut self) -> Vec<String> {
+    fn written_down(&mut self, told: &[String]) -> Vec<String> {
+        let rolling = self.rolling(told);
         let mut lines = Vec::new();
         let mut changed = BTreeMap::new();
         let mut held = BTreeMap::new();
@@ -1111,8 +1693,15 @@ impl Stage {
             else {
                 panic!("nothing hangs on the walls");
             };
-            let words = in_words(position, z, rotation, &record.state);
+            // The colour goes with the state there, and is told of by itself here.
+            let state = record.state.split('|').next().unwrap_or_default();
+            let words = in_words(position, z, rotation, state);
             changed.insert(record.id.get(), words);
+        }
+        for (id, was) in self.things.iter().filter(|(id, _)| rolling.contains(id)) {
+            let now = changed.entry(*id).or_insert_with(|| was.clone());
+            let (place, _) = now.rsplit_once(' ').unwrap();
+            *now = format!("{place} -1");
         }
         for (id, was) in &mut self.things {
             if let Some(now) = changed.remove(id).filter(|now| now != was) {
@@ -1130,6 +1719,7 @@ impl Stage {
                 let (variable, keeper) = place;
                 let whose = match keeper {
                     Keeper::Somebody(id @ (2 | 3)) => format!("user {}", id - 2),
+                    Keeper::Somebody(999) => "user 9".to_owned(),
                     Keeper::Somebody(_) => "user 2".to_owned(),
                     Keeper::Piece(id) => format!("furni {id}"),
                     Keeper::Room => "room room".to_owned(),
@@ -1210,6 +1800,19 @@ fn remembered(entry: &VariableEntry) -> (Keeper, ItemId, String) {
     }
 }
 
+/// What somebody has in their pocket there.
+fn pocket(who: usize) -> Arc<Pocket> {
+    let who = i32::try_from(who).unwrap();
+    let pocket = Pocket::new(5, 5);
+    pocket.count(-1, 70 + who);
+    pocket.count(0, 80 + who);
+    pocket.count(5, 90 + who);
+    Arc::new(pocket)
+}
+
+/// The number of a pet.
+const PET: i32 = 8;
+
 /// The Link that hears itself.
 const LINK: i32 = 93;
 
@@ -1227,6 +1830,12 @@ fn wired_moves_furniture_the_same_way() {
 fn wired_moves_it_together_and_throws_it_the_same_way() {
     let steps = replay(THROWS, Subject::Moves);
     assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_puts_doubles_down_and_sends_furniture_off_the_same_way() {
+    let steps = replay(DOUBLES, Subject::Doubles);
+    assert!(steps > 400, "only {steps} steps");
 }
 
 #[test]
@@ -1262,6 +1871,16 @@ fn wired_keeps_tables_the_same_way() {
 }
 
 #[test]
+fn the_creator_tools_do_and_tell_the_same() {
+    assert!(replay(TOOLS, Subject::Values) > 300);
+}
+
+#[test]
+fn boards_rank_whoever_has_a_variable_the_same_way() {
+    assert!(replay(RANKED, Subject::Values) > 200);
+}
+
+#[test]
 fn wired_goes_by_other_names_and_shows_variables_the_same_way() {
     assert!(replay(GAUGES, Subject::Values) > 400);
 }
@@ -1270,6 +1889,26 @@ fn wired_goes_by_other_names_and_shows_variables_the_same_way() {
 fn wired_goes_by_what_there_is_to_know_the_same_way() {
     let steps = replay(FACTS, Subject::Facts);
     assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_has_things_look_the_same() {
+    assert!(replay(VISTAS, Subject::Facts) > 150);
+}
+
+#[test]
+fn wired_goes_by_what_is_thrown_and_by_colours_the_same_way() {
+    assert!(replay(SHOTS, Subject::Facts) > 300);
+}
+
+#[test]
+fn wired_has_bots_do_the_same() {
+    assert!(replay(CASTS, Subject::Casts) > 400);
+}
+
+#[test]
+fn wired_writes_down_the_same_and_looks_whether_furniture_fits() {
+    assert!(replay(WATCHED, Subject::Monitor) > 200);
 }
 
 #[test]
@@ -1339,8 +1978,11 @@ fn replay(golden: &'static str, subject: Subject) -> usize {
             let (done, theirs) = act.split_first().unwrap();
             let ours = stage.act(&done[2..]);
             let theirs: Vec<String> = theirs.iter().map(|&line| line.to_owned()).collect();
+            let ours = tools::as_told_there(ours, &theirs);
             let (ours, theirs) = match subject {
-                Subject::People | Subject::Facts => (in_order(ours), in_order(theirs)),
+                Subject::People | Subject::Facts | Subject::Casts | Subject::Monitor => {
+                    (in_order(ours), in_order(theirs))
+                }
                 _ => (ours, theirs),
             };
             steps += 1;

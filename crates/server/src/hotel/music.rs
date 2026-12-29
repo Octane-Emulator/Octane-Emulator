@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::Nature;
+use polaris_game::furniture::wired::SoundPack;
 use polaris_game::{Arrangement, Command, Disc, Item, ItemId, Jukebox, MusicOrder, VisitId};
 
 use super::ledger::MOVABLES;
@@ -37,6 +38,7 @@ pub(super) fn discs(
                 item,
                 song: song.id,
                 lasts: song.lasts,
+                packs: SoundPack::in_song(&song.notes),
             })
         })
         .collect()
@@ -122,6 +124,7 @@ impl Hotel {
             item,
             song: song.id,
             lasts: song.lasts,
+            packs: SoundPack::in_song(&song.notes),
         };
         self.tell_room(
             room,

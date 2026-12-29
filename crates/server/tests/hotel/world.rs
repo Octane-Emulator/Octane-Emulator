@@ -320,7 +320,10 @@ impl World {
             status: head[9..12].parse().unwrap(),
             head: head.to_owned(),
             // What is no JSON is a text to whoever asks.
-            body: serde_json::from_str(body).unwrap_or_else(|_| body.into()),
+            body: match body {
+                "" => serde_json::Value::Null,
+                body => serde_json::from_str(body).unwrap_or_else(|_| body.into()),
+            },
         }
     }
 

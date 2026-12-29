@@ -185,9 +185,7 @@ impl Hotel {
                     hotel.office.mutes.remove(&room);
                 }
                 // Nobody in it is told: they find out when they say something.
-                if let Some(open) = hotel.open.get_mut(&room) {
-                    open.is_muted = is_muted;
-                }
+                hotel.quieten(room, is_muted);
                 let detail = format!("roomId={room} minutes={minutes} muted={is_muted}");
                 Act::new(Target::Room(room), detail).labelled(&record.name)
             },
@@ -203,10 +201,8 @@ impl Hotel {
             .collect();
         for room in over {
             self.office.mutes.remove(&room);
-            let Some(open) = self.open.get_mut(&room) else {
-                continue;
-            };
-            if std::mem::take(&mut open.is_muted) {
+            if self.open.get(&room).is_some_and(|open| open.is_muted) {
+                self.quieten(room, false);
                 self.tell_each(self.people_in(room), &room_muted(false));
             }
         }

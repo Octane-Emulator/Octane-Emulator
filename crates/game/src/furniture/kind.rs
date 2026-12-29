@@ -9,8 +9,10 @@
 //! used; one with a wire format of its own ([`Shown::Special`]) is shown in its first state.
 
 use super::Dial;
+use super::chest::Keeps;
 use super::details::{Details, Values};
 use super::totem::Totem;
+use super::window::WindowKind;
 use super::wired::BoxKind;
 
 /// Whether a piece of furniture can be walked on.
@@ -87,6 +89,8 @@ pub enum Conduct {
     Switch,
     /// It goes on or off, however many states it has.
     Flip,
+    /// A board for the best scores. It shows them, or does not.
+    Show,
     /// It goes on to its next speed, at which the rollers of the room go from then on.
     SetPace,
     /// It opens or closes, unless somebody stands in it.
@@ -274,10 +278,16 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// A tile that is there to be clicked, and that nobody sees.
+    ClickTile,
     /// A hole in the floor.
     BlackHole,
     /// A Link, which wired sends things through to others in the same room or elsewhere.
     Link,
+    /// A chest that coins or furniture is kept in.
+    Chest(Keeps),
+    /// It has a window that wired opens for people.
+    Window(WindowKind),
     /// A piece of a totem.
     Totem(Totem),
     /// It opens and shuts by itself as long as nobody is in it.
@@ -308,6 +318,10 @@ pub enum Nature {
     Roller,
     /// It counts the seconds of a game, and starts it.
     Clock(Clock),
+    /// It gives points to whoever plays a game and walks over it.
+    Blob,
+    /// It shows the best scores of what is played in the room.
+    HighScores,
     /// Battle Banzai is played with it or on it.
     Banzai(Banzai),
     /// Freeze is played with it or on it.
@@ -612,6 +626,21 @@ impl PetFixture {
 }
 
 impl Nature {
+    /// Whether this is a teleporter that leads to one of its own, and not to any other of its kind.
+    pub(crate) const fn leads_to_its_own(self) -> bool {
+        matches!(self, Self::Teleporter(which) if !which.is_hopper())
+    }
+
+    /// Whether it puts whoever walks onto it in a team, or in the clothes of one.
+    pub(crate) const fn is_team_gate(self) -> bool {
+        matches!(
+            self,
+            Self::Banzai(Banzai::Gate(_))
+                | Self::Freeze(Freeze::Gate(_))
+                | Self::Football(Football::Gate)
+        )
+    }
+
     /// What the furniture of some behaviour is, if the behaviour says any more than its kind does.
     fn of(behaviour: &str) -> Option<Self> {
         if let Some(name) = behaviour.strip_prefix("battlebanzai_") {
@@ -654,7 +683,12 @@ impl Nature {
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
             "blackhole" => Self::BlackHole,
+            "wf_label" => Self::Wired(BoxKind::named(behaviour)),
             "wf_link" => Self::Link,
+            "wf_storage_coins1" | "wf_storage_coins2" => Self::Chest(Keeps::Coins),
+            "wf_storage_furni1" | "wf_storage_furni2" | "wf_storage_furni_starter" => {
+                Self::Chest(Keeps::Furniture)
+            }
             "totem_head" => Self::Totem(Totem::Head),
             "totem_leg" => Self::Totem(Totem::Legs),
             "totem_planet" => Self::Totem(Totem::Planet),
@@ -665,6 +699,7 @@ impl Nature {
             "talking_furni" => Self::Talker,
             "viking_cotie" => Self::Runestone,
             "achievement_resolution" => Self::Promise,
+            "room_invisible_click_tile" => Self::ClickTile,
             "nest" => Self::ForPets(PetFixture::Nest),
             "breeding_nest" => Self::ForPets(PetFixture::Breeding),
             "monsterplant_seed" => Self::Seed,
@@ -674,7 +709,10 @@ impl Nature {
             "pet_tree" => Self::ForPets(PetFixture::Tree),
             "pet_trampoline" => Self::ForPets(PetFixture::Trampoline),
             "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => Self::PetStop,
-            _ => return Rule::of(behaviour).map(Self::Ruling),
+            behaviour => {
+                let window = WindowKind::named(behaviour).map(Self::Window);
+                return window.or_else(|| Rule::of(behaviour).map(Self::Ruling));
+            }
         })
     }
 }
@@ -998,8 +1036,9 @@ impl Kind {
             .or_else(|| special_formats(behaviour))
             .or_else(|| idle(behaviour))
             .unwrap_or(PLAIN);
+        let nature = Nature::of(behaviour).unwrap_or(kind.nature);
         Self {
-            nature: Nature::of(behaviour).unwrap_or(kind.nature),
+            nature,
             yields: Yields {
                 to_change: kind.yields.to_change && !resists_wired(behaviour),
                 to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
@@ -1016,7 +1055,7 @@ impl Kind {
                 behaviour,
                 "ads_bg" | "background_toner" | "cannon" | "puzzle_box" | "roller"
             ) || kind.helper.is_some_and(|helper| helper != Helper::Walk)
-                || matches!(kind.nature, Nature::Wired(_)),
+                || matches!(nature, Nature::Wired(_) | Nature::Chest(_)),
             ..kind
         }
     }
@@ -1488,7 +1527,11 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             ..showing(Details::Tenant, FLAT)
         },
         "football_gate" => showing(Details::Kits, FLAT),
-        "wf_highscore" => special(FLAT),
+        "wf_highscore" => Kind {
+            nature: Nature::HighScores,
+            conduct: Conduct::Show,
+            ..special(FLAT)
+        },
         "badge_display" => showing(Details::Badge, SOLID),
         "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
         "clothing" => showing(Details::Clothing, SOLID),
@@ -1564,7 +1607,11 @@ fn idle(behaviour: &str) -> Option<Kind> {
         "fireworks" => doing(Conduct::Explode, IDLE),
         "totem_leg" | "totem_planet" => doing(Conduct::Switch, IDLE),
         "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole"
-        | "tent" | "totem_head" | "viking_cotie" | "water_can" | "wf_blob" => IDLE,
+        | "tent" | "totem_head" | "viking_cotie" | "water_can" => IDLE,
+        "wf_blob" => Kind {
+            nature: Nature::Blob,
+            ..IDLE
+        },
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })

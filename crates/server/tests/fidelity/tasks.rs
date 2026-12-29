@@ -84,6 +84,7 @@ fn task(index: i32) -> Task {
         page: format!("page{index}"),
         image: format!("v{index}"),
         order: index,
+        open_to: polaris_game::OpenTo::None,
     }
 }
 

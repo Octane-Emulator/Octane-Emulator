@@ -8,7 +8,7 @@ use super::stack::Scene;
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::Obstacle;
 use crate::furniture::wired::{
-    Course, Flock, FurniSource, Heading, Lift, Looks, Patrol, Snapshot, Turn,
+    Aspects, Course, Flock, FurniSource, Heading, Lift, Looks, Patrol, Snapshot, Turn,
 };
 use crate::furniture::{FloorItem, ItemId};
 use crate::room::Room;
@@ -16,7 +16,7 @@ use crate::room::visitor::Client;
 use crate::walking::Unit;
 
 /// The four straight ways, in the order a chase looks at them.
-const STRAIGHT: [Direction; 4] = [
+pub(super) const STRAIGHT: [Direction; 4] = [
     Direction::North,
     Direction::East,
     Direction::South,
@@ -24,7 +24,7 @@ const STRAIGHT: [Direction; 4] = [
 ];
 
 /// How far away a chase sees somebody, and from how far away somebody is run from in a straight line.
-const SIGHT: u32 = 3;
+pub(super) const SIGHT: u32 = 3;
 
 /// How many ways a piece tries that cannot go on.
 const TRIES: u32 = 7;
@@ -36,7 +36,12 @@ impl<C: Client> Room<C> {
     }
 
     /// The square of a piece a number of squares further on, if it is floor.
-    fn floor_ahead(&self, from: Position, way: Direction, beyond: u32) -> Option<Position> {
+    pub(super) fn floor_ahead(
+        &self,
+        from: Position,
+        way: Direction,
+        beyond: u32,
+    ) -> Option<Position> {
         let square = self.ground.layout.step(from, way, beyond)?;
         let tile = self.ground.layout.tile(square)?;
         (tile.state() != TileState::Invalid).then_some(square)
@@ -72,17 +77,28 @@ impl<C: Client> Room<C> {
         was: &Snapshot,
         who: Option<Who>,
     ) {
-        let aspects = was.aspects;
-        let state = self.ground.arrangement.item(id).and_then(|item| {
-            let is_restorable = aspects.state && item.definition.kind.yields.to_restoring;
-            let state = &looks.state;
-            let is_other = state != Looks::NO_STATE && *state != item.state;
-            (is_restorable && is_other).then(|| state.clone())
-        });
-        if let Some(state) = state {
-            self.put_in_state(id, state, who, false);
+        if was.aspects.state && self.is_in_another_state(id, &looks.state) {
+            self.put_in_state(id, looks.state.clone(), who, false);
         }
+        self.restore_place(manner, id, looks, was.aspects);
+    }
 
+    /// Whether something is in another state than was recorded, and can be put back in that.
+    pub(super) fn is_in_another_state(&self, id: ItemId, state: &str) -> bool {
+        let item = self.ground.arrangement.item(id);
+        item.is_some_and(|item| {
+            item.is_restorable() && state != Looks::NO_STATE && state != item.state
+        })
+    }
+
+    /// Puts a piece back where it was, as far as that matters.
+    pub(super) fn restore_place(
+        &mut self,
+        manner: &Manner,
+        id: ItemId,
+        looks: &Looks,
+        aspects: Aspects,
+    ) {
         let Some(piece) = self.piece(id) else {
             return;
         };
@@ -146,10 +162,12 @@ impl<C: Client> Room<C> {
             let Some(piece) = self.piece(id) else {
                 continue;
             };
+            let foreseen = self.wired.memory(effect);
+            let foreseen = foreseen.and_then(|memory| memory.take_foreseen(id, cycle));
             let step = if restacks {
                 self.on_top(&piece)
             } else {
-                self.nudged(manner, &piece, heading, turn)
+                self.nudged(manner, &piece, (heading, foreseen), turn)
             };
             if step.is_some_and(|step| self.go(manner, id, step))
                 && let Some(memory) = self.wired.memory(effect)
@@ -175,12 +193,12 @@ impl<C: Client> Room<C> {
         })
     }
 
-    /// Where a piece goes that is moved some way and turned.
+    /// Where a piece goes that is moved some way and turned. If it has been settled already which way that is, it is that.
     fn nudged(
         &mut self,
         manner: &Manner,
         piece: &FloorItem,
-        heading: Heading,
+        (heading, foreseen): (Heading, Option<Direction>),
         turn: Turn,
     ) -> Option<Move> {
         let rotation = if turn.0 > 0 {
@@ -193,8 +211,8 @@ impl<C: Client> Room<C> {
         let to = match heading.ways() {
             [] => piece.position,
             ways => {
-                let way = *self.chance.pick(ways)?;
-                self.floor_ahead(piece.position, way, 0)?
+                let any = foreseen.or_else(|| self.chance.pick(ways).copied());
+                self.floor_ahead(piece.position, any?, 0)?
             }
         };
         let turns = rotation != piece.rotation;
@@ -264,7 +282,7 @@ impl<C: Client> Room<C> {
 
     /// Whether a piece sees a square with so many in between. One that covers a single square has to fit on
     /// each of those. A larger one looks past everything, but for whoever is on it.
-    fn is_in_sight(&self, piece: &FloorItem, way: Direction, between: u32) -> bool {
+    pub(super) fn is_in_sight(&self, piece: &FloorItem, way: Direction, between: u32) -> bool {
         let mut squares = piece.footprint();
         let is_small = squares.next().is_some() && squares.next().is_none();
         let ahead = |beyond| self.ground.layout.step(piece.position, way, beyond);
@@ -322,16 +340,7 @@ impl<C: Client> Room<C> {
                 self.collide(who, id);
                 continue;
             }
-            let in_line =
-                |at: Position| (at.x == from.x || at.y == from.y) && distance(at, from) <= SIGHT;
-            let in_line = self.nearest_to(from, in_line).map(|(_, at)| at);
-            let straight = in_line.and_then(|at| Direction::towards(at, from));
-            let (away, back) = if from.y >= nearest.y {
-                (Direction::South, Direction::North)
-            } else {
-                (Direction::North, Direction::South)
-            };
-            for way in straight.into_iter().chain([Direction::East, away, back]) {
+            for way in self.ways_away(from, nearest) {
                 if let Some(to) = self.floor_ahead(from, way, 0)
                     && self.is_clear(manner, &piece, to, piece.rotation)
                     && self.go(manner, id, Move::slide(&piece, to))
@@ -342,8 +351,26 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// The ways something on a square tries to run from whoever is nearest, one after the other.
+    pub(super) fn ways_away(
+        &mut self,
+        from: Position,
+        nearest: Position,
+    ) -> impl Iterator<Item = Direction> + use<C> {
+        let in_line =
+            |at: Position| (at.x == from.x || at.y == from.y) && distance(at, from) <= SIGHT;
+        let in_line = self.nearest_to(from, in_line).map(|(_, at)| at);
+        let straight = in_line.and_then(|at| Direction::towards(at, from));
+        let (away, back) = if from.y >= nearest.y {
+            (Direction::South, Direction::North)
+        } else {
+            (Direction::North, Direction::South)
+        };
+        straight.into_iter().chain([Direction::East, away, back])
+    }
+
     /// The person nearest to a square, of those who are somewhere that counts, and where they are.
-    fn nearest_to(
+    pub(super) fn nearest_to(
         &mut self,
         square: Position,
         counts: impl Fn(Position) -> bool,
@@ -569,6 +596,18 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// The square on some side of another, with so many in between.
+    pub(super) fn square_beside(&self, of: Position, side: i32, beyond: u32) -> Option<Position> {
+        match side.checked_rem(8) {
+            // There is no side with a number below nothing, and what is put there comes to be on the same square.
+            Some(side) if side >= 0 => {
+                let way = Direction::from_rotation(side);
+                self.ground.layout.step(of, way, beyond)
+            }
+            _ => Some(of),
+        }
+    }
+
     /// Moves a piece next to one of some others, a little further away each time.
     pub(super) fn join(
         &mut self,
@@ -591,14 +630,7 @@ impl<C: Client> Room<C> {
         let last = memory.gap(target);
         let far = last.map_or(0, |last| last.saturating_add(gap.into()));
 
-        let square = |beyond: u32| match side.checked_rem(8) {
-            // There is no side with a number below nothing, and the piece goes where the other one is.
-            Some(side) if side >= 0 => {
-                let way = Direction::from_rotation(side);
-                self.ground.layout.step(beside.position, way, beyond)
-            }
-            _ => Some(beside.position),
-        };
+        let square = |beyond: u32| self.square_beside(beside.position, side, beyond);
         let takes_more = |square: &Position| {
             let tile = self.ground.layout.tile(*square);
             tile.is_some_and(|tile| tile.allows_stacking())
@@ -622,6 +654,6 @@ fn along(piece: &FloorItem, (columns, rows): (i32, i32)) -> i32 {
 }
 
 /// How many squares one has to go from one to the other, without going across corners.
-fn distance(one: Position, other: Position) -> u32 {
+pub(super) fn distance(one: Position, other: Position) -> u32 {
     u32::from(one.x.abs_diff(other.x)) + u32::from(one.y.abs_diff(other.y))
 }

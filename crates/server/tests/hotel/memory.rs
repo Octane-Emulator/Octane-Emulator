@@ -1,17 +1,18 @@
 //! A database that is not one.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
-use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
+use polaris_game::furniture::highscore::{Mark, Marking};
+use polaris_game::furniture::wired::{BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys};
+use polaris_game::furniture::{Crest, Gift, Lights, Nature, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::room::profile::Gender;
 use polaris_game::{
-    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
-    TableEntry, VariableEntry,
+    Bot, BotId, Direction, Face, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
+    Results, TableEntry, VariableEntry,
 };
 use polaris_persistence::PoolUse;
 use polaris_server::House;
@@ -21,6 +22,7 @@ use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::camera::{Exposure, Purchase};
 use polaris_server::chat::{Bubble, Entry, Word};
+use polaris_server::chest::Emptied;
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Club, Joined, Joining, Limits, Membership};
@@ -40,6 +42,7 @@ use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
+use polaris_server::handout::Claim;
 use polaris_server::housekeeping::records::Permission;
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::market::{
@@ -76,7 +79,7 @@ use polaris_server::track::{Paid, Times, Track};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_server::wheel::{Balance as Turns, Gift as Won, Slice, Spin, Wheel, Winner};
-use polaris_server::wired::{Remembered, RememberedTable};
+use polaris_server::wired::{Masks, Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
@@ -174,6 +177,10 @@ pub(crate) struct Tables {
     pub(crate) chatlog: Vec<Entry>,
     /// Whether it cannot say what people have.
     pub(crate) refuses_inventories: bool,
+    /// How long it takes to make furniture that a box wants.
+    pub(crate) makes_for: Duration,
+    /// Whether nothing can be taken from anybody.
+    pub(crate) takes_nothing: bool,
     /// How the hotel sorts its rooms.
     pub(crate) directory: Directory,
     /// What is on in rooms.
@@ -323,6 +330,14 @@ pub(crate) struct Tables {
     pub(crate) settings: HashMap<i32, polaris_server::profile::Setting>,
     /// How they have come to like their client.
     pub(crate) tastes: HashMap<i32, polaris_server::account::Preferences>,
+    /// Who has won what out of boxes: the box, who, which prize, and when.
+    pub(crate) won: Vec<(i32, i32, Claim)>,
+    /// What became of chests.
+    pub(crate) chests: crate::chest_memory::Chests,
+    /// The respect and the points for what they have achieved that users got.
+    pub(crate) praise: Vec<(i32, i32, i32)>,
+    /// How many points for the best people of the hotel somebody was given.
+    pub(crate) fame: BTreeMap<i32, i32>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,
@@ -353,6 +368,8 @@ pub(crate) struct Tables {
     pub(crate) guilds: BTreeMap<i32, Guild>,
     /// What users are to them, by group and user, and since when.
     pub(crate) ties: BTreeMap<(i32, i32), (Tie, i64)>,
+    /// The users of whom nobody can say what they are to any.
+    pub(crate) out_of_reach: BTreeSet<i32>,
     /// What there is in their forums.
     pub(crate) threads: BTreeMap<i32, Thread>,
     /// What is written there, by thread and number.
@@ -485,12 +502,8 @@ impl Tables {
                 }
             }
             Good::Badge(code) => {
-                self.badges.push((order.user, code.clone()));
-                receipt.badges.push(NewBadge {
-                    id: self.badges.len().try_into().unwrap(),
-                    code: code.clone(),
-                    owners: 1,
-                });
+                let badge = self.badge(order.user, code);
+                receipt.badges.push(badge);
             }
             Good::Habbicon { id, is_sold } => {
                 let change = self.give_habbicon(order.user, *id, *is_sold);
@@ -514,6 +527,16 @@ impl Tables {
                 self.shelter(pet.clone(), 0, 0, 0);
                 receipt.pets.push(pet);
             }
+        }
+    }
+
+    /// Somebody has one more badge.
+    pub(crate) fn badge(&mut self, user: i32, code: &str) -> NewBadge {
+        self.badges.push((user, code.to_owned()));
+        NewBadge {
+            id: self.badges.len().try_into().unwrap(),
+            code: code.to_owned(),
+            owners: 1,
         }
     }
 
@@ -696,6 +719,7 @@ impl Store for Memory {
             return Ok(Login::UnknownTicket);
         };
         tables.returning.spent.insert(account.id, account.clone());
+        account.badges = crate::handout_memory::badges(&tables, account.id);
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {
@@ -1341,6 +1365,36 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn mark_scores(&self, board: ItemId, marking: &Marking) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let Some(board) = tables.furniture.get_mut(&board.get()) else {
+            return Ok(());
+        };
+        let marks = &mut board.scores.get_or_insert_default().all;
+        match marking {
+            Marking::Added(mark) => marks.push(mark.clone()),
+            Marking::Raised { users, from, to } => {
+                let is_it = |mark: &&mut Mark| mark.users == *users && mark.score == *from;
+                match marks.iter_mut().find(is_it) {
+                    Some(mark) => *mark = to.clone(),
+                    None => marks.push(to.clone()),
+                }
+            }
+            Marking::Dropped(gone) => {
+                for gone in gone {
+                    let place = marks.iter().position(|mark| mark == gone);
+                    place.map(|place| marks.remove(place));
+                }
+            }
+            Marking::Wiped => marks.clear(),
+        }
+        Ok(())
+    }
+
+    fn clear_lost_scores(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
         Ok(self.tables()?.playlists.clone())
     }
@@ -1403,6 +1457,34 @@ impl Store for Memory {
 
     fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {
         Ok((user == 7).then(|| "seven".to_owned()))
+    }
+
+    fn web_keys(&self, room: i32) -> Result<Vec<WebKeys>, StoreError> {
+        let boxes = self.items(|item| item.place.room == room && !item.setup.is_empty())?;
+        let kind = BoxKind::named("wf_xtra_var_web_api").unwrap();
+        let keys = boxes.iter().filter_map(|stored| {
+            let nothing = polaris_game::Arrangement::new(Vec::new(), [], false);
+            let Some(Setup::Extra(Extra::WebApi(keys))) =
+                polaris_server::wired::stored::read(kind, &stored.setup, &nothing)
+            else {
+                return None;
+            };
+            let keys = keys.bound_to(ItemId::new(stored.id), stored.owner);
+            keys.read.is_some().then_some(keys)
+        });
+        Ok(keys.collect())
+    }
+
+    fn faces(&self, users: &[i32]) -> Result<Vec<Face>, StoreError> {
+        let tables = self.tables()?;
+        let accounts = tables.tickets.values();
+        let sought = accounts.filter(|account| users.contains(&account.id));
+        let faces = sought.map(|account| Face {
+            user: account.id,
+            name: account.name.clone(),
+            figure: account.figure.clone(),
+        });
+        Ok(faces.collect())
     }
 
     fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {
@@ -1863,6 +1945,73 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn make_furniture(
+        &self,
+        user: i32,
+        article: i32,
+        amount: u8,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        let makes_for = self.tables()?.makes_for;
+        std::thread::sleep(makes_for);
+        let mut tables = self.tables()?;
+        let made = (0..amount).map(|_| {
+            let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+            let item = StoredItem {
+                article,
+                ..sample::stored(id, user)
+            };
+            tables.furniture.insert(id, item.clone());
+            item
+        });
+        let made: Vec<StoredItem> = made.collect();
+        tables.book.push(format!("{amount} made for {user}"));
+        Ok(made)
+    }
+
+    fn donate(
+        &self,
+        user: i32,
+        article: i32,
+        state: &str,
+        amount: u16,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        let mut tables = self.tables()?;
+        let is_limited = |item: &StoredItem| item.article == article && item.limited.is_some();
+        if tables.furniture.values().any(is_limited) {
+            return Ok(Vec::new());
+        }
+        let made = (0..amount).map(|_| {
+            let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+            let item = StoredItem {
+                article,
+                state: state.to_owned(),
+                ..sample::stored(id, user)
+            };
+            tables.furniture.insert(id, item.clone());
+            item
+        });
+        Ok(made.collect())
+    }
+
+    fn take_furniture(
+        &self,
+        user: i32,
+        items: &[ItemId],
+    ) -> Result<Option<Vec<(i32, Emptied)>>, StoreError> {
+        let mut tables = self.tables()?;
+        if tables.takes_nothing {
+            return Ok(None);
+        }
+        for item in items {
+            let held = tables.furniture.get(&item.get());
+            if held.is_some_and(|held| held.owner == user && held.place.room == 0) {
+                tables.furniture.remove(&item.get());
+                tables.forget_link(*item);
+            }
+        }
+        Ok(Some(Vec::new()))
+    }
+
     fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.rooms.get_mut(&room).unwrap().soundboard = openness;
@@ -2107,12 +2256,19 @@ impl Store for Memory {
         let stored = tables.furniture.get_mut(&item.id.get()).unwrap();
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
-        stored.setup.clear();
+        // What is in a window goes along with it.
+        if !matches!(item.definition.kind.nature, Nature::Window(_)) {
+            stored.setup.clear();
+        }
         tables.forget_link(item.id);
         Ok(())
     }
 
-    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+    fn discard_run_out(
+        &self,
+        item: ItemId,
+        now: i64,
+    ) -> Result<Option<(i32, Emptied)>, StoreError> {
         let mut tables = self.tables()?;
         let until = tables
             .furniture
@@ -2122,7 +2278,7 @@ impl Store for Memory {
             tables.furniture.remove(&item.get());
             tables.forget_link(item);
         }
-        Ok(())
+        Ok(None)
     }
 
     fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError> {
@@ -2777,8 +2933,20 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError> {
+        let entry = format!("{user} has the tags {}", tags.join(";"));
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
         let entry = format!("{user} blocks alerts: {are_blocked}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn keep_menu(&self, user: i32, menu: &str, are_whispers_off: bool) -> Result<(), StoreError> {
+        let entry = format!("{user} likes the menu {menu}, without whispers: {are_whispers_off}");
         self.tables()?.book.push(entry);
         Ok(())
     }
@@ -2930,7 +3098,20 @@ impl Store for Memory {
     }
 
     fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
-        self.tables()?.rooms.insert(room.id, room.clone());
+        let mut tables = self.tables()?;
+        let mut room = room.clone();
+        // What holds for its boxes is written down somewhere else.
+        if let Some(before) = tables.rooms.get(&room.id) {
+            (room.wired, room.timezone) = (before.wired, before.timezone.clone());
+        }
+        tables.rooms.insert(room.id, room);
+        Ok(())
+    }
+
+    fn set_wired_rules(&self, room: i32, masks: Masks, timezone: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let record = tables.rooms.get_mut(&room).unwrap();
+        (record.wired, record.timezone) = (Some(masks), timezone.to_owned());
         Ok(())
     }
 

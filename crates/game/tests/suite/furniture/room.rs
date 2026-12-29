@@ -64,6 +64,9 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         colour: None,
         video: None,
         growth: None,
+        chest: None,
+        scores: None,
+        window: None,
     }
 }
 
@@ -131,6 +134,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
     let (visit, ear) = (VisitId::new(u64::from(user)), Ear::default());
     room.apply(Command::Enter(Box::new(Arrival {
         by: None,
+        sent: None,
         visit,
         profile: Profile {
             id: i32::from(user),
@@ -146,6 +150,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
             groups: Vec::new(),
             achievement_score: 0,
             badge_rank: None,
+            tags: Vec::new(),
         },
         rights,
         presence: Presence::default(),
@@ -154,7 +159,10 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         keys: polaris_game::Keys::default(),
         wired: polaris_game::WiredPass::default(),
         understands: polaris_game::Understanding::default(),
+        pocket: Arc::default(),
+        headway: polaris_game::Headway::default(),
         muted_until: 0,
+        silenced_until: 0,
         effect: 0,
         effect_for: 0,
         pace: Pace::Walk,

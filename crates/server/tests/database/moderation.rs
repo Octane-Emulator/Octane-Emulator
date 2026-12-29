@@ -70,7 +70,8 @@ fn a_call_for_help_is_written_down_taken_closed_and_appealed() {
     };
     let store = &hotel.store;
     let mut ticket = call(1, 2);
-    ticket.text = "é".repeat(600);
+    // As long as one gets, with what is written around it. In older databases there is less room.
+    ticket.text = "é".repeat(1_525);
     ticket.id = store.file_ticket(&ticket).unwrap();
     assert_eq!(
         hotel.ask("SELECT cfh_send FROM users_settings WHERE user_id = 1"),
@@ -83,7 +84,8 @@ fn a_call_for_help_is_written_down_taken_closed_and_appealed() {
     };
     assert_eq!(known.sender, (1, "Ada".to_owned()));
     assert_eq!(known.reported, (2, "Zoe".to_owned()));
-    assert_eq!(known.text.chars().count(), 500);
+    let fits = if Fixture::is_old() { 500 } else { 1_525 };
+    assert_eq!(known.text.chars().count(), fits);
     assert_eq!((known.topic, known.room, known.made), (4, 5, NOW));
 
     ticket.condition = Condition::Picked;

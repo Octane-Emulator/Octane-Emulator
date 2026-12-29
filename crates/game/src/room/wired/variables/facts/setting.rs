@@ -1,11 +1,12 @@
 //! Changing what is so of somebody, or of some furniture, by changing the number of it.
 
-use super::furniture::ways;
+use super::furniture::{colour_with, ways};
 use super::room::scored_by;
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Holder, Moments, Origins, Variable};
+use crate::furniture::wired::{Holder, Moments, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
+use crate::room::colouring::colour_of;
 use crate::room::ledger::Entry;
 use crate::room::rights::Rights;
 use crate::room::visitor::Client;
@@ -18,6 +19,8 @@ use crate::walking::Unit;
 
 /// What somebody has in their hand.
 pub(in crate::room::wired) const HAND: &str = "@handitem_id";
+/// The effect a box has them wear.
+pub(super) const WIRED_EFFECT: &str = "@wired_effect";
 /// Whether they have rights in the room.
 const RIGHTS: &str = "@has_rights";
 /// The column and the row somebody or something is in.
@@ -150,7 +153,7 @@ impl<C: Client> Room<C> {
         };
         let varied = Varied {
             table: None,
-            origin: Origins::WIRED,
+            origin: self.wired.values.origin(),
             variable: Variable::BuiltIn(name.to_owned()),
             holder: match (who, item) {
                 (_, Some(_)) => Holder::Furni,
@@ -242,6 +245,10 @@ impl<C: Client> Room<C> {
                 }
                 Who::Bot(_) | Who::Pet(_) => false,
             },
+            "@player_score" => match who {
+                Who::Visitor(visit) => self.set_score(visit, number),
+                Who::Bot(_) | Who::Pet(_) => false,
+            },
             "@direction" => {
                 let way = Direction::from_rotation(if number < 0 { 0 } else { number });
                 self.turn_at_once(who, way);
@@ -257,6 +264,7 @@ impl<C: Client> Room<C> {
                 }
                 true
             }
+            WIRED_EFFECT => self.set_outfit(who, number),
             // Whoever rides wears what the saddle has them wear, and nothing else.
             "@effect_id" if self.has_another_saddle(who, number) => true,
             "@effect_id" | HAND if number >= 0 => {
@@ -270,16 +278,27 @@ impl<C: Client> Room<C> {
                 if let Some(packet) = packet {
                     self.tell(packet);
                 }
+                if name == HAND && number > 0 && !matches!(who, Who::Pet(_)) {
+                    self.befall(Cause::TookItem, who);
+                }
                 true
             }
             _ => false,
         }
     }
 
-    /// Changes something about a piece, and says whether it could. What hangs on a wall only has a state.
+    /// Changes something about a piece, and says whether it could. What hangs on a wall only has a state, and can be
+    /// seen less.
     fn set_piece_fact(&mut self, id: ItemId, name: &str, number: i32, manner: &Manner) -> bool {
         if name == "@state" {
             return self.set_state_fact(id, number);
+        }
+        if name == "@opacity" {
+            return self.set_opacity(id, number);
+        }
+        let colour = self.ground.arrangement.item(id).and_then(colour_of);
+        if let Some(colour) = colour.and_then(|before| colour_with(before, name, number)) {
+            return self.paint(id, colour);
         }
         let Some(piece) = self.piece(id) else {
             return false;
@@ -306,6 +325,10 @@ impl<C: Client> Room<C> {
             },
             "@altitude" => (Some(at), facing, f64::from(number) / 100.0),
             "@gravity" => return self.set_gravity(id, number != 0),
+            "~clock.pulse_count" => {
+                self.set_halves(id, number);
+                return true;
+            }
             _ => return false,
         };
         let is_floor = |to: &Position| self.is_floor(*to);
@@ -334,11 +357,20 @@ impl<C: Client> Room<C> {
             return false;
         };
         let definition = &item.definition;
-        let is_its_own = matches!(definition.kind.nature, Nature::Wired(_) | Nature::Antenna);
-        if is_its_own || definition.states <= 0 {
+        // The time on a clock is not among its states.
+        let is_its_own = matches!(
+            definition.kind.nature,
+            Nature::Wired(_) | Nature::Antenna | Nature::Clock(_)
+        );
+        let states = match &item.chest {
+            Some(chest) if chest.is_steered() => 2,
+            None if !is_its_own => definition.states,
+            _ => return false,
+        };
+        if states <= 0 {
             return false;
         }
-        let is_any = (0..definition.states).contains(&number);
+        let is_any = (0..states).contains(&number);
         let state = if is_any { number } else { 0 }.to_string();
         if item.state.trim() == state {
             return false;

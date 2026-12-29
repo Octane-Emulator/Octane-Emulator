@@ -349,12 +349,16 @@ fn come(ear: &Raw) -> Arrival<Raw> {
         keys: arrival.keys,
         wired: arrival.wired,
         understands: arrival.understands,
+        pocket: arrival.pocket,
+        headway: arrival.headway,
         effect: arrival.effect,
         effect_for: 0,
         muted_until: 0,
+        silenced_until: 0,
         pace: arrival.pace,
         welcome: arrival.welcome,
         afterword: arrival.afterword,
+        sent: arrival.sent,
         poll: arrival.poll,
     }
 }

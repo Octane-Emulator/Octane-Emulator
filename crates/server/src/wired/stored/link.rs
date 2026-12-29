@@ -104,7 +104,7 @@ impl Default for SpeakerText {
 }
 
 /// A list of numbers without the gaps there are in it.
-fn those_there<'de, D: Deserializer<'de>>(source: D) -> Result<Vec<i32>, D::Error> {
+pub(super) fn those_there<'de, D: Deserializer<'de>>(source: D) -> Result<Vec<i32>, D::Error> {
     let numbers = Vec::<Option<i32>>::deserialize(source)?;
     Ok(numbers.into_iter().flatten().collect())
 }

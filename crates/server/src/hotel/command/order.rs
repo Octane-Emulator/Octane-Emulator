@@ -6,7 +6,6 @@ use polaris_net::ConnectionId;
 use super::{Hotel, Moment, Typist, key, number};
 use crate::chat::packet::silenced;
 use crate::command::{Typed, mute_seconds, packet};
-use crate::hotel::chat::mute;
 use crate::session::packet::{Dismissal, dismissed};
 
 /// Whoever holds one of these is not shown out of a room.
@@ -54,9 +53,7 @@ impl Hotel {
             );
             return;
         };
-        if let Some(session) = self.sessions.get_mut(&whom) {
-            mute(session, &self.desk, seconds, now);
-        }
+        self.keep_quiet(whom, seconds, now);
         self.answer_about(
             by,
             "commands.succes.cmd_mute.muted",
@@ -87,12 +84,12 @@ impl Hotel {
             self.refuse(by);
             return;
         }
-        let Some(guest) = self.guest_mut(whom) else {
+        let Some(guest) = self.guest(whom) else {
             return;
         };
         let user = guest.account.id;
         let was_muted = guest.account.chat.mute_left(now.seconds()) > 0;
-        guest.account.chat.unmute();
+        self.let_talk(whom);
         let was_muted_here = self.unmute_in_room(whom, now);
         if !was_muted && !was_muted_here {
             self.answer_about(
@@ -124,12 +121,12 @@ impl Hotel {
             self.refuse_here(by);
             return;
         }
-        let Some(open) = self.open.get_mut(&by.room) else {
+        let Some(is_muted) = self.open.get(&by.room).map(|open| !open.is_muted) else {
             return;
         };
-        open.is_muted = !open.is_muted;
+        self.quieten(by.room, is_muted);
         self.office.mutes.remove(&by.room);
-        if open.is_muted {
+        if is_muted {
             self.answer(
                 by,
                 "commands.succes.cmd_roommute.muted",

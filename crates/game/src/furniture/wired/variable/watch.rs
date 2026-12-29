@@ -60,6 +60,10 @@ impl Origins {
     pub const ANY: Self = Self(None);
     /// The boxes of this room.
     pub const WIRED: u8 = 1;
+    /// Whoever has the key of a room, over the web.
+    pub const WEB: u8 = 2;
+    /// Somebody in the creator tools.
+    pub const TOOLS: u8 = 4;
     /// Another room that goes by the same variable.
     pub const ROOMS: u8 = 8;
 
@@ -86,6 +90,16 @@ impl Origins {
     pub fn on_the_wire(self) -> i32 {
         let origins = self.0.filter(|&origins| origins != 0);
         origins.map_or(-1, |origins| turned(origins).into())
+    }
+
+    /// The number messages have for one of these, which is that of its name on the client's list.
+    pub(crate) const fn named(origin: u8) -> i64 {
+        match origin {
+            Self::ROOMS => 1,
+            Self::TOOLS => 2,
+            Self::WEB => 3,
+            _ => 0,
+        }
     }
 
     /// Whether a change from there counts. If nowhere is said it is wherever it came from.

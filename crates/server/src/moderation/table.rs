@@ -17,8 +17,8 @@ type Conn = Prepared<PooledConn>;
 const LINES_BEFORE: i32 = 120;
 const LINES_AFTER: i32 = 30;
 
-/// How much of a text fits in these columns.
-const TICKET_TEXT: usize = 500;
+/// How much of a text fits in these columns. That of a call for help is shorter in older databases.
+const TICKET_TEXT: usize = 2_000;
 const BAN_REASON: usize = 200;
 const REASON: usize = 255;
 const LABEL: usize = 128;
@@ -404,7 +404,10 @@ impl ModerationRecords for MySqlStore {
         let written = conn.exec_iter(
             "INSERT INTO support_tickets (state, type, timestamp, score, sender_id, reported_id, \
                  room_id, mod_id, issue, category, group_id, thread_id, comment_id, photo_item_id) \
-             VALUES (:state, :type, :made, :score, :sender, :reported, :room, :moderator, :text, \
+             VALUES (:state, :type, :made, :score, :sender, :reported, :room, :moderator, \
+                 LEFT(:text, COALESCE((SELECT character_maximum_length FROM information_schema.columns \
+                     WHERE table_schema = DATABASE() AND table_name = 'support_tickets' \
+                         AND column_name = 'issue'), 500)), \
                  :topic, :guild, :thread, :post, :photo)",
             params! {
                 "state" => ticket.condition.number(),

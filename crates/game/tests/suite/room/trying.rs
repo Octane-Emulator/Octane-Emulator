@@ -1,11 +1,12 @@
 //! Trying a room out as a visitor would find it, and taking furniture of others out of a room.
 
+use polaris_game::furniture::wired::Bounty;
 use polaris_game::furniture::{FloorItem, Item, ItemId, Owner, Usage};
 use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{
-    Arrangement, Command, Direction, Entry, Keys, Licence, Placement, Rights, Room, Settings, Tool,
-    VisitId,
+    Arrangement, Command, Direction, Entry, Keys, Licence, Placement, Rights, Room, Settings, Sway,
+    Tool, VisitId, WiredPass,
 };
 use polaris_runtime::Room as _;
 
@@ -14,14 +15,14 @@ use super::building::{enter, item};
 use super::pets::pet;
 use super::stage::{Ear, Pages, at, furnished};
 
-const TRIES_OUT: Keys = Keys {
+const TRIES_OUT: WiredPass = WiredPass {
+    may_look: false,
+    may_set: Sway::Nothing,
+    is_unkickable: false,
+    bounty: Bounty::Nothing,
+    is_testing: true,
     tries_out: true,
-    is_in_club: false,
-    opens_guild_gates: false,
-    moves_furniture: false,
-    owns_any_room: false,
-    has_rights: false,
-    rank: 1,
+    owns_all: false,
 };
 
 fn of(owner: i32, kind: &str, id: i32) -> Item {
@@ -60,7 +61,7 @@ fn hand(room: &mut Room<Ear>, visit: VisitId, keys: Keys) {
 fn an_owner_who_tries_the_room_out_builds_nothing() {
     let (mut room, pages) = room();
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
-    hand(&mut room, one, TRIES_OUT);
+    room.apply(Command::Entitle(one, Rights::Owner, TRIES_OUT));
     pages.take_all();
     let lamp = ItemId::new(5);
 
@@ -82,7 +83,12 @@ fn an_owner_who_tries_the_room_out_builds_nothing() {
     }
 
     // As soon as they do not, it is as it was.
-    hand(&mut room, one, Keys::default());
+    let builds = WiredPass {
+        is_testing: false,
+        tries_out: false,
+        ..TRIES_OUT
+    };
+    room.apply(Command::Entitle(one, Rights::Owner, builds));
     room.apply(Command::PickUp(one, lamp));
     let taken = pages.take_all();
     assert!(matches!(&taken[..], [Entry::PickedUp(_, item)] if item.id == lamp));
@@ -92,7 +98,7 @@ fn an_owner_who_tries_the_room_out_builds_nothing() {
 fn what_may_not_be_put_down_stays_with_whose_it_is() {
     let (mut room, pages) = room();
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
-    hand(&mut room, one, TRIES_OUT);
+    room.apply(Command::Entitle(one, Rights::Owner, TRIES_OUT));
     pages.take_all();
 
     let lamp = of(1, "default", 8);
@@ -130,7 +136,7 @@ fn what_is_for_everybody_still_works_while_a_room_is_tried_out() {
     });
     let (mut room, pages) = furnished(Settings::default(), Arrangement::new(things, [], false));
     let (one, _) = enter(&mut room, 1, Rights::Owner);
-    hand(&mut room, one, TRIES_OUT);
+    room.apply(Command::Entitle(one, Rights::Owner, TRIES_OUT));
     room.apply(Command::Use(one, ItemId::new(8)));
     room.apply(Command::Use(one, ItemId::new(5)));
     // It goes on twice for whoever has rights, which they still do.

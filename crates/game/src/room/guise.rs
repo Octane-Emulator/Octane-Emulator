@@ -23,7 +23,10 @@ pub struct Shape {
 
 /// Whether a piece of furniture is a box of wired.
 pub(super) fn is_wired(item: &FloorItem) -> bool {
-    matches!(item.item.definition.kind.nature, Nature::Wired(_))
+    matches!(
+        item.item.definition.kind.nature,
+        Nature::Wired(_) | Nature::Chest(_)
+    )
 }
 
 /// How somebody is seen, and whom they lead.
@@ -140,7 +143,7 @@ impl<C: Client> Room<C> {
 
     /// Takes the boxes of the wired of the room out of sight for everybody, or shows them again.
     pub(super) fn hide_wired(&mut self, are_hidden: bool) {
-        self.settings.wired.are_hidden = are_hidden;
+        self.settings.wired.hides_boxes = are_hidden;
         let boxes = self.ground.arrangement.floor_items();
         let boxes: Vec<&FloorItem> = boxes.filter(|item| is_wired(item)).collect();
         let told: Vec<_> = if are_hidden {
@@ -165,7 +168,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Says how a piece of furniture is, for somebody who looks into it.
-    pub(super) fn look_into(&self, visit: VisitId, id: ItemId, clicked: i32) {
+    pub(super) fn examine(&self, visit: VisitId, id: ItemId, clicked: i32) {
         let arrangement = &self.ground.arrangement;
         let on_floor = arrangement.floor_item(id).map(|item| {
             let at = item.position;

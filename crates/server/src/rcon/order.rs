@@ -331,7 +331,7 @@ fn pay(data: &mut Data<'_>, sort: Sort, is_taken: bool, care: &RconCare) -> Resu
     Ok(Order::Pay(Booking {
         name: Name::New(name, String::new()),
         // Nobody of the hotel's.
-        by: 0,
+        by: None,
         what: match (sort, is_taken) {
             (_, false) => grant.what,
             (Sort::Credits, true) => "rcon_credit_take",

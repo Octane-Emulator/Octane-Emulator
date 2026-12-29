@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 
 use polaris_game::furniture::ItemId;
 use polaris_protocol::{Header, Packet, PacketWriter};
+use polaris_server::badge;
 use polaris_server::furniture::Catalogue;
 use polaris_server::furniture::packet::{BADGE, items_are_new, out_of_date, things_are_new};
 use polaris_server::purse::{Booking, Currency, MoneyCare, Purse, packet as money};
@@ -145,7 +146,7 @@ impl Stage {
             told.push(out_of_date().unwrap());
         }
         for badge in &receipt.badges {
-            told.push(notice::badge_from(badge, GIVER).unwrap());
+            told.push(badge::packet::from(badge, GIVER).unwrap());
             told.push(things_are_new(&[(BADGE, vec![badge.id])]).unwrap());
             told.push(notice::badge_notice(&badge.code, "").unwrap());
         }

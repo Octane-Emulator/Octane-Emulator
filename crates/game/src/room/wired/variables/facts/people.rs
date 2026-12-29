@@ -1,13 +1,14 @@
 //! What there is to know of people, bots and pets.
 
+use super::setting::WIRED_EFFECT;
 use super::{packed, rounded};
-use crate::furniture::ItemId;
+use crate::room::Ongoing;
 use crate::room::Room;
 use crate::room::bot::Resident;
 use crate::room::pet::{Companion, Looks, TOP_LEVEL};
 use crate::room::profile::{Gender, GroupRole};
 use crate::room::rights::Rights;
-use crate::room::visitor::{Client, Visitor};
+use crate::room::visitor::{Client, Entrance, Visitor};
 use crate::room::wired::event::Who;
 use crate::walking::Status;
 
@@ -22,6 +23,7 @@ const BY_THE_DOOR: i32 = 1;
 
 /// The number for having come in by a teleporter, or anything else that takes people from room to room.
 const BY_A_TELEPORTER: i32 = 2;
+const BY_A_LINK: i32 = 3;
 
 /// How happy a pet can be.
 const HAPPIEST: i32 = 100;
@@ -59,6 +61,11 @@ fn level(score: i32) -> i32 {
 }
 
 impl<C> Visitor<C> {
+    /// The level they have got to by what they have achieved.
+    pub(in crate::room::wired) fn level(&self) -> i32 {
+        level(self.profile.achievement_score)
+    }
+
     /// Whether they may say nothing in this room. Nobody with rights in it is ever kept from it.
     const fn is_mute(&self, now: i32) -> bool {
         matches!(self.rights, Rights::None) && self.muted_until > now as i64
@@ -94,9 +101,18 @@ impl<C: Client> Room<C> {
         match name {
             "@index" | "@type" | "@level" | "@achievement_score" | "@position_x"
             | "@position_y" | "@position" | "@direction" | "@altitude" => true,
-            "@gender" => !matches!(who, Who::Pet(_)),
-            "@is_hc" | "@has_rights" | "@is_group_admin" | "@is_owner" | "@is_muted"
-            | "@is_frozen" | "@is_idle" => number() == Some(1),
+            "@gender" | WIRED_EFFECT => !matches!(who, Who::Pet(_)),
+            "@is_hc"
+            | "@has_rights"
+            | "@is_group_admin"
+            | "@is_owner"
+            | "@is_muted"
+            | "@is_trading"
+            | "@is_frozen"
+            | "@is_camera_controlled"
+            | "@is_idle"
+            | "@transaction.in_trade"
+            | "@transaction.can_accept" => number() == Some(1),
             "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" => {
                 number().is_some_and(|number| number > 0)
             }
@@ -128,7 +144,7 @@ impl<C: Client> Room<C> {
                 let gender = gender.or_else(|| person.resident.map(|r| r.bot.gender));
                 Some(gender.map_or(-1, number_of))
             }
-            "@level" => Some(visitor.map_or(0, |v| level(v.profile.achievement_score))),
+            "@level" => Some(visitor.map_or(0, Visitor::level)),
             "@achievement_score" => visitor.map(|visitor| visitor.profile.achievement_score),
             "@is_hc" => is_so(&|visitor| visitor.keys.is_in_club),
             "@has_rights" => is_so(&|visitor| visitor.rights > Rights::None),
@@ -139,15 +155,17 @@ impl<C: Client> Room<C> {
                 let is_silent = person.companion.is_some_and(|pet| pet.is_silent);
                 Some((is_silent || visitor.is_some_and(|v| v.is_mute(now))).into())
             }
-            // Nobody trades with anybody here yet.
-            "@is_trading" => Some(0),
+            "@is_trading" => is_so(&|visitor| visitor.is_trading),
+            "@is_camera_controlled" => is_so(&|visitor| visitor.view.is_guided()),
             "@is_frozen" => Some(visitor.is_some_and(|v| self.is_frozen(v.visit)).into()),
             "@is_idle" => is_so(&|visitor| visitor.idleness.is_asleep()),
             "@effect_id" => Some(bearing.effect()),
+            WIRED_EFFECT => (!matches!(who, Who::Pet(_))).then(|| bearing.worn_by_box()),
             "@team_score" => {
                 let team = visitor.and_then(|visitor| self.team_of(visitor.visit))?;
                 Some(self.standing(visitor.map(|visitor| visitor.visit), team).0)
             }
+            "@player_score" => self.score_of(visitor?.visit),
             "@team_color" => team(bearing.effect()).map(|(colour, _)| colour),
             "@team_type" => team(bearing.effect()).map(|(_, game)| game),
             "@sign" => Some(
@@ -167,10 +185,14 @@ impl<C: Client> Room<C> {
                 group.map_or(0, |group| group.id)
             }),
             "@room_entry.method" => visitor.map(|v| match v.by {
-                Some(_) => BY_A_TELEPORTER,
-                None => BY_THE_DOOR,
+                Entrance::Teleporter(_) => BY_A_TELEPORTER,
+                Entrance::Link => BY_A_LINK,
+                Entrance::Door => BY_THE_DOOR,
             }),
-            "@room_entry.teleport_id" => visitor.and_then(|v| v.by).map(ItemId::get),
+            "@room_entry.teleport_id" => match visitor?.by {
+                Entrance::Teleporter(teleporter) => Some(teleporter.get()),
+                Entrance::Door | Entrance::Link => None,
+            },
             "@user_id" => visitor.map(|visitor| visitor.profile.id),
             "@bot_id" => person.resident.map(|resident| resident.bot.id.get()),
             "@pet_id" => person.companion.map(|companion| companion.pet.id.get()),
@@ -180,8 +202,26 @@ impl<C: Client> Room<C> {
                 let rider = horse.rider.and_then(|visit| self.visitor(visit));
                 Some(rider.map_or(0, |rider| rider.profile.id))
             }
-            _ => person.companion.and_then(|pet| fact_of_pet(pet, name)),
+            _ => match name.strip_prefix("@transaction.") {
+                Some(name) => fact_of_deal(visitor?.pocket.deal(), name),
+                None => person.companion.and_then(|pet| fact_of_pet(pet, name)),
+            },
         }
+    }
+}
+
+/// The number of something about what somebody is dealing by.
+fn fact_of_deal(deal: Option<Ongoing>, name: &str) -> Option<i32> {
+    const OPEN: i32 = 1;
+    const AGREED: i32 = 2;
+    match name {
+        "in_trade" => Some(deal.is_some().into()),
+        "can_accept" => Some(deal.is_some_and(|deal| deal.can_agree).into()),
+        "start_time" => Some(deal?.since),
+        "contract_id" => Some(deal?.contract),
+        "state" => Some(if deal?.is_open { OPEN } else { AGREED }),
+        "current_multiplier" => Some(deal?.times),
+        _ => None,
     }
 }
 

@@ -26,8 +26,6 @@ pub struct Keys {
     pub owns_any_room: bool,
     /// The owner of the room has given them rights, whatever else they may do in it.
     pub has_rights: bool,
-    /// They try the room out as somebody without rights would find it.
-    pub tries_out: bool,
     /// Their rank.
     pub rank: i32,
 }

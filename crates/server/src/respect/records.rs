@@ -25,11 +25,4 @@ pub trait RespectRecords {
         to: i32,
         price: Option<&Booking>,
     ) -> Result<Option<Replenished>, StoreError>;
-
-    /// What somebody says of themselves, as it is kept.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError`] when the database cannot say.
-    fn own_tags(&self, user: i32) -> Result<Option<String>, StoreError>;
 }

@@ -1,0 +1,1566 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/wired.rs.
+lies 130 wf_var_user 7 7 {"variableName":"punti","hasValue":true,"availability":10}
+lies 131 wf_var_furni 7 6 {"variableName":"oro","hasValue":true,"availability":10}
+lies 132 wf_var_room 7 5 {"variableName":"mobile","availability":1}
+lies 133 wf_var_context 7 4 {"variableName":"giro","hasValue":true}
+lies 134 wf_var_user 7 3 {"variableName":"visto","hasValue":false,"availability":0}
+lies 135 wf_var_context 7 2 {"variableName":"senza","hasValue":false}
+lies 136 wf_var_context 7 1 {"variableName":"altro","hasValue":true}
+lies 140 wf_xtra_var_lvlup_system 7 7 {"mode":1,"stepSize":100,"maxLevel":5,"subvariables":[0,1,6]}
+lies 141 wf_xtra_var_time_util 7 7 {"timeUnit":1,"subvariableMask":1048578,"mode":1}
+lies 142 wf_xtra_var_text_connector 7 6 {"mappingsText":"1=uno"}
+lies 143 wf_xtra_var_text_connector 7 4 {"mappingsText":"1=uno"}
+lies 144 wf_xtra_var_lvlup_system 7 5 {"mode":1,"stepSize":100,"maxLevel":5,"subvariables":[0,1]}
+lies 145 wf_xtra_var_time_util 7 5 {"timeUnit":1,"subvariableMask":1048578,"mode":0}
+lies 146 wf_xtra_var_text_connector 7 3 {"mappingsText":"1=uno"}
+article 13 S
+article 14 S
+article 1 I
+may 1
+box wf_act_place_furni 500
+: 1434 00000014000000000000000000000046000001f400000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec00000000000000030000006e00000000000000c80000000200000000000000c800000037000000000000000003000000060000000000000064000000650000006e000000c8000000c900000005000000000000006400000065000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000030000006e00000000000000c80000000200000000000000c801000000000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< {}
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":5}
+< 7
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f400000000000a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000064000000000000000000000002000000000000000000000037000000000000000003000000060000000000000064000000650000006e000000c8000000c900000005000000000000006400000065000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000030000006e00000000000000c80000000200000000000000c801000000000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec
+< -3
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+<  4 
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< ciao
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< {broken
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< [1]
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< 1\t7\t0\t100
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< x\t1\t0\t0
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f400000000000a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000064000000000000000000000002000000000000000000000037000000000000000003000000060000000000000064000000650000006e000000c8000000c900000005000000000000006400000065000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000030000006e00000000000000c80000000200000000000000c801000000000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec
+< {"snapshot":[{"itemId":101,"baseItemId":1,"x":3,"y":4,"z":1.5,"rotation":2,"extradata":"1"},null,{"itemId":999,"baseItemId":7,"x":-3,"y":400,"z":0.25,"rotation":9}],"targetIsUser":true,"location":1,"altitude":2,"offsetX":-65,"offsetY":3,"offsetAltitude":-9000,"spawnWithVariable":true,"valueIsVariable":true,"value":7,"valueTarget":1,"spawnVariableId":131,"valueVariableId":130,"targetFurniSource":200,"valueFurniSource":201,"targetUserSource":200,"valueUserSource":201,"delay":4}
+= {"snapshot":[{"itemId":101,"baseItemId":1,"x":3,"y":4,"z":1.5,"rotation":2,"extradata":"1"},{"itemId":999,"baseItemId":7,"x":-3,"y":400,"z":0.25,"rotation":9}],"targetIsUser":true,"location":1,"altitude":2,"offsetX":-64,"offsetY":3,"offsetAltitude":-8000,"spawnWithVariable":true,"valueIsVariable":true,"value":7,"valueTarget":1,"spawnVariableId":131,"valueVariableId":130,"targetFurniSource":200,"valueFurniSource":201,"targetUserSource":200,"valueUserSource":201,"delay":4}
+< {"snapshot":[{"itemId":101}],"location":2,"altitude":3,"valueTarget":5,"spawnVariableId":-3,"delay":-50}
+= {"snapshot":[{"itemId":101,"baseItemId":0,"x":0,"y":0,"z":0.0,"rotation":0}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":-50}
+< {"baseItemId":13,"quantity":2,"placementMode":1,"storedX":3,"storedY":4}
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+< {"snapshot":null,"targetIsUser":false,"value":-8,"valueTarget":-20}
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":-8,"valueTarget":-20,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+again
+may 0
+> 0000000a000000010000000200000003000000400000000200001f41000000000000000000000005ffffffec00000000000200000068000003e7ffffffff0000000300000000000000000000006400000002000000c9000000c80000000200096675726e693a3133310008726f6f6d3a31333200000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":0,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":0,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":0}
+may 1
+> 0000000a00000001000000020000000200000000ffffffff00001f4000000000000000007ffffffffffffff6000000000001000000650000000000000003000000c800000000000000c800000000000000020008757365723a313330000000000000
+* 1155 
+= {"snapshot":[{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":true,"location":0,"altitude":2,"offsetX":0,"offsetY":-1,"offsetAltitude":8000,"spawnWithVariable":false,"valueIsVariable":false,"value":2147483647,"valueTarget":-10,"spawnVariableId":130,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":200,"targetUserSource":0,"valueUserSource":200,"delay":0}
+> 0000000a000000010000000000000002000000010000006400001f4000000000000000007fffffffffffffec00052031333120000000020000006a0000006500000000000000030000006400000000000000c80000000200000000000000c80000000000000000
+* 1155 
+= {"snapshot":[{"itemId":106,"baseItemId":5,"x":6,"y":1,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":true,"location":0,"altitude":2,"offsetX":1,"offsetY":64,"offsetAltitude":8000,"spawnWithVariable":false,"valueIsVariable":false,"value":2147483647,"valueTarget":-20,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":200,"targetUserSource":0,"valueUserSource":200,"delay":0}
+> 0000000a00000001000000010000000200000000ffffffffffffdcd8000000010000000000000005fffffff600000000000300000082000000a7000000650000000000000003000000c8000000c80000006500000002000000c8000000000000000200096675726e693a39393900076374783a31333300000000
+* 156 003777697265646675726e692e706172616d732e7661726961626c65732e76616c69646174696f6e2e696e76616c69645f7661726961626c6500000000
+= {"snapshot":[{"itemId":106,"baseItemId":5,"x":6,"y":1,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":true,"location":1,"altitude":2,"offsetX":0,"offsetY":-1,"offsetAltitude":-8000,"spawnWithVariable":true,"valueIsVariable":false,"value":5,"valueTarget":-10,"spawnVariableId":999,"valueVariableId":133,"targetFurniSource":0,"valueFurniSource":200,"targetUserSource":0,"valueUserSource":200,"delay":0}
+> 0000000a00000000000000020000000300000001ffffffff000000320000000100000001fffffff900000001000000000002000000660000006cfffffc1800000003000000c8000000c9000000000000000200000000000000000000000200096675726e693a31333100076374783a31333300000000
+* 1155 
+= {"snapshot":[{"itemId":102,"baseItemId":1,"x":2,"y":1,"z":0.5,"rotation":4,"extradata":"0"},{"itemId":108,"baseItemId":7,"x":2,"y":3,"z":0.0,"rotation":0,"extradata":"Prova\\t1-1-2020\\tciao"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":1,"offsetY":-1,"offsetAltitude":50,"spawnWithVariable":true,"valueIsVariable":true,"value":-7,"valueTarget":1,"spawnVariableId":131,"valueVariableId":133,"targetFurniSource":201,"valueFurniSource":0,"targetUserSource":0,"valueUserSource":0,"delay":-1000}
+: 1434 0000001400000002000000660000006c0000000000000046000001f400000000000a00000000000000000000000000000001ffffffff000000320000000100000001fffffff9000000010000000200096675726e693a3133310008757365723a3133330000000300000064000000c90000000000000002000000000000000000000037fffffc180000000003000000060000000000000064000000650000006e000000c8000000c900000005000000000000006400000065000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000030000006e00000000000000c80000000200000000000000c801000000000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec
+> 0000000a00000000000000010000000200000000000000000000000000000001000000017fffffff0000000700000000000300000069000003e700000068ffffffce00000003000000c800000064000000c9000000020000000000000000000000020003313331000331333000000000
+* 1155 
+= {"snapshot":[{"itemId":105,"baseItemId":4,"x":5,"y":1,"z":0.0,"rotation":0,"extradata":"2"},{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":2,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":true,"valueIsVariable":true,"value":2147483647,"valueTarget":0,"spawnVariableId":131,"valueVariableId":130,"targetFurniSource":100,"valueFurniSource":201,"targetUserSource":0,"valueUserSource":0,"delay":-50}
+> 0000000a0000000000000001000000020000000000000002ffffff9c000000010000000000000005ffffffec00000000000300000082000000a6000000a7000000780000000000000002000000c9000000000000000200016e0008726f6f6d3a31333200000000
+* 156 003777697265646675726e692e706172616d732e7661726961626c65732e76616c69646174696f6e2e696e76616c69645f7661726961626c6500000000
+= {"snapshot":[{"itemId":105,"baseItemId":4,"x":5,"y":1,"z":0.0,"rotation":0,"extradata":"2"},{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":2,"offsetX":0,"offsetY":2,"offsetAltitude":-100,"spawnWithVariable":true,"valueIsVariable":false,"value":5,"valueTarget":-20,"spawnVariableId":0,"valueVariableId":132,"targetFurniSource":100,"valueFurniSource":201,"targetUserSource":0,"valueUserSource":0,"delay":-50}
+> 0000000a0000000000000001000000010000000300000000ffffff9c0000000000000000fffffff9ffffffec000000000004000000670000006c00000068ffffff93ffffffff000000030000006e000000c9000000650000000200000000000000c800000002000a637573746f6d3a3133310008757365723a31333000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"snapshot":[{"itemId":105,"baseItemId":4,"x":5,"y":1,"z":0.0,"rotation":0,"extradata":"2"},{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":1,"altitude":2,"offsetX":0,"offsetY":2,"offsetAltitude":-100,"spawnWithVariable":true,"valueIsVariable":false,"value":5,"valueTarget":-20,"spawnVariableId":0,"valueVariableId":132,"targetFurniSource":100,"valueFurniSource":201,"targetUserSource":0,"valueUserSource":0,"delay":-50}
+> 0000000a000000020000000000000002ffffffba00000002ffffdcd800000000000000007fffffff0000000100000000000100000068000000000000000300000064000000000000006500000002000000000000000000000002000a637573746f6d3a31333100076374783a31333300000000
+* 1155 
+= {"snapshot":[{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":-64,"offsetY":2,"offsetAltitude":-8000,"spawnWithVariable":false,"valueIsVariable":false,"value":2147483647,"valueTarget":1,"spawnVariableId":131,"valueVariableId":133,"targetFurniSource":0,"valueFurniSource":101,"targetUserSource":0,"valueUserSource":0,"delay":0}
+> 0000000a000000000000000200000003000000030000000000001f400000000100000000fffffff900000000000000000003000000680000006700000067ffffb1e000000003000000c8000000c90000006400000002000000c8000000000000000200016e0008757365723a31333000000000
+* 156 003777697265646675726e692e706172616d732e7661726961626c65732e76616c69646174696f6e2e696e76616c69645f7661726961626c6500000000
+= {"snapshot":[{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":3,"offsetY":0,"offsetAltitude":8000,"spawnWithVariable":true,"valueIsVariable":false,"value":-7,"valueTarget":0,"spawnVariableId":0,"valueVariableId":130,"targetFurniSource":0,"valueFurniSource":101,"targetUserSource":0,"valueUserSource":0,"delay":0}
+> 0000000a00000000000000000000000000000041000000000000000000000000000000007fffffff000000070000000000040000006900000066000003e7000003e7ffffffff00000002000000640000000000000002000000c8000000c9000000020008757365723a31333000076374783a31333300000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"snapshot":[{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":3,"offsetY":0,"offsetAltitude":8000,"spawnWithVariable":true,"valueIsVariable":false,"value":-7,"valueTarget":0,"spawnVariableId":0,"valueVariableId":130,"targetFurniSource":0,"valueFurniSource":101,"targetUserSource":0,"valueUserSource":0,"delay":0}
+> 0000000a000000020000000000000001fffffffd0000000200001f41000000010000000000000000ffffffec0000000000020000006500000067000000000000000300000000000000c9000000c90000000200000000000000000000000200096675726e693a31333100096675726e693a31333100000000
+* 1155 
+= {"snapshot":[{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"},{"itemId":103,"baseItemId":2,"x":3,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":1,"offsetX":-3,"offsetY":2,"offsetAltitude":8000,"spawnWithVariable":true,"valueIsVariable":false,"value":0,"valueTarget":-20,"spawnVariableId":131,"valueVariableId":131,"targetFurniSource":201,"valueFurniSource":201,"targetUserSource":0,"valueUserSource":0,"delay":0}
+: 1434 000000140000000200000065000000670000000000000046000001f400000000000a000000000000000000000001fffffffd0000000200001f40000000010000000000000000ffffffec0000000100096675726e693a3133310000000300000064000000c9000000c900000002000000000000000000000037000000000000000003000000060000000000000064000000650000006e000000c8000000c900000005000000000000006400000065000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000030000006e00000000000000c80000000200000000000000c801000000000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec
+> 00000003000000000000000000000001000520313331200000000300000065000003e7000003e700000000000000030000006e00000064000000c800000002000000c9000000000000000000000000
+* 1155 
+= {"snapshot":[{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":1,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":200,"targetUserSource":201,"valueUserSource":0,"delay":0}
+may 0
+> 000000080000000100000001000000020000004000000000ffffdcd8000000000000000000000000000200000082000000a7000000780000000300000000000000c800000000000000020000000a000000000000000200016e00076374783a31333300000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"snapshot":[{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":1,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":200,"targetUserSource":201,"valueUserSource":0,"delay":0}
+may 1
+> 0000000a000000000000000200000002000000410000000200000000000000000000000000000005fffffff6000000000003000000a67ffec000000000a7ffffffff000000030000006400000064000000c900000002000000c8000000c80000000200096675726e693a39393900096675726e693a31333100000000
+* 156 002777697265646675726e692e6572726f722e74656d705f6675726e695f6e6f745f616c6c6f77656400000000
+= {"snapshot":[{"itemId":101,"baseItemId":1,"x":1,"y":1,"z":0.0,"rotation":2,"extradata":"1"}],"targetIsUser":false,"location":0,"altitude":1,"offsetX":0,"offsetY":0,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":0,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":100,"valueFurniSource":200,"targetUserSource":201,"valueUserSource":0,"delay":0}
+> 0000000a000000000000000000000002000000400000000000000032000000000000000000000005ffffffec0005203133312000000004000003e7000000660000006800000067ffffffce0000000300000000000000c9000000650000000200000000000000c90000000000000000
+* 1155 
+= {"snapshot":[{"itemId":102,"baseItemId":1,"x":2,"y":1,"z":0.5,"rotation":4,"extradata":"0"},{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":103,"baseItemId":2,"x":3,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":64,"offsetY":0,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":5,"valueTarget":-20,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":201,"valueFurniSource":101,"targetUserSource":0,"valueUserSource":201,"delay":-50}
+: 1434 00000014000000030000006600000068000000670000000000000046000001f400000000000a000000000000000000000002000000400000000000000032000000000000000000000005ffffffec000000000000000300000064000000c9000000650000000200000000000000c900000037ffffffce0000000003000000060000000000000064000000650000006e000000c8000000c900000005000000000000006400000065000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000030000006e00000000000000c80000000200000000000000c801000000000000000a000000000000000000000000000000000000000000000000000000000000000000000000ffffffec
+> 0000000a000000000000000100000000000000030000006400000032000000000000000000000000000000000000000000030000006900000065000003e700000079000000030000006400000000000000c800000002000000c8000000000000000200033133310008757365723a31333000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"snapshot":[{"itemId":102,"baseItemId":1,"x":2,"y":1,"z":0.5,"rotation":4,"extradata":"0"},{"itemId":104,"baseItemId":3,"x":4,"y":1,"z":0.0,"rotation":0,"extradata":"0"},{"itemId":103,"baseItemId":2,"x":3,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":2,"offsetX":64,"offsetY":0,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":5,"valueTarget":-20,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":201,"valueFurniSource":101,"targetUserSource":0,"valueUserSource":201,"delay":-50}
+may 0
+> 0000000a0000000000000000000000010000000000000002000000320000000000000000000000000000000100000000000000000001000000030000006e000000c80000006500000002000000c8000000c80000000200096675726e693a3133310008757365723a31333000000000
+* 1155 
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":1,"offsetX":0,"offsetY":2,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":1,"spawnVariableId":131,"valueVariableId":130,"targetFurniSource":200,"valueFurniSource":101,"targetUserSource":200,"valueUserSource":200,"delay":1}
+may 1
+> 0000000a0000000100000000000000010000000000000000ffffdcd8000000010000000000000000ffffffec000000000000ffffffff000000020000006e0000006400000002000000c80000000000000002000a637573746f6d3a31333100016e00000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"snapshot":[],"targetIsUser":false,"location":0,"altitude":1,"offsetX":0,"offsetY":2,"offsetAltitude":50,"spawnWithVariable":false,"valueIsVariable":false,"value":0,"valueTarget":1,"spawnVariableId":131,"valueVariableId":130,"targetFurniSource":200,"valueFurniSource":101,"targetUserSource":200,"valueUserSource":200,"delay":1}
+> 0000000a000000000000000200000000000000400000006400000000000000000000000100000000ffffffec00057809313330000000010000006700000014000000030000006e0000000000000064000000000000000000000000
+* 1155 
+= {"snapshot":[{"itemId":103,"baseItemId":2,"x":3,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":64,"offsetY":64,"offsetAltitude":0,"spawnWithVariable":false,"valueIsVariable":true,"value":0,"valueTarget":-20,"spawnVariableId":0,"valueVariableId":130,"targetFurniSource":0,"valueFurniSource":100,"targetUserSource":0,"valueUserSource":200,"delay":20}
+> 0000000a00000000000000020000000000000003ffffffff0000003200000001000000007ffffffffffffff6000331333100000001000000670000000000000001000000c80000000200000000000000c80000000000000000
+* 1155 
+= {"snapshot":[{"itemId":103,"baseItemId":2,"x":3,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":3,"offsetY":-1,"offsetAltitude":50,"spawnWithVariable":true,"valueIsVariable":false,"value":2147483647,"valueTarget":-10,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":200,"targetUserSource":0,"valueUserSource":200,"delay":0}
+> 0000000a000000000000000200000002000000000000006400000000000000010000000100000000ffffffec0000000000027ffec0007ffec0000000000000000003000000c8000000c9000000000000000200000000000000000000000200016e0008757365723a31333000000000
+* 156 002777697265646675726e692e6572726f722e74656d705f6675726e695f6e6f745f616c6c6f77656400000000
+= {"snapshot":[{"itemId":103,"baseItemId":2,"x":3,"y":1,"z":0.0,"rotation":0,"extradata":"0"}],"targetIsUser":false,"location":0,"altitude":0,"offsetX":3,"offsetY":-1,"offsetAltitude":50,"spawnWithVariable":true,"valueIsVariable":false,"value":2147483647,"valueTarget":-10,"spawnVariableId":131,"valueVariableId":0,"targetFurniSource":0,"valueFurniSource":200,"targetUserSource":0,"valueUserSource":200,"delay":0}
+box wf_act_remove_furni 501
+: 1434 00000014000000000000000000000046000001f50000000000000000000000000001000000c800000000000000380000000000000000010000000300000000000000c8000000c90000000000000001000000c800000000000000000000000000
+= {"items":[],"furniSource":0,"delay":0}
+< {}
+= {"items":[],"furniSource":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"items":[],"furniSource":0,"delay":5}
+: 1434 00000014000000000000000000000046000001f500000000000000000000000000010000000000000000000000380000000500000000010000000300000000000000c8000000c90000000000000001000000c800000000000000000000000000
+< 7
+= {"items":[],"furniSource":0,"delay":0}
+< -3
+= {"items":[],"furniSource":0,"delay":0}
+<  4 
+= {"items":[],"furniSource":0,"delay":0}
+< ciao
+= {"items":[],"furniSource":0,"delay":0}
+< {broken
+= {"items":[],"furniSource":0,"delay":0}
+< [1]
+= {"items":[],"furniSource":0,"delay":0}
+< 1\t7\t0\t100
+= {"items":[],"furniSource":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"items":[],"furniSource":0,"delay":0}
+< x\t1\t0\t0
+= {"items":[],"furniSource":0,"delay":0}
+< {"items":[101,102],"furniSource":100,"delay":4}
+= {"items":[101,102],"furniSource":100,"delay":4}
+: 1434 000000140000000200000065000000660000000000000046000001f500000000000000000000000000010000006400000000000000380000000400000000010000000300000000000000c8000000c90000000000000001000000c800000000000000000000000000
+< {"items":[101],"mode":1,"furniSource":200,"delay":-50}
+= {"items":[],"furniSource":200,"delay":-50}
+< {"items":[null,-3,102],"furniSource":77}
+= {"items":[],"furniSource":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f500000000000000000000000000010000000000000000000000380000000000000000010000000300000000000000c8000000c90000000000000001000000c800000000000000000000000000
+< {"items":[101],"furniSource":201,"delay":4000}
+= {"items":[],"furniSource":201,"delay":120}
+again
+> 000000000000000000037ffec0007ffec000000003e70000001400000000000000000000000000000000
+* 156 002777697265646675726e692e6572726f722e74656d705f6675726e695f6e6f745f616c6c6f77656400000000
+= {"items":[],"furniSource":0,"delay":0}
+> 00000000000000000000fffffc1800000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":-1000}
+> 00000000000000000000ffffffff00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"items":[],"furniSource":200,"delay":-1000}
+> 00000000000000000000ffffffff00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"items":[],"furniSource":200,"delay":-1000}
+> 00000000000000000000ffffffff0000000100000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"items":[],"furniSource":200,"delay":-1000}
+> 000000000000000000000000000000000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":0}
+> 000000000000000000000000000000000001000000c8000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":0}
+may 0
+> 00000000000000000000ffffffce00000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":-50}
+may 1
+> 000000000000000000027ffec000000000650000000300000000000000000000000000000000
+* 156 002777697265646675726e692e6572726f722e74656d705f6675726e695f6e6f745f616c6c6f77656400000000
+= {"items":[],"furniSource":200,"delay":-50}
+> 00000000000000000003000000650000006600000066ffffb1e000000001000000c8000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":-20000}
+: 1434 00000014000000000000000000000046000001f50000000000000000000000000001000000c80000000000000038ffffb1e000000000010000000300000000000000c8000000c90000000000000001000000c800000000000000000000000000
+> 000000000000000000027ffec0007ffec000ffffffce00000000000000000000000000000000
+* 156 002777697265646675726e692e6572726f722e74656d705f6675726e695f6e6f745f616c6c6f77656400000000
+= {"items":[],"furniSource":200,"delay":-20000}
+> 000000000000000000000000000500000001000000c8000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":5}
+: 1434 00000014000000000000000000000046000001f50000000000000000000000000001000000c800000000000000380000000500000000010000000300000000000000c8000000c90000000000000001000000c800000000000000000000000000
+> 000000000000000000000000000000000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":0}
+> 0000000000000000000000000003000000010000006e000000000000000000000000
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"items":[],"furniSource":200,"delay":0}
+> 000000000000000000000000007800000001000000c9000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":201,"delay":120}
+> 00000000000000000000000000000000000100000064000000000000000000000000
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"items":[],"furniSource":201,"delay":120}
+> 00000000000000000000ffffffff00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"items":[],"furniSource":201,"delay":120}
+> 00000000000000000000000000790000000100000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"items":[],"furniSource":201,"delay":120}
+> 000000000000000000000000001400000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":20}
+> 000000000000000000000000000000000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":0}
+> 000000000000000000000000001400000000000000000000000000000000
+* 1155 
+= {"items":[],"furniSource":200,"delay":20}
+> 00000000000000000003000003e7000000667ffec0000000000000000000000000000000000000000000
+* 156 002777697265646675726e692e6572726f722e74656d705f6675726e695f6e6f745f616c6c6f77656400000000
+= {"items":[],"furniSource":200,"delay":20}
+box wf_act_spawn_furni 502
+: 1434 00000000000000000000000000000046000001f600000000000600000000000000010000000000000000000000000000000000000000000000000000000000000483000000000000000000000000000000000000000000000000000000000000
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+< {}
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":5}
+< 7
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f600000000000600000000000000010000000000000000000000000000000000000000000000000000000000000483000000000000000000000000000000000000000000000000000000000000
+< -3
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+<  4 
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+< ciao
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f600000000000600000000000000010000000000000000000000000000000000000000000000000000000000000483000000000000000000000000000000000000000000000000000000000000
+< {broken
+= !
+< [1]
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f600000000000600000000000000010000000000000000000000000000000000000000000000000000000000000483000000000000000000000000000000000000000000000000000000000000
+< 1\t7\t0\t100
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+< x\t1\t0\t0
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+< {"baseItemId":13,"quantity":2,"placementMode":1,"storedX":3,"storedY":4,"rotation":-3,"delay":7}
+= {"baseItemId":13,"quantity":2,"placementMode":1,"storedX":3,"storedY":4,"rotation":5,"delay":7}
+< {"baseItemId":-5,"quantity":99,"placementMode":4,"storedX":-3,"storedY":4,"rotation":10}
+= {"baseItemId":-5,"quantity":10,"placementMode":0,"storedX":0,"storedY":4,"rotation":2,"delay":0}
+again
+> 00000006000000000000000000000002000001f400000000000000020000000000000000000000000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":0,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":0,"delay":0}
+> 000000060000000d00000001000000020000000300000000ffffffff0000000000000000001400000000000000000000000000000000
+* 1155 
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+may 0
+> 0000000305f5e0ffffffffff000000000000000000000000000100000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+may 1
+> 00000006000000010000000a00000000000000030000000500000004000000000000ffffffce00000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+> 0000000605f5e0ff0000000a0000000100000000ffffffff00000000000000000000fffffc1800000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+may 0
+> 000000060000000e0000000100000000000001f400000005000000090000000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+> 00000006000000010000000100000000000001f4ffffffff00000000000000000000ffffb1e000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+may 1
+> 00000006fffffffb0000000300000000fffffffe00000000000000040000000000000000000500000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":7,"delay":20}
+> 000000060000000effffffff000000000000000300000005ffffffff0000000000000000000500000000000000000000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":3,"storedY":5,"rotation":7,"delay":5}
+: 1434 00000000000000000000000000000046000001f60000000000060000000e000000010000000000000003000000050000000700000000000000000000000000000483000000050000000000000000000000000000000000000000000000000000
+> 00000006fffffffbffffffff00000001fffffffe00000000000000040000000000000000000500000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":3,"storedY":5,"rotation":7,"delay":5}
+> 00000006fffffffbffffffff0000000000000000ffffffff000000000000000000000000001400000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":3,"storedY":5,"rotation":7,"delay":5}
+> 000000060000000dffffffff00000000000001f4ffffffff000000020000000000000000000100000000000000000000000000000000
+* 1155 
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":500,"storedY":0,"rotation":2,"delay":1}
+> 000000060000000100000000000000010000000300000000fffffff70000000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":500,"storedY":0,"rotation":2,"delay":1}
+> 000000060000000dffffffff00000002000001f4ffffffff000000040000000000000000000000000000000000000000000000000000
+* 1155 
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":500,"storedY":0,"rotation":4,"delay":0}
+> 00000005000000010000000b0000000100000000ffffffff0000000000000000000500000000000000000000000000000000
+* 156 000c496e76616c6964206461746100000000
+= {"baseItemId":13,"quantity":1,"placementMode":0,"storedX":500,"storedY":0,"rotation":4,"delay":0}
+> 000000060000000effffffff00000000fffffffeffffffffffffffff0000000000000000000000000000000000000000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":0,"storedY":0,"rotation":7,"delay":0}
+: 1434 00000000000000000000000000000046000001f60000000000060000000e000000010000000000000000000000000000000700000000000000000000000000000483000000000000000000000000000000000000000000000000000000000000
+> 000000060000000effffffff0000000200000003ffffffff00000000000000000000fffffc1800000000000000000000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":0,"delay":-1000}
+may 0
+> 000000060000000d00000001000000010000000300000000fffffff70000000000000000007800000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":0,"delay":-1000}
+> 0000000600000001ffffffff00000002000001f400000005000000020000000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"baseItemId":14,"quantity":1,"placementMode":0,"storedX":3,"storedY":0,"rotation":0,"delay":-1000}
+may 1
+> 000000060000000d000000010000000100000000ffffffff00000002000000000000ffffffce00000000000000000000000000000000
+* 1155 
+= {"baseItemId":13,"quantity":1,"placementMode":1,"storedX":0,"storedY":0,"rotation":2,"delay":-50}
+> 0000000605f5e0ff0000000100000002000001f4ffffffff000000020000000000000000007800000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":13,"quantity":1,"placementMode":1,"storedX":0,"storedY":0,"rotation":2,"delay":-50}
+> 000000060000000e0000000a0000000100000003ffffffff000000020000000000000000007800000000000000000000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":10,"placementMode":1,"storedX":3,"storedY":0,"rotation":2,"delay":120}
+box wf_act_pickup_furni 503
+: 1434 00000014000000000000000000000046000001f7000000000001000000000000000000000001000000640000000000000484000000000000000000000000000000000000000000000000000000000000
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< {}
+= {"items":[],"mode":0,"furniSource":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"items":[],"mode":0,"furniSource":0,"delay":5}
+< 7
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< -3
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+: 1434 00000014000000000000000000000046000001f7000000000001000000000000000000000001000000640000000000000484000000000000000000000000000000000000000000000000000000000000
+<  4 
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< ciao
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< {broken
+= !
+< [1]
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< 1\t7\t0\t100
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+: 1434 00000014000000000000000000000046000001f7000000000001000000000000000000000001000000640000000000000484000000000000000000000000000000000000000000000000000000000000
+< 2\t300\t1\t200\t5
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< x\t1\t0\t0
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+< {"items":[101,102,109],"mode":1,"furniSource":200,"delay":4}
+= {"items":[101,102,109],"mode":1,"furniSource":200,"delay":4}
+< {"items":null,"mode":3,"furniSource":100}
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+again
+> 000000000000000000020000006cffffff930000007800000000000000000000000000000000
+* 1155 
+= {"items":[108,109],"mode":0,"furniSource":100,"delay":120}
+> 00000001000000000000000000000000000000000000000000000000000000000000
+* 1155 
+= {"items":[],"mode":0,"furniSource":100,"delay":0}
+: 1434 00000014000000000000000000000046000001f7000000000001000000000000000000000001000000640000000000000484000000000000000000000000000000000000000000000000000000000000
+may 0
+> 00000001000000000000000000000000001400000000000000000000000000000000
+* 1155 
+= {"items":[],"mode":0,"furniSource":100,"delay":20}
+may 1
+> 00000001000000010000000000000000007800000000000000000000000000000000
+* 1155 
+= {"items":[],"mode":1,"furniSource":100,"delay":120}
+: 1434 00000014000000000000000000000046000001f7000000000001000000010000000000000001000000640000000000000484000000780000000000000000000000000000000000000000000000000000
+> 000000010000000100000000000400000065000000670000006800000066000000780000000100000065000000000000000000000000
+* 1155 
+= {"items":[101,102,103,104],"mode":1,"furniSource":101,"delay":120}
+: 1434 0000001400000004000000650000006600000067000000680000000000000046000001f7000000000001000000010000000000000001000000650000000000000484000000780000000000000000000000000000000000000000000000000000
+> 0000000100000000000000000004000000680000006600000066ffffff93000000030000000100000065000000000000000000000000
+* 1155 
+= {"items":[102,104,109],"mode":0,"furniSource":101,"delay":3}
+> 00000001000000010000000000030000006500000065000000650000000000000000000000000000000000000000
+* 1155 
+= {"items":[101],"mode":1,"furniSource":100,"delay":0}
+> 000000010000000000000000000100000066fffffc180000000100000000000000000000000000000000
+* 1155 
+= {"items":[102],"mode":0,"furniSource":0,"delay":-1000}
+> 0000000100000000000000000001000000660000001400000000000000000000000000000000
+* 1155 
+= {"items":[102],"mode":0,"furniSource":100,"delay":20}
+> 00000001000000000000000000030000006500000065ffffff93000000010000000100000000000000000000000000000000
+* 1155 
+= {"items":[101,109],"mode":0,"furniSource":0,"delay":1}
+> 0000000100000000000000000002000003e700000065000000140000000100000000000000000000000000000000
+* 156 00124974656d20393939206e6f7420666f756e6400000000
+= {"items":[],"mode":0,"furniSource":0,"delay":1}
+> 0000000100000000000000000004000000680000006c000000680000006cffffb1e000000000000000000000000000000000
+* 1155 
+= {"items":[104,108],"mode":0,"furniSource":100,"delay":-20000}
+> 00000001000000010000000000010000006c000000000000000100000065000000000000000000000000
+* 1155 
+= {"items":[108],"mode":1,"furniSource":101,"delay":0}
+> 0000000100000002000000000003ffffff930000006c000000670000007800000001000000c9000000000000000000000000
+* 1155 
+= {"items":[103,108,109],"mode":0,"furniSource":201,"delay":120}
+> 0000000100000002000000000004000000670000006700000066000000660000000000000000000000000000000000000000
+* 1155 
+= {"items":[102,103],"mode":0,"furniSource":100,"delay":0}
+> 0000000100000000000000000004000000660000006600000067000000660000000000000000000000000000000000000000
+* 1155 
+= {"items":[102,103],"mode":0,"furniSource":100,"delay":0}
+: 1434 000000140000000200000066000000670000000000000046000001f7000000000001000000000000000000000001000000640000000000000484000000000000000000000000000000000000000000000000000000000000
+may 0
+> 00000001000000010000000000010000006cffffffce00000000000000000000000000000000
+* 1155 
+= {"items":[108],"mode":1,"furniSource":100,"delay":-50}
+may 1
+> 00000001000000000000000000030000006600000065000000650000000300000000000000000000000000000000
+* 1155 
+= {"items":[101,102],"mode":0,"furniSource":100,"delay":3}
+> 000000010000000000000000000100000066ffffffce00000000000000000000000000000000
+* 1155 
+= {"items":[102],"mode":0,"furniSource":100,"delay":-50}
+: 1434 0000001400000001000000660000000000000046000001f7000000000001000000000000000000000001000000640000000000000484ffffffce0000000000000000000000000000000000000000000000000000
+> 00000001000000010000000000010000006c000000010000000100000065000000000000000000000000
+* 1155 
+= {"items":[108],"mode":1,"furniSource":101,"delay":1}
+may 0
+> 000000010000000000000000000400000065000000660000006800000067ffffb1e000000000000000000000000000000000
+* 1155 
+= {"items":[101,102,103,104],"mode":0,"furniSource":100,"delay":-20000}
+may 1
+> 000000010000000100000000000300000067000000650000006c000000030000000100000064000000000000000000000000
+* 1155 
+= {"items":[101,103,108],"mode":1,"furniSource":100,"delay":3}
+: 1434 000000140000000300000065000000670000006c0000000000000046000001f7000000000001000000010000000000000001000000640000000000000484000000030000000000000000000000000000000000000000000000000000
+box wf_act_give_or_take_furni 504
+: 1434 00000000000000000000000000000046000001f80000000000030000000000000001000000000000000000000000000000010000000000000443000000000000000000000000000000000000000000000000000000000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< {}
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f80000000000030000000000000001000000000000000000000000000000010000000000000443000000000000000000000000000000000000000000000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":5}
+< 7
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< -3
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+<  4 
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< ciao
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f80000000000030000000000000001000000000000000000000000000000010000000000000443000000000000000000000000000000000000000000000000000000000000
+< {broken
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< [1]
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f80000000000030000000000000001000000000000000000000000000000010000000000000443000000000000000000000000000000000000000000000000000000000000
+< 1\t7\t0\t100
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< x\t1\t0\t0
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+< {"baseItemId":13,"quantity":200,"giveOrTake":1,"userSource":200,"delay":4}
+= {"baseItemId":13,"quantity":100,"giveOrTake":1,"userSource":200,"delay":4}
+< {"baseItemId":1,"quantity":0,"giveOrTake":5}
+= {"baseItemId":1,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f80000000000030000000100000001000000000000000000000000000000010000000000000443000000000000000000000000000000000000000000000000000000000000
+< {"quantity":"x"}
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+again
+> 00000003000000000000006400000002000000000000ffffffff0000000000000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+may 0
+> 0000000305f5e0fffffffffd00000002000000000000000000790000000000000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+may 1
+> 00000000000000000000000000000000000000000001000000c90000000000000000
+* 156 000c496e76616c6964206461746100000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+> 0000000300000000fffffffd000000000000000000000000000000000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+> 0000000305f5e0ff0000000000000002000000000000ffffffce00000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+> 00000003000000010000000000000001000000000000000000790000000000000001000000c90000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+> 0000000305f5e0ff00000000000000020000000000000000000000000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":0,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+> 00000003000000010000006400000001000000000000000000140000000000000001000000c90000000000000000
+* 1155 
+= {"baseItemId":1,"quantity":100,"giveOrTake":1,"userSource":201,"delay":20}
+> 000000030000000e0000006500000002000000000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":100,"giveOrTake":0,"userSource":201,"delay":0}
+> 0000000305f5e0ff00000065000000020000000000000000000000000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":14,"quantity":100,"giveOrTake":0,"userSource":201,"delay":0}
+> 0000000300000000fffffffd00000000000000000000ffffffff0000000000000001000000c90000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"baseItemId":14,"quantity":100,"giveOrTake":0,"userSource":201,"delay":0}
+> 00000003000000010000000100000002000000000000ffffb1e00000000000000001000000c80000000000000000
+* 1155 
+= {"baseItemId":1,"quantity":1,"giveOrTake":0,"userSource":200,"delay":-20000}
+> 000000030000000e0000006500000000000000000000ffffb1e00000000000000001000000c80000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":100,"giveOrTake":0,"userSource":200,"delay":-20000}
+: 1434 00000000000000000000000000000046000001f80000000000030000000e0000006400000000000000000000000000000001000000c800000443ffffb1e00000000000000000000000000000000000000000000000000000
+> 000000030000000100000005000000000000000000000000000300000000000000000000000000000000
+* 1155 
+= {"baseItemId":1,"quantity":5,"giveOrTake":0,"userSource":0,"delay":3}
+> 0000000300000001fffffffd000000000000000000000000000000000000000000000000000000000000
+* 1155 
+= {"baseItemId":1,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f80000000000030000000100000001000000000000000000000000000000010000000000000443000000000000000000000000000000000000000000000000000000000000
+> 0000000305f5e0ff0000006500000001000000000000ffffffce00000000000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":1,"quantity":1,"giveOrTake":0,"userSource":0,"delay":0}
+> 00000003000000010000006500000002000000000000000000000000000000000001000000000000000000000000
+* 1155 
+= {"baseItemId":1,"quantity":100,"giveOrTake":0,"userSource":0,"delay":0}
+may 0
+> 0000000305f5e0ff00000000000000020000000000000000000100000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"baseItemId":1,"quantity":100,"giveOrTake":0,"userSource":0,"delay":0}
+may 1
+> 000000030000000d0000006400000002000000000000fffffc180000000000000001000000c80000000000000000
+* 1155 
+= {"baseItemId":13,"quantity":100,"giveOrTake":0,"userSource":200,"delay":-1000}
+> 00000003ffffffff0000000000000000000000000000000000050000000000000001000000000000000000000000
+* 156 000d496e76616c6964206675726e6900000000
+= {"baseItemId":13,"quantity":100,"giveOrTake":0,"userSource":200,"delay":-1000}
+> 000000030000000e0000006400000000000000000000000000000000000000000001000000c80000000000000000
+* 1155 
+= {"baseItemId":14,"quantity":100,"giveOrTake":0,"userSource":200,"delay":0}
+may 0
+> 00000002ffffffff000000650000000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"baseItemId":14,"quantity":100,"giveOrTake":0,"userSource":200,"delay":0}
+box wf_act_move_furni_towards 505
+: 1434 00000014000000000000000000000046000001f9000000000002000000000000000100000000000000020000006400000064000000010000000000000051000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+: 1434 00000014000000000000000000000046000001f9000000000002000000000000000100000000000000020000006400000064000000010000000000000051000000050000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f9000000000002000000000000000100000000000000020000006400000064000000010000000000000051000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f9000000000002000000000000000100000000000000020000006400000064000000010000000000000051000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f9000000000002000000000000000100000000000000020000006400000064000000010000000000000051000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f9000000000002000000000000000100000000000000020000006400000064000000010000000000000051000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+< {"itemIds":[101,102],"itemIds2":[103],"intParams":[1,7],"text":"","quantifier":0,"furniSources":[100,101],"userSources":[200],"variableId":"","delay":4}
+= {"itemIds":[101,102],"itemIds2":[103],"intParams":[1,7],"text":"","furniSources":[100,101],"userSources":[200],"variableId":"","quantifier":0,"delay":4}
+< {"itemIds":[101],"intParams":[1]}
+= {"itemIds":[101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":null,"intParams":[0,100,5],"furniSources":[200],"delay":-50}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,100],"text":"","furniSources":[200,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[101,null,101],"furniSources":[200,0,100]}
+= {"itemIds":[101],"itemIds2":[],"intParams":[0,1],"text":"","furniSources":[200,0],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+again
+may 1
+> 000000020000000000000005000000000001000000670000000100000002000000c900000064000000000000000000000003000000660000006600000066
+* 1155 
+= {"itemIds":[103],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[201,100],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+: 1434 000000140000000100000067000000010000006600000046000001f900000000000200000000000000050000000000000002000000c900000064000000010000000000000051000000010000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+> 00000001000000010000000000020000006600000065ffffb1e000000000000000000000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[103],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[201,100],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+> 000000020000000000000007000000000004000000650000006500000065000000680000000500000002000000640000006400000000000000000000000100000066
+* 1155 
+= {"itemIds":[101,104],"itemIds2":[102],"intParams":[0,7],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+: 1434 00000014000000020000006500000068000000010000006600000046000001f9000000000002000000000000000700000000000000020000006400000064000000010000000000000051000000050000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+> 000000020000000100000000000000000004000000660000006700000066000000650000007800000001000000640000000000000000000000020000006600000067
+* 156 002677697265646675726e692e6572726f722e6d6f76655f746f77617264732e64697374616e636500000000
+= {"itemIds":[101,104],"itemIds2":[102],"intParams":[0,7],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+> 00000002000000010000006400000000000200000065000000670000007800000002000000650000006400000001000000c80000000000000000
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[101,104],"itemIds2":[102],"intParams":[0,7],"text":"","furniSources":[100,100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+> 000000020000000100000007000000000001000000670000000100000002000000c800000000000000010000000000000000000000040000006a0000006a0000006a00000065
+* 1155 
+= {"itemIds":[103],"itemIds2":[106,101],"intParams":[1,7],"text":"","furniSources":[200,0],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+: 1434 000000140000000100000067000000020000006a0000006500000046000001f900000000000200000001000000070000000000000002000000c800000000000000010000000000000051000000010000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+> 00000002ffffffff000000640000000000040000006500000066000003e7000000660000000000000002000000650000000000000000000000000000000100000065
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[103],"itemIds2":[106,101],"intParams":[1,7],"text":"","furniSources":[200,0],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+may 0
+> 000000020000000000000007000000000000000000000000000200000000000000640000000000000000000000020000006900000067
+* 1155 
+= {"itemIds":[],"itemIds2":[105,103],"intParams":[0,7],"text":"","furniSources":[0,100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 000000140000000000000002000000690000006700000046000001f9000000000002000000000000000700000000000000020000000000000064000000010000000000000051000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000010000000300000000000000c8000000c900000002000000640000006400000001000000000000000000000000020000000000000001
+may 1
+> 000000020000000100000001000000000001000000650000000500000002000000c80000000000000001000000c800000000000000030000006a000000670000006a
+* 1155 
+= {"itemIds":[101],"itemIds2":[106,103],"intParams":[1,1],"text":"","furniSources":[200,0],"userSources":[200],"variableId":"","quantifier":0,"delay":5}
+> 000000020000000000000005000000000004000003e70000006700000065000000650000000000000002000000c8000000c80000000100000000000000000000000100000066
+* 1155 
+= {"itemIds":[103,101],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[200,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+may 0
+> 000000020000000100000064000000000000ffffb1e0000000020000006400000065000000000000000000000003000000660000006600000069
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[103,101],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[200,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+may 1
+> 00000002000000010000006400000000000100000065ffffb1e000000002000000c900000065000000010000000000000000000000020000006900000067
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[103,101],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[200,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000002000000010000000000000000000400000068000000650000006500000065000000780000000200000000000000c8000000000000000000000003000000670000006a00000069
+* 156 002677697265646675726e692e6572726f722e6d6f76655f746f77617264732e64697374616e636500000000
+= {"itemIds":[103,101],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[200,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000002000000020000000100000000000300000065000000680000006500000003000000020000006400000065000000000000000000000003000000660000006900000069
+* 156 002677697265646675726e692e6572726f722e6d6f76655f746f77617264732e64697374616e636500000000
+= {"itemIds":[103,101],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[200,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000000000000000004000003e70000006500000065000003e70000000000000002000000c90000006400000000000000000000000400000065000000670000006a00000066
+* 156 002677697265646675726e692e6572726f722e6d6f76655f746f77617264732e64697374616e636500000000
+= {"itemIds":[103,101],"itemIds2":[102],"intParams":[0,5],"text":"","furniSources":[200,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000002000000010000000100000000000400000066000000680000006800000065000000000000000200000064000000c8000000000000000000000000
+* 1155 
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000100000003000000000000000000030000000200000065000000650000000000000000000000020000006500000066
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000100000065000000000002000003e700000067ffffffce00000002000000640000000000000001000000c8000000000000000400000065000000650000006600000066
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000002000000000000000300000000000400000067000003e70000006800000065ffffb1e00000000200000064000000c8000000010000000000000000000000020000006600000069
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 0000000200000000ffffffff0000000000020000006800000065000000000000000200000064000000c8000000000000000000000000
+* 156 002677697265646675726e692e6572726f722e6d6f76655f746f77617264732e64697374616e636500000000
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 0000000200000002ffffffff000000000001000000670000000100000002000000650000000000000001000000c9000000000000000100000066
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000200000001000000000003000003e70000006800000065ffffb1e0000000010000006500000000000000000000000100000069
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[102,104,101],"itemIds2":[],"intParams":[1,1],"text":"","furniSources":[100,200],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+box wf_act_user_walk_to_furni 506
+: 1434 00000014000000000000000000000046000001fa00000000000000000000000000010000006400000001000000000000004e000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001fa00000000000000000000000000010000006400000001000000000000004e000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001fa00000000000000000000000000010000006400000001000000000000004e000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001fa00000000000000000000000000010000006400000001000000000000004e000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[101,102],"itemIds2":[],"intParams":[],"text":"","quantifier":0,"furniSources":[200],"userSources":[201],"variableId":"","delay":4}
+= {"itemIds":[101,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[200],"userSources":[201],"variableId":"","quantifier":0,"delay":4}
+< {"itemIds":[101],"delay":-7}
+= {"itemIds":[101],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+again
+> 00000000000000000003000000670000006500000066000000000000000000000001000000000000000000000000
+* 1155 
+= {"itemIds":[103,101,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 000000000000000000030000006500000067000000650000000000000000000000000000000000000000
+* 1155 
+= {"itemIds":[101,103],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 000000140000000200000065000000670000000000000046000001fa00000000000000000000000000010000006400000001000000000000004e000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+> 00000000000000000003000000670000006800000067fffffc180000000100000065000000000000000000000000
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[101,103],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+may 0
+> 00000000000000000001000003e700000000000000010000006400000001000000000000000000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+may 1
+> 00000000000000000004000003e7000000650000006600000068fffffc180000000100000064000000000000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+may 0
+> 0000000000000000000000000000000000010000006400000001000000c90000000000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+may 1
+> 000000000000000000020000006800000065000000000000000000000001000000c80000000000000000
+* 1155 
+= {"itemIds":[104,101],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+> 0000000000000000000000000000000000010000006400000001000000c80000000000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+may 0
+> 00000000000000000000ffffb1e00000000000000001000000c90000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+may 1
+> 00000000000000000002000000680000006500000001000000010000006400000001000000c80000000000000000
+* 1155 
+= {"itemIds":[104,101],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":1}
+> 00000000000000000003000000680000006600000065000000050000000000000001000000000000000000000000
+* 1155 
+= {"itemIds":[104,102,101],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+> 0000000000000000000300000068000003e70000006500000000000000010000000000000001000000c90000000000000000
+* 1155 
+= {"itemIds":[104,101],"itemIds2":[],"intParams":[],"text":"","furniSources":[0],"userSources":[201],"variableId":"","quantifier":0,"delay":0}
+> 00000000000000000003000000650000006600000065000000000000000000000001000000c80000000000000000
+* 1155 
+= {"itemIds":[101,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+may 0
+> 000000000000000000030000006500000068000000680000001400000000000000000000000000000000
+* 1155 
+= {"itemIds":[101,104],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":20}
+may 1
+> 000000000000000000030000006800000066000003e70000000000000001000000c9000000000000000000000000
+* 1155 
+= {"itemIds":[104,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[201],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000000000000000000fffffc1800000000000000000000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[104,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[201],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 0000000000000000000400000066000000650000006500000067000000050000000000000001000000000000000000000000
+* 1155 
+= {"itemIds":[102,101,103],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+may 0
+> 0000000000000000000300000067000003e70000006500000003000000010000006400000001000000000000000000000000
+* 1155 
+= {"itemIds":[103,101],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":3}
+> 00000000000000000003000000650000006500000066000000030000000100000064000000000000000000000000
+* 1155 
+= {"itemIds":[101,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":3}
+: 1434 000000140000000200000065000000660000000000000046000001fa00000000000000000000000000010000006400000001000000000000004e000000030000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+may 1
+> 00000000000000000004000000680000006800000066000003e70000000000000000000000000000000000000000
+* 1155 
+= {"itemIds":[104,102],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000000000000000004000000670000006500000065000003e700000000000000010000006400000001000000c80000000000000000
+* 1155 
+= {"itemIds":[103,101],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+> 00000000000000000002000003e700000066000000050000000000000001000000000000000000000000
+* 1155 
+= {"itemIds":[102],"itemIds2":[],"intParams":[],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+box wf_act_play_trax_sound 507
+: 1434 00000014000000000000000000000046000001fb0000000000060000005000000000000000010000000000000000000000000000000000000002000000640000000000000002000000000000000000000055000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000020000006400000000000000020000000000000000000000000000000006000000500000000000000001000000000000000000000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":5}
+: 1434 00000014000000000000000000000046000001fb0000000000060000005000000000000000010000000000000000000000000000000000000002000000640000000000000002000000000000000000000055000000050000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000020000006400000000000000020000000000000000000000000000000006000000500000000000000001000000000000000000000000
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001fb0000000000060000005000000000000000010000000000000000000000000000000000000002000000640000000000000002000000000000000000000055000000000000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000020000006400000000000000020000000000000000000000000000000006000000500000000000000001000000000000000000000000
+< {"itemIds":[170],"itemIds2":[101],"intParams":[3,1,4,1,1,1],"text":"","quantifier":0,"furniSources":[100,101],"userSources":[200,201],"variableId":"user:130","delay":4}
+= {"itemIds":[170],"itemIds2":[101],"intParams":[3,1,4,1,1,1],"text":"","furniSources":[100,101],"userSources":[200,201],"variableId":"user:130","quantifier":0,"delay":4}
+< {"intParams":[81,0,9]}
+= {"itemIds":[],"itemIds2":[],"intParams":[81,0,9,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":[80,1,1,-20],"variableId":"ctx:133","delay":-3}
+= {"itemIds":[],"itemIds2":[],"intParams":[80,1,1,-20,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"ctx:133","quantifier":0,"delay":0}
+again
+> 00000006000000480000000000000005000000000000000000000000000000000001000000aa000000050000000200000064000000640000000200000000000000c80000000000000000
+* 156 002c77697265646675726e692e6572726f722e747261785f736f756e642e7061636b5f6e6f745f696e5f726f6f6d00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 0000000600000003000000010000000a000000000000000000000003000000000000000000010000000200000064000000c900000002000000c9000000c80000000100096675726e693a3133310000000100000065
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 00000006000000510000000200000009fffffff6000000010000000100000000000000000014000000020000000000000064000000020000000000000000000000000000000100000066
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 0000000600000003000000000000000a00000001000000010000000000000000000300000065000000aa000000aa0000000300000002000000640000006500000002000000c9000000c90000000000000003000000660000006600000065
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 00000006000000030000000000000000000000010000000100000003000000000000000000000000000200000000000000c900000002000000000000000000000000000000020000006500000065
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 00000003000000000000000000000005000000000002000000aa000000ab0000000000000002000000640000000000000002000000c9000000c80000000100096675726e693a3133310000000100000065
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 000000060000005000000001000000090000000000000000000000030000000000000000000100000002000000c800000000000000000000000100096675726e693a31333100000000
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 00000006000000000000000000000002000000000000000000000000000000000003000000aa000000aa000000ab0000000300000002000000640000000000000002000000c8000000000000000000000000
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[],"itemIds2":[],"intParams":[80,0,1,0,0,0],"text":"","furniSources":[100,0],"userSources":[0,0],"variableId":"","quantifier":0,"delay":0}
+> 00000006000000500000000000000009fffffff60000000000000001000000000003000000aa000003e7000000aa0000007800000002000000640000006400000002000000c9000000c90000000000000003000000660000006500000066
+* 1155 
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+: 1434 0000001400000001000000aa00000002000000660000006500000046000001fb000000000006000000500000000000000009fffffff600000000000000010000000000000002000000640000006400000002000000c9000000c900000055000000780000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000020000006400000000000000020000000000000000000000000000000006000000500000000000000001000000000000000000000000
+> 00000006000000030000000200000005ffffffec00000000000000010000000000000000000000000002000000640000006500000002000000c8000000c900000000000000020000006600000066
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 00000006000000490000000000000005000000010000000100000001000000000000ffffb1e000000002000000c8000000640000000200000000000000c80000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 00000006000000490000000000000000fffffff60000000100000001000000000001000003e70000000100000002000000c8000000c900000002000000c8000000c900000000000000020000006500000066
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 00000006000000010000000000000009ffffffec0000000000000000000000000001000000650000000000000002000000c90000006500000002000000c90000000000000000000000020000006500000066
+* 156 002c77697265646675726e692e6572726f722e747261785f736f756e642e7061636b5f6e6f745f696e5f726f6f6d00000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 000000000000000000000000000000000002000000c8000000c800000002000000c9000000c80000000100096675726e693a3133310000000100000065
+* 156 003177697265646675726e692e6572726f722e747261785f736f756e642e696e76616c69645f636f6e66696775726174696f6e00000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 00000006000000030000000100000002000000000000000100000000000000000000ffffb1e000000002000000640000006500000002000000c8000000c80000000100096675726e693a31333100000003000000660000006600000066
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 0000000400000050000000000000000500000001000000000003000003e700000065000000abfffffc180000000200000064000000c8000000020000000000000000000000000000000100000066
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[170],"itemIds2":[102,101],"intParams":[80,0,9,-10,0,1],"text":"","furniSources":[100,100],"userSources":[201,201],"variableId":"","quantifier":0,"delay":120}
+> 00000006000000510000000000000001000000000000000100000001000000000003000000aa00000065000003e70000000100000002000000640000000000000002000000c9000000c90000000000000000
+* 1155 
+= {"itemIds":[170,101],"itemIds2":[],"intParams":[81,0,1,0,1,1],"text":"","furniSources":[100,0],"userSources":[201,201],"variableId":"","quantifier":0,"delay":1}
+: 1434 0000001400000002000000aa000000650000000000000046000001fb0000000000060000005100000000000000010000000000000001000000010000000000000002000000640000000000000002000000c9000000c900000055000000010000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000020000006400000000000000020000000000000000000000000000000006000000500000000000000001000000000000000000000000
+> 000000060000000300000001000000010000000100000000000000010000000000000000000500000002000000000000006400000002000000c900000000000000010008757365723a31333000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[3,1,1,1,0,1],"text":"","furniSources":[0,100],"userSources":[201,0],"variableId":"user:130","quantifier":0,"delay":5}
+: 1434 00000014000000000000000000000046000001fb000000000006000000030000000100000001000000010000000000000001000000010008757365723a31333000000002000000000000006400000002000000c90000000000000055000000050000000002000000040000000000000064000000c8000000c900000005000000000000006400000065000000c8000000c9000000020000000300000000000000c8000000c90000000300000000000000c8000000c9000000020000006400000000000000020000000000000000000000000000000006000000500000000000000001000000000000000000000000
+> 00000006000000030000000000000002fffffff60000000100000000000000000002000000aa000000aa0000000000000001000000c800000002000000c8000000c80000000000000003000000650000006500000065
+* 1155 
+= {"itemIds":[170],"itemIds2":[101],"intParams":[3,0,2,-10,1,0],"text":"","furniSources":[200,0],"userSources":[200,200],"variableId":"","quantifier":0,"delay":0}
+> 00000006000000010000000000000003fffffff60000000000000000000000000000ffffffff0000000200000064000000c80000000200000000000000c80000000000000003000000650000006500000066
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"itemIds":[170],"itemIds2":[101],"intParams":[3,0,2,-10,1,0],"text":"","furniSources":[200,0],"userSources":[200,200],"variableId":"","quantifier":0,"delay":0}
+may 0
+> 00000006000000480000000100000003000000010000000700000000000000000001000003e7fffffc1800000002000000c90000000000000002000000c800000000000000010008757365723a313330000000020000006500000066
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[170],"itemIds2":[101],"intParams":[3,0,2,-10,1,0],"text":"","furniSources":[200,0],"userSources":[200,200],"variableId":"","quantifier":0,"delay":0}
+may 1
+> 00000006000000030000000000000000000000000000000100000000000000000003000000aa000000ab000003e7fffffc1800000002000000640000006500000002000000c80000000000000000000000020000006500000066
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[170],"itemIds2":[101],"intParams":[3,0,2,-10,1,0],"text":"","furniSources":[200,0],"userSources":[200,200],"variableId":"","quantifier":0,"delay":0}
+box wf_act_play_youtube_sound 508
+: 1434 00000000000000000000000000000046000001fc0000000000010000000100000000000000000000000000000444000000000000000000000000000000000000000000000000000000000000
+= {"delay":0,"video_id":"","auto_start":1}
+< {}
+= {"delay":0,"video_id":"","auto_start":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"delay":5,"video_id":"","auto_start":0}
+< 7
+= {"delay":0,"video_id":"","auto_start":1}
+< -3
+= {"delay":0,"video_id":"","auto_start":1}
+<  4 
+= {"delay":0,"video_id":"","auto_start":1}
+: 1434 00000000000000000000000000000046000001fc0000000000010000000100000000000000000000000000000444000000000000000000000000000000000000000000000000000000000000
+< ciao
+= {"delay":0,"video_id":"","auto_start":1}
+< {broken
+= {"delay":0,"video_id":"","auto_start":1}
+< [1]
+= {"delay":0,"video_id":"","auto_start":1}
+< 1\t7\t0\t100
+= {"delay":0,"video_id":"","auto_start":1}
+< 2\t300\t1\t200\t5
+= {"delay":0,"video_id":"","auto_start":1}
+< x\t1\t0\t0
+= {"delay":0,"video_id":"","auto_start":1}
+< {"delay":3,"video_id":"abc","auto_start":1}
+= {"delay":3,"video_id":"abc","auto_start":1}
+< {"delay":-50,"video_id":"abc"}
+= {"delay":0,"video_id":"abc","auto_start":0}
+< {"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":7,"delay":4000}
+= {"delay":3600,"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":1}
+: 1434 00000000000000000000000000000046000001fc00647878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000001000000010000000000000000000000000000044400000e100000000000000000000000000000000000000000000000000000
+< {"video_id":null,"auto_start":1}
+= {"delay":0,"video_id":"","auto_start":1}
+again
+> 000000000000000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"video_id":"","auto_start":1}
+> 0000000100000002001268747470733a2f2f796f7574752e62652f78000000000000000100000000000000000000000000000000
+* 1155 
+= {"delay":1,"video_id":"https://youtu.be/x","auto_start":1}
+> 000000000003207920000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"video_id":" y ","auto_start":1}
+: 1434 00000000000000000000000000000046000001fc0003207920000000010000000100000000000000000000000000000444000000000000000000000000000000000000000000000000000000000000
+> 00000000000000000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"delay":-20000,"video_id":"","auto_start":1}
+> 00000001000000020003610962000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"video_id":"ab","auto_start":1}
+> 000000010000000200647878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000ffffffce00000000000000000000000000000000
+* 1155 
+= {"delay":-50,"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":1}
+> 00000000000b6451773477395767586351000000000000001400000000000000000000000000000000
+* 1155 
+= {"delay":20,"video_id":"dQw4w9WgXcQ","auto_start":1}
+> 00000000001268747470733a2f2f796f7574752e62652f78000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"video_id":"https://youtu.be/x","auto_start":1}
+: 1434 00000000000000000000000000000046000001fc001268747470733a2f2f796f7574752e62652f78000000010000000100000000000000000000000000000444000000000000000000000000000000000000000000000000000000000000
+> 00000000001268747470733a2f2f796f7574752e62652f78000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"video_id":"https://youtu.be/x","auto_start":1}
+> 00000000006478787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":1}
+may 0
+> 00000000000b6451773477395767586351000000000000000100000000000000000000000000000000
+* 1155 
+= {"delay":1,"video_id":"dQw4w9WgXcQ","auto_start":1}
+: 1434 00000000000000000000000000000046000001fc000b6451773477395767586351000000010000000100000000000000000000000000000444000000010000000000000000000000000000000000000000000000000000
+may 1
+> 00000000006478787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000000300000000000000000000000000000000
+* 1155 
+= {"delay":3,"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":1}
+> 0000000000647878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"delay":-20000,"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":1}
+> 000000000003207920000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"video_id":" y ","auto_start":1}
+may 0
+> 0000000100000002000b6451773477395767586351000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"delay":0,"video_id":" y ","auto_start":1}
+may 1
+> 0000000000647878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000ffffffce00000000000000000000000000000000
+* 1155 
+= {"delay":-50,"video_id":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","auto_start":1}
+> 00000000001268747470733a2f2f796f7574752e62652f78000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"video_id":"https://youtu.be/x","auto_start":1}
+> 0000000100000001006478787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"delay":0,"video_id":"https://youtu.be/x","auto_start":1}
+> 00000000001268747470733a2f2f796f7574752e62652f78000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"video_id":"https://youtu.be/x","auto_start":1}
+may 0
+> 00000001000000000000000000000000007800000000000000000000000000000000
+* 1155 
+= {"delay":120,"video_id":"","auto_start":0}
+may 1
+> 0000000100000000000000000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"delay":-20000,"video_id":"","auto_start":0}
+: 1434 00000000000000000000000000000046000001fc0000000000010000000000000000000000000000000000000444ffffb1e00000000000000000000000000000000000000000000000000000
+> 0000000100000001000b6451773477395767586351000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"video_id":"dQw4w9WgXcQ","auto_start":1}
+box wf_act_set_room_ad 509
+: 1434 00000000000000000000000000000046000001fd000109000000010000000000000000000000000000000000000446000000000000000000000000000000000000000000000000000000000000
+= {"delay":0,"caption":"","description":"","category":0}
+< {}
+= {"delay":0,"caption":"","description":"","category":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"delay":5,"caption":"","description":"","category":0}
+: 1434 00000000000000000000000000000046000001fd000109000000010000000000000000000000000000000000000446000000050000000000000000000000000000000000000000000000000000
+< 7
+= {"delay":0,"caption":"","description":"","category":0}
+< -3
+= {"delay":0,"caption":"","description":"","category":0}
+: 1434 00000000000000000000000000000046000001fd000109000000010000000000000000000000000000000000000446000000000000000000000000000000000000000000000000000000000000
+<  4 
+= {"delay":0,"caption":"","description":"","category":0}
+: 1434 00000000000000000000000000000046000001fd000109000000010000000000000000000000000000000000000446000000000000000000000000000000000000000000000000000000000000
+< ciao
+= {"delay":0,"caption":"","description":"","category":0}
+< {broken
+= {"delay":0,"caption":"","description":"","category":0}
+< [1]
+= {"delay":0,"caption":"","description":"","category":0}
+< 1\t7\t0\t100
+= {"delay":0,"caption":"","description":"","category":0}
+< 2\t300\t1\t200\t5
+= {"delay":0,"caption":"","description":"","category":0}
+< x\t1\t0\t0
+= {"delay":0,"caption":"","description":"","category":0}
+< {"delay":3,"caption":" Festa ","description":"uno\\ndue","category":5}
+= {"delay":3,"caption":"Festa","description":"uno due","category":5}
+< {"caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","description":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","category":60}
+= {"delay":0,"caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","description":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","category":50}
+< {"category":-3,"delay":-50}
+= {"delay":0,"caption":"","description":"","category":0}
+again
+> 00000001000000050000000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"","description":"","category":5}
+may 0
+> 0000000100000032000109000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"delay":0,"caption":"","description":"","category":5}
+may 1
+> 00000001ffffffff000b736f6c6f207469746f6c6f000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"solo titolo","description":"","category":0}
+may 0
+> 00000001000000330005610962096300000000ffffffce00000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"delay":0,"caption":"solo titolo","description":"","category":0}
+may 1
+> 00000000000000000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"delay":-20000,"caption":"","description":"","category":0}
+> 000000010000000c000109000000000000001400000000000000000000000000000000
+* 1155 
+= {"delay":20,"caption":"","description":"","category":0}
+> 00000001000000320107787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878780979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797900000000ffffffce00000000000000000000000000000000
+* 1155 
+= {"delay":-50,"caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","description":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","category":0}
+may 0
+> 000000010000003300056109620963000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"delay":-50,"caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","description":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","category":0}
+may 1
+> 0000000100000005001a2020556e610d0a6665737461202009206475650a726967686520000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"Una festa","description":"due righe","category":5}
+: 1434 00000000000000000000000000000046000001fd0013556e6120666573746109647565207269676865000000010000000500000000000000000000000000000446000000000000000000000000000000000000000000000000000000000000
+> 0000000001077878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787809797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979000000000000007800000000000000000000000000000000
+* 1155 
+= {"delay":120,"caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","description":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","category":0}
+> 000000010000003301077878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787809797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","description":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","category":0}
+> 00000000000109000000000000000500000000000000000000000000000000
+* 1155 
+= {"delay":5,"caption":"","description":"","category":0}
+may 0
+> 00000000000b736f6c6f207469746f6c6f000000000000001400000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"delay":5,"caption":"","description":"","category":0}
+may 1
+> 00000000000b736f6c6f207469746f6c6f000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"delay":5,"caption":"","description":"","category":0}
+> 00000000000000000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"delay":-20000,"caption":"","description":"","category":0}
+> 00000000000b736f6c6f207469746f6c6f000000000000000300000000000000000000000000000000
+* 1155 
+= {"delay":3,"caption":"solo titolo","description":"","category":0}
+: 1434 00000000000000000000000000000046000001fd000c736f6c6f207469746f6c6f09000000010000000000000000000000000000000000000446000000030000000000000000000000000000000000000000000000000000
+> 000000010000000200056109620963000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"a","description":"b","category":2}
+: 1434 00000000000000000000000000000046000001fd0003610962000000010000000200000000000000000000000000000446000000000000000000000000000000000000000000000000000000000000
+> 0000000100000033000f4665737461095669656e6920717569000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"Festa","description":"Vieni qui","category":0}
+> 00000001ffffffff000109000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"","description":"","category":0}
+> 000000010000000b0000000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"","description":"","category":11}
+: 1434 00000000000000000000000000000046000001fd000109000000010000000b00000000000000000000000000000446000000000000000000000000000000000000000000000000000000000000
+> 00000000001a2020556e610d0a6665737461202009206475650a726967686520000000000000000100000000000000000000000000000000
+* 1155 
+= {"delay":1,"caption":"Una festa","description":"due righe","category":0}
+> 00000000000b736f6c6f207469746f6c6f000000000000000000000000000000000000000000000000
+* 1155 
+= {"delay":0,"caption":"solo titolo","description":"","category":0}
+box wf_act_teleport_to_room 510
+: 1434 00000014000000000000000000000046000001fe00000000000000000000000000010000006400000001000000000000002c000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< {}
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"roomIdText":"","delay":5,"userSource":0,"furniSource":100,"itemIds":[]}
+< 7
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< -3
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+: 1434 00000014000000000000000000000046000001fe00000000000000000000000000010000006400000001000000000000002c000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+<  4 
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< ciao
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+: 1434 00000014000000000000000000000046000001fe00000000000000000000000000010000006400000001000000000000002c000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+< {broken
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+: 1434 00000014000000000000000000000046000001fe00000000000000000000000000010000006400000001000000000000002c000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+< [1]
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< 1\t7\t0\t100
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+: 1434 00000014000000000000000000000046000001fe00000000000000000000000000010000006400000001000000000000002c000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+< 2\t300\t1\t200\t5
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< x\t1\t0\t0
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+< {"roomIdText":"12","delay":3,"userSource":200,"furniSource":200,"itemIds":[106,167]}
+= {"roomIdText":"12","delay":3,"userSource":200,"furniSource":200,"itemIds":[106,167]}
+: 1434 00000014000000020000006a000000a70000000000000046000001fe00023132000000000000000000000001000000c800000001000000c80000002c000000030000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+< {"roomIdText":"12","delay":3,"userSource":0}
+= {"roomIdText":"12","delay":3,"userSource":0,"furniSource":100,"itemIds":[]}
+< {"roomIdText":"x","delay":-50,"userSource":77,"furniSource":101,"itemIds":[null,106,106,101]}
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":0,"itemIds":[106,101]}
+< {"roomIdText":" 7 ","furniSource":100,"itemIds":[106]}
+= {"roomIdText":"7","delay":0,"userSource":0,"furniSource":100,"itemIds":[106]}
+again
+> 0000000000022d31000000030000006a000000a9000000a70000000300000001000000c9000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 00000000000a3231343734383336343800000000ffffffff00000001000000c9000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 00000000000331203200000002000000a90000006afffffc180000000100000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 00000000000b3030303030303030303132000000020000006a0000006a0000000000000001000000c8000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 0000000000022b3300000003000000ac000003e7000000ac00000000000000010000006400000001000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 000000000000000000000000007900000001000000c900000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 00000000000b3030303030303030303132000000010000006a0000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 0000000000017800000000000000050000000000000001000000c90000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"","delay":0,"userSource":0,"furniSource":100,"itemIds":[]}
+> 0000000000023132000000010000006a0000000500000000000000000000000000000000
+* 1155 
+= {"roomIdText":"12","delay":5,"userSource":0,"furniSource":100,"itemIds":[106]}
+: 1434 00000014000000010000006a0000000000000046000001fe000231320000000000000000000000010000006400000001000000000000002c000000050000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+> 00000000000a3231343734383336343800000001000000a9fffffc1800000001000000c900000001000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"12","delay":5,"userSource":0,"furniSource":100,"itemIds":[106]}
+> 00000000000b303030303030303030313200000002000000a9000000a7000000780000000000000001000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"12","delay":5,"userSource":0,"furniSource":100,"itemIds":[106]}
+> 00000000000331203200000001000000a9000000140000000100000064000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"12","delay":5,"userSource":0,"furniSource":100,"itemIds":[106]}
+> 00000000000130000000010000006affffffce00000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"12","delay":5,"userSource":0,"furniSource":100,"itemIds":[106]}
+> 000000000000000000020000006a0000006a000000140000000100000064000000000000000000000000
+* 1155 
+= {"roomIdText":"","delay":20,"userSource":0,"furniSource":100,"itemIds":[106]}
+> 00000000000000000002000000a70000006affffffff0000000100000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"roomIdText":"","delay":20,"userSource":0,"furniSource":100,"itemIds":[106]}
+> 0000000000043030313200000001000000a90000000100000000000000000000000000000000
+* 1155 
+= {"roomIdText":"0012","delay":1,"userSource":0,"furniSource":100,"itemIds":[169]}
+: 1434 0000001400000001000000a90000000000000046000001fe0004303031320000000000000000000000010000006400000001000000000000002c000000010000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+> 00000000000000000002000000a80000006a000000010000000000000001000000c80000000000000000
+* 1155 
+= {"roomIdText":"","delay":1,"userSource":200,"furniSource":100,"itemIds":[168,106]}
+: 1434 0000001400000002000000a80000006a0000000000000046000001fe00000000000000000000000000010000006400000001000000c80000002c000000010000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000000000000000000
+> 0000000000022b3300000002000000a70000006affffffff000000010000000000000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"roomIdText":"","delay":1,"userSource":200,"furniSource":100,"itemIds":[168,106]}
+may 0
+> 0000000000022b3300000003ffffff93000000ac000003e7000000050000000100000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"roomIdText":"","delay":1,"userSource":200,"furniSource":100,"itemIds":[168,106]}
+may 1
+> 0000000000022d31000000030000006a0000006a000000a70000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"roomIdText":"","delay":1,"userSource":200,"furniSource":100,"itemIds":[168,106]}
+may 0
+> 0000000000017800000000ffffffff000000010000006500000001000000c90000000000000000
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"roomIdText":"","delay":1,"userSource":200,"furniSource":100,"itemIds":[168,106]}
+may 1
+> 00000000000a32313437343833363437000000030000006a0000006a000000a7ffffb1e000000000000000000000000000000000
+* 1155 
+= {"roomIdText":"2147483647","delay":-20000,"userSource":0,"furniSource":100,"itemIds":[106,167]}
+box wf_act_give_handitem 511
+: 1434 00000000000000000000000000000046000001ff0000000000030000000000000022ffffffff0000000000000000000000010000000000000485000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< {}
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"message":"","delay":5,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< 7
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< -3
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+<  4 
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< ciao
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff0000000000030000000000000022ffffffff0000000000000000000000010000000000000485000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+< {broken
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< [1]
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff0000000000030000000000000022ffffffff0000000000000000000000010000000000000485000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+< 1\t7\t0\t100
+= {"message":"7","delay":1,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff000137000000030000000000000022ffffffff0000000000000000000000010000000000000485000000010000000000000000000000000000000000000000000100000007000000000000000000000000
+< 2\t300\t1\t200\t5
+= {"message":"300","delay":2,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< x\t1\t0\t0
+= {"message":"1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< {"message":"5","delay":3,"userSource":200,"visibilitySelection":1,"bubbleStyle":2,"bubbleWidthOverride":1}
+= {"message":"5","delay":3,"userSource":200,"visibilitySelection":1,"bubbleStyle":2,"bubbleWidthOverride":1}
+< {"message":"x"}
+= {"message":"x","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+< 4\t7
+= {"message":"7","delay":4,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff000137000000030000000000000022ffffffff0000000000000000000000010000000000000485000000040000000000000000000000000000000000000000000100000007000000000000000000000000
+< 4\t
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+again
+may 0
+> 000000030000000000000022000000020002372000000000000000010000000000000001000000c80000000000000000
+* 1155 
+= {"message":"7 ","delay":1,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":2}
+may 1
+> 00000003000000000000000000000001000130000000000000000000000000000000000000000000000000
+* 1155 
+= {"message":"0","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":0,"bubbleWidthOverride":1}
+> 00000003000000020000002200000002000a637573746f6d3a31333000000000000000010000000000000001000000c90000000000000000
+* 1155 
+= {"message":"custom:130","delay":1,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":2}
+> 0000000300000000ffffffff00000000000a637573746f6d3a313330000000000000000000000000000000000000000000000000
+* 1155 
+= {"message":"custom:130","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":0}
+: 1434 00000000000000000000000000000046000001ff000a637573746f6d3a313330000000030000000000000022000000000000000000000000000000010000000000000485000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+may 0
+> 0000000300000001000000020000000200013500000000000000140000000000000001000000000000000000000000
+* 1155 
+= {"message":"5","delay":20,"userSource":0,"visibilitySelection":1,"bubbleStyle":2,"bubbleWidthOverride":2}
+may 1
+> 0000000300000002ffffffff0000000100022d3200000000000000140000000000000001000000c80000000000000000
+* 1155 
+= {"message":"-2","delay":20,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":1}
+> 0000000300000002000000c8ffffffff0000000000000000000000000000000000000000000000000000
+* 1155 
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":200,"bubbleWidthOverride":-1}
+> 00000003000000010000002200000000000130000000000000000500000000000000000000000000000000
+* 1155 
+= {"message":"0","delay":5,"userSource":0,"visibilitySelection":1,"bubbleStyle":34,"bubbleWidthOverride":0}
+> 000000030000000100000002ffffffff00013500000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"message":"5","delay":0,"userSource":201,"visibilitySelection":1,"bubbleStyle":2,"bubbleWidthOverride":-1}
+> 000000030000000000000002ffffffff0014696e7465726e616c3a40706f736974696f6e5f78000000000000007800000000000000000000000000000000
+* 1155 
+= {"message":"internal:@position_x","delay":120,"userSource":0,"visibilitySelection":0,"bubbleStyle":2,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff0014696e7465726e616c3a40706f736974696f6e5f78000000030000000000000002ffffffff0000000000000000000000010000000000000485000000780000000000000000000000000000000000000000000100000007000000000000000000000000
+> 0000000300000002ffffffff0000000000013000000000ffffffce00000000000000000000000000000000
+* 1155 
+= {"message":"0","delay":-50,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":0}
+> 000000030000000000000002000000030000000000000000000000000000000000000000000000000000
+* 1155 
+= {"message":"","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":2,"bubbleWidthOverride":-1}
+> 0000000300000001000000220000000300043130303300000000000000000000000000000001000000c80000000000000000
+* 1155 
+= {"message":"1003","delay":0,"userSource":200,"visibilitySelection":1,"bubbleStyle":34,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff000431303033000000030000000100000022ffffffff000000000000000000000001000000c800000485000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+may 0
+> 00000003000000020000000000000003000178000000000000000500000000000000000000000000000000
+* 1155 
+= {"message":"x","delay":5,"userSource":0,"visibilitySelection":0,"bubbleStyle":0,"bubbleWidthOverride":-1}
+may 1
+> 0000000300000000000000000000000300013500000000000000050000000000000001000000c90000000000000000
+* 1155 
+= {"message":"5","delay":5,"userSource":201,"visibilitySelection":0,"bubbleStyle":0,"bubbleWidthOverride":-1}
+may 0
+> 0000000300000001000000220000000000023720000000000000000300000000000000000000000000000000
+* 1155 
+= {"message":"7 ","delay":3,"userSource":0,"visibilitySelection":1,"bubbleStyle":34,"bubbleWidthOverride":0}
+may 1
+> 0000000300000001000000c80000000000046369616f00000000000000030000000000000001000000c90000000000000000
+* 1155 
+= {"message":"ciao","delay":3,"userSource":201,"visibilitySelection":1,"bubbleStyle":200,"bubbleWidthOverride":0}
+> 0000000300000002000000220000000300086122623c26273d3e00000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"message":"a\\"b\\u003c\\u0026\\u0027\\u003d\\u003e","delay":-20000,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+: 1434 00000000000000000000000000000046000001ff00086122623c26273d3e000000030000000000000022ffffffff0000000000000000000000010000000000000485ffffb1e00000000000000000000000000000000000000000000100000007000000000000000000000000
+> 0000000300000000000000220000000100043130303300000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"message":"1003","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":1}
+may 0
+> 0000000300000000000000020000000200013500000000000000050000000000000001000000c80000000000000000
+* 1155 
+= {"message":"5","delay":5,"userSource":200,"visibilitySelection":0,"bubbleStyle":2,"bubbleWidthOverride":2}
+may 1
+> 000000030000000200000002ffffffff00046369616f00000000000000030000000000000001000000c80000000000000000
+* 1155 
+= {"message":"ciao","delay":3,"userSource":200,"visibilitySelection":0,"bubbleStyle":2,"bubbleWidthOverride":-1}
+> 0000000300000002000000000000000200022d3200000000000000790000000000000001000000c80000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"message":"ciao","delay":3,"userSource":200,"visibilitySelection":0,"bubbleStyle":2,"bubbleWidthOverride":-1}
+box wf_act_give_look 512
+: 1434 00000000000000000000000000000046000002000000000000000000000000000000000000010000000000000463000000000000000000000000000000000000000000000000000000000000
+= {"figure":"","delay":0,"userSource":0}
+< {}
+= {"figure":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000002000000000000000000000000000000000000010000000000000463000000000000000000000000000000000000000000000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"figure":"","delay":5,"userSource":0}
+< 7
+= {"figure":"","delay":0,"userSource":0}
+< -3
+= {"figure":"","delay":0,"userSource":0}
+<  4 
+= {"figure":"","delay":0,"userSource":0}
+< ciao
+= {"figure":"","delay":0,"userSource":0}
+< {broken
+= !
+< [1]
+= {"figure":"","delay":0,"userSource":0}
+< 1\t7\t0\t100
+= {"figure":"","delay":0,"userSource":0}
+< 2\t300\t1\t200\t5
+= {"figure":"","delay":0,"userSource":0}
+< x\t1\t0\t0
+= {"figure":"","delay":0,"userSource":0}
+< {"figure":"hd-180-1","delay":3,"userSource":200}
+= {"figure":"hd-180-1","delay":3,"userSource":200}
+: 1434 0000000000000000000000000000004600000200000868642d3138302d3100000000000000000000000000000001000000c800000463000000030000000000000000000000000000000000000000000000000000
+< {"figure":"","delay":-50}
+= {"figure":"","delay":-50,"userSource":0}
+: 1434 00000000000000000000000000000046000002000000000000000000000000000000000000010000000000000463ffffffce0000000000000000000000000000000000000000000000000000
+< {"figure":null,"userSource":201}
+= {"figure":"","delay":0,"userSource":201}
+again
+> 00000000014068642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d31000000000000000000000000000000000000000000000000
+* 1155 
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":0,"userSource":0}
+: 1434 0000000000000000000000000000004600000200010068642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d31000000000000000000000000000000010000000000000463000000000000000000000000000000000000000000000000000000000000
+> 0000000000142068722d3130302d36312e68642d3138302d3120000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":0,"userSource":0}
+> 00000000000000000000000000000000000000000001000000c80000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":0,"userSource":0}
+may 0
+> 0000000000142068722d3130302d36312e68642d3138302d3120000000000000000300000000000000000000000000000000
+* 1155 
+= {"figure":"hr-100-61.hd-180-1","delay":3,"userSource":0}
+may 1
+> 00000000014068642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d31000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"figure":"hr-100-61.hd-180-1","delay":3,"userSource":0}
+> 00000000000000000000fffffc1800000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"figure":"hr-100-61.hd-180-1","delay":3,"userSource":0}
+may 0
+> 00000000001268642d3138302d312e63682d3231302d363600000000000000780000000000000001000000000000000000000000
+* 1155 
+= {"figure":"hd-180-1.ch-210-66","delay":120,"userSource":0}
+may 1
+> 00000000014068642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3100000000ffffb1e00000000000000001000000000000000000000000
+* 1155 
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":-20000,"userSource":0}
+> 00000000000320202000000000ffffffff00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":-20000,"userSource":0}
+may 0
+> 000000000000000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":-20000,"userSource":0}
+may 1
+> 0000000000046369616f000000000000000100000000000000000000000000000000
+* 1155 
+= {"figure":"ciao","delay":1,"userSource":0}
+: 1434 000000000000000000000000000000460000020000046369616f000000000000000000000000000000010000000000000463000000010000000000000000000000000000000000000000000000000000
+> 0000000000142068722d3130302d36312e68642d3138302d3120000000000000007800000000000000000000000000000000
+* 1155 
+= {"figure":"hr-100-61.hd-180-1","delay":120,"userSource":0}
+> 0000000000046369616f00000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"figure":"ciao","delay":0,"userSource":201}
+: 1434 000000000000000000000000000000460000020000046369616f00000000000000000000000000000001000000c900000463000000000000000000000000000000000000000000000000000000000000
+> 0000000000046369616f00000000ffffffce0000000000000001000000c80000000000000000
+* 1155 
+= {"figure":"ciao","delay":-50,"userSource":200}
+> 00000000000000000000ffffffff00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"figure":"ciao","delay":-50,"userSource":200}
+> 00000000000320202000000000000000000000000000000001000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"figure":"ciao","delay":-50,"userSource":200}
+> 000000000003202020000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"figure":"ciao","delay":-50,"userSource":200}
+> 00000000001268642d3138302d312e63682d3231302d3636000000000000000000000000000000000000000000000000
+* 1155 
+= {"figure":"hd-180-1.ch-210-66","delay":0,"userSource":0}
+> 00000000014068642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3168642d3100000000ffffb1e000000000000000000000000000000000
+* 1155 
+= {"figure":"hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1hd-1","delay":-20000,"userSource":0}
+may 0
+> 0000000000142068722d3130302d36312e68642d3138302d312000000000000000000000000000000001000000c80000000000000000
+* 1155 
+= {"figure":"hr-100-61.hd-180-1","delay":0,"userSource":200}
+may 1
+> 0000000000046369616f00000000000000030000000000000001000000c90000000000000000
+* 1155 
+= {"figure":"ciao","delay":3,"userSource":201}
+> 00000000000320202000000000ffffb1e000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"figure":"ciao","delay":3,"userSource":201}
+box wf_act_open_habbo_pages 513
+: 1434 00000000000000000000000000000046000002010000000000000000000000000000000000010000000000000463000000000000000000000000000000000000000000000000000000000000
+= {"link":"","delay":0,"userSource":0}
+< {}
+= {"link":"","delay":0,"userSource":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"link":"","delay":5,"userSource":0}
+< 7
+= {"link":"","delay":0,"userSource":0}
+< -3
+= {"link":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000002010000000000000000000000000000000000010000000000000463000000000000000000000000000000000000000000000000000000000000
+<  4 
+= {"link":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000002010000000000000000000000000000000000010000000000000463000000000000000000000000000000000000000000000000000000000000
+< ciao
+= {"link":"","delay":0,"userSource":0}
+< {broken
+= !
+< [1]
+= {"link":"","delay":0,"userSource":0}
+< 1\t7\t0\t100
+= {"link":"","delay":0,"userSource":0}
+< 2\t300\t1\t200\t5
+= {"link":"","delay":0,"userSource":0}
+< x\t1\t0\t0
+= {"link":"","delay":0,"userSource":0}
+< {"link":" /catalog/open ","delay":3,"userSource":200}
+= {"link":"catalog/open","delay":3,"userSource":200}
+< {"link":"housekeeping","delay":-50}
+= {"link":"housekeeping","delay":-50,"userSource":0}
+< {"link":null,"userSource":201}
+= {"link":"","delay":0,"userSource":201}
+again
+> 000000000007667269656e6473000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"link":"","delay":0,"userSource":0}
+> 00000000001520202f2f4e6176696761746f722f676f746f2f3520000000000000007900000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"link":"","delay":0,"userSource":0}
+> 00000000000e686f7573656b656570696e672f7800000000fffffc1800000000000000000000000000000000
+* 1155 
+= {"link":"housekeeping/x","delay":-1000,"userSource":0}
+: 1434 0000000000000000000000000000004600000201000e686f7573656b656570696e672f78000000000000000000000000000000010000000000000463fffffc180000000000000000000000000000000000000000000000000000
+> 0000000000032f2f2f00000000000000010000000000000001000000c90000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"housekeeping/x","delay":-1000,"userSource":0}
+> 000000000007667269656e647300000000000000010000000000000001000000c90000000000000000
+* 1155 
+= {"link":"friends","delay":1,"userSource":201}
+> 0000000000032f2f2f000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"friends","delay":1,"userSource":201}
+> 0000000000032f2f2f000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"friends","delay":1,"userSource":201}
+> 00000000000c636174616c6f672f6f70656e00000000000000050000000000000001000000000000000000000000
+* 1155 
+= {"link":"catalog/open","delay":5,"userSource":0}
+: 1434 0000000000000000000000000000004600000201000c636174616c6f672f6f70656e000000000000000000000000000000010000000000000463000000050000000000000000000000000000000000000000000000000000
+> 0000000000096d6f642d746f6f6c7300000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"link":"mod-tools","delay":0,"userSource":201}
+> 000000000007436174616c6f67000000000000000300000000000000000000000000000000
+* 1155 
+= {"link":"Catalog","delay":3,"userSource":0}
+: 1434 00000000000000000000000000000046000002010007436174616c6f67000000000000000000000000000000010000000000000463000000030000000000000000000000000000000000000000000000000000
+> 0000000000032f2f2f00000000ffffb1e000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"Catalog","delay":3,"userSource":0}
+> 00000000000000000000ffffffce00000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"Catalog","delay":3,"userSource":0}
+> 000000000007667269656e647300000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"link":"friends","delay":0,"userSource":201}
+> 00000000000000000000000000790000000000000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"link":"friends","delay":0,"userSource":201}
+> 00000000000000000000000000010000000000000001000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"friends","delay":0,"userSource":201}
+> 000000000000000000000000000000000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"friends","delay":0,"userSource":201}
+> 00000000000c636174616c6f672f6f70656e00000000000000790000000000000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"link":"friends","delay":0,"userSource":201}
+> 00000000000d2f686162626f70616765732f7800000000000000000000000000000001000000c90000000000000000
+* 1155 
+= {"link":"habbopages/x","delay":0,"userSource":201}
+may 0
+> 00000000000e686f7573656b656570696e672f7800000000fffffc1800000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"habbopages/x","delay":0,"userSource":201}
+> 00000000000e686f7573656b656570696e672f78000000000000007800000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"link":"habbopages/x","delay":0,"userSource":201}
+may 1
+> 00000000000c636174616c6f672f6f70656e00000000000000000000000000000001000000c80000000000000000
+* 1155 
+= {"link":"catalog/open","delay":0,"userSource":200}
+> 00000000000c67616d65732f746f67676c65000000000000000500000000000000000000000000000000
+* 1155 
+= {"link":"games/toggle","delay":5,"userSource":0}

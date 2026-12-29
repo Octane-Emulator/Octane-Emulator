@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use polaris_game::furniture::wired::Advert;
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
 
@@ -232,7 +233,7 @@ impl Hotel {
 
     /// Tells the friends of somebody of an event that has begun, and themselves of the badge they have for it.
     fn tell_of_hosting(
-        &self,
+        &mut self,
         id: ConnectionId,
         begun: Option<&RoomEvent>,
         badge: Option<&NewBadge>,
@@ -247,10 +248,34 @@ impl Hotel {
                 "commands.generic.cmd_badge.received",
                 "Yahoooo! You've received a badge!",
             );
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }
+    }
+
+    /// A box has something be on in a room, unless something is. Nobody there hears of it, as in the emulator.
+    pub(super) fn advertise(&mut self, room: i32, advert: &Advert, now: Moment) {
+        if self.has_event(room, now) {
+            return;
+        }
+        let Some(open) = self.open.get_mut(&room) else {
+            return;
+        };
+        let since = now.seconds();
+        let event = RoomEvent {
+            title: advert.title.clone(),
+            text: advert.text.clone(),
+            since,
+            until: since.saturating_add(LASTS),
+            category: advert.category,
+        };
+        open.record.event = Some(event.clone());
+        self.watch_event(event.until, now);
+        self.desk
+            .note(MOVABLES, "what a box has on in a room", move |store| {
+                store.advertise(room, &event)
+            });
     }
 
     fn tell_inside(&self, room: i32, packet: &Result<Packet, WriteError>) {

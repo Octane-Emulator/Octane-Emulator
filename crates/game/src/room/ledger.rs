@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::adorning::Objection;
 use super::altar::Craft;
 use super::bot::BotEntry;
+use super::chests::{ChestCall, ChestGift, ChestInsight, ChestQuestion, Invitation};
 use super::cracking::Broken;
 use super::curios::Endowment;
 use super::feat::Feat;
@@ -19,9 +20,17 @@ use super::promising::PromiseWish;
 use super::redrawing::{Hindrance, Redrawing};
 use super::rights::Rights;
 use super::spending::End;
+use super::syllabus::PursuitDeed;
 use super::visitor::VisitId;
-use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
-use crate::furniture::wired::{Family, Form, Offer, Setup};
+use super::wired::{
+    Advancement, Appraisal, Construction, Keeper, LinkStanding, LinkWish, Material, Needs,
+    Provision, SharedNews, Shipment, VariableEntry,
+};
+use crate::furniture::chest::Chest;
+use crate::furniture::highscore::Marking;
+use crate::furniture::window::Window;
+use crate::furniture::wired::contract::Withdrawal;
+use crate::furniture::wired::{Blueprint, Boon, Enrolling, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
@@ -31,6 +40,25 @@ use crate::furniture::{Item, ItemId, Lights, Record};
 pub trait Ledger: Send + 'static {
     /// Takes an entry. Must not wait: the whole room does, for as long as this takes.
     fn enter(&self, entry: Entry);
+}
+
+/// The ledger of a room. What is only a double of some furniture is not entered in it, for nobody outside of the room
+/// knows of that.
+#[derive(Debug)]
+pub(super) struct Register<L>(L);
+
+impl<L: Ledger> Register<L> {
+    pub(super) const fn new(ledger: L) -> Self {
+        Self(ledger)
+    }
+}
+
+impl<L: Ledger> Ledger for Register<L> {
+    fn enter(&self, entry: Entry) {
+        if let Some(entry) = entry.without_doubles() {
+            self.0.enter(entry);
+        }
+    }
 }
 
 /// Somebody in the room, for whoever is looking for them.
@@ -53,6 +81,63 @@ pub struct Outfit {
     pub is_own: bool,
     /// Whether they wear it. Otherwise the hotel is to look at it first, and to introduce them in what comes of it.
     pub is_worn: bool,
+}
+
+impl Entry {
+    /// The same without what is only a double of something, or nothing if there is no more to it.
+    fn without_doubles(self) -> Option<Self> {
+        match self {
+            Self::Cleared(mut items) => {
+                items.retain(|item| !item.id.is_double());
+                (!items.is_empty()).then_some(Self::Cleared(items))
+            }
+            // Whoever is in one waits to be told where it leads, be it nowhere.
+            Self::Boarded(..) | Self::Hopped(..) => Some(self),
+            entry => (!entry.is_about_a_double()).then_some(entry),
+        }
+    }
+
+    /// Whether it is about something that is only a double.
+    fn is_about_a_double(&self) -> bool {
+        let is_kept_by_one =
+            |keeper: &Keeper| matches!(keeper, Keeper::Piece(id) if id.is_double());
+        match self {
+            Self::Placed(_, record) | Self::Changed(record) => record.id.is_double(),
+            Self::PickedUp(_, item)
+            | Self::GivenUp(_, item)
+            | Self::Unwrapped(item)
+            | Self::UsedUp(_, _, item)
+            | Self::Broken(Broken { item, .. })
+            | Self::DiscOut(_, item) => item.id.is_double(),
+            Self::Refused(_, id)
+            | Self::Discarded(id)
+            | Self::RanOut(id, _)
+            | Self::RentAsked(_, id, ..)
+            | Self::Vacated(id, _)
+            | Self::JukeboxIn(id)
+            | Self::HighScores(id, _)
+            | Self::Grown(id, _)
+            | Self::Wired(id, _)
+            | Self::WindowSet(id, _)
+            | Self::Raffled(_, id, _)
+            | Self::PrizesChanged(id)
+            | Self::Wished(_, id, ..)
+            | Self::Consulted(_, id, _)
+            | Self::PromiseAsked(_, id, ..) => id.is_double(),
+            Self::DiscIn(_, one, other) | Self::Relinked(_, one, other) => {
+                one.is_double() || other.is_double()
+            }
+            Self::SpaceAsked(_, space) | Self::SpaceWanted(_, space) => space.item.is_double(),
+            Self::Variable(entry) => match entry {
+                VariableEntry::Kept(keeper, ..)
+                | VariableEntry::Lost(keeper, _)
+                | VariableEntry::Tabled(keeper, ..)
+                | VariableEntry::Untabled(keeper, _) => is_kept_by_one(keeper),
+                VariableEntry::Gone(id, _) => id.is_double(),
+            },
+            _ => false,
+        }
+    }
 }
 
 /// Something that happened to a piece of furniture, a bot or a pet.
@@ -132,8 +217,6 @@ pub enum Entry {
     /// Somebody wants to respect somebody who is here too. It is answered with
     /// [`Command::Respected`](super::Command::Respected) if they may.
     Respects(VisitId, VisitId),
-    /// Somebody wants to know what whoever goes by this number says of themselves: it is this user.
-    TagsAsked(VisitId, i32, i32),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
     /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.
@@ -149,14 +232,65 @@ pub enum Entry {
     Played(Option<(ItemId, u32)>),
     /// Somebody has come to be in a team of a game, or is not any more.
     Plays(VisitId, bool),
+    /// Wired does nothing in the room for so many minutes, as it had too much to do.
+    WiredStopped(u32),
     /// A round of a game is over.
     Scored(Results),
+    /// What is written on a board for the best scores has changed.
+    HighScores(ItemId, Marking),
+    /// Wired has set how many cycles the rollers of the room rest between their turns, or that they stand still at -1.
+    RollerSpeed(i32),
     /// This is how far a plant is. `None` when it is no plant in the room any more.
     Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// This is in the window of a piece from now on.
+    WindowSet(ItemId, Arc<Window>),
+    /// Whether somebody may say nothing in the room now, as wired shows their view around.
+    Gagged(VisitId, bool),
+    /// Wired keeps somebody from saying anything in the room until then, in seconds since 1970.
+    Muted(VisitId, i64),
+    /// Wired has these people carry out a command, if this user may have boxes do that. It is not said by anybody.
+    Commanded {
+        /// The people.
+        who: Vec<VisitId>,
+        /// The user who has set the box.
+        by: i32,
+        /// The command as it was typed, with a colon before it or without one.
+        line: String,
+    },
+    /// Wired wants something that is for the hotel to see to.
+    Provided(Provision),
+    /// These are the tags of somebody now.
+    Tagged(i32, Vec<String>),
+    /// Wired gives somebody something of the hotel's, or takes it from them.
+    Granted(VisitId, Boon),
+    /// Somebody may win one of the prizes of a box. If they do, and there are only so many, the room is to be told with
+    /// [`WiredCommand::CountPrize`](super::WiredCommand::CountPrize).
+    Raffled(VisitId, ItemId, Box<Raffle>),
+    /// Wired gets people further with something the whole hotel counts, as far as the hotel lets it.
+    Advanced(Box<Advancement>),
+    /// Wired gets somebody further with a quest or a task of the day. The room goes by it already, and is to be told how far
+    /// they are when it is done, with [`WiredCommand::Headway`](super::WiredCommand::Headway), be it so or not.
+    Pursued(VisitId, PursuitDeed),
+    /// Wired asks people to join a group or puts them out of it. The box belongs to this user, and does so if the group is
+    /// theirs or that of whoever has the room.
+    Enrolled(i32, Vec<VisitId>, Enrolling),
+    /// Somebody opens a box that is about a group, or sends in a form for one, and has to know which ones they have. The
+    /// room is to be told with [`WiredCommand::ConsultGuilds`](super::WiredCommand::ConsultGuilds).
+    GuildsAsked(VisitId, ItemId, i32, Option<(Family, Box<Form>)>),
+    /// Somebody wants something with a chest that the room cannot see to.
+    Chest(VisitId, Box<ChestCall>),
+    /// Wired gives somebody what was in chests.
+    ChestGave(VisitId, Box<ChestGift>),
+    /// A chest is set in another way.
+    ChestSet(Arc<Chest>),
+    /// Somebody wants to know what has become of chests, and may know so much.
+    ChestsAsked(VisitId, ChestQuestion, ChestInsight),
+    /// The prizes of a box are others now. Whoever has had some may have some again.
+    PrizesChanged(ItemId),
     /// Something got a variable that is for good, lost it, or it is another number now.
     Variable(VariableEntry),
     /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with
@@ -185,6 +319,22 @@ pub enum Entry {
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
     /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
+    /// These are the boxes of the room, which somebody wants to have drawn up: how many there are, and the blueprint, unless
+    /// they are too many for one.
+    DrawnUp(VisitId, usize, Option<Box<Blueprint>>),
+    /// Somebody has a blueprint built, and it takes this. The room is to have it with
+    /// [`WiredCommand::Build`](super::WiredCommand::Build).
+    MaterialAsked(VisitId, Box<Construction>, Material),
+    /// This has become of it, or would. It is nothing if they may not build it.
+    Built(VisitId, Box<Construction>, Option<Box<Appraisal>>),
+    /// Somebody wants to know who these users are, who are not in the room. It is to be told with
+    /// [`WiredCommand::HearFaces`](super::WiredCommand::HearFaces), of all of them.
+    FacesAsked(Vec<i32>),
+    /// Somebody is to deal by a contract. Nothing says that if anything was to be in place of what they were dealing by, it
+    /// has come.
+    Proposed(VisitId, Option<Box<Invitation>>),
+    /// They are to stop.
+    Withdrawn(VisitId, Withdrawal),
     /// Somebody has done something that is counted for them.
     Feat(Feat),
     /// This user has done something that a quest may ask for. It only counts if they are in the hotel.

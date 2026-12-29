@@ -1,0 +1,2166 @@
+# Rooms where wired writes things down and looks whether furniture fits. Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/moves.rs.
+furniture 1 default 1 1 1.0 0010 1 0,2,4,6
+furniture 2 default 1 1 0.0 1100 1 1,3
+furniture 3 default 2 2 0.1 1100 2 2,4
+furniture 4 default 1 1 1.0 1000 3 0,1,2,3,4,5,6,7
+furniture 5 default 2 1 0.8 1000 2 0,2
+furniture 6 default 1 1 1.5 0000 1 2
+furniture 7 gate 1 1 1.0 1000 2 0,2,4,6
+furniture 8 trophy 1 1 0.6 1000 1 0,4
+furniture 9 stack_helper 1 1 0.0 1000 1 -
+furniture 10 default 1 3 0.4 1100 1 0,2,4,6
+furniture 11 default 1 3 0.9 0001 1 -
+furniture 12 default 2 2 1.05 1100 1 0,2,4,6
+furniture 13 default 1 1 0.2 1100 4 -
+furniture 20 default 1 1 0.15 1100 99 -
+furniture 21 antenna 1 1 0.5 1000 2 -
+room 0 000x000000/000xx00000/0000000000/0000000000/0011000000/0111000000/0x11000000/0000000000 4
+item 101 13 5 3 0.0 6 2
+item 102 11 4 2 0.0 4 0
+item 103 12 5 1 0.0 0 0
+item 104 13 6 0 0.0 0 3
+item 105 1 1 2 0.0 0 0
+item 106 7 0 0 0.0 0 0
+item 107 13 2 3 0.0 4 3
+item 108 1 0 3 0.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_slc_furni_neighborhood 9 0 0.5 {"sourceType":0,"targetOffsetX":0,"targetOffsetY":1,"tileOffsets":[[-1,-2],[2,0],[-1,-2],[-2,-1],[-1,0],[0,0],[-1,0]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_remote 9 0 1.0 {"intersect":true,"pickCount":0,"pickedFurniIds":[512],"filterExisting":false,"invert":false,"delay":0}
+box 503 wf_slc_furni_neighborhood 9 0 1.5 {"sourceType":0,"targetOffsetX":-1,"targetOffsetY":0,"tileOffsets":[[-1,1],[-1,-1]],"pickedFurniIds":[101,107],"filterExisting":true,"invert":false,"delay":0}
+box 504 wf_xtra_filter_users 9 0 2.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 505 wf_act_toggle_state 9 0 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 506 wf_act_show_message 9 0 3.0 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 507 wf_act_move_furni_to 9 0 3.5 {"direction":3,"spacing":0,"delay":0,"itemIds":[101],"furniSource":100}
+box 508 wf_act_move_rotate 9 0 4.0 {"direction":7,"rotation":0,"delay":0,"itemIds":[104],"furniSource":100}
+box 509 wf_act_move_rotate 9 0 4.5 {"direction":4,"rotation":2,"delay":0,"itemIds":[105],"furniSource":100}
+box 510 wf_cnd_valid_moves 9 0 5.0 
+box 511 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 512 wf_slc_users_handitem 9 2 0.5 {"handItemId":0,"filterExisting":false,"invert":false,"delay":0}
+box 513 wf_slc_users_neighborhood 9 2 1.0 {"sourceType":0,"targetOffsetX":0,"targetOffsetY":-1,"tileOffsets":[[2,-1],[-1,-2],[0,2],[-2,2],[1,1],[1,-2]],"pickedFurniIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 514 wf_xtra_filter_furni 9 2 1.5 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 515 wf_cnd_slc_quantity 9 2 2.0 {"comparison":2,"quantity":0,"sourceGroup":1,"sourceType":100,"itemIds":[104]}
+box 516 wf_act_toggle_state 9 2 2.5 {"delay":0,"itemIds":[104,102],"toggleType":0,"furniSource":0}
+box 517 wf_act_show_message 9 2 3.0 {"message":"say 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 518 wf_act_neg_send_signal 9 2 3.5 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":201,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 519 wf_act_move_rotate 9 2 4.0 {"direction":5,"rotation":2,"delay":0,"itemIds":[],"furniSource":0}
+box 520 wf_act_log 9 2 4.5 {"message":"%username% did 3","delay":0,"userSource":200,"logLevel":0}
+box 521 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 522 wf_slc_users_bytype 9 4 0.5 {"entityType":4,"filterExisting":false,"invert":false,"delay":0}
+box 523 wf_xtra_filter_users 9 4 1.0 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 524 wf_act_show_message 9 4 1.5 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 525 wf_act_send_signal 9 4 2.0 {"delay":0,"itemIds":[],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 526 wf_act_move_rotate 9 4 2.5 {"direction":0,"rotation":2,"delay":0,"itemIds":[106,103,105],"furniSource":100}
+box 527 wf_act_move_rotate 9 4 3.0 {"direction":3,"rotation":3,"delay":0,"itemIds":[105],"furniSource":100}
+box 528 wf_cnd_valid_moves 9 4 3.5 
+box 529 wf_act_log 9 4 4.0 {"message":"[a] 5","delay":0,"userSource":11,"logLevel":0}
+box 530 wf_slc_furni_picks 9 6 0.0 {"pickedFurniIds":[105,103],"filterExisting":false,"invert":false,"delay":0}
+box 531 wf_xtra_filter_users 9 6 0.5 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 532 wf_act_toggle_state 9 6 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 533 wf_act_show_message 9 6 1.5 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 534 wf_cnd_valid_moves 9 6 2.0 
+box 535 wf_act_log 9 6 2.5 {"message":"line 7","delay":0,"userSource":0,"logLevel":1}
+bot 4 2 0.9
+> walk 0 2 1 11
+* 1640 0 2 1 0.0 0 0 /flatctrl 5
+$ 0
+> walk 1 6 3 11
+* 1640 1 6 3 0.0 1 1 /flatctrl 0
+$ 0
+> use 0 80
+* 2376 80 1
+* 1453 511,1
+* 558 08,01,128
+$ 0
+> click 1 106
+* 1453 106,1 500,1 501,1 502,1 503,4 504,1 505,1 506,1 507,1 508,1 509,1 510,1
+* 3776 105
+* 3999 1 0 0 6 4 0.0 0.0 106 0 500 0 0 0 ; 1 6 0 5 0 0.0 0.0 104 0 500 0 0 0
+* 558 00,00,0 01,01,-32768 01,02,0 05,00,51 06,00,0 06,04,256
+= 104 5 0 0.0 0 3
+= 105 1 1 0.0 6 0
+= 106 6 4 0.0 0 1
+$ 25
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> click 1 105
+* 1453 500,0
+$ 25
+room 1 0000000000/0000000000/0000000000/0011100000/0011100000/0011100000/0000000000/0000000000 4
+item 101 4 3 0 0.0 7 0
+item 102 4 3 7 0.0 3 1
+item 103 4 1 0 0.0 0 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_users_team 9 0 0.5 {"teamType":0,"filterExisting":false,"invert":true,"delay":0}
+box 502 wf_act_neg_send_signal 9 0 1.0 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":200,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 503 wf_act_move_rotate 9 0 1.5 {"direction":0,"rotation":2,"delay":0,"itemIds":[101],"furniSource":100}
+box 504 wf_act_move_furni_to 9 0 2.0 {"direction":1,"spacing":3,"delay":0,"itemIds":[],"furniSource":0}
+box 505 wf_cnd_valid_moves 9 0 2.5 
+box 506 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 507 wf_slc_users_handitem 9 2 0.5 {"handItemId":3,"filterExisting":false,"invert":false,"delay":0}
+box 508 wf_xtra_filter_users 9 2 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 509 wf_cnd_slc_quantity 9 2 1.5 {"comparison":2,"quantity":1,"sourceGroup":0,"sourceType":0,"itemIds":[]}
+box 510 wf_act_toggle_state 9 2 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 511 wf_act_show_message 9 2 2.5 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 512 wf_cnd_valid_moves 9 2 3.0 
+box 513 wf_act_log 9 2 3.5 {"message":"[a] 2","delay":0,"userSource":0,"logLevel":3}
+box 514 wf_act_neg_log 9 2 4.0 {"message":"line 3","delay":0,"userSource":11,"logLevel":1}
+box 515 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 516 wf_slc_users_area 9 4 0.5 {"rootX":0,"rootY":0,"width":5,"height":5,"filterExisting":false,"invert":false,"delay":0}
+box 517 wf_slc_furni_bytype 9 4 1.0 {"sourceType":1,"matchState":false,"pickedFurniIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 518 wf_slc_users_handitem 9 4 1.5 {"handItemId":0,"filterExisting":false,"invert":false,"delay":0}
+box 519 wf_xtra_filter_users 9 4 2.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 520 wf_act_toggle_state 9 4 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 521 wf_act_show_message 9 4 3.0 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_act_move_furni_to 9 4 3.5 {"direction":4,"spacing":1,"delay":0,"itemIds":[103],"furniSource":100}
+box 523 wf_cnd_valid_moves 9 4 4.0 
+box 524 wf_xtra_exec_in_order 9 4 4.5 {}
+box 525 wf_act_toggle_state 9 4 5.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 5 2 11
+* 1640 0 5 2 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 0 5 2
+* 1640 1 0 5 0.0 4 4 /flatctrl 0
+$ 0
+> use 1 80
+$ 0
+> walk 1 3 7 11
+$ 0
+> click 1 102
+* 1453 500,1 501,1 503,1 504,1 505,1
+* 3776 101
+* 3999 1 3 7 4 6 0.0 0.0 102 3 500 0 0 0
+* 558 03,00,256 03,07,0 04,06,256
+= 101 3 0 0.0 6 0
+= 102 4 6 0.0 3 1
+$ 15
+> click 0 103
+* 1453 500,0 501,2 503,0 504,0 505,0
+* 3776 101
+* 558 03,00,256
+= 101 3 0 0.0 5 0
+$ 30
+> click 0 101
+* 1453 500,1 501,1 503,1 504,1 505,1
+* 3776 101
+* 558 03,00,256
+= 101 3 0 0.0 4 0
+$ 45
+> click 0 102
+* 1453 500,0 501,2 503,0 504,0 505,0
+* 3776 101
+* 3999 1 4 6 8 2 0.0 0.0 102 3 500 0 0 0
+* 558 03,00,256 04,06,0 08,02,256
+= 101 3 0 0.0 3 0
+= 102 8 2 0.0 3 1
+$ 60
+> click 0 101
+* 1453 500,1 501,1 503,1 504,1 505,1
+* 3776 101
+* 558 03,00,256
+= 101 3 0 0.0 2 0
+$ 75
+room 3 0000111000/0000x11000/000011x000/0000000000/0000000000/0000000000/00x0000000/0000000000 4
+item 101 7 6 6 0.0 2 0
+item 102 3 2 3 0.0 2 1
+item 103 11 1 1 0.0 4 0
+item 104 2 6 0 1.0 3 0
+item 105 4 6 7 0.0 4 2
+item 106 5 2 0 0.0 0 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_remote 9 0 0.5 {"intersect":false,"pickCount":1,"pickedFurniIds":[504],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_furni_picks 9 0 1.0 {"pickedFurniIds":[106,104,101,105],"filterExisting":false,"invert":false,"delay":0}
+box 503 wf_slc_furni_neighborhood 9 0 1.5 {"sourceType":4,"targetOffsetX":0,"targetOffsetY":1,"tileOffsets":[[-1,2],[-2,-2]],"pickedFurniIds":[105],"filterExisting":false,"invert":true,"delay":0}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":0,"rotation":2,"delay":0,"itemIds":[106],"furniSource":100}
+box 506 wf_act_move_furni_to 9 0 3.0 {"direction":6,"spacing":1,"delay":0,"itemIds":[101],"furniSource":100}
+box 507 wf_act_move_rotate 9 0 3.5 {"direction":9,"rotation":2,"delay":0,"itemIds":[105],"furniSource":100}
+box 508 wf_act_log 9 0 4.0 {"message":"$(trigger_text) 2","delay":0,"userSource":0,"logLevel":2}
+box 509 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 510 wf_slc_users_handitem 9 2 0.5 {"handItemId":3,"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[106],"toggleType":0,"furniSource":200}
+box 512 wf_act_show_message 9 2 1.5 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_cnd_valid_moves 9 2 2.0 
+box 514 wf_act_log 9 2 2.5 {"message":"[a] 4","delay":0,"userSource":0,"logLevel":2}
+box 515 wf_act_toggle_state 9 2 3.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 516 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 517 wf_slc_remote 9 4 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[511,515,511],"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_slc_users_neighborhood 9 4 1.0 {"sourceType":4,"targetOffsetX":-1,"targetOffsetY":1,"tileOffsets":[[1,-1],[2,2],[0,-2],[-1,-2]],"pickedFurniIds":[104],"filterExisting":false,"invert":false,"delay":0}
+box 519 wf_slc_furni_bytype 9 4 1.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[102],"filterExisting":false,"invert":false,"delay":0}
+box 520 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 521 wf_act_show_message 9 4 2.5 {"message":"say 5","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_act_flee 9 4 3.0 {"delay":0,"itemIds":[101],"furniSource":100}
+box 523 wf_act_flee 9 4 3.5 {"delay":0,"itemIds":[],"furniSource":0}
+box 524 wf_act_call_stacks 9 4 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 525 wf_act_toggle_state 9 4 4.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 4 2 11
+* 1640 0 4 2 1.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 1 1 11
+* 1640 1 1 1 0.0 0 0 /flatctrl 0/lay 0.9
+$ 0
+> walk 1 2 3 11
+* 1640 1 2 3 0.1 4 4 /flatctrl 0
+$ 0
+> walk 1 6 0 1
+* 1640 1 2 3 0.1 2 2 /flatctrl 0/mv 3,3,0.1
+$ 0
+> use 0 80
+* 2376 80 1
+* 1453 90,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1
+* 558 08,01,128 08,07,38
++ 1640 1 3 3 0.1 2 2 /flatctrl 0/mv 4,3,0.0
+= 90 8 7 0.0 0 1
+$ 18
+! NO_TARGETS WARNING 509 wf_trg_recv_signal Nothing to act on: furni source the selector user source the selector
+! WIRED_LOG ERROR 514 wf_act_log [a] 4 [Prova]
+> click 1 102
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
+* 3776 106
+* 3776 105
+* 3999 1 2 3 5 6 0.0 1.0 102 2 500 0 0 0
+* 558 02,00,204 02,01,204 02,03,0 02,04,0 03,00,0 03,03,0 03,04,0 05,06,281 05,07,281 06,06,281 06,07,281 07,06,256
++ 1640 1 4 3 0.0 1 1 /flatctrl 0/mv 5,2,1.0
+= 102 5 6 1.0 2 1
+= 105 7 6 0.0 3 2
+= 106 2 0 0.0 2 1
+$ 45
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG ERROR 508 wf_act_log 2 [Altra]
+> click 0 106
+* 1453 500,0 501,2 502,2 503,2 504,0 505,0 506,0 507,0 508,0
+* 3776 106
+* 3776 105
+* 3999 1 2 0 4 6 0.0 1.1 106 0 500 0 0 0
+* 558 02,00,0 02,01,0 03,00,0 04,06,486 05,06,486 07,06,0 08,05,256
++ 1640 1 5 2 1.0 1 1 /flatctrl 0/mv 6,1,1.0
+= 105 8 5 0.0 2 2
+= 106 4 6 1.1 0 1
+$ 72
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG ERROR 508 wf_act_log 2 [Prova]
+room 5 0000000000/0000000000/0000000000/0000000000/0011100000/00111x0000/0011100000/0000000000 4
+item 101 13 4 4 1.0 0 0
+item 102 7 4 0 0.0 4 0
+item 103 13 2 1 0.0 2 2
+item 104 1 0 0 0.0 2 0
+item 105 3 1 1 0.2 0 1
+item 106 13 5 6 0.0 4 3
+item 107 2 3 4 1.0 3 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_slc_furni_onfurni 9 0 0.5 {"selectionType":1,"furniSource":201,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_act_toggle_state 9 0 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 503 wf_act_show_message 9 0 1.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_send_signal 9 0 2.0 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":200,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 505 wf_cnd_valid_moves 9 0 2.5 
+box 506 wf_act_neg_log 9 0 3.0 {"message":"  Line  2","delay":0,"userSource":200,"logLevel":3}
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 508 wf_cnd_slc_quantity 9 2 0.5 {"comparison":1,"quantity":0,"sourceGroup":0,"sourceType":201,"itemIds":[]}
+box 509 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 510 wf_act_send_signal 9 2 1.5 {"delay":0,"itemIds":[],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":0,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 511 wf_act_move_rotate 9 2 2.0 {"direction":11,"rotation":1,"delay":0,"itemIds":[101],"furniSource":100}
+box 512 wf_act_move_furni_to 9 2 2.5 {"direction":5,"spacing":2,"delay":0,"itemIds":[106],"furniSource":100}
+box 513 wf_act_flee 9 2 3.0 {"delay":0,"itemIds":[106],"furniSource":100}
+box 514 wf_cnd_valid_moves 9 2 3.5 
+box 515 wf_act_log 9 2 4.0 {"message":"$(trigger_text) 3","delay":0,"userSource":900,"logLevel":1}
+box 516 wf_act_toggle_state 9 2 4.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 517 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 518 wf_slc_remote 9 4 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[515],"filterExisting":false,"invert":false,"delay":0}
+box 519 wf_cnd_slc_quantity 9 4 1.0 {"comparison":1,"quantity":1,"sourceGroup":1,"sourceType":100,"itemIds":[106]}
+box 520 wf_act_neg_show_message 9 4 1.5 {"message":"not 4","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 521 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[103,106],"toggleType":0,"furniSource":200}
+box 522 wf_act_move_rotate 9 4 2.5 {"direction":0,"rotation":1,"delay":0,"itemIds":[106],"furniSource":100}
+box 523 wf_act_rel_mov 9 4 3.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[106],"furniSource":100}
+box 524 wf_cnd_valid_moves 9 4 3.5 
+box 525 wf_xtra_exec_in_order 9 4 4.0 {}
+box 526 wf_slc_furni_altitude 9 6 0.0 {"comparison":0,"altitude":"0.1","filterExisting":false,"invert":false,"delay":0}
+box 527 wf_slc_users_signal 9 6 0.5 {"filterExisting":false,"invert":false,"delay":0}
+box 528 wf_xtra_filter_furni 9 6 1.0 {"amount":0,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 529 wf_act_toggle_state 9 6 1.5 {"delay":0,"itemIds":[105],"toggleType":0,"furniSource":200}
+box 530 wf_act_show_message 9 6 2.0 {"message":"say 5","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 531 wf_act_chase 9 6 2.5 {"delay":0,"itemIds":[102],"furniSource":100}
+box 532 wf_act_move_furni_to 9 6 3.0 {"direction":7,"spacing":3,"delay":0,"itemIds":[105],"furniSource":100}
+box 533 wf_cnd_valid_moves 9 6 3.5 
+box 534 wf_act_log 9 6 4.0 {"message":"  Line  6","delay":0,"userSource":900,"logLevel":2}
+box 535 wf_xtra_exec_in_order 9 6 4.5 {}
+bot 2 1 0.30000000000000004
+> walk 0 3 4 11
+* 1640 0 3 4 1.0 2 2 /flatctrl 5
+$ 0
+> walk 1 4 0 11
+$ 0
+> click 0 103
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1
+$ 18
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal, the selector user source the selector
+> click 1 103
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0
+$ 36
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal, the selector user source the selector
+> use 0 80
+* 2376 80 1
+* 1453 507,1 514,1
+* 558 08,01,128
+$ 36
+> click 1 106
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1
+$ 54
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal, the selector user source the selector
+> click 1 103
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0
+$ 72
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal, the selector user source the selector
+> walk 0 1 1 3
+* 1640 0 1 2 0.30000000000000004 0 0 /flatctrl 5/mv 1,1,0.30000000000000004
+$ 72
+room 7 0000000000/0x00000000/000x111000/000x111000/0000x11000/0000000000/0000000000/0000000000 4
+item 101 7 6 2 1.0 0 0
+item 102 13 2 1 0.0 4 2
+item 103 13 1 5 0.0 4 2
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_users_onfurni 9 0 0.5 {"furniSource":100,"itemIds":[101,103,102],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_users_byaction 9 0 1.0 {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 503 wf_act_toggle_state 9 0 1.5 {"delay":0,"itemIds":[101,102],"toggleType":0,"furniSource":200}
+box 504 wf_act_send_signal 9 0 2.0 {"delay":0,"itemIds":[],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":0,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 505 wf_act_move_furni_to 9 0 2.5 {"direction":4,"spacing":2,"delay":0,"itemIds":[103],"furniSource":100}
+box 506 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 507 wf_slc_furni_altitude 9 2 0.5 {"comparison":2,"altitude":"0","filterExisting":false,"invert":false,"delay":0}
+box 508 wf_act_show_message 9 2 1.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 509 wf_act_call_stacks 9 2 1.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 510 wf_act_toggle_state 9 2 2.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 511 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 512 wf_slc_furni_neighborhood 9 4 0.5 {"sourceType":2,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[1,-2],[-2,1],[-1,2],[1,-2],[-1,1],[1,-1],[1,-1]],"pickedFurniIds":[],"filterExisting":false,"invert":true,"delay":0}
+box 513 wf_xtra_filter_users 9 4 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 514 wf_act_toggle_state 9 4 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 515 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 2 1 11
+* 1640 0 2 1 0.2 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 3 6 4
+* 1640 1 3 6 0.0 2 2 /flatctrl 0
+$ 0
+> click 0 103
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1
+* 3999 1 1 5 1 6 0.0 0.0 103 4 500 0 0 0
+* 558 01,05,0 01,06,51
+= 103 1 6 0.0 4 2
+$ 16
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+> click 0 102
+* 1453 500,0 501,2 502,2 503,0 504,0 505,0
+* 3999 1 2 1 1 7 0.0 0.0 102 4 500 0 0 0
+* 558 01,07,51 02,01,0
+* 1640 0 2 1 0.0 0 0 /flatctrl 5
++ 1640 0 2 1 0.0 0 0 /flatctrl 5
+= 102 1 7 0.0 4 2
+$ 32
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+> walk 0 4 7 11
+* 1640 0 4 7 0.0 4 4 /flatctrl 5
+$ 32
+> click 0 101
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1
+* 3999 1 6 2 1 7 1.0 0.2 101 0 500 0 0 0
+* 558 01,07,307 06,02,256
+= 101 1 7 0.2 0 0
+$ 48
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+> click 0 101
+* 1453 500,0 501,2 502,2 503,0 504,0 505,0
+* 558 01,07,307
+$ 64
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+room 10 00x0000000/0000000000/0111000000/0111000000/0011x00000/000000x000/0000000000/0000000000 4
+item 101 1 0 3 0.0 4 0
+item 102 1 4 6 0.0 4 0
+item 103 11 1 4 1.0 6 0
+item 104 13 2 6 0.0 4 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104],"furniSource":100}
+box 501 wf_slc_users_area 9 0 0.5 {"rootX":5,"rootY":5,"width":1,"height":6,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_users_handitem 9 0 1.0 {"handItemId":3,"filterExisting":false,"invert":true,"delay":0}
+box 503 wf_act_toggle_state 9 0 1.5 {"delay":0,"itemIds":[103],"toggleType":0,"furniSource":0}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":6,"rotation":2,"delay":0,"itemIds":[103],"furniSource":100}
+box 506 wf_act_move_furni_to 9 0 3.0 {"direction":5,"spacing":3,"delay":0,"itemIds":[],"furniSource":0}
+box 507 wf_act_log 9 0 3.5 {"message":"%username% did 2","delay":0,"userSource":200,"logLevel":2}
+box 508 wf_act_call_stacks 9 0 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 509 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 510 wf_slc_furni_onfurni 9 2 0.5 {"selectionType":2,"furniSource":0,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_slc_users_onfurni 9 2 1.0 {"furniSource":100,"itemIds":[104],"filterExisting":true,"invert":false,"delay":0}
+box 512 wf_slc_users_onfurni 9 2 1.5 {"furniSource":0,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 513 wf_act_toggle_state 9 2 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":100}
+box 514 wf_cnd_valid_moves 9 2 2.5 
+box 515 wf_act_log 9 2 3.0 {"message":"line 3","delay":0,"userSource":900,"logLevel":1}
+box 516 wf_act_neg_log 9 2 3.5 {"message":"$(trigger_text) 4","delay":0,"userSource":900,"logLevel":0}
+box 517 wf_act_call_stacks 9 2 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 518 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 519 wf_slc_furni_area 9 4 0.5 {"rootX":0,"rootY":3,"width":7,"height":3,"filterExisting":false,"invert":true,"delay":0}
+box 520 wf_act_toggle_state 9 4 1.0 {"delay":0,"itemIds":[102,103],"toggleType":0,"furniSource":200}
+box 521 wf_act_show_message 9 4 1.5 {"message":"say 5","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_act_flee 9 4 2.0 {"delay":0,"itemIds":[101],"furniSource":100}
+box 523 wf_act_log 9 4 2.5 {"message":"line 6","delay":0,"userSource":900,"logLevel":2}
+box 524 wf_act_toggle_state 9 4 3.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 4 6 11
+* 1640 0 4 6 0.0 4 4 /flatctrl 5/sit 1.0 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 4 7 3
+* 1640 1 2 6 0.2 3 3 /flatctrl 0/mv 3,7,0.0
+$ 0
+> click 0 101
+0 2704 0 say 1
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
+* 3776 103
+* 558 01,04,0 01,05,-32768 01,06,-32768 01,07,-32768 02,04,256 03,04,256
++ 1640 1 3 7 0.0 2 2 /flatctrl 0/mv 4,7,0.0
+= 103 1 5 0.0 4 0
+$ 25
+! WIRED_LOG ERROR 507 wf_act_log %username% did 2 [Prova, Altra]
+> click 0 104
+0 2704 0 say 1
+* 1453 500,0 501,2 502,2 503,0 504,0 505,0 506,0 507,0 508,0
+* 3776 103
+* 3999 1 2 6 1 7 0.0 0.0 104 4 500 0 0 0
+* 558 01,05,0 01,06,-32768 01,07,51 02,06,-32768 03,06,-32768
++ 1640 1 4 7 0.0 2 2 /flatctrl 0
+= 103 1 6 0.0 2 0
+= 104 1 7 0.0 4 1
+$ 50
+! WIRED_LOG ERROR 507 wf_act_log %username% did 2 [Prova, Altra]
+> click 1 102
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
+* 3999 1 4 6 3 7 0.0 0.0 102 4 500 0 0 0
+* 558 03,07,-32768 04,06,0
+* 1640 0 4 6 0.0 4 4 /flatctrl 5
+1 2704 1 say 1
++ 1640 0 4 6 0.0 4 4 /flatctrl 5
+= 102 3 7 0.0 4 0
+$ 75
+! WIRED_LOG ERROR 507 wf_act_log %username% did 2 [Prova, Altra]
+> walk 0 1 7 3
+* 1640 0 2 5 0.0 6 6 /flatctrl 5/mv 1,5,0.0
+$ 75
+> click 0 104
+0 2704 0 say 1
+* 1453 500,0 501,2 502,2 503,0 504,0 505,0 506,0 507,0 508,0
++ 1640 0 1 5 0.0 5 5 /flatctrl 5/mv 0,6,0.0
+$ 100
+! WIRED_LOG ERROR 507 wf_act_log %username% did 2 [Prova, Altra]
+> walk 1 2 3 11
+* 1640 0 1 7 0.2 3 3 /flatctrl 5 ; 1 2 3 1.0 0 0 /flatctrl 0
+$ 100
+> click 1 103
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
+1 2704 1 say 1
+$ 125
+! WIRED_LOG ERROR 507 wf_act_log %username% did 2 [Prova, Altra]
+> click 1 101
+* 1453 500,0 501,2 502,2 503,0 504,0 505,0 506,0 507,0 508,0
+1 2704 1 say 1
+$ 150
+! WIRED_LOG ERROR 507 wf_act_log %username% did 2 [Prova, Altra]
+room 11 0000000000/0011100000/00111x0000/00x1100000/0000000000/0000000000/0000000000/0x00000000 4
+item 101 1 1 3 0.0 0 0
+item 102 1 5 3 0.0 2 0
+item 103 13 5 5 0.0 0 0
+item 104 3 5 6 0.0 4 1
+item 105 1 4 2 1.0 4 0
+item 106 1 0 6 0.0 2 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_users_byname 9 0 0.5 {"namesText":"","filterExisting":false,"invert":false,"delay":0}
+box 502 wf_act_toggle_state 9 0 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 503 wf_act_show_message 9 0 1.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_move_furni_to 9 0 2.0 {"direction":4,"spacing":3,"delay":0,"itemIds":[],"furniSource":0}
+box 505 wf_act_rel_mov 9 0 2.5 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":0,"verticalDistance":1,"delay":0,"itemIds":[101],"furniSource":100}
+box 506 wf_act_log 9 0 3.0 {"message":"[a] 2","delay":0,"userSource":200,"logLevel":1}
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":200,"itemIds":[]}
+box 508 wf_slc_furni_picks 9 2 0.5 {"pickedFurniIds":[102,104],"filterExisting":false,"invert":false,"delay":0}
+box 509 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 510 wf_act_chase 9 2 1.5 {"delay":0,"itemIds":[105],"furniSource":100}
+box 511 wf_act_log 9 2 2.0 {"message":"[a] 3","delay":0,"userSource":11,"logLevel":2}
+box 512 wf_act_call_stacks 9 2 2.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 513 wf_xtra_exec_in_order 9 2 3.0 {}
+box 514 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 515 wf_slc_users_group 9 4 0.5 {"groupType":0,"selectedGroupId":6,"filterExisting":false,"invert":true,"delay":0}
+box 516 wf_cnd_slc_quantity 9 4 1.0 {"comparison":2,"quantity":2,"sourceGroup":1,"sourceType":200,"itemIds":[102,104,106]}
+box 517 wf_act_neg_show_message 9 4 1.5 {"message":"not 4","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 518 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 519 wf_act_move_furni_to 9 4 2.5 {"direction":6,"spacing":2,"delay":0,"itemIds":[104],"furniSource":100}
+box 520 wf_act_flee 9 4 3.0 {"delay":0,"itemIds":[101],"furniSource":100}
+box 521 wf_act_flee 9 4 3.5 {"delay":0,"itemIds":[],"furniSource":0}
+box 522 wf_act_log 9 4 4.0 {"message":"[a] 5","delay":0,"userSource":0,"logLevel":3}
+box 523 wf_slc_users_team 9 6 0.0 {"teamType":0,"filterExisting":false,"invert":false,"delay":0}
+box 524 wf_act_toggle_state 9 6 0.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 525 wf_act_show_message 9 6 1.0 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 526 wf_act_move_furni_to 9 6 1.5 {"direction":1,"spacing":2,"delay":0,"itemIds":[],"furniSource":0}
+box 527 wf_act_move_furni_to 9 6 2.0 {"direction":4,"spacing":2,"delay":0,"itemIds":[106],"furniSource":100}
+box 528 wf_act_move_furni_to 9 6 2.5 {"direction":5,"spacing":2,"delay":0,"itemIds":[101],"furniSource":100}
+> walk 0 4 1 11
+* 1640 0 4 1 1.0 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 5 3 11
+* 1640 1 5 3 0.0 2 2 /flatctrl 0/sit 1.0
+$ 0
+> click 0 101
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1
+* 3999 1 1 3 0 3 0.0 0.0 101 0 500 0 0 0
+* 558 00,03,-32768 01,03,0 01,04,0
+= 101 0 3 0.0 0 0
+$ 20
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 506 wf_act_log [a] 2
+> click 0 102
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0 506,0
+* 3999 1 5 3 5 4 0.0 0.0 102 2 500 0 0 0
+* 558 05,03,0 05,04,-32768
+* 1640 1 5 3 0.0 2 2 /flatctrl 0
++ 1640 1 5 3 0.0 2 2 /flatctrl 0
+= 102 5 4 0.0 2 0
+$ 40
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 506 wf_act_log [a] 2
+> click 0 105
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1
+* 3999 1 4 2 4 3 1.0 1.0 105 4 500 0 0 0
+* 558 04,02,256 04,03,-32768
+= 105 4 3 1.0 4 0
+$ 60
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 506 wf_act_log [a] 2
+room 13 0000000000/0x00000000/0000000000/0000000000/0011000000/0111000000/0111000000/0000x00000 4
+item 101 13 3 4 1.0 2 1
+item 102 2 2 1 0.0 1 0
+item 103 12 3 0 0.0 2 0
+item 104 11 1 5 1.0 4 0
+item 105 11 5 5 0.0 0 0
+item 106 7 5 0 0.0 6 0
+item 107 3 2 2 0.0 2 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_slc_users_byaction 9 0 0.5 {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_remote 9 0 1.0 {"intersect":true,"pickCount":0,"pickedFurniIds":[101,105],"filterExisting":false,"invert":true,"delay":0}
+box 503 wf_xtra_filter_furni 9 0 1.5 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 504 wf_xtra_filter_users 9 0 2.0 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 505 wf_cnd_slc_quantity 9 0 2.5 {"comparison":1,"quantity":1,"sourceGroup":0,"sourceType":201,"itemIds":[]}
+box 506 wf_act_toggle_state 9 0 3.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 507 wf_act_send_signal 9 0 3.5 {"delay":0,"itemIds":[80,81],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 508 wf_act_move_furni_to 9 0 4.0 {"direction":4,"spacing":0,"delay":0,"itemIds":[103,102,101,105],"furniSource":100}
+box 509 wf_act_rel_mov 9 0 4.5 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":0,"verticalDistance":1,"delay":0,"itemIds":[101,103,102],"furniSource":100}
+box 510 wf_act_move_furni_to 9 0 5.0 {"direction":3,"spacing":0,"delay":0,"itemIds":[107,102,101],"furniSource":100}
+box 511 wf_cnd_valid_moves 9 0 5.5 
+box 512 wf_act_neg_log 9 0 6.0 {"message":"line 1","delay":0,"userSource":0,"logLevel":3}
+box 513 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 514 wf_slc_users_handitem 9 2 0.5 {"handItemId":3,"filterExisting":false,"invert":true,"delay":0}
+box 515 wf_slc_users_signal 9 2 1.0 {"filterExisting":true,"invert":false,"delay":0}
+box 516 wf_xtra_filter_furni 9 2 1.5 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 517 wf_act_toggle_state 9 2 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 518 wf_act_move_furni_to 9 2 2.5 {"direction":5,"spacing":2,"delay":0,"itemIds":[101],"furniSource":100}
+box 519 wf_act_flee 9 2 3.0 {"delay":0,"itemIds":[],"furniSource":0}
+box 520 wf_cnd_valid_moves 9 2 3.5 
+box 521 wf_act_log 9 2 4.0 {"message":"%username% did 2","delay":0,"userSource":11,"logLevel":3}
+box 522 wf_xtra_exec_in_order 9 2 4.5 {}
+box 523 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 524 wf_cnd_slc_quantity 9 4 0.5 {"comparison":0,"quantity":0,"sourceGroup":1,"sourceType":0,"itemIds":[102]}
+box 525 wf_act_toggle_state 9 4 1.0 {"delay":0,"itemIds":[101],"toggleType":0,"furniSource":200}
+box 526 wf_act_show_message 9 4 1.5 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 527 wf_act_send_signal 9 4 2.0 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 528 wf_cnd_valid_moves 9 4 2.5 
+box 529 wf_act_neg_log 9 4 3.0 {"message":"%username% did 4","delay":0,"userSource":11,"logLevel":0}
+box 530 wf_xtra_or_eval 9 4 3.5 {"requireAll":false,"evaluationMode":1,"evaluationValue":2}
+box 531 wf_xtra_exec_in_order 9 4 4.0 {}
+bot 2 2 0.1
+> walk 0 3 4 11
+* 1640 0 3 4 1.2 2 2 /flatctrl 5
+$ 0
+> walk 1 0 3 11
+* 1640 1 0 3 0.0 0 0 /flatctrl 0
+$ 0
+> click 0 104
+* 1453 500,1 501,1 502,1 503,1 504,1 512,1
+$ 27
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+! WIRED_LOG DEBUG 512 wf_act_neg_log line 1 [Prova]
+> walk 0 1 5 11
+* 1640 0 1 5 1.0 0 0 /flatctrl 5/lay 0.9
+$ 27
+> walk 0 3 0 11
+* 1640 0 3 0 1.05 0 0 /flatctrl 5
+$ 27
+> walk 0 0 4 11
+* 1640 0 0 4 0.0 4 4 /flatctrl 5
+$ 27
+room 14 00000x0000/0111000000/0x11000000/011100x000/0000000000/0000000000/0x00000000/0000000000 4
+item 101 11 1 1 1.0 6 0
+item 102 13 2 6 0.0 0 2
+item 103 2 6 4 0.0 1 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_remote 9 0 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[102],"filterExisting":true,"invert":false,"delay":0}
+box 502 wf_act_show_message 9 0 1.0 {"message":"say 1","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 503 wf_cnd_valid_moves 9 0 1.5 
+box 504 wf_act_neg_log 9 0 2.0 {"message":"  Line  2","delay":0,"userSource":11,"logLevel":2}
+box 505 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 506 wf_slc_users_signal 9 2 0.5 {"filterExisting":false,"invert":false,"delay":0}
+box 507 wf_slc_remote 9 2 1.0 {"intersect":false,"pickCount":0,"pickedFurniIds":[514,507,500],"filterExisting":false,"invert":false,"delay":0}
+box 508 wf_xtra_filter_users 9 2 1.5 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 509 wf_cnd_slc_quantity 9 2 2.0 {"comparison":2,"quantity":1,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 510 wf_act_neg_send_signal 9 2 2.5 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 511 wf_act_move_furni_to 9 2 3.0 {"direction":5,"spacing":0,"delay":0,"itemIds":[],"furniSource":0}
+box 512 wf_act_move_furni_to 9 2 3.5 {"direction":0,"spacing":3,"delay":0,"itemIds":[103],"furniSource":100}
+box 513 wf_cnd_valid_moves 9 2 4.0 
+box 514 wf_xtra_or_eval 9 2 4.5 {"requireAll":false,"evaluationMode":2,"evaluationValue":1}
+box 515 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":200,"itemIds":[]}
+box 516 wf_slc_furni_area 9 4 0.5 {"rootX":2,"rootY":1,"width":5,"height":3,"filterExisting":false,"invert":false,"delay":0}
+box 517 wf_slc_furni_neighborhood 9 4 1.0 {"sourceType":0,"targetOffsetX":-1,"targetOffsetY":0,"tileOffsets":[[2,0],[1,0],[0,-2],[1,1]],"pickedFurniIds":[101,103],"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_xtra_filter_furni 9 4 1.5 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 519 wf_xtra_filter_users 9 4 2.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 520 wf_act_toggle_state 9 4 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 521 wf_act_show_message 9 4 3.0 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_cnd_valid_moves 9 4 3.5 
+box 523 wf_act_log 9 4 4.0 {"message":"%username% did 4","delay":0,"userSource":200,"logLevel":0}
+> walk 0 6 4 11
+* 1640 0 6 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 2 6 11
+* 1640 1 2 6 0.2 3 3 /flatctrl 0
+$ 0
+> click 1 102
+* 1453 500,1 501,4 502,1 503,1
+$ 12
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+> walk 1 6 4 11
+* 1640 1 5 5 0.0 2 2 /flatctrl 0
+$ 12
+> walk 0 6 3 11
+$ 12
+> click 0 102
+* 1453 500,0 501,5 502,0 503,0
+$ 24
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+> click 1 103
+* 1453 500,1 501,4 502,1 503,1
+$ 36
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+> click 1 103
+* 1453 500,0 501,5 502,0 503,0
+$ 48
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+> click 1 101
+* 1453 500,1 501,4 502,1 503,1
+$ 60
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+room 15 0000000000/0000000000/0001110000/0001110000/0001110000/0000000000/0000000000/0000000000 4
+item 101 11 3 3 1.0 4 0
+item 102 4 6 7 0.0 3 1
+item 103 10 4 5 0.0 0 0
+item 104 3 0 0 0.0 4 1
+item 105 12 0 5 0.0 0 0
+item 106 1 4 4 1.0 2 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_furni_neighborhood 9 0 0.5 {"sourceType":2,"targetOffsetX":0,"targetOffsetY":1,"tileOffsets":[[-2,2],[1,2],[2,-1]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_act_toggle_state 9 0 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 503 wf_act_show_message 9 0 1.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_move_rotate 9 0 2.0 {"direction":0,"rotation":0,"delay":0,"itemIds":[105,103],"furniSource":100}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":4,"rotation":3,"delay":0,"itemIds":[104],"furniSource":100}
+box 506 wf_act_move_furni_to 9 0 3.0 {"direction":2,"spacing":0,"delay":0,"itemIds":[102],"furniSource":100}
+box 507 wf_act_log 9 0 3.5 {"message":"[a] 2","delay":0,"userSource":200,"logLevel":1}
+box 508 wf_act_call_stacks 9 0 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 509 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 510 wf_slc_users_byaction 9 2 0.5 {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_slc_furni_area 9 2 1.0 {"rootX":5,"rootY":5,"width":2,"height":3,"filterExisting":false,"invert":false,"delay":0}
+box 512 wf_slc_furni_neighborhood 9 2 1.5 {"sourceType":5,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[1,-2],[2,-2],[2,-1],[1,-2],[2,0],[0,-2],[1,1]],"pickedFurniIds":[105],"filterExisting":true,"invert":false,"delay":0}
+box 513 wf_act_show_message 9 2 2.0 {"message":"say 3","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 514 wf_cnd_valid_moves 9 2 2.5 
+box 515 wf_act_log 9 2 3.0 {"message":"$(trigger_text) 4","delay":0,"userSource":201,"logLevel":0}
+box 516 wf_act_neg_log 9 2 3.5 {"message":"[a] 5","delay":0,"userSource":0,"logLevel":1}
+box 517 wf_act_call_stacks 9 2 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 518 wf_xtra_exec_in_order 9 2 4.5 {}
+box 519 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 520 wf_slc_users_onfurni 9 4 0.5 {"furniSource":0,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 521 wf_act_toggle_state 9 4 1.0 {"delay":0,"itemIds":[101,103],"toggleType":0,"furniSource":201}
+box 522 wf_act_show_message 9 4 1.5 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 523 wf_act_move_rotate 9 4 2.0 {"direction":0,"rotation":0,"delay":0,"itemIds":[],"furniSource":0}
+box 524 wf_act_move_furni_to 9 4 2.5 {"direction":7,"spacing":2,"delay":0,"itemIds":[106,103],"furniSource":100}
+box 525 wf_act_move_rotate 9 4 3.0 {"direction":0,"rotation":1,"delay":0,"itemIds":[101],"furniSource":100}
+box 526 wf_act_log 9 4 3.5 {"message":"$(trigger_text) 7","delay":0,"userSource":200,"logLevel":1}
+> walk 0 4 5 11
+* 1640 0 4 5 0.4 1 1 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 3 3 11
+* 1640 1 3 3 1.0 0 0 /flatctrl 0/lay 0.9
+$ 0
+> click 0 105
+* 1453 500,1
+$ 0
+> click 0 101
+* 1453 500,0
+$ 0
+> click 1 101
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
+$ 26
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 507 wf_act_log [a] 2
+> walk 0 0 5 1
+* 1640 0 4 5 0.4 5 5 /flatctrl 5/mv 3,6,0.0
+$ 26
+> click 0 104
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0 506,0 507,0 508,0
++ 1640 0 3 6 0.0 7 7 /flatctrl 5/mv 2,5,0.0
+$ 52
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 507 wf_act_log [a] 2
+> click 1 104
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
++ 1640 0 2 5 0.0 6 6 /flatctrl 5/mv 1,5,1.05
+$ 78
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 507 wf_act_log [a] 2
+> click 1 104
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0 506,0 507,0 508,0
++ 1640 0 1 5 1.05 6 6 /flatctrl 5/mv 0,5,1.05
+$ 104
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 507 wf_act_log [a] 2
+> walk 0 4 4 11
+* 1640 0 4 4 1.0 2 2 /flatctrl 5/sit 1.0
+$ 104
+room 18 0000000000/0000000000/0000000000/0011100000/001110x000/0011100000/0000000000/00x0000000 4
+item 101 1 1 0 0.0 2 0
+item 102 7 5 0 0.0 4 0
+item 103 4 6 5 0.0 0 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_remote 9 0 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[512,509,501],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_xtra_filter_furni 9 0 1.0 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 503 wf_act_toggle_state 9 0 1.5 {"delay":0,"itemIds":[101],"toggleType":0,"furniSource":100}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_send_signal 9 0 2.5 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":0,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 506 wf_cnd_valid_moves 9 0 3.0 
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 508 wf_slc_users_onfurni 9 2 0.5 {"furniSource":0,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 509 wf_slc_users_onfurni 9 2 1.0 {"furniSource":201,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 510 wf_xtra_filter_furni 9 2 1.5 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 511 wf_cnd_slc_quantity 9 2 2.0 {"comparison":0,"quantity":1,"sourceGroup":0,"sourceType":11,"itemIds":[]}
+box 512 wf_act_toggle_state 9 2 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 513 wf_cnd_valid_moves 9 2 3.0 
+box 514 wf_act_log 9 2 3.5 {"message":"%username% did 2","delay":0,"userSource":200,"logLevel":3}
+box 515 wf_act_neg_log 9 2 4.0 {"message":"[a] 3","delay":0,"userSource":200,"logLevel":0}
+box 516 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 517 wf_slc_remote 9 4 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[501],"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_act_toggle_state 9 4 1.0 {"delay":0,"itemIds":[103,102],"toggleType":0,"furniSource":100}
+box 519 wf_act_show_message 9 4 1.5 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 520 wf_act_rel_mov 9 4 2.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":1,"delay":0,"itemIds":[103],"furniSource":100}
+box 521 wf_cnd_valid_moves 9 4 2.5 
+box 522 wf_act_log 9 4 3.0 {"message":"$(trigger_text) 5","delay":0,"userSource":0,"logLevel":0}
+box 523 wf_act_call_stacks 9 4 3.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 524 wf_slc_users_neighborhood 9 6 0.0 {"sourceType":3,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[1,2],[1,0],[-1,-1],[1,2],[1,-2],[0,0],[-1,-2],[-2,-2]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 525 wf_slc_users_handitem 9 6 0.5 {"handItemId":0,"filterExisting":false,"invert":false,"delay":0}
+box 526 wf_act_show_message 9 6 1.0 {"message":"say 6","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 527 wf_act_move_rotate 9 6 1.5 {"direction":6,"rotation":2,"delay":0,"itemIds":[101],"furniSource":100}
+box 528 wf_cnd_valid_moves 9 6 2.0 
+box 529 wf_act_neg_log 9 6 2.5 {"message":"line 7","delay":0,"userSource":0,"logLevel":3}
+> walk 0 6 5 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 0 2 11
+* 1640 1 0 2 0.0 0 0 /flatctrl 0
+$ 0
+> click 1 102
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1
+1 2704 1 say 1
+$ 15
+> use 1 80
+$ 15
+> use 0 80
+* 2376 80 1
+* 1453 80,0 507,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1
+* 558 08,01,128
+$ 33
+! NO_TARGETS WARNING 507 wf_trg_recv_signal Nothing to act on: furni source the signal user source the clicked user, the selector
+! WIRED_LOG DEBUG 514 wf_act_log %username% did 2
+> click 0 101
+0 2704 0 say 1
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0 506,0
+$ 48
+> walk 0 6 0 11
+* 1640 0 6 0 0.0 1 1 /flatctrl 5
+$ 48
+> click 0 102
+0 2704 0 say 1
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1
+$ 63
+> click 1 101
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0 506,0
+1 2704 1 say 1
+$ 78
+> use 0 80
+* 2376 80 1
+* 1453 80,0 507,0 508,2 509,2 510,0 511,0 512,0 513,0 514,0
+* 558 08,01,128
+$ 96
+! NO_TARGETS WARNING 507 wf_trg_recv_signal Nothing to act on: furni source the signal user source the clicked user, the selector
+! WIRED_LOG DEBUG 514 wf_act_log %username% did 2
+room 19 0000000000/00011x0000/0001110000/0001110000/0000000000/0000000000/0000000000/0000000000 4
+item 101 13 6 5 0.0 6 1
+item 102 1 6 1 0.0 4 0
+item 103 5 4 6 0.0 0 1
+item 104 3 3 1 1.0 4 0
+item 105 4 1 1 0.0 1 2
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_slc_users_group 9 0 0.5 {"groupType":1,"selectedGroupId":5,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_remote 9 0 1.0 {"intersect":false,"pickCount":0,"pickedFurniIds":[507,513],"filterExisting":true,"invert":false,"delay":0}
+box 503 wf_xtra_filter_furni 9 0 1.5 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":0,"rotation":1,"delay":0,"itemIds":[102],"furniSource":100}
+box 506 wf_act_call_stacks 9 0 3.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 507 wf_xtra_exec_in_order 9 0 3.5 {}
+box 508 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":200,"itemIds":[]}
+box 509 wf_slc_furni_area 9 2 0.5 {"rootX":2,"rootY":0,"width":3,"height":5,"filterExisting":false,"invert":false,"delay":0}
+box 510 wf_slc_furni_neighborhood 9 2 1.0 {"sourceType":0,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[0,0],[0,0],[2,-2],[2,0],[-1,2]],"pickedFurniIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 511 wf_slc_users_bytype 9 2 1.5 {"entityType":1,"filterExisting":false,"invert":false,"delay":0}
+box 512 wf_xtra_filter_furni 9 2 2.0 {"amount":0,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 513 wf_act_toggle_state 9 2 2.5 {"delay":0,"itemIds":[104,105],"toggleType":0,"furniSource":200}
+box 514 wf_act_log 9 2 3.0 {"message":"$(trigger_text) 2","delay":0,"userSource":900,"logLevel":2}
+box 515 wf_act_toggle_state 9 2 3.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 516 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 517 wf_slc_users_group 9 4 0.5 {"groupType":0,"selectedGroupId":5,"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_slc_users_byaction 9 4 1.0 {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 519 wf_slc_furni_onfurni 9 4 1.5 {"selectionType":0,"furniSource":100,"itemIds":[102],"filterExisting":true,"invert":false,"delay":0}
+box 520 wf_act_show_message 9 4 2.0 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 521 wf_act_send_signal 9 4 2.5 {"delay":0,"itemIds":[81],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":0,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 522 wf_act_move_rotate 9 4 3.0 {"direction":9,"rotation":0,"delay":0,"itemIds":[102],"furniSource":100}
+box 523 wf_cnd_valid_moves 9 4 3.5 
+box 524 wf_act_log 9 4 4.0 {"message":"  Line  4","delay":0,"userSource":201,"logLevel":1}
+box 525 wf_act_call_stacks 9 4 4.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 526 wf_act_toggle_state 9 4 5.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+bot 6 5 0.2
+> walk 0 0 4 11
+$ 0
+> walk 1 3 3 11
+* 1640 1 3 3 1.0 2 2 /flatctrl 0
+$ 0
+> click 1 104
+* 1453 500,1 501,1 502,4 503,1 504,1 505,1 506,1 507,1
+* 3776 102
+* 558 06,01,-32768
+1 2704 1 say 1
+= 102 6 1 0.0 6 0
+$ 16
+> click 1 101
+* 1453 500,0 501,2 502,5 503,0 504,0 505,0 506,0 507,0
+* 3776 102
+* 558 06,01,-32768
+1 2704 1 say 1
+= 102 6 1 0.0 0 0
+$ 32
+> click 1 103
+* 1453 500,1 501,1 502,4 503,1 504,1 505,1 506,1 507,1
+* 3776 102
+* 558 06,01,-32768
+1 2704 1 say 1
+= 102 6 1 0.0 2 0
+$ 48
+> click 0 101
+0 2704 0 say 1
+* 1453 500,0 501,2 502,5 503,0 504,0 505,0 506,0 507,0
+* 3776 102
+* 558 06,01,-32768
+= 102 6 1 0.0 4 0
+$ 64
+room 20 0000000000/0000000000/0000111000/0000111000/0000111000/000x000000/00000x0000/000x000000 4
+item 101 11 6 4 1.0 4 0
+item 102 7 0 7 0.0 6 1
+item 103 4 0 0 0.0 2 2
+item 104 1 3 6 0.0 6 0
+item 105 1 4 3 1.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105],"furniSource":100}
+box 501 wf_slc_furni_area 9 0 0.5 {"rootX":2,"rootY":1,"width":1,"height":5,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_furni_neighborhood 9 0 1.0 {"sourceType":2,"targetOffsetX":-1,"targetOffsetY":0,"tileOffsets":[[-1,1],[1,1],[2,-1]],"pickedFurniIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 503 wf_slc_furni_neighborhood 9 0 1.5 {"sourceType":1,"targetOffsetX":0,"targetOffsetY":-1,"tileOffsets":[[2,2],[1,0],[-2,-2],[-1,0],[-2,-2],[0,2],[1,2]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 504 wf_xtra_filter_furni 9 0 2.0 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 505 wf_act_toggle_state 9 0 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 506 wf_cnd_valid_moves 9 0 3.0 
+box 507 wf_act_log 9 0 3.5 {"message":"$(trigger_text) 1","delay":0,"userSource":200,"logLevel":2}
+box 508 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 509 wf_slc_furni_altitude 9 2 0.5 {"comparison":1,"altitude":"0.4","filterExisting":false,"invert":false,"delay":0}
+box 510 wf_slc_furni_picks 9 2 1.0 {"pickedFurniIds":[102,101,104,105],"filterExisting":false,"invert":true,"delay":0}
+box 511 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 512 wf_act_show_message 9 2 2.0 {"message":"say 2","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_act_move_rotate 9 2 2.5 {"direction":9,"rotation":0,"delay":0,"itemIds":[],"furniSource":0}
+box 514 wf_act_move_furni_to 9 2 3.0 {"direction":3,"spacing":2,"delay":0,"itemIds":[102],"furniSource":100}
+box 515 wf_cnd_valid_moves 9 2 3.5 
+box 516 wf_act_call_stacks 9 2 4.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 517 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 518 wf_slc_users_byaction 9 4 0.5 {"actionIds":2,"selectedAction":9,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":true,"delay":0}
+box 519 wf_xtra_filter_furni 9 4 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 520 wf_act_toggle_state 9 4 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 521 wf_act_show_message 9 4 2.0 {"message":"say 3","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_cnd_valid_moves 9 4 2.5 
+box 523 wf_act_log 9 4 3.0 {"message":"[a] 4","delay":0,"userSource":201,"logLevel":1}
+box 524 wf_act_call_stacks 9 4 3.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 525 wf_act_toggle_state 9 4 4.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 526 wf_slc_furni_signal 9 6 0.0 {"filterExisting":false,"invert":false,"delay":0}
+bot 0 7 1.0
+> walk 0 6 0 11
+* 1640 0 6 0 0.0 2 2 /flatctrl 5
+$ 0
+> walk 1 6 4 4
+* 1640 1 3 4 0.0 2 2 /flatctrl 0/mv 4,4,1.0
+$ 0
+> click 0 105
+* 1453 500,1
++ 1640 1 4 4 1.0 2 2 /flatctrl 0/mv 5,4,1.0
+$ 0
+> use 0 80
+0 2704 0 say 2
+0 2704 0 say 3
+* 2376 80 1
+* 1453 90,1 508,1 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1 520,1 521,1 522,1 523,1 524,1 525,1
+* 3999 1 8 1 9 0 0.0 4.0 80 0 500 0 0 0
+* 558 08,01,0 08,07,38 09,00,1152
++ 1640 1 5 4 1.0 2 2 /flatctrl 0/mv 6,4,1.0
+= 90 8 7 0.0 0 1
+$ 47
+! NO_TARGETS WARNING 517 wf_trg_recv_signal Nothing to act on: furni source the signal
+! WIRED_LOG WARNING 523 wf_act_log [a] 4 [Prova]
+! NO_TARGETS WARNING 508 wf_trg_recv_signal Nothing to act on: furni source the signal
+> walk 1 6 4 11
+* 1640 1 6 4 1.0 0 0 /flatctrl 0/lay 0.9
+$ 47
+> click 0 104
+* 1453 500,0
+$ 47
+> use 1 80
+$ 47
+> use 1 80
+$ 47
+> click 0 105
+* 1453 500,1
+$ 47
+> click 0 103
+* 1453 500,0
+$ 47
+room 21 0111000000/01x1000000/0111000000/00x0000000/0000x00000/0000000000/0x00000000/0000000000 4
+item 101 4 3 6 0.0 0 2
+item 102 4 5 4 0.0 6 2
+item 103 13 1 4 0.0 6 2
+item 104 7 6 3 0.0 2 1
+item 105 4 4 3 0.0 0 2
+item 106 12 0 2 1.0 0 0
+item 107 13 4 1 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_xtra_filter_furni 9 0 0.5 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 502 wf_act_toggle_state 9 0 1.0 {"delay":0,"itemIds":[101,104],"toggleType":0,"furniSource":200}
+box 503 wf_act_show_message 9 0 1.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_send_signal 9 0 2.0 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":201,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":0,"rotation":2,"delay":0,"itemIds":[107],"furniSource":100}
+box 506 wf_act_flee 9 0 3.0 {"delay":0,"itemIds":[102],"furniSource":100}
+box 507 wf_cnd_valid_moves 9 0 3.5 
+box 508 wf_act_log 9 0 4.0 {"message":"$(trigger_text) 2","delay":0,"userSource":201,"logLevel":0}
+box 509 wf_act_neg_log 9 0 4.5 {"message":"  Line  3","delay":0,"userSource":11,"logLevel":2}
+box 510 wf_act_call_stacks 9 0 5.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 511 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 512 wf_slc_users_bytype 9 2 0.5 {"entityType":4,"filterExisting":false,"invert":true,"delay":0}
+box 513 wf_slc_remote 9 2 1.0 {"intersect":false,"pickCount":0,"pickedFurniIds":[506,510],"filterExisting":false,"invert":true,"delay":0}
+box 514 wf_slc_users_byaction 9 2 1.5 {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":true,"invert":false,"delay":0}
+box 515 wf_act_toggle_state 9 2 2.0 {"delay":0,"itemIds":[103,101],"toggleType":0,"furniSource":200}
+box 516 wf_act_show_message 9 2 2.5 {"message":"say 4","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 517 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 518 wf_slc_furni_area 9 4 0.5 {"rootX":0,"rootY":2,"width":2,"height":5,"filterExisting":false,"invert":false,"delay":0}
+box 519 wf_slc_furni_bytype 9 4 1.0 {"sourceType":0,"matchState":false,"pickedFurniIds":[103],"filterExisting":false,"invert":false,"delay":0}
+box 520 wf_slc_users_handitem 9 4 1.5 {"handItemId":0,"filterExisting":true,"invert":false,"delay":0}
+box 521 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 522 wf_act_toggle_state 9 4 2.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 523 wf_slc_remote 9 6 0.0 {"intersect":false,"pickCount":0,"pickedFurniIds":[510,515,507],"filterExisting":false,"invert":true,"delay":0}
+box 524 wf_slc_users_onfurni 9 6 0.5 {"furniSource":201,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 525 wf_cnd_slc_quantity 9 6 1.0 {"comparison":1,"quantity":3,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 526 wf_act_neg_show_message 9 6 1.5 {"message":"not 5","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 527 wf_act_show_message 9 6 2.0 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 528 wf_act_move_rotate 9 6 2.5 {"direction":10,"rotation":2,"delay":0,"itemIds":[102],"furniSource":100}
+box 529 wf_act_flee 9 6 3.0 {"delay":0,"itemIds":[106,102],"furniSource":100}
+box 530 wf_cnd_valid_moves 9 6 3.5 
+box 531 wf_act_log 9 6 4.0 {"message":"line 7","delay":0,"userSource":900,"logLevel":1}
+> walk 0 4 1 11
+* 1640 0 4 1 0.2 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 4 1 11
+* 1640 1 3 2 1.0 0 0 /flatctrl 0
+$ 0
+> walk 0 6 3 11
+* 1640 0 6 3 1.0 3 3 /flatctrl 5
+$ 0
+> click 0 102
+0 2704 0 say 4
+* 1453 80,1 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1 510,1
+* 3776 107
+* 3999 1 5 4 6 4 0.0 0.0 102 6 500 0 0 0
+* 1453 80,0 81,1 90,1 101,0 102,0 103,3 104,0 105,0 107,1 509,1 511,1 512,1 513,1 514,4 515,1 516,1 517,1 518,1 519,1 520,1 521,1 522,1 523,1 524,1 525,1 526,1 527,1 528,1 529,1 530,1 531,1
+* 558 01,04,51 03,06,256 04,01,51 04,03,256 05,04,0 06,03,256 06,04,256 08,01,128 08,03,128 08,07,38
+= 101 3 6 0.0 0 0
+= 102 6 4 0.0 6 0
+= 103 1 4 0.0 6 3
+= 104 6 3 0.0 2 0
+= 105 4 3 0.0 0 0
+= 107 4 1 0.0 2 1
+= 90 8 7 0.0 0 1
+$ 47
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector, the signal
+! WIRED_LOG INFO 508 wf_act_log 2
+> click 1 105
+* 1453 80,1 500,0 501,0 502,0 503,0 504,0 505,0 506,0 507,0 508,0 510,0
+* 3776 107
+* 1453 80,0 81,0 90,2 101,1 102,1 103,0 104,1 105,1 107,2 509,0 511,0 512,2 513,2 514,5 515,0 516,0 517,0 518,0 519,0 520,0 521,0 522,0 523,0 524,0 525,0 526,0 527,0 528,0 529,0 530,0 531,0
+* 558 01,04,51 03,06,256 04,01,51 04,03,256 06,03,256 06,04,256 08,01,128 08,03,128 08,07,38
+1 2704 1 say 4
+= 101 3 6 0.0 0 1
+= 102 6 4 0.0 6 1
+= 103 1 4 0.0 6 0
+= 104 6 3 0.0 2 1
+= 105 4 3 0.0 0 1
+= 107 4 1 0.0 0 2
+= 90 8 7 0.0 0 2
+$ 94
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector, the signal
+! WIRED_LOG INFO 508 wf_act_log 2
+> click 1 101
+* 1453 80,1 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1 510,1
+* 3776 107
+* 1453 80,0 81,1 90,3 101,2 102,2 103,1 104,0 105,2 107,3 509,1 511,1 512,1 513,1 514,4 515,1 516,1 517,1 518,1 519,1 520,1 521,1 522,1 523,1 524,1 525,1 526,1 527,1 528,1 529,1 530,1 531,1
+* 558 01,04,51 03,06,256 04,01,51 04,03,256 06,03,256 06,04,256 08,01,128 08,03,128 08,07,38
+1 2704 1 say 4
+= 101 3 6 0.0 0 2
+= 102 6 4 0.0 6 2
+= 103 1 4 0.0 6 1
+= 104 6 3 0.0 2 0
+= 105 4 3 0.0 0 2
+= 107 4 1 0.0 6 3
+= 90 8 7 0.0 0 3
+$ 141
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector, the signal
+! WIRED_LOG INFO 508 wf_act_log 2
+> click 0 103
+0 2704 0 say 4
+* 1453 80,1 500,0 501,0 502,0 503,0 504,0 505,0 506,0 507,0 508,0 510,0
+* 3776 107
+* 1453 80,0 81,0 90,4 101,0 102,0 103,2 104,1 105,0 107,0 509,0 511,0 512,2 513,2 514,5 515,0 516,0 517,0 518,0 519,0 520,0 521,0 522,0 523,0 524,0 525,0 526,0 527,0 528,0 529,0 530,0 531,0
+* 558 01,04,51 03,06,256 04,01,51 04,03,256 06,03,256 06,04,256 08,01,128 08,03,128 08,07,38
+= 101 3 6 0.0 0 0
+= 102 6 4 0.0 6 0
+= 103 1 4 0.0 6 2
+= 104 6 3 0.0 2 1
+= 105 4 3 0.0 0 0
+= 107 4 1 0.0 4 0
+= 90 8 7 0.0 0 4
+$ 188
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector, the signal
+! WIRED_LOG INFO 508 wf_act_log 2
+> use 1 80
+$ 188
+room 22 00xx000000/0000000000/0000000000/0000000000/0011100000/0011100000/0011x0x000/0000000000 4
+item 101 10 4 1 0.0 2 0
+item 102 1 3 1 0.0 0 0
+item 103 12 5 2 0.0 0 0
+item 104 13 1 2 0.0 2 1
+item 105 4 1 0 0.0 0 2
+item 106 1 2 4 1.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_users_byaction 9 0 0.5 {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_furni_onfurni 9 0 1.0 {"selectionType":3,"furniSource":200,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 503 wf_xtra_filter_furni 9 0 1.5 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 504 wf_act_send_signal 9 0 2.0 {"delay":0,"itemIds":[80,81],"forwardItemIds":[105],"antennaSource":1,"furniForward":100,"userForward":200,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":9,"rotation":1,"delay":0,"itemIds":[101],"furniSource":100}
+box 506 wf_cnd_valid_moves 9 0 3.0 
+box 507 wf_act_log 9 0 3.5 {"message":"  Line  1","delay":0,"userSource":900,"logLevel":3}
+box 508 wf_xtra_exec_in_order 9 0 4.0 {}
+box 509 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 510 wf_slc_users_handitem 9 2 0.5 {"handItemId":0,"filterExisting":false,"invert":true,"delay":0}
+box 511 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 512 wf_act_move_furni_to 9 2 1.5 {"direction":1,"spacing":2,"delay":0,"itemIds":[101],"furniSource":100}
+box 513 wf_xtra_or_eval 9 2 2.0 {"requireAll":false,"evaluationMode":2,"evaluationValue":1}
+box 514 wf_act_toggle_state 9 2 2.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 515 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 516 wf_slc_users_onfurni 9 4 0.5 {"furniSource":100,"itemIds":[105,104],"filterExisting":false,"invert":false,"delay":0}
+box 517 wf_cnd_slc_quantity 9 4 1.0 {"comparison":0,"quantity":3,"sourceGroup":1,"sourceType":201,"itemIds":[101,106]}
+box 518 wf_act_toggle_state 9 4 1.5 {"delay":0,"itemIds":[101,105],"toggleType":0,"furniSource":0}
+box 519 wf_act_chase 9 4 2.0 {"delay":0,"itemIds":[106,103,102],"furniSource":100}
+box 520 wf_act_chase 9 4 2.5 {"delay":0,"itemIds":[103],"furniSource":100}
+box 521 wf_act_move_furni_to 9 4 3.0 {"direction":1,"spacing":3,"delay":0,"itemIds":[105],"furniSource":100}
+box 522 wf_act_log 9 4 3.5 {"message":"line 2","delay":0,"userSource":0,"logLevel":1}
+bot 3 1 0.0
+> walk 0 2 4 11
+* 1640 0 2 4 1.0 6 6 /flatctrl 5/sit 1.0
+$ 0
+> walk 1 4 1 11
+* 1640 1 4 1 0.4 1 1 /flatctrl 0
+$ 0
+> use 1 80
+$ 0
+> click 1 104
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1 507,1 508,1
+* 3776 101
+* 558 04,01,0 05,00,371 05,01,371 05,02,371 06,01,0
+* 1640 1 4 1 0.0 1 1 /flatctrl 0
++ 1640 1 4 1 0.0 1 1 /flatctrl 0
+= 101 5 0 1.05 4 0
+$ 17
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+! WIRED_LOG DEBUG 507 wf_act_log   Line  1 [Altra]
+room 24 0x00000000/0000000000/000x000000/0000000000/00011x0000/0001110000/000111x000/0000000000 4
+item 101 13 3 0 0.0 6 3
+item 102 13 0 6 0.0 0 3
+item 103 13 1 5 0.0 2 3
+item 104 13 1 4 0.0 0 3
+item 105 1 0 3 0.0 2 0
+item 106 5 0 2 0.0 0 0
+item 107 4 2 7 0.0 1 1
+item 108 13 5 3 0.0 4 2
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_slc_furni_signal 9 0 0.5 {"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_users_byname 9 0 1.0 {"namesText":"prova\taltra","filterExisting":true,"invert":false,"delay":0}
+box 503 wf_act_toggle_state 9 0 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 504 wf_act_send_signal 9 0 2.0 {"delay":0,"itemIds":[80,81],"forwardItemIds":[107],"antennaSource":0,"furniForward":100,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 505 wf_act_move_rotate 9 0 2.5 {"direction":0,"rotation":1,"delay":0,"itemIds":[107,103],"furniSource":100}
+box 506 wf_cnd_valid_moves 9 0 3.0 
+box 507 wf_act_log 9 0 3.5 {"message":"[a] 1","delay":0,"userSource":200,"logLevel":3}
+box 508 wf_act_neg_log 9 0 4.0 {"message":"%username% did 2","delay":0,"userSource":0,"logLevel":0}
+box 509 wf_act_call_stacks 9 0 4.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 510 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 511 wf_slc_users_byaction 9 2 0.5 {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 512 wf_xtra_filter_furni 9 2 1.0 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 513 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[107,105],"toggleType":0,"furniSource":200}
+box 514 wf_cnd_valid_moves 9 2 2.0 
+box 515 wf_act_neg_log 9 2 2.5 {"message":"%username% did 3","delay":0,"userSource":0,"logLevel":2}
+box 516 wf_act_call_stacks 9 2 3.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 517 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 518 wf_slc_furni_area 9 4 0.5 {"rootX":0,"rootY":0,"width":3,"height":2,"filterExisting":false,"invert":true,"delay":0}
+box 519 wf_slc_furni_bytype 9 4 1.0 {"sourceType":0,"matchState":true,"pickedFurniIds":[102,105],"filterExisting":true,"invert":false,"delay":0}
+box 520 wf_act_toggle_state 9 4 1.5 {"delay":0,"itemIds":[101],"toggleType":0,"furniSource":0}
+box 521 wf_act_show_message 9 4 2.0 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_cnd_valid_moves 9 4 2.5 
+box 523 wf_act_neg_log 9 4 3.0 {"message":"line 5","delay":0,"userSource":0,"logLevel":0}
+box 524 wf_slc_users_neighborhood 9 6 0.0 {"sourceType":5,"targetOffsetX":0,"targetOffsetY":1,"tileOffsets":[[-1,-2],[0,-2]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 525 wf_slc_furni_onfurni 9 6 0.5 {"selectionType":0,"furniSource":201,"itemIds":[],"filterExisting":false,"invert":true,"delay":0}
+box 526 wf_act_toggle_state 9 6 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 527 wf_act_show_message 9 6 1.5 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 528 wf_cnd_valid_moves 9 6 2.0 
+> walk 0 3 0 11
+* 1640 0 3 0 0.2 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 5 3 4
+* 1640 1 3 3 0.0 2 2 /flatctrl 0/mv 4,3,0.0
+$ 0
+> click 1 101
+* 1453 80,1 81,1 500,1 501,1 502,4 503,1 504,1 505,1 506,1 507,1 509,1
+* 3776 107
+* 3776 103
+* 1453 510,1 511,1 512,1 513,1 514,1 516,1
+* 1453 101,0 517,1 518,1 519,4 520,1 521,1 522,1
+* 558 01,05,51 02,07,256 03,00,51 08,01,128 08,03,128
++ 1640 1 4 3 0.0 2 2 /flatctrl 0/mv 5,3,0.2
+= 101 3 0 0.0 6 0
+= 103 1 5 0.0 4 3
+= 107 2 7 0.0 2 1
+$ 58
+! NO_TARGETS WARNING 517 wf_trg_recv_signal Nothing to act on: user source the selector
+! NO_TARGETS WARNING 510 wf_trg_recv_signal Nothing to act on: furni source the selector
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector
+! WIRED_LOG DEBUG 507 wf_act_log [a] 1
+> click 0 101
+* 1453 80,0 81,0 500,0 501,2 502,5 503,0 504,0 505,0 506,0 507,0 509,0
+* 3776 107
+* 3776 103
+* 1453 510,0 511,2 512,0 513,0 514,0 516,0
+* 1453 101,1 517,0 518,2 519,5 520,0 521,0 522,0
+* 558 01,05,51 02,07,256 03,00,51 08,01,128 08,03,128
++ 1640 1 5 3 0.2 2 2 /flatctrl 0
+= 101 3 0 0.0 6 1
+= 103 1 5 0.0 6 3
+= 107 2 7 0.0 3 1
+$ 116
+! NO_TARGETS WARNING 517 wf_trg_recv_signal Nothing to act on: user source the selector
+! NO_TARGETS WARNING 510 wf_trg_recv_signal Nothing to act on: furni source the selector
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector
+! WIRED_LOG DEBUG 507 wf_act_log [a] 1
+> walk 1 2 7 3
+$ 116
+> click 1 101
+* 1453 80,1 81,1 500,1 501,1 502,4 503,1 504,1 505,1 506,1 507,1 509,1
+* 3776 107
+* 3776 103
+* 1453 510,1 511,1 512,1 513,1 514,1 516,1
+* 1453 101,2 517,1 518,1 519,4 520,1 521,1 522,1
+* 558 01,05,51 02,07,256 03,00,51 08,01,128 08,03,128
+= 101 3 0 0.0 6 2
+= 103 1 5 0.0 0 3
+= 107 2 7 0.0 4 1
+$ 174
+! NO_TARGETS WARNING 517 wf_trg_recv_signal Nothing to act on: user source the selector
+! NO_TARGETS WARNING 510 wf_trg_recv_signal Nothing to act on: furni source the selector
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector
+! WIRED_LOG DEBUG 507 wf_act_log [a] 1
+> click 1 107
+* 1453 80,0 81,0 500,0 501,2 502,5 503,0 504,0 505,0 506,0 507,0 509,0
+* 3776 107
+* 3776 103
+* 1453 510,0 511,2 512,0 513,0 514,0 516,0
+* 1453 101,3 517,0 518,2 519,5 520,0 521,0 522,0
+* 558 01,05,51 02,07,256 03,00,51 08,01,128 08,03,128
+= 101 3 0 0.0 6 3
+= 103 1 5 0.0 2 3
+= 107 2 7 0.0 5 1
+$ 232
+! NO_TARGETS WARNING 517 wf_trg_recv_signal Nothing to act on: user source the selector
+! NO_TARGETS WARNING 510 wf_trg_recv_signal Nothing to act on: furni source the selector
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector user source the selector
+! WIRED_LOG DEBUG 507 wf_act_log [a] 1
+room 25 0000x00000/0000000000/0000111000/00x0111000/0000111000/0000000000/0000000000/0000000000 4
+item 101 13 0 0 0.0 6 3
+item 102 4 5 4 1.0 2 1
+item 103 11 1 5 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_xtra_filter_furni 9 0 0.5 {"amount":0,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 502 wf_cnd_slc_quantity 9 0 1.0 {"comparison":0,"quantity":2,"sourceGroup":0,"sourceType":0,"itemIds":[]}
+box 503 wf_act_neg_show_message 9 0 1.5 {"message":"not 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 2","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_send_signal 9 0 2.5 {"delay":0,"itemIds":[],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 506 wf_act_move_rotate 9 0 3.0 {"direction":0,"rotation":1,"delay":0,"itemIds":[103,102],"furniSource":100}
+box 507 wf_act_move_rotate 9 0 3.5 {"direction":0,"rotation":2,"delay":0,"itemIds":[103,101,102],"furniSource":100}
+box 508 wf_act_flee 9 0 4.0 {"delay":0,"itemIds":[101,102,103],"furniSource":100}
+box 509 wf_cnd_valid_moves 9 0 4.5 
+box 510 wf_act_neg_log 9 0 5.0 {"message":"[a] 3","delay":0,"userSource":201,"logLevel":0}
+box 511 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 512 wf_slc_remote 9 2 0.5 {"intersect":true,"pickCount":0,"pickedFurniIds":[501,505,509],"filterExisting":false,"invert":false,"delay":0}
+box 513 wf_xtra_filter_furni 9 2 1.0 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 514 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 515 wf_act_show_message 9 2 2.0 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 516 wf_act_move_furni_to 9 2 2.5 {"direction":4,"spacing":1,"delay":0,"itemIds":[103],"furniSource":100}
+box 517 wf_act_flee 9 2 3.0 {"delay":0,"itemIds":[102,103,101],"furniSource":100}
+box 518 wf_act_move_furni_to 9 2 3.5 {"direction":0,"spacing":0,"delay":0,"itemIds":[101,102,103],"furniSource":100}
+box 519 wf_act_log 9 2 4.0 {"message":"$(trigger_text) 5","delay":0,"userSource":900,"logLevel":2}
+box 520 wf_act_call_stacks 9 2 4.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 521 wf_act_toggle_state 9 2 5.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 522 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 523 wf_slc_users_onfurni 9 4 0.5 {"furniSource":100,"itemIds":[103],"filterExisting":false,"invert":false,"delay":0}
+box 524 wf_slc_users_onfurni 9 4 1.0 {"furniSource":201,"itemIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 525 wf_slc_remote 9 4 1.5 {"intersect":false,"pickCount":1,"pickedFurniIds":[515,503],"filterExisting":false,"invert":false,"delay":0}
+box 526 wf_cnd_slc_quantity 9 4 2.0 {"comparison":1,"quantity":1,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 527 wf_act_show_message 9 4 2.5 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 528 wf_act_send_signal 9 4 3.0 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":0,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 529 wf_act_move_rotate 9 4 3.5 {"direction":0,"rotation":1,"delay":0,"itemIds":[103],"furniSource":100}
+box 530 wf_act_rel_mov 9 4 4.0 {"horizontalDirection":0,"horizontalDistance":1,"verticalDirection":1,"verticalDistance":2,"delay":0,"itemIds":[101,102,103],"furniSource":100}
+box 531 wf_act_call_stacks 9 4 4.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 532 wf_act_toggle_state 9 4 5.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+bot 9 6 0.0
+> walk 0 3 2 11
+* 1640 0 3 2 0.0 2 2 /flatctrl 5
+$ 0
+> walk 1 5 0 11
+* 1640 1 5 0 0.0 1 1 /flatctrl 0
+$ 0
+> walk 0 0 0 11
+* 1640 0 0 0 0.2 6 6 /flatctrl 5
+$ 0
+> click 0 102
+* 1453 500,1 501,1 502,1 504,1 505,1 506,1 507,1 508,1 509,1
+* 3776 103
+* 3776 102
+* 3776 101
+* 3999 1 5 4 6 4 1.0 1.0 102 2 500 0 0 0 ; 1 1 5 2 5 0.0 0.0 103 4 500 0 0 0
+* 558 00,00,51 01,05,0 01,06,0 01,07,0 02,05,-32768 02,06,-32768 02,07,-32768 03,05,0 05,04,256 06,04,512
+* 1640 0 0 0 0.2 6 6 /flatctrl 5
++ 1640 0 0 0 0.2 6 6 /flatctrl 5
+= 101 0 0 0.0 4 3
+= 102 6 4 1.0 2 1
+= 103 2 5 0.0 4 0
+$ 26
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> click 1 102
+* 1453 500,0 501,0 502,0 504,0 505,0 506,0 507,0 508,0 509,0
+* 3776 103
+* 3776 102
+* 3776 101
+* 3999 1 6 4 7 4 1.0 0.0 102 2 500 0 0 0 ; 1 2 5 3 5 0.0 0.0 103 4 500 0 0 0
+* 558 00,00,51 02,05,0 02,06,0 02,07,0 03,05,-32768 03,06,-32768 03,07,-32768 04,05,0 06,04,256 07,04,256
+* 1640 0 0 0 0.2 6 6 /flatctrl 5
++ 1640 0 0 0 0.2 6 6 /flatctrl 5
+= 101 0 0 0.0 2 3
+= 102 7 4 0.0 2 1
+= 103 3 5 0.0 4 0
+$ 52
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> use 1 80
+$ 52
+> click 0 103
+* 1453 500,1 501,1 502,1 504,1 505,1 506,1 507,1 508,1 509,1
+* 3776 103
+* 3776 102
+* 3776 101
+* 3999 1 7 4 8 4 0.0 0.0 102 2 500 0 0 0 ; 1 3 5 4 5 0.0 0.0 103 4 500 0 0 0
+* 558 00,00,51 03,05,0 03,06,0 03,07,0 04,05,-32768 04,06,-32768 04,07,-32768 05,05,0 07,04,0 08,04,256
+* 1640 0 0 0 0.2 6 6 /flatctrl 5
++ 1640 0 0 0 0.2 6 6 /flatctrl 5
+= 101 0 0 0.0 0 3
+= 102 8 4 0.0 2 1
+= 103 4 5 0.0 4 0
+$ 78
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> click 1 103
+* 1453 500,0 501,0 502,0 504,0 505,0 506,0 507,0 508,0 509,0
+* 3776 103
+* 3776 102
+* 3776 101
+* 3999 1 8 4 9 4 0.0 5.5 102 2 500 0 0 0 ; 1 4 5 5 5 0.0 0.0 103 4 500 0 0 0
+* 558 00,00,51 04,05,0 04,06,0 04,07,0 05,05,-32768 05,06,-32768 05,07,-32768 06,05,0 08,04,0 09,04,1664
+* 1640 0 0 0 0.2 6 6 /flatctrl 5
++ 1640 0 0 0 0.2 6 6 /flatctrl 5
+= 101 0 0 0.0 6 3
+= 102 9 4 5.5 2 1
+= 103 5 5 0.0 4 0
+$ 104
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+room 26 0000000000/011100x000/0111000000/0x11x00000/0000000000/0000000000/0000000000/000000x000 4
+item 101 3 2 1 1.0 4 0
+item 102 13 6 3 0.0 6 2
+item 103 3 5 5 0.0 4 1
+item 104 7 2 2 1.1 6 0
+item 105 4 3 0 0.0 6 1
+item 106 4 1 4 0.0 2 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_users_signal 9 0 0.5 {"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_furni_altitude 9 0 1.0 {"comparison":2,"altitude":"0.4","filterExisting":false,"invert":false,"delay":0}
+box 503 wf_slc_users_byaction 9 0 1.5 {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":true,"invert":false,"delay":0}
+box 504 wf_cnd_slc_quantity 9 0 2.0 {"comparison":2,"quantity":0,"sourceGroup":0,"sourceType":11,"itemIds":[]}
+box 505 wf_act_toggle_state 9 0 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 506 wf_act_show_message 9 0 3.0 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 507 wf_act_flee 9 0 3.5 {"delay":0,"itemIds":[101],"furniSource":100}
+box 508 wf_act_move_furni_to 9 0 4.0 {"direction":1,"spacing":3,"delay":0,"itemIds":[103],"furniSource":100}
+box 509 wf_cnd_valid_moves 9 0 4.5 
+box 510 wf_act_log 9 0 5.0 {"message":"[a] 2","delay":0,"userSource":200,"logLevel":1}
+box 511 wf_act_neg_log 9 0 5.5 {"message":"[a] 3","delay":0,"userSource":201,"logLevel":2}
+box 512 wf_act_call_stacks 9 0 6.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 513 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 514 wf_slc_users_onfurni 9 2 0.5 {"furniSource":200,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 515 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 516 wf_act_show_message 9 2 1.5 {"message":"say 4","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 517 wf_act_move_rotate 9 2 2.0 {"direction":7,"rotation":0,"delay":0,"itemIds":[101],"furniSource":100}
+box 518 wf_act_move_furni_to 9 2 2.5 {"direction":1,"spacing":1,"delay":0,"itemIds":[],"furniSource":0}
+box 519 wf_act_move_furni_to 9 2 3.0 {"direction":3,"spacing":2,"delay":0,"itemIds":[103,106],"furniSource":100}
+box 520 wf_cnd_valid_moves 9 2 3.5 
+box 521 wf_act_neg_log 9 2 4.0 {"message":"%username% did 5","delay":0,"userSource":11,"logLevel":1}
+box 522 wf_act_call_stacks 9 2 4.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 523 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 524 wf_slc_users_area 9 4 0.5 {"rootX":0,"rootY":1,"width":5,"height":2,"filterExisting":false,"invert":false,"delay":0}
+box 525 wf_slc_users_area 9 4 1.0 {"rootX":5,"rootY":4,"width":6,"height":6,"filterExisting":true,"invert":false,"delay":0}
+box 526 wf_slc_furni_neighborhood 9 4 1.5 {"sourceType":3,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[-1,0],[2,-1],[2,-2],[1,0]],"pickedFurniIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 527 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 528 wf_act_show_message 9 4 2.5 {"message":"say 6","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 529 wf_act_send_signal 9 4 3.0 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":1,"furniForward":200,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 530 wf_act_chase 9 4 3.5 {"delay":0,"itemIds":[106],"furniSource":100}
+box 531 wf_act_move_rotate 9 4 4.0 {"direction":8,"rotation":1,"delay":0,"itemIds":[101,102],"furniSource":100}
+box 532 wf_act_flee 9 4 4.5 {"delay":0,"itemIds":[103],"furniSource":100}
+box 533 wf_act_log 9 4 5.0 {"message":"  Line  7","delay":0,"userSource":0,"logLevel":3}
+box 534 wf_act_call_stacks 9 4 5.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 535 wf_act_toggle_state 9 4 6.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 536 wf_slc_users_neighborhood 9 6 0.0 {"sourceType":3,"targetOffsetX":0,"targetOffsetY":0,"tileOffsets":[[0,1],[0,2],[-1,0],[1,-2],[2,0],[1,-2],[0,0]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 537 wf_act_show_message 9 6 0.5 {"message":"say 8","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 538 wf_act_move_furni_to 9 6 1.0 {"direction":1,"spacing":0,"delay":0,"itemIds":[102],"furniSource":100}
+box 539 wf_act_move_rotate 9 6 1.5 {"direction":0,"rotation":0,"delay":0,"itemIds":[101,105,104,102],"furniSource":100}
+box 540 wf_act_move_rotate 9 6 2.0 {"direction":2,"rotation":0,"delay":0,"itemIds":[102],"furniSource":100}
+> walk 0 3 0 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 2 2 11
+$ 0
+> click 1 104
+* 1453 500,1 501,1 502,1 503,4 509,1 511,1
+$ 35
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the clicked user, the signal
+! WIRED_LOG ERROR 511 wf_act_neg_log [a] 3
+> click 1 101
+* 1453 500,0 501,2 502,2 503,5 509,0 511,0
+$ 70
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the clicked user, the signal
+! WIRED_LOG ERROR 511 wf_act_neg_log [a] 3
+> walk 1 2 1 11
+* 1640 1 2 1 1.1 1 1 /flatctrl 0
+$ 70
+> click 1 105
+* 1453 500,1 501,1 502,1 503,4 509,1 511,1
+$ 105
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the clicked user, the signal
+! WIRED_LOG ERROR 511 wf_act_neg_log [a] 3
+> use 1 80
+$ 105
+> walk 0 2 2 11
+$ 105
+> walk 0 1 7 11
+* 1640 0 1 7 0.0 4 4 /flatctrl 5
+$ 105
+room 27 0x11100000/0011100000/0011100000/0000000000/0000000000/000000x000/0000000000/000000x000 4
+item 101 1 2 3 0.0 2 0
+item 102 13 3 0 1.0 6 0
+item 103 3 1 1 1.0 0 1
+item 104 1 5 6 0.0 4 0
+item 105 13 6 3 0.0 4 2
+item 106 7 6 1 0.0 6 1
+item 107 3 0 5 0.0 2 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_slc_users_group 9 0 0.5 {"groupType":1,"selectedGroupId":0,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_act_toggle_state 9 0 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 503 wf_act_rel_mov 9 0 1.5 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":1,"verticalDistance":0,"delay":0,"itemIds":[104,105],"furniSource":100}
+box 504 wf_cnd_valid_moves 9 0 2.0 
+box 505 wf_act_neg_log 9 0 2.5 {"message":"line 1","delay":0,"userSource":0,"logLevel":1}
+box 506 wf_xtra_or_eval 9 0 3.0 {"requireAll":false,"evaluationMode":2,"evaluationValue":1}
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":200,"itemIds":[]}
+box 508 wf_slc_furni_onfurni 9 2 0.5 {"selectionType":1,"furniSource":100,"itemIds":[106,107,102],"filterExisting":false,"invert":false,"delay":0}
+box 509 wf_slc_furni_area 9 2 1.0 {"rootX":2,"rootY":1,"width":0,"height":3,"filterExisting":false,"invert":true,"delay":0}
+box 510 wf_slc_users_team 9 2 1.5 {"teamType":0,"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_xtra_filter_users 9 2 2.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 512 wf_act_show_message 9 2 2.5 {"message":"say 2","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_act_neg_log 9 2 3.0 {"message":"%username% did 3","delay":0,"userSource":200,"logLevel":1}
+box 514 wf_xtra_exec_in_order 9 2 3.5 {}
+box 515 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 516 wf_slc_furni_picks 9 4 0.5 {"pickedFurniIds":[106,102,105],"filterExisting":false,"invert":false,"delay":0}
+box 517 wf_slc_furni_picks 9 4 1.0 {"pickedFurniIds":[101,107],"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_act_toggle_state 9 4 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":100}
+box 519 wf_act_show_message 9 4 2.0 {"message":"say 4","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 520 wf_act_move_rotate 9 4 2.5 {"direction":5,"rotation":2,"delay":0,"itemIds":[102],"furniSource":100}
+box 521 wf_act_move_rotate 9 4 3.0 {"direction":11,"rotation":1,"delay":0,"itemIds":[103,105],"furniSource":100}
+box 522 wf_slc_users_byaction 9 6 0.0 {"actionIds":2,"selectedAction":9,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 523 wf_act_toggle_state 9 6 0.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 524 wf_act_show_message 9 6 1.0 {"message":"say 5","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 525 wf_act_chase 9 6 1.5 {"delay":0,"itemIds":[106,107,101],"furniSource":100}
+box 526 wf_act_chase 9 6 2.0 {"delay":0,"itemIds":[],"furniSource":0}
+box 527 wf_act_move_furni_to 9 6 2.5 {"direction":6,"spacing":3,"delay":0,"itemIds":[107],"furniSource":100}
+box 528 wf_cnd_valid_moves 9 6 3.0 
+box 529 wf_act_log 9 6 3.5 {"message":"  Line  6","delay":0,"userSource":0,"logLevel":2}
+box 530 wf_act_neg_log 9 6 4.0 {"message":"%username% did 7","delay":0,"userSource":0,"logLevel":0}
+bot 0 5 0.1
+> walk 0 5 6 11
+* 1640 0 5 6 0.0 4 4 /flatctrl 5/sit 1.0
+$ 0
+> walk 1 5 6 11
+$ 0
+> use 1 80
+$ 0
+> walk 1 4 5 11
+* 1640 1 4 5 0.0 2 2 /flatctrl 0
+$ 0
+> click 1 107
+* 1453 500,1 501,1 504,1 505,1 506,1
+$ 15
+! WIRED_LOG WARNING 505 wf_act_neg_log line 1 [Altra]
+> click 0 101
+* 1453 500,0 501,2 504,0 505,0 506,0
+$ 30
+! WIRED_LOG WARNING 505 wf_act_neg_log line 1 [Prova]
+> walk 0 0 4 11
+* 1640 0 0 4 0.0 6 6 /flatctrl 5
+$ 30
+> walk 1 1 3 11
+* 1640 1 1 3 0.0 7 7 /flatctrl 0
+$ 30
+room 28 0001110000/0001110000/0001110000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 13 3 4 0.0 6 0
+item 102 13 2 1 0.0 6 2
+item 103 4 5 3 0.0 3 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_users_area 9 0 0.5 {"rootX":0,"rootY":2,"width":5,"height":6,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_cnd_slc_quantity 9 0 1.0 {"comparison":2,"quantity":0,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 503 wf_act_neg_show_message 9 0 1.5 {"message":"not 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_toggle_state 9 0 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 505 wf_act_show_message 9 0 2.5 {"message":"say 2","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 506 wf_act_log 9 0 3.0 {"message":"[a] 3","delay":0,"userSource":0,"logLevel":2}
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 508 wf_slc_furni_signal 9 2 0.5 {"filterExisting":false,"invert":false,"delay":0}
+box 509 wf_slc_users_byaction 9 2 1.0 {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":true,"invert":false,"delay":0}
+box 510 wf_slc_users_byaction 9 2 1.5 {"actionIds":2,"selectedAction":7,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_act_show_message 9 2 2.0 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 512 wf_act_rel_mov 9 2 2.5 {"horizontalDirection":1,"horizontalDistance":1,"verticalDirection":0,"verticalDistance":0,"delay":0,"itemIds":[101,102,103],"furniSource":100}
+box 513 wf_cnd_valid_moves 9 2 3.0 
+box 514 wf_act_neg_log 9 2 3.5 {"message":"  Line  5","delay":0,"userSource":201,"logLevel":3}
+box 515 wf_xtra_or_eval 9 2 4.0 {"requireAll":false,"evaluationMode":2,"evaluationValue":1}
+box 516 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 517 wf_slc_furni_area 9 4 0.5 {"rootX":0,"rootY":3,"width":7,"height":6,"filterExisting":false,"invert":false,"delay":0}
+box 518 wf_xtra_filter_furni 9 4 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 519 wf_cnd_slc_quantity 9 4 1.5 {"comparison":0,"quantity":1,"sourceGroup":1,"sourceType":200,"itemIds":[101,103]}
+box 520 wf_act_toggle_state 9 4 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":100}
+box 521 wf_act_show_message 9 4 2.5 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_cnd_valid_moves 9 4 3.0 
+box 523 wf_act_log 9 4 3.5 {"message":"%username% did 7","delay":0,"userSource":200,"logLevel":1}
+box 524 wf_act_neg_log 9 4 4.0 {"message":"[a] 8","delay":0,"userSource":900,"logLevel":3}
+box 525 wf_xtra_or_eval 9 4 4.5 {"requireAll":false,"evaluationMode":1,"evaluationValue":1}
+box 526 wf_act_call_stacks 9 4 5.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 527 wf_xtra_exec_in_order 9 4 5.5 {}
+> walk 0 2 1 11
+* 1640 0 2 1 0.2 0 0 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 2 1 11
+* 1640 1 1 2 0.0 0 0 /flatctrl 0
+$ 0
+> walk 1 2 1 4
+$ 0
+> walk 0 3 4 11
+* 1640 0 3 4 0.2 4 4 /flatctrl 5
+$ 0
+> click 1 103
+0 2704 0 say 2
+* 1453 500,1 501,1 502,1 504,1 505,1 506,1
+1 2704 1 say 2
+$ 18
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+! WIRED_LOG ERROR 506 wf_act_log [a] 3 [Altra]
+> walk 0 5 3 11
+$ 18
+room 29 0000000000/0000000000/00000x0000/0000000000/0000111000/0000111000/0000111000/0000000000 4
+item 101 11 2 5 1.0 6 0
+item 102 4 1 6 0.0 7 1
+item 103 7 4 0 0.0 0 0
+item 104 7 0 5 0.0 2 0
+item 105 13 1 4 0.0 4 3
+item 106 4 0 7 0.0 1 1
+item 107 4 4 3 0.0 2 0
+item 108 7 4 2 0.0 6 1
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_slc_remote 9 0 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[102,103],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_furni_picks 9 0 1.0 {"pickedFurniIds":[103,105,101,102],"filterExisting":true,"invert":false,"delay":0}
+box 503 wf_xtra_filter_furni 9 0 1.5 {"amount":0,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 504 wf_act_neg_send_signal 9 0 2.0 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":0,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 505 wf_act_move_furni_to 9 0 2.5 {"direction":3,"spacing":0,"delay":0,"itemIds":[107],"furniSource":100}
+box 506 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 507 wf_xtra_filter_users 9 2 0.5 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 508 wf_cnd_slc_quantity 9 2 1.0 {"comparison":2,"quantity":0,"sourceGroup":0,"sourceType":11,"itemIds":[]}
+box 509 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[105,102],"toggleType":0,"furniSource":200}
+box 510 wf_act_show_message 9 2 2.0 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 511 wf_act_move_furni_to 9 2 2.5 {"direction":5,"spacing":2,"delay":0,"itemIds":[106],"furniSource":100}
+box 512 wf_cnd_valid_moves 9 2 3.0 
+box 513 wf_act_log 9 2 3.5 {"message":"line 2","delay":0,"userSource":200,"logLevel":0}
+box 514 wf_act_neg_log 9 2 4.0 {"message":"line 3","delay":0,"userSource":201,"logLevel":0}
+box 515 wf_act_toggle_state 9 2 4.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 516 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":200,"itemIds":[]}
+box 517 wf_act_show_message 9 4 0.5 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 518 wf_act_rel_mov 9 4 1.0 {"horizontalDirection":0,"horizontalDistance":2,"verticalDirection":0,"verticalDistance":1,"delay":0,"itemIds":[],"furniSource":0}
+box 519 wf_act_move_rotate 9 4 1.5 {"direction":10,"rotation":2,"delay":0,"itemIds":[106],"furniSource":100}
+box 520 wf_act_rel_mov 9 4 2.0 {"horizontalDirection":1,"horizontalDistance":0,"verticalDirection":0,"verticalDistance":1,"delay":0,"itemIds":[106],"furniSource":100}
+box 521 wf_cnd_valid_moves 9 4 2.5 
+box 522 wf_act_log 9 4 3.0 {"message":"$(trigger_text) 5","delay":0,"userSource":11,"logLevel":3}
+box 523 wf_act_neg_log 9 4 3.5 {"message":"[a] 6","delay":0,"userSource":200,"logLevel":1}
+> walk 0 0 7 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 0 3 11
+* 1640 1 0 3 0.0 0 0 /flatctrl 0
+$ 0
+> click 1 103
+* 1453 500,1 501,1 502,4 503,1 505,1
+* 3999 1 4 0 5 4 0.0 1.0 103 0 500 0 0 0
+* 558 04,00,0 05,04,512
+= 103 5 4 1.0 0 0
+$ 13
+> click 1 107
+* 1453 500,0 501,2 502,5 503,0 505,0
+* 3999 1 4 3 5 4 0.0 2.0 107 2 500 0 0 0
+* 558 04,03,0 05,04,768
+= 107 5 4 2.0 2 0
+$ 26
+> click 0 108
+* 1453 500,1 501,1 502,4 503,1 505,1
+* 3999 1 4 2 6 5 0.0 1.0 108 6 500 0 0 0
+* 558 04,02,0 06,05,512
+= 108 6 5 1.0 6 1
+$ 39
+> click 0 106
+* 1453 500,0 501,2 502,5 503,0 505,0
+* 3999 1 0 7 6 5 0.0 2.0 106 1 500 0 0 0
+* 558 00,07,0 06,05,768
+= 106 6 5 2.0 1 1
+$ 52
+> click 0 108
+* 1453 500,1 501,1 502,4 503,1 505,1
+* 3999 1 6 5 6 5 1.0 3.0 108 6 500 0 0 0
+* 558 06,05,1024
+= 108 6 5 3.0 6 1
+$ 65
+> click 1 101
+* 1453 500,0 501,2 502,5 503,0 505,0
+* 3999 1 2 5 6 5 1.0 4.0 101 6 500 0 0 0
+* 558 02,05,0 03,05,0 04,05,256 06,05,-32768 07,05,-32768 08,05,-32768
+= 101 6 5 4.0 6 0
+$ 78
+> walk 1 6 5 11
+* 1640 1 5 5 1.0 2 2 /flatctrl 0
+$ 78
+room 31 0000000000/0000x00000/0011100000/0011100000/0011100000/0000000000/0000000000/0000000000 4
+item 101 1 1 7 0.0 2 0
+item 102 7 4 0 0.0 6 1
+item 103 1 1 4 0.0 4 0
+item 104 4 1 5 0.0 5 1
+item 105 1 0 2 0.0 4 0
+item 106 4 5 5 0.0 4 2
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_users_handitem 9 0 0.5 {"handItemId":0,"filterExisting":false,"invert":true,"delay":0}
+box 502 wf_xtra_filter_users 9 0 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 503 wf_act_toggle_state 9 0 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_move_furni_to 9 0 2.5 {"direction":6,"spacing":0,"delay":0,"itemIds":[102],"furniSource":100}
+box 506 wf_act_call_stacks 9 0 3.0 {"delay":0,"itemIds":[91],"furniSource":100}
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 508 wf_slc_users_byname 9 2 0.5 {"namesText":"PROVA\tnobody","filterExisting":false,"invert":false,"delay":0}
+box 509 wf_slc_users_onfurni 9 2 1.0 {"furniSource":0,"itemIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 510 wf_slc_users_onfurni 9 2 1.5 {"furniSource":100,"itemIds":[101],"filterExisting":true,"invert":false,"delay":0}
+box 511 wf_act_toggle_state 9 2 2.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":100}
+box 512 wf_act_show_message 9 2 2.5 {"message":"say 2","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_act_move_furni_to 9 2 3.0 {"direction":3,"spacing":0,"delay":0,"itemIds":[106],"furniSource":100}
+box 514 wf_act_flee 9 2 3.5 {"delay":0,"itemIds":[105],"furniSource":100}
+box 515 wf_cnd_valid_moves 9 2 4.0 
+box 516 wf_xtra_exec_in_order 9 2 4.5 {}
+box 517 wf_act_toggle_state 9 2 5.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 518 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 519 wf_act_toggle_state 9 4 0.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 520 wf_act_show_message 9 4 1.0 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 521 wf_cnd_valid_moves 9 4 1.5 
+box 522 wf_act_log 9 4 2.0 {"message":"[a] 4","delay":0,"userSource":201,"logLevel":3}
+box 523 wf_act_neg_log 9 4 2.5 {"message":"line 5","delay":0,"userSource":200,"logLevel":1}
+box 524 wf_act_toggle_state 9 4 3.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 6 1 11
+* 1640 0 6 1 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 2 4 4
+* 1640 1 2 4 1.0 3 3 /flatctrl 0
+$ 0
+> click 1 101
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1
+* 3999 1 1 7 3 0 0.0 0.0 101 2 500 0 0 0
+* 558 01,07,0 03,00,-32768
+= 101 3 0 0.0 2 0
+$ 17
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> use 0 80
+0 2704 0 say 2
+* 2376 80 1
+* 1453 90,1 507,1 508,1 509,4 510,4 511,1 512,1 513,1 514,1 515,1 516,1 517,1
+* 3999 1 8 1 6 6 0.0 0.0 80 0 500 0 0 0 ; 1 0 2 1 2 0.0 0.0 105 4 500 0 0 0
+* 558 00,02,0 01,02,-32768 06,06,128 08,01,0 08,07,38
+= 105 1 2 0.0 4 0
+= 90 8 7 0.0 0 1
+$ 42
+! NO_TARGETS WARNING 507 wf_trg_recv_signal Nothing to act on: furni source the picked furni
+> walk 1 1 2 1
+* 1640 1 2 4 1.0 7 7 /flatctrl 0/mv 1,3,0.0
+$ 42
+> click 1 103
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0 506,0
++ 1640 1 1 3 0.0 0 0 /flatctrl 0/mv 1,2,0.0
+$ 59
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> use 0 80
+0 2704 0 say 2
+* 2376 80 0
+* 1453 90,2 507,0 508,2 509,5 510,5 511,0 512,0 513,0 514,0 515,0 516,0 517,0
+* 558 06,06,128 08,07,38
++ 1640 1 1 2 0.0 4 4 /flatctrl 0/sit 1.0
+= 90 8 7 0.0 0 2
+$ 84
+! NO_TARGETS WARNING 507 wf_trg_recv_signal Nothing to act on: furni source the picked furni
+> click 0 101
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1 506,1
+* 558 03,00,-32768
++ 1640 1 1 2 0.0 4 4 /flatctrl 0/sit 1.0
+$ 101
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+> walk 1 4 0 11
+* 1640 1 4 0 1.0 7 7 /flatctrl 0
+$ 101
+room 33 0111000000/0111000000/0111000000/0000000000/0000000000/000x000000/0x00000000/0000000000 4
+item 101 13 1 4 0.0 2 3
+item 102 5 4 2 0.0 2 0
+item 103 12 5 0 0.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_users_group 9 0 0.5 {"groupType":1,"selectedGroupId":0,"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_xtra_filter_furni 9 0 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 503 wf_cnd_slc_quantity 9 0 1.5 {"comparison":2,"quantity":0,"sourceGroup":1,"sourceType":0,"itemIds":[102]}
+box 504 wf_act_neg_show_message 9 0 2.0 {"message":"not 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_toggle_state 9 0 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":0}
+box 506 wf_act_show_message 9 0 3.0 {"message":"say 2","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 507 wf_act_send_signal 9 0 3.5 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":0,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 508 wf_act_log 9 0 4.0 {"message":"%username% did 3","delay":0,"userSource":900,"logLevel":3}
+box 509 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":200,"itemIds":[]}
+box 510 wf_slc_furni_bytype 9 2 0.5 {"sourceType":0,"matchState":false,"pickedFurniIds":[101,103],"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_xtra_filter_furni 9 2 1.0 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 512 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[103],"toggleType":0,"furniSource":100}
+box 513 wf_act_show_message 9 2 2.0 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 514 wf_act_send_signal 9 2 2.5 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":1,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 515 wf_act_move_rotate 9 2 3.0 {"direction":8,"rotation":1,"delay":0,"itemIds":[102],"furniSource":100}
+box 516 wf_act_move_furni_to 9 2 3.5 {"direction":1,"spacing":2,"delay":0,"itemIds":[],"furniSource":0}
+box 517 wf_act_move_rotate 9 2 4.0 {"direction":4,"rotation":2,"delay":0,"itemIds":[102],"furniSource":100}
+box 518 wf_cnd_valid_moves 9 2 4.5 
+box 519 wf_act_neg_log 9 2 5.0 {"message":"[a] 5","delay":0,"userSource":200,"logLevel":0}
+box 520 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 521 wf_slc_furni_neighborhood 9 4 0.5 {"sourceType":0,"targetOffsetX":1,"targetOffsetY":0,"tileOffsets":[[-1,0],[0,-2],[2,0],[1,2]],"pickedFurniIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 522 wf_xtra_filter_furni 9 4 1.0 {"amount":2,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 523 wf_act_toggle_state 9 4 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 524 wf_act_chase 9 4 2.0 {"delay":0,"itemIds":[101],"furniSource":100}
+box 525 wf_cnd_valid_moves 9 4 2.5 
+box 526 wf_act_log 9 4 3.0 {"message":"%username% did 6","delay":0,"userSource":0,"logLevel":2}
+box 527 wf_act_neg_log 9 4 3.5 {"message":"%username% did 7","delay":0,"userSource":900,"logLevel":3}
+box 528 wf_act_toggle_state 9 4 4.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 5 0 11
+* 1640 0 5 0 1.05 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 1 4 11
+* 1640 1 1 4 0.2 2 2 /flatctrl 0
+$ 0
+> use 1 80
+$ 0
+> click 1 102
+* 1453 102,1 500,1 501,1 502,1 503,1 505,1 506,1 507,1 508,1
+* 558 04,02,204 04,03,204
+= 102 4 2 0.0 2 1
+$ 21
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG DEBUG 508 wf_act_log %username% did 3 [Altra]
+> click 1 102
+* 1453 102,0 500,0 501,2 502,0 503,0 505,0 506,0 507,0 508,0
+* 558 04,02,204 04,03,204
+= 102 4 2 0.0 2 0
+$ 42
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG DEBUG 508 wf_act_log %username% did 3 [Altra]
+room 35 0000000000/0011100000/001110x000/0011100000/000x000000/0000000000/0000000000/0000000000 4
+item 101 7 5 6 0.0 4 1
+item 102 5 2 2 1.0 0 0
+item 103 10 0 7 0.0 6 0
+item 104 13 0 6 0.0 6 2
+item 105 13 1 6 0.0 4 2
+item 106 4 3 1 1.0 5 2
+item 107 3 3 0 2.0 2 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107],"furniSource":100}
+box 501 wf_xtra_filter_furni 9 0 0.5 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 502 wf_cnd_slc_quantity 9 0 1.0 {"comparison":2,"quantity":1,"sourceGroup":1,"sourceType":200,"itemIds":[102,104]}
+box 503 wf_act_toggle_state 9 0 1.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_cnd_valid_moves 9 0 2.5 
+box 506 wf_act_neg_log 9 0 3.0 {"message":"%username% did 2","delay":0,"userSource":900,"logLevel":3}
+box 507 wf_act_call_stacks 9 0 3.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 508 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 509 wf_slc_users_handitem 9 2 0.5 {"handItemId":0,"filterExisting":false,"invert":false,"delay":0}
+box 510 wf_act_toggle_state 9 2 1.0 {"delay":0,"itemIds":[101,102],"toggleType":0,"furniSource":201}
+box 511 wf_act_show_message 9 2 1.5 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 512 wf_act_move_rotate 9 2 2.0 {"direction":0,"rotation":2,"delay":0,"itemIds":[103],"furniSource":100}
+box 513 wf_act_move_rotate 9 2 2.5 {"direction":7,"rotation":1,"delay":0,"itemIds":[103,101],"furniSource":100}
+box 514 wf_act_move_furni_to 9 2 3.0 {"direction":7,"spacing":1,"delay":0,"itemIds":[103],"furniSource":100}
+box 515 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 516 wf_slc_remote 9 4 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[501,511],"filterExisting":false,"invert":false,"delay":0}
+box 517 wf_act_toggle_state 9 4 1.0 {"delay":0,"itemIds":[107],"toggleType":0,"furniSource":0}
+box 518 wf_act_show_message 9 4 1.5 {"message":"say 4","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 519 wf_act_send_signal 9 4 2.0 {"delay":0,"itemIds":[80,81],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":200,"signalPerFurni":true,"signalPerUser":false,"channel":0}
+box 520 wf_cnd_valid_moves 9 4 2.5 
+box 521 wf_slc_users_signal 9 6 0.0 {"filterExisting":false,"invert":false,"delay":0}
+box 522 wf_slc_remote 9 6 0.5 {"intersect":false,"pickCount":0,"pickedFurniIds":[505],"filterExisting":false,"invert":false,"delay":0}
+box 523 wf_xtra_filter_furni 9 6 1.0 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 524 wf_act_show_message 9 6 1.5 {"message":"say 5","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 525 wf_act_move_furni_to 9 6 2.0 {"direction":5,"spacing":2,"delay":0,"itemIds":[],"furniSource":0}
+box 526 wf_act_move_rotate 9 6 2.5 {"direction":0,"rotation":2,"delay":0,"itemIds":[105,106,104,102],"furniSource":100}
+box 527 wf_act_move_furni_to 9 6 3.0 {"direction":3,"spacing":3,"delay":0,"itemIds":[106],"furniSource":100}
+box 528 wf_cnd_valid_moves 9 6 3.5 
+box 529 wf_act_neg_log 9 6 4.0 {"message":"%username% did 6","delay":0,"userSource":0,"logLevel":2}
+bot 3 1 2.1
+> walk 0 2 2 11
+$ 0
+> walk 1 5 6 4
+* 1640 1 3 6 0.0 2 2 /flatctrl 0/mv 4,6,0.0
+$ 0
+> walk 1 6 6 11
+* 1640 1 6 6 0.0 2 2 /flatctrl 0
+$ 0
+> click 0 101
+* 1453 500,1 501,1 505,1 506,1
+$ 17
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the selector
+! WIRED_LOG DEBUG 506 wf_act_neg_log %username% did 2 [Prova]
+> walk 1 1 6 11
+* 1640 1 1 6 0.2 6 6 /flatctrl 0
+$ 17
+> use 1 80
+$ 17
+room 37 0111000000/0111000000/0111000000/0000000000/0000000000/0000000000/0000000000/0000000000 4
+item 101 7 3 4 0.0 2 0
+item 102 13 5 2 0.0 6 1
+item 103 4 6 6 0.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103],"furniSource":100}
+box 501 wf_slc_users_onfurni 9 0 0.5 {"furniSource":0,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_xtra_filter_users 9 0 1.0 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 503 wf_act_show_message 9 0 1.5 {"message":"say 1","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_send_signal 9 0 2.0 {"delay":0,"itemIds":[80,81],"forwardItemIds":[102,101,103],"antennaSource":1,"furniForward":100,"userForward":201,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 505 wf_act_log 9 0 2.5 {"message":"%username% did 2","delay":0,"userSource":201,"logLevel":2}
+box 506 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":200,"itemIds":[]}
+box 507 wf_slc_users_area 9 2 0.5 {"rootX":2,"rootY":1,"width":0,"height":3,"filterExisting":false,"invert":false,"delay":0}
+box 508 wf_slc_users_byaction 9 2 1.0 {"actionIds":2,"selectedAction":7,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 509 wf_xtra_filter_furni 9 2 1.5 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 510 wf_act_show_message 9 2 2.0 {"message":"say 3","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 511 wf_act_move_rotate 9 2 2.5 {"direction":10,"rotation":0,"delay":0,"itemIds":[102],"furniSource":100}
+box 512 wf_act_move_furni_to 9 2 3.0 {"direction":6,"spacing":0,"delay":0,"itemIds":[],"furniSource":0}
+box 513 wf_cnd_valid_moves 9 2 3.5 
+box 514 wf_act_neg_log 9 2 4.0 {"message":"[a] 4","delay":0,"userSource":900,"logLevel":3}
+box 515 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 516 wf_slc_users_bytype 9 4 0.5 {"entityType":1,"filterExisting":false,"invert":true,"delay":0}
+box 517 wf_slc_furni_area 9 4 1.0 {"rootX":3,"rootY":0,"width":5,"height":1,"filterExisting":true,"invert":false,"delay":0}
+box 518 wf_cnd_slc_quantity 9 4 1.5 {"comparison":1,"quantity":0,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 519 wf_act_neg_show_message 9 4 2.0 {"message":"not 5","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 520 wf_act_toggle_state 9 4 2.5 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":201}
+box 521 wf_act_show_message 9 4 3.0 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 522 wf_act_flee 9 4 3.5 {"delay":0,"itemIds":[102,101,103],"furniSource":100}
+box 523 wf_act_log 9 4 4.0 {"message":"  Line  7","delay":0,"userSource":200,"logLevel":3}
+box 524 wf_act_toggle_state 9 4 4.5 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 3 4 11
+* 1640 0 0 4 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 3 4 11
+$ 0
+> click 1 103
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1
+1 2704 1 say 1
+$ 14
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+! WIRED_LOG ERROR 505 wf_act_log %username% did 2
+> click 0 103
+0 2704 0 say 1
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0
+$ 28
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+! WIRED_LOG ERROR 505 wf_act_log %username% did 2
+> click 0 101
+0 2704 0 say 1
+* 1453 500,1 501,1 502,1 503,1 504,1 505,1
+$ 42
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+! WIRED_LOG ERROR 505 wf_act_log %username% did 2
+> walk 1 5 2 11
+* 1640 1 5 2 0.2 2 2 /flatctrl 0
+$ 42
+> walk 1 0 2 11
+* 1640 1 0 2 0.0 6 6 /flatctrl 0
+$ 42
+> use 0 80
+0 2704 0 say 3
+* 2376 80 1
+* 1453 506,1 507,1 508,1 509,1 510,1 511,1 512,1 513,1
+* 3999 1 5 2 4 1 0.0 0.0 102 6 500 0 0 0 ; 1 8 1 7 1 0.0 0.0 80 0 500 0 0 0
+* 558 04,01,51 05,02,0 07,01,128 08,01,0
+1 2704 1 say 3
+= 102 4 1 0.0 6 1
+$ 62
+> click 1 103
+* 1453 500,0 501,2 502,0 503,0 504,0 505,0
+1 2704 1 say 1
+$ 76
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the signal
+! WIRED_LOG ERROR 505 wf_act_log %username% did 2
+room 39 0000000000/0000x00000/0001110000/0x01110000/0001110000/0000x00000/00x0000000/0000000000 4
+item 101 7 0 5 0.0 2 1
+item 102 1 5 7 0.0 2 0
+item 103 3 0 5 1.0 2 1
+item 104 11 3 1 1.0 0 0
+item 105 13 0 1 0.0 6 0
+item 106 1 6 1 0.0 0 0
+item 107 13 6 2 0.0 6 3
+item 108 3 2 4 1.0 4 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_slc_users_onfurni 9 0 0.5 {"furniSource":0,"itemIds":[],"filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_remote 9 0 1.0 {"intersect":true,"pickCount":0,"pickedFurniIds":[515,508],"filterExisting":false,"invert":false,"delay":0}
+box 503 wf_cnd_slc_quantity 9 0 1.5 {"comparison":1,"quantity":2,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 504 wf_act_show_message 9 0 2.0 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 505 wf_act_send_signal 9 0 2.5 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":0,"furniForward":200,"userForward":200,"signalPerFurni":false,"signalPerUser":true,"channel":0}
+box 506 wf_cnd_valid_moves 9 0 3.0 
+box 507 wf_act_log 9 0 3.5 {"message":"[a] 2","delay":0,"userSource":900,"logLevel":1}
+box 508 wf_act_neg_log 9 0 4.0 {"message":"%username% did 3","delay":0,"userSource":0,"logLevel":1}
+box 509 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 510 wf_slc_users_byaction 9 2 0.5 {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 511 wf_xtra_filter_users 9 2 1.0 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 512 wf_act_show_message 9 2 1.5 {"message":"say 4","delay":0,"userSource":201,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_act_send_signal 9 2 2.0 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":0,"userForward":201,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 514 wf_act_move_rotate 9 2 2.5 {"direction":6,"rotation":0,"delay":0,"itemIds":[107],"furniSource":100}
+box 515 wf_act_move_furni_to 9 2 3.0 {"direction":2,"spacing":3,"delay":0,"itemIds":[107],"furniSource":100}
+box 516 wf_act_flee 9 2 3.5 {"delay":0,"itemIds":[101],"furniSource":100}
+box 517 wf_act_log 9 2 4.0 {"message":"  Line  5","delay":0,"userSource":0,"logLevel":3}
+box 518 wf_act_call_stacks 9 2 4.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 519 wf_xtra_exec_in_order 9 2 5.0 {}
+box 520 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 521 wf_act_toggle_state 9 4 0.5 {"delay":0,"itemIds":[102,101],"toggleType":0,"furniSource":200}
+box 522 wf_act_show_message 9 4 1.0 {"message":"say 6","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 523 wf_act_log 9 4 1.5 {"message":"  Line  7","delay":0,"userSource":0,"logLevel":3}
+box 524 wf_act_neg_log 9 4 2.0 {"message":"$(trigger_text) 8","delay":0,"userSource":0,"logLevel":1}
+box 525 wf_xtra_exec_in_order 9 4 2.5 {}
+box 526 wf_slc_remote 9 6 0.0 {"intersect":false,"pickCount":0,"pickedFurniIds":[502],"filterExisting":false,"invert":true,"delay":0}
+box 527 wf_slc_furni_area 9 6 0.5 {"rootX":3,"rootY":1,"width":3,"height":1,"filterExisting":false,"invert":false,"delay":0}
+box 528 wf_slc_users_area 9 6 1.0 {"rootX":5,"rootY":3,"width":1,"height":3,"filterExisting":false,"invert":false,"delay":0}
+box 529 wf_xtra_filter_furni 9 6 1.5 {"amount":1,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":true}
+box 530 wf_cnd_slc_quantity 9 6 2.0 {"comparison":2,"quantity":0,"sourceGroup":0,"sourceType":200,"itemIds":[]}
+box 531 wf_act_show_message 9 6 2.5 {"message":"say 9","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 532 wf_act_chase 9 6 3.0 {"delay":0,"itemIds":[102],"furniSource":100}
+box 533 wf_act_log 9 6 3.5 {"message":"%username% did 10","delay":0,"userSource":200,"logLevel":3}
+box 534 wf_xtra_exec_in_order 9 6 4.0 {}
+> walk 0 5 7 11
+* 1640 0 5 7 0.0 2 2 /flatctrl 5/sit 1.0 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 6 2 11
+* 1640 1 6 2 0.2 2 2 /flatctrl 0
+$ 0
+> click 0 107
+* 1453 500,1 501,1 502,1 506,1 508,1
+$ 21
+! WIRED_LOG WARNING 508 wf_act_neg_log %username% did 3 [Prova]
+> walk 0 0 5 11
+* 1640 0 0 5 1.1 6 6 /flatctrl 5
+$ 21
+> walk 1 0 5 11
+* 1640 1 1 5 1.1 6 6 /flatctrl 0
+$ 21
+> walk 1 6 2 11
+* 1640 1 6 2 0.2 2 2 /flatctrl 0
+$ 21
+> walk 0 2 2 11
+* 1640 0 2 2 0.0 0 0 /flatctrl 5
+$ 21
+> use 1 80
+$ 21
+> click 0 103
+* 1453 500,0 501,2 502,2 506,0 508,0
+$ 42
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector
+! WIRED_LOG WARNING 508 wf_act_neg_log %username% did 3 [Prova]
+> use 0 80
+0 2704 0 say 4
+* 2376 80 1
+* 1453 80,0 509,1 510,1 511,1 512,1 513,1 514,1 515,1 516,1 517,1 518,1 519,1
+* 3999 1 6 2 6 3 0.0 0.0 107 6 500 0 0 0 ; 1 8 1 7 3 0.0 0.0 80 0 500 0 0 0 ; 1 0 5 1 5 0.0 1.1 101 2 500 0 0 0
+* 558 00,05,281 01,05,537 06,02,0 06,03,51 07,03,128 08,01,0
+* 1640 1 6 2 0.0 2 2 /flatctrl 0
++ 1640 1 6 2 0.0 2 2 /flatctrl 0
+= 101 1 5 1.1 2 1
+= 107 6 3 0.0 6 3
+$ 94
+! WIRED_LOG DEBUG 517 wf_act_log   Line  5 [Prova]
+room 40 0011100000/0011100000/00111x0000/0000x00000/0000000000/0000000000/0000000000/0000000000 4
+item 101 1 1 1 0.0 6 0
+item 102 11 4 0 1.0 6 0
+item 103 13 5 4 0.0 0 3
+item 104 4 5 5 0.0 0 0
+item 105 13 4 6 0.0 0 3
+item 106 1 5 6 0.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106],"furniSource":100}
+box 501 wf_slc_furni_altitude 9 0 0.5 {"comparison":2,"altitude":"0","filterExisting":false,"invert":false,"delay":0}
+box 502 wf_slc_furni_area 9 0 1.0 {"rootX":4,"rootY":0,"width":2,"height":2,"filterExisting":true,"invert":true,"delay":0}
+box 503 wf_slc_users_handitem 9 0 1.5 {"handItemId":3,"filterExisting":true,"invert":false,"delay":0}
+box 504 wf_act_toggle_state 9 0 2.0 {"delay":0,"itemIds":[102],"toggleType":0,"furniSource":201}
+box 505 wf_act_show_message 9 0 2.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 506 wf_cnd_valid_moves 9 0 3.0 
+box 507 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80]}
+box 508 wf_slc_remote 9 2 0.5 {"intersect":true,"pickCount":0,"pickedFurniIds":[102,106],"filterExisting":false,"invert":false,"delay":0}
+box 509 wf_slc_users_bytype 9 2 1.0 {"entityType":1,"filterExisting":true,"invert":false,"delay":0}
+box 510 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[105,102],"toggleType":0,"furniSource":200}
+box 511 wf_act_show_message 9 2 2.0 {"message":"say 2","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 512 wf_xtra_or_eval 9 2 2.5 {"requireAll":false,"evaluationMode":2,"evaluationValue":1}
+box 513 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[81]}
+box 514 wf_slc_users_byaction 9 4 0.5 {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"filterExisting":false,"invert":false,"delay":0}
+box 515 wf_slc_users_onfurni 9 4 1.0 {"furniSource":200,"itemIds":[],"filterExisting":true,"invert":false,"delay":0}
+box 516 wf_act_show_message 9 4 1.5 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 517 wf_cnd_valid_moves 9 4 2.0 
+box 518 wf_act_log 9 4 2.5 {"message":"line 4","delay":0,"userSource":200,"logLevel":3}
+box 519 wf_act_toggle_state 9 4 3.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+> walk 0 3 5 11
+* 1640 0 3 5 0.0 2 2 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 6 5 11
+* 1640 1 6 5 0.0 3 3 /flatctrl 0
+$ 0
+> click 1 105
+* 1453 500,1 501,1 502,4 503,4 504,1 505,1 506,1
+$ 17
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal user source the selector
+> walk 1 5 5 11
+$ 17
+> click 0 105
+* 1453 500,0 501,2 502,5 503,5 504,0 505,0 506,0
+$ 34
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal user source the selector
+> click 0 106
+* 1453 500,1 501,1 502,4 503,4 504,1 505,1 506,1
+$ 51
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal user source the selector
+> click 0 106
+* 1453 500,0 501,2 502,5 503,5 504,0 505,0 506,0
+$ 68
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal user source the selector
+> use 0 80
+* 2376 80 1
+* 1453 507,1 508,1 509,4 510,1 511,1 512,1
+* 558 08,01,128
+$ 81
+! NO_TARGETS WARNING 507 wf_trg_recv_signal Nothing to act on: user source the selector
+> click 0 104
+* 1453 500,1 501,1 502,4 503,4 504,1 505,1 506,1
+$ 98
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: furni source the signal user source the selector
+room 41 0001x10000/0001110000/0001110000/0000000000/0000000000/0000000000/0000000000/000x000000 4
+item 101 3 5 3 0.0 4 1
+item 102 13 0 3 0.0 0 3
+item 103 2 1 4 0.0 1 0
+item 104 1 4 4 0.0 6 0
+item 105 13 3 1 1.0 6 0
+item 106 7 5 2 1.0 2 0
+item 107 1 0 0 0.0 4 0
+item 108 13 0 6 0.0 6 0
+item 80 21 8 1 0.0 0 0
+item 81 21 8 3 0.0 0 0
+item 91 2 9 6 0.0 0 0
+item 90 20 8 7 0.0 0 0
+box 500 wf_trg_click_furni 9 0 0.0 {"itemIds":[101,102,103,104,105,106,107,108],"furniSource":100}
+box 501 wf_slc_furni_altitude 9 0 0.5 {"comparison":0,"altitude":"0.4","filterExisting":false,"invert":false,"delay":0}
+box 502 wf_act_toggle_state 9 0 1.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 503 wf_act_show_message 9 0 1.5 {"message":"say 1","delay":0,"userSource":200,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 504 wf_act_neg_send_signal 9 0 2.0 {"delay":0,"itemIds":[80],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":201,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 505 wf_cnd_valid_moves 9 0 2.5 
+box 506 wf_act_log 9 0 3.0 {"message":"$(trigger_text) 2","delay":0,"userSource":201,"logLevel":3}
+box 507 wf_act_call_stacks 9 0 3.5 {"delay":0,"itemIds":[91],"furniSource":100}
+box 508 wf_trg_recv_signal 9 2 0.0 {"channel":80,"furniSource":100,"itemIds":[80,81]}
+box 509 wf_slc_furni_bytype 9 2 0.5 {"sourceType":1,"matchState":true,"pickedFurniIds":[],"filterExisting":false,"invert":true,"delay":0}
+box 510 wf_slc_remote 9 2 1.0 {"intersect":true,"pickCount":0,"pickedFurniIds":[509,503,515],"filterExisting":false,"invert":true,"delay":0}
+box 511 wf_act_toggle_state 9 2 1.5 {"delay":0,"itemIds":[106],"toggleType":0,"furniSource":201}
+box 512 wf_act_show_message 9 2 2.0 {"message":"say 3","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 513 wf_act_move_rotate 9 2 2.5 {"direction":8,"rotation":3,"delay":0,"itemIds":[102],"furniSource":100}
+box 514 wf_cnd_valid_moves 9 2 3.0 
+box 515 wf_act_log 9 2 3.5 {"message":"line 4","delay":0,"userSource":201,"logLevel":2}
+box 516 wf_act_toggle_state 9 2 4.0 {"delay":0,"itemIds":[90],"toggleType":0,"furniSource":100}
+box 517 wf_trg_recv_signal 9 4 0.0 {"channel":81,"furniSource":100,"itemIds":[80,81]}
+box 518 wf_slc_furni_area 9 4 0.5 {"rootX":5,"rootY":3,"width":4,"height":1,"filterExisting":false,"invert":false,"delay":0}
+box 519 wf_slc_furni_picks 9 4 1.0 {"pickedFurniIds":[106],"filterExisting":true,"invert":false,"delay":0}
+box 520 wf_xtra_filter_furni 9 4 1.5 {"amount":3,"amountFromVariable":false,"amountTarget":1,"amountVariableId":0,"randomPick":false}
+box 521 wf_cnd_slc_quantity 9 4 2.0 {"comparison":2,"quantity":1,"sourceGroup":1,"sourceType":201,"itemIds":[107,103]}
+box 522 wf_act_neg_show_message 9 4 2.5 {"message":"not 5","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 523 wf_act_toggle_state 9 4 3.0 {"delay":0,"itemIds":[],"toggleType":0,"furniSource":200}
+box 524 wf_act_show_message 9 4 3.5 {"message":"say 6","delay":0,"userSource":0,"visibilitySelection":0,"bubbleStyle":34,"bubbleWidthOverride":-1}
+box 525 wf_act_send_signal 9 4 4.0 {"delay":0,"itemIds":[81,80],"forwardItemIds":[],"antennaSource":0,"furniForward":201,"userForward":200,"signalPerFurni":false,"signalPerUser":false,"channel":0}
+box 526 wf_act_neg_log 9 4 4.5 {"message":"line 7","delay":0,"userSource":201,"logLevel":3}
+> walk 0 0 6 11
+* 1640 0 0 6 0.2 4 4 /flatctrl 5 ; 1 0 4 0.0 2 2 /flatctrl 0
+$ 0
+> walk 1 0 3 11
+* 1640 1 0 3 0.2 0 0 /flatctrl 0
+$ 0
+> click 0 105
+* 1453 80,1 81,1 90,1 101,0 102,0 108,1 500,1 501,1 502,1 503,1 505,1 506,1 507,1 508,1 517,1
+* 558 00,03,51 00,06,51 05,03,25 05,04,25 06,03,25 06,04,25 08,01,128 08,03,128 08,07,38
+= 101 5 3 0.0 4 0
+= 102 0 3 0.0 0 0
+= 108 0 6 0.0 6 1
+= 90 8 7 0.0 0 1
+$ 22
+! NO_TARGETS WARNING 500 wf_trg_click_furni Nothing to act on: user source the selector, the signal
+! WIRED_LOG DEBUG 506 wf_act_log 2
+> walk 0 3 4 11
+* 1640 0 3 4 0.0 2 2 /flatctrl 5
+$ 22

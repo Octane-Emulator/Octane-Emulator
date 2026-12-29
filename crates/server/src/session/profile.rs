@@ -24,13 +24,9 @@ const CHAT: Header = Header::new(2506);
 const PRIVACY: Header = Header::new(9415);
 const NOTICES: Header = Header::new(818);
 const WINDOWS: Header = Header::new(2313);
-const WIRED_MENU: Header = Header::new(1226);
 
 /// The longest name anybody is looked for by.
 const LONGEST_NAME: usize = 64;
-/// The longest name of a style of the wired menu.
-const LONGEST_STYLE: usize = 24;
-
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
@@ -78,16 +74,14 @@ pub enum Preference {
     Notices(i32),
     /// Which windows are open.
     Windows(i32),
-    /// Whether whispers from wired furniture are off, and how its menu is.
-    WiredMenu(bool, String),
 }
 
 impl Preference {
     /// Has it be so. What makes no sense is what is usual.
     pub fn settle(self, likes: &mut Preferences) {
         let volume = |volume: i32| volume.clamp(0, 100);
-        let one_of_three = |choice: i32, usual: i32| {
-            if (0..=2).contains(&choice) {
+        let up_to = |last: i32, choice: i32, usual: i32| {
+            if (0..=last).contains(&choice) {
                 choice
             } else {
                 usual
@@ -103,10 +97,11 @@ impl Preference {
             Self::StillCamera(is_so) => likes.still_camera = is_so,
             Self::NoInvites(is_so) => likes.privacy.blocks_room_invites = is_so,
             Self::OldChat(is_so) => likes.old_chat = is_so,
+            // Free flow (0) and what is normal (1) are as the room has it. The last of each is the same whatever the room says.
             Self::Chat([mode, width, speed]) => {
-                likes.chat_mode = i32::from(mode == 1);
-                likes.chat_width = one_of_three(width, 1);
-                likes.chat_speed = one_of_three(speed, 1);
+                likes.chat_mode = up_to(2, mode, 0);
+                likes.chat_width = up_to(3, width, 1);
+                likes.chat_speed = up_to(3, speed, 1);
             }
             Self::Privacy([is_seen, is_followed, is_asked], is_open) => {
                 likes.privacy.hides_online = !is_seen;
@@ -115,12 +110,8 @@ impl Preference {
                 likes.privacy.hides_profile =
                     is_open.map_or(likes.privacy.hides_profile, |open| !open);
             }
-            Self::Notices(choice) => likes.online_notices = one_of_three(choice, 0),
+            Self::Notices(choice) => likes.online_notices = up_to(2, choice, 0),
             Self::Windows(open) => likes.ui_flags = open.max(0) & 0xFFFF,
-            Self::WiredMenu(no_whispers, menu) => {
-                likes.no_wired_whispers = no_whispers;
-                likes.wired_menu = menu;
-            }
         }
     }
 }
@@ -150,20 +141,6 @@ fn choice(body: &mut PacketReader<'_>) -> Result<Choice, ReadError> {
         accent,
         pose,
     })
-}
-
-fn wired_menu(body: &mut PacketReader<'_>) -> Result<Preference, ReadError> {
-    let [button, inspects, plays] = [body.read_bool()?, body.read_bool()?, body.read_bool()?];
-    body.read_i32()?;
-    let (no_whispers, shows_all) = (body.read_bool()?, body.read_bool()?);
-    let style = body.read_string()?;
-    let style = style
-        .chars()
-        .filter(|sign| sign.is_ascii_alphanumeric() || *sign == '_');
-    let style: String = style.take(LONGEST_STYLE).collect();
-    let [button, inspects, plays, shows_all] = [button, inspects, plays, shows_all].map(i32::from);
-    let menu = format!("{button},{inspects},{plays},{shows_all},{style}");
-    Ok(Preference::WiredMenu(no_whispers, menu))
 }
 
 impl ProfileRequest {
@@ -219,7 +196,6 @@ impl ProfileRequest {
             }
             NOTICES => Self::Prefer(Preference::Notices(body.read_i32()?)),
             WINDOWS => Self::Prefer(Preference::Windows(body.read_i32()?)),
-            WIRED_MENU => Self::Prefer(wired_menu(body)?),
             _ => return Ok(None),
         }))
     }

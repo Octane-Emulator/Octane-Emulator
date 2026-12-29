@@ -1,7 +1,7 @@
 //! What people say, and whom they do not want to hear.
 
 use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Echoes, Emotion, Goal, Line, Rights, Talker, Voice};
+use polaris_game::{Command, Echoes, Emotion, Goal, Line, Rights, Talker, Voice, WiredCommand};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -10,7 +10,6 @@ use crate::chat::{self, Entry, Ignored, Said, Tone, Verdict, Wording, packet};
 use crate::command::Typed;
 use crate::habits::PIRATE;
 use crate::session::Session;
-use crate::store::Desk;
 
 /// Whoever holds this is never muted.
 const NEVER_MUTED: &str = "acc_nomute";
@@ -80,10 +79,7 @@ impl Hotel {
             self.report_by_itself(id, "Automatic WordFilter", said.text.clone(), now);
             self.tell_staff_of(id, word);
         }
-        let Some(session) = self.sessions.get_mut(&id) else {
-            return;
-        };
-        if wording.is_reported.is_some() && mute(session, &self.desk, mute_for, now) {
+        if wording.is_reported.is_some() && self.keep_quiet(id, mute_for, now) {
             self.write_down_said(entry);
             return;
         }
@@ -113,6 +109,10 @@ impl Hotel {
         } = utterance;
         // Whoever is in too much of a hurry has said nothing at all.
         if !self.has_paused(id, now) {
+            return true;
+        }
+        // Whose view wired shows around may have no line to type in. They are told nothing.
+        if self.is_gagged(id) {
             return true;
         }
         // It counts when somebody is there to hear it, whatever becomes of it.
@@ -152,6 +152,9 @@ impl Hotel {
         {
             self.act(id, Command::SayNothing);
             if self.carry_out(id, instruction, &typed, now) {
+                self.act(id, |visit| {
+                    WiredCommand::HearCommand(visit, wording.text).into()
+                });
                 return false;
             }
         }
@@ -195,6 +198,44 @@ impl Hotel {
                     && self.open.get(&stay.room).is_some_and(|open| open.is_muted)
             }) && !guest.account.rank.holds(NEVER_MUTED)
         })
+    }
+
+    /// Whether somebody may say nothing in the room they are in, as wired shows their view of it around.
+    fn is_gagged(&self, id: ConnectionId) -> bool {
+        let stay = self.guest(id).and_then(|guest| guest.stay());
+        let visit = stay.and_then(|stay| self.visits.get(&stay.visit));
+        visit.is_some_and(|visit| visit.is_gagged)
+    }
+
+    /// Mutes somebody for so many seconds more, unless they never are. Says whether it did. The room they are in is told as well.
+    pub(super) fn keep_quiet(&mut self, id: ConnectionId, seconds: i32, now: Moment) -> bool {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return false;
+        };
+        let Some(guest) = session.guest() else {
+            return false;
+        };
+        let account = &mut guest.account;
+        if seconds <= 0 || account.rank.holds(NEVER_MUTED) {
+            return false;
+        }
+        account.chat.mute(seconds, now.seconds());
+        let (user, until) = (account.id, account.chat.muted_until);
+        let left = account.chat.mute_left(now.seconds());
+        session.send(packet::silenced(left));
+        session.send(packet::muted(left));
+        self.desk
+            .note(key(user), "a mute", move |store| store.mute(user, until));
+        self.act(id, |visit| Command::Silence(visit, until));
+        true
+    }
+
+    /// Lets somebody speak again who was muted. It is not written down here.
+    pub(super) fn let_talk(&mut self, id: ConnectionId) {
+        if let Some(guest) = self.guest_mut(id) {
+            guest.account.chat.unmute();
+            self.act(id, |visit| Command::Silence(visit, 0));
+        }
     }
 
     /// For how many seconds more somebody may say nothing in the room they are in, if they may not.
@@ -292,7 +333,7 @@ impl Hotel {
                 .count(rules, stay.protection, stay.rights, now.instant, now.millis)
         };
         if let Verdict::Muted(seconds) = verdict {
-            mute(session, &self.desk, seconds, now);
+            self.keep_quiet(id, seconds, now);
         }
         verdict
     }
@@ -426,22 +467,4 @@ impl Hotel {
                 store.choose_bubble(user, bubble, text_size)
             });
     }
-}
-
-/// Mutes somebody for so many seconds more, unless they never are. Says whether it did.
-pub(super) fn mute(session: &mut Session, desk: &Desk, seconds: i32, now: Moment) -> bool {
-    let Some(guest) = session.guest() else {
-        return false;
-    };
-    let account = &mut guest.account;
-    if seconds <= 0 || account.rank.holds(NEVER_MUTED) {
-        return false;
-    }
-    account.chat.mute(seconds, now.seconds());
-    let (user, until) = (account.id, account.chat.muted_until);
-    let left = account.chat.mute_left(now.seconds());
-    session.send(packet::silenced(left));
-    session.send(packet::muted(left));
-    desk.note(key(user), "a mute", move |store| store.mute(user, until));
-    true
 }

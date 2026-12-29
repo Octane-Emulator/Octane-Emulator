@@ -131,19 +131,28 @@ impl Source<'_> {
         let what = match kind {
             ExtraKind::InsertPeople => Written::People(users),
             ExtraKind::InsertFurni => Written::Furni(picks),
-            _ => Written::Number {
-                what: Subject {
-                    variable: token(
-                        text.variable_token.as_deref(),
-                        text.variable_item_id.unwrap_or_default(),
-                    ),
-                    holder: Holder::of(text.target_type.unwrap_or_default()),
-                    furni: picks,
-                    users,
-                    cell: text.array_address,
-                },
-                in_words: text.display_type == Some(OTHER),
-            },
+            _ => {
+                let variable = token(
+                    text.variable_token.as_deref(),
+                    text.variable_item_id.unwrap_or_default(),
+                );
+                let holder = Holder::of(text.target_type.unwrap_or_default());
+                // One that is there by itself is only told in words if it has any.
+                let has_words = match &variable {
+                    Some(Variable::BuiltIn(name)) => holder.has_names(name),
+                    _ => true,
+                };
+                Written::Number {
+                    what: Subject {
+                        variable,
+                        holder,
+                        furni: picks,
+                        users,
+                        cell: text.array_address,
+                    },
+                    in_words: text.display_type == Some(OTHER) && has_words,
+                }
+            }
         };
         let usual = if is_number {
             Insert::USUALLY_BETWEEN

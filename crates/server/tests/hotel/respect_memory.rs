@@ -45,8 +45,4 @@ impl RespectRecords for Memory {
         });
         Ok(Some(paid))
     }
-
-    fn own_tags(&self, user: i32) -> Result<Option<String>, StoreError> {
-        Ok(Some(format!("number {user};;fun;")))
-    }
 }

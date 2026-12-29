@@ -5,7 +5,8 @@
 //! order, and none at all in a stack that is to go off as it lies.
 
 use super::stack::{self, Laid};
-use crate::furniture::wired::{Deed, Delay};
+use crate::furniture::wired::{Approach, ClockShift, Deed, Delay, Directive, Play, ShotKind};
+use crate::room::chance::Chance;
 
 /// Effects that go off after others.
 struct Rule {
@@ -15,14 +16,31 @@ struct Rule {
 
 /// What goes off after what. What one of these puts in order another may put out of it, so they are gone
 /// through until all of them hold.
-const RULES: [Rule; 5] = [
+const RULES: [Rule; 8] = [
     Rule {
         waits: |deed| matches!(deed, Deed::Restore(_)),
         waits_for: |deed| matches!(deed, Deed::Toggle { .. } | Deed::Shift { .. }),
     },
     Rule {
-        waits: |deed| matches!(deed, Deed::Say { .. }),
+        waits: |deed| matches!(deed, Deed::Say { .. }) || is_alert(deed),
         waits_for: |deed| writes(deed) || matches!(deed, Deed::Take(_) | Deed::Toggle { .. }),
+    },
+    Rule {
+        waits: |deed| {
+            matches!(
+                deed,
+                Deed::Play(Play::Reward { .. } | Play::RewardTeam { .. })
+            )
+        },
+        waits_for: |deed| matches!(deed, Deed::Play(Play::OrderClock { .. })),
+    },
+    Rule {
+        waits: |deed| shifts(deed) == Some(ClockShift::To),
+        waits_for: |deed| matches!(shifts(deed), Some(ClockShift::More | ClockShift::Less)),
+    },
+    Rule {
+        waits: |deed| shifts(deed) == Some(ClockShift::Less),
+        waits_for: |deed| shifts(deed) == Some(ClockShift::More),
     },
     Rule {
         waits: |deed| matches!(deed, Deed::Take(_)),
@@ -38,6 +56,49 @@ const RULES: [Rule; 5] = [
     },
 ];
 
+fn is_alert(deed: &Deed) -> bool {
+    matches!(deed, Deed::Direct(directive) if matches!(**directive, Directive::Alert(_)))
+}
+
+const fn shifts(deed: &Deed) -> Option<ClockShift> {
+    match deed {
+        Deed::Play(Play::ShiftClock { shift, .. }) => Some(*shift),
+        _ => None,
+    }
+}
+
+/// The place of an effect among those that are about the view of people. They go off after all others: first it is taken hold
+/// of, for the others need that, and whoever is shown around walks once everything is where it is to be.
+fn place(deed: &Deed) -> Option<u8> {
+    match deed {
+        Deed::Film(film) => Some(match film.shot.kind() {
+            ShotKind::Take => 0,
+            ShotKind::Shake => 1,
+            ShotKind::Move | ShotKind::Follow => 2,
+            ShotKind::Zoom => 3,
+            ShotKind::Tint => 4,
+            ShotKind::GiveBack => 5,
+            ShotKind::Darken => 6,
+            ShotKind::Speak => 7,
+            ShotKind::Silence => 8,
+        }),
+        Deed::Approach(approach) if matches!(**approach, Approach::People { .. }) => Some(9),
+        _ => None,
+    }
+}
+
+/// Puts those about the view of people behind all others. Of two that go to the same place, chance says which has the last
+/// word.
+fn put_shots_last(together: &mut Vec<Laid>, chance: &mut Chance) {
+    let place_of = |(_, setup): &Laid| stack::effect(setup).and_then(|effect| place(&effect.deed));
+    let laid = std::mem::take(together).into_iter();
+    let (mut shots, others): (Vec<Laid>, Vec<Laid>) =
+        laid.partition(|laid| place_of(laid).is_some());
+    chance.shuffle(&mut shots);
+    shots.sort_by_key(place_of);
+    together.extend(others.into_iter().chain(shots));
+}
+
 const fn writes(deed: &Deed) -> bool {
     matches!(deed, Deed::Give { .. } | Deed::Change { .. })
 }
@@ -47,7 +108,7 @@ const fn moves(deed: &Deed) -> bool {
 }
 
 /// Puts effects in the order they go off in.
-pub(super) fn arrange(effects: &mut [Laid]) {
+pub(super) fn arrange(effects: &mut [Laid], chance: &mut Chance) {
     let mut delays: Vec<Delay> = Vec::new();
     for delay in effects.iter().filter_map(delay_of) {
         if !delays.contains(&delay) {
@@ -62,6 +123,7 @@ pub(super) fn arrange(effects: &mut [Laid]) {
             .cloned()
             .collect();
         settle(&mut together);
+        put_shots_last(&mut together, chance);
         let places = effects.iter_mut().filter(|laid| is_due(laid));
         for (place, laid) in places.zip(together) {
             *place = laid;

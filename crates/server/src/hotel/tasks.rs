@@ -45,36 +45,58 @@ impl Hotel {
             return;
         };
         let tasks: Vec<_> = self.tasks.with(goal).cloned().collect();
-        let seconds = now.seconds();
-        let today = day(seconds);
+        let mut is_further = false;
         for task in tasks {
-            let at = (today, task.id);
-            let Some(guest) = self.guest_mut(id) else {
-                return;
-            };
-            let effort = guest.account.efforts.0.entry(at).or_default();
-            if effort.status != Status::Open {
-                continue;
-            }
-            effort.repeats = effort.repeats.saturating_add(1).min(task.needed);
-            if effort.repeats >= task.needed {
-                effort.status = Status::Completed;
-            }
-            let effort = *effort;
-            self.desk
-                .note(key(user), "how far somebody is with a task", move |store| {
-                    store.keep_task(user, at, effort, seconds)
-                });
-            let time = Some(left(seconds));
-            self.tell(id, packet::moved(task.id, effort, time));
-            if effort.status == Status::Completed
-                && task.is_bonus
-                && let Some(guest) = self.guest(id)
-            {
-                let shown = show(&task, &guest.account.efforts, seconds);
-                self.tell(id, packet::bonus(shown, &self.catalogue));
-            }
+            // One that asks for less than it did may have been done often enough already. The next time completes it.
+            let once_more = |repeats: i32| Some(repeats.saturating_add(1));
+            is_further |= self.do_task_times(id, &task, once_more, now);
         }
+        if is_further {
+            self.tell_headway(id, None, now);
+        }
+    }
+
+    /// Somebody has done a task of today as many times as this makes of how often they had, if it makes anything of that. Says
+    /// whether it did, which is never so once the task is completed.
+    pub(super) fn do_task_times(
+        &mut self,
+        id: ConnectionId,
+        task: &Task,
+        times: impl FnOnce(i32) -> Option<i32>,
+        now: Moment,
+    ) -> bool {
+        let seconds = now.seconds();
+        let at = (day(seconds), task.id);
+        let Some(guest) = self.guest_mut(id) else {
+            return false;
+        };
+        let user = guest.account.id;
+        let effort = guest.account.efforts.0.entry(at).or_default();
+        if effort.status != Status::Open {
+            return false;
+        }
+        let Some(repeats) = times(effort.repeats) else {
+            return false;
+        };
+        effort.repeats = repeats.clamp(0, task.needed);
+        if effort.repeats >= task.needed {
+            effort.status = Status::Completed;
+        }
+        let effort = *effort;
+        self.desk
+            .note(key(user), "how far somebody is with a task", move |store| {
+                store.keep_task(user, at, effort, seconds)
+            });
+        let time = Some(left(seconds));
+        self.tell(id, packet::moved(task.id, effort, time));
+        if effort.status == Status::Completed
+            && task.is_bonus
+            && let Some(guest) = self.guest(id)
+        {
+            let shown = show(task, &guest.account.efforts, seconds);
+            self.tell(id, packet::bonus(shown, &self.catalogue));
+        }
+        true
     }
 
     /// Somebody wants the reward for a task.

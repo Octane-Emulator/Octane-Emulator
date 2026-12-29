@@ -6,17 +6,22 @@ use super::stack::Scene;
 use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
+use crate::furniture::chest::is_opened;
 use crate::furniture::wired::{Deed, Lift, Message, Picks, UserSource};
 use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet};
 use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
+use crate::room::packet::Balloon;
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, packet};
 
 /// How many pulses go by until somebody who is shown out is gone.
 const UNTIL_KICKED: u64 = 4 * PULSES;
+
+/// How many states what is only on or off has, whatever its article says.
+const ON_AND_OFF: i32 = 2;
 
 /// Furniture that wired never toggles, by the first word of its name. It has a state of its own accord:
 /// whether somebody is on it.
@@ -63,6 +68,18 @@ fn is_one_of(item: &Item, names: &[&str]) -> bool {
     names.contains(&name)
 }
 
+/// Something that people read, as if it was said.
+pub(super) fn line_of(text: String, bubble: i32) -> Line {
+    Line {
+        voice: Voice::Talk,
+        emotion: Emotion::of(&text),
+        text,
+        bubble,
+        colour: String::new(),
+        stirs: None,
+    }
+}
+
 impl<C: Client> Room<C> {
     /// Does what an effect does. One that cannot even begin says so, and does not light up.
     pub(super) fn carry_out(&mut self, scene: &Scene, id: ItemId, deed: &Deed) -> bool {
@@ -80,6 +97,7 @@ impl<C: Client> Room<C> {
             Deed::Dim => self.switch_by_wired(scene.event.who),
             Deed::ResetTimers => self.wired.reset_timers(),
             Deed::Say { message, .. } => self.show(message, scene),
+            Deed::Note(note) => self.write_down_note(scene, id, note),
             Deed::Teleport {
                 picks,
                 users,
@@ -98,6 +116,53 @@ impl<C: Client> Room<C> {
             Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
             Deed::Message(letter) => self.send_letter(scene, id, letter),
             Deed::Frame(frame) => self.send_frame(scene, id, frame),
+            Deed::Restore(_)
+            | Deed::Move { .. }
+            | Deed::Chase(_)
+            | Deed::Flee(_)
+            | Deed::Patrol(_)
+            | Deed::Shift { .. }
+            | Deed::Raise { .. }
+            | Deed::MoveTogether(_)
+            | Deed::StepTogether { .. }
+            | Deed::Join { .. } => self.move_about(scene, id, deed),
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
+                return self.deal_with_variables(scene, id, deed);
+            }
+            Deed::WalkTo { .. }
+            | Deed::Bid { .. }
+            | Deed::Push { .. }
+            | Deed::PushFar { .. }
+            | Deed::Freeze { .. }
+            | Deed::Thaw(_)
+            | Deed::Bring { .. }
+            | Deed::PutOn { .. }
+            | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
+            Deed::Cue(cue) => self.act_out(scene, cue),
+            Deed::Grant(gift) => self.grant(scene, gift),
+            Deed::Raffle(raffle) => self.draw_prizes(scene, id, raffle),
+            Deed::Pay(payout) => self.pay_out_of_chests(scene, id, payout),
+            Deed::Deal(dealing) => self.deal(scene, id, dealing),
+            Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
+            Deed::Play(play) => self.play_along(scene, id, play),
+            Deed::Progress(progress) => self.advance(scene, progress),
+            Deed::Enrol(enrolling) => self.enrol_by_wired(scene, id, *enrolling),
+            Deed::Direct(directive) => self.direct(scene, directive),
+            Deed::Supply(_) | Deed::Media(_) | Deed::Treat(_) | Deed::Approach(_) => {
+                self.provide_with(scene, id, deed);
+            }
+            Deed::Look(look) => self.change_looks(scene, look),
+            Deed::Tune(tuning) => self.tune(scene, id, tuning),
+            Deed::Style(style) => self.style(scene, style),
+            Deed::Film(film) => self.film(scene, film),
+            Deed::Window(deed) => self.open_or_close(deed, scene),
+        }
+        true
+    }
+
+    /// The same for one that has furniture be somewhere else, or look otherwise as well.
+    fn move_about(&mut self, scene: &Scene, id: ItemId, deed: &Deed) {
+        match deed {
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);
@@ -133,11 +198,7 @@ impl<C: Client> Room<C> {
                 picks,
                 columns,
                 rows,
-            } => {
-                let furniture = self.furniture_for(picks, scene);
-                let manner = self.manner_of(id, scene);
-                self.shift(&manner, furniture, *columns, *rows);
-            }
+            } => self.shift_from(scene, id, picks, (*columns, *rows)),
             Deed::Raise { picks, lift } => self.raise_from(scene, id, picks, *lift),
             Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
             Deed::StepTogether { picks, way } => {
@@ -145,27 +206,23 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 self.step_together(&manner, &furniture, *way);
             }
-            Deed::Join { picks, side, gap } => {
-                let beside = self.furniture_for(picks, scene);
-                if let Some(item) = scene.event.item {
-                    let manner = self.manner_of(id, scene);
-                    self.join(id, &manner, item, &beside, *side, *gap);
-                }
-            }
-            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
-                return self.deal_with_variables(scene, id, deed);
-            }
-            Deed::WalkTo { .. }
-            | Deed::Bid { .. }
-            | Deed::Push { .. }
-            | Deed::PushFar { .. }
-            | Deed::Freeze { .. }
-            | Deed::Thaw(_)
-            | Deed::Bring { .. }
-            | Deed::PutOn { .. }
-            | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
+            Deed::Join { picks, side, gap } => self.join_to(scene, id, picks, *side, *gap),
+            _ => {}
         }
-        true
+    }
+
+    fn join_to(&mut self, scene: &Scene, id: ItemId, picks: &Picks, side: i32, gap: u8) {
+        let beside = self.furniture_for(picks, scene);
+        if let Some(item) = scene.event.item {
+            let manner = self.manner_of(id, scene);
+            self.join(id, &manner, item, &beside, side, gap);
+        }
+    }
+
+    fn shift_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, (columns, rows): (i8, i8)) {
+        let furniture = self.furniture_for(picks, scene);
+        let manner = self.manner_of(id, scene);
+        self.shift(&manner, furniture, columns, rows);
     }
 
     fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {
@@ -180,12 +237,19 @@ impl<C: Client> Room<C> {
             return;
         };
         let definition = &item.definition;
+        if let Some(chest) = &item.chest {
+            if chest.is_steered() {
+                let state = i32::from(!is_opened(&item.state));
+                self.put_in_state(id, state.to_string(), who, false);
+            }
+            return;
+        }
         if matches!(definition.kind.nature, Nature::Wired(_)) {
             self.flash(id);
             return;
         }
         if matches!(definition.kind.nature, Nature::Clock(_)) {
-            self.start_clock_by_wired(id);
+            self.toggle_clock(id, backwards);
             return;
         }
         if definition.kind.conduct == Conduct::SetPace {
@@ -193,7 +257,11 @@ impl<C: Client> Room<C> {
             self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
             return;
         }
-        let states = definition.states;
+        let states = if definition.kind.conduct == Conduct::Flip {
+            ON_AND_OFF
+        } else {
+            definition.states
+        };
         if states <= 1
             || !definition.kind.yields.to_change
             || is_one_of(item, &NEVER_TOGGLED)
@@ -202,7 +270,11 @@ impl<C: Client> Room<C> {
             return;
         }
         if let Some(state) = switched(item) {
-            self.voted.remove(&id);
+            // It goes on and off, but there is no state before one that is no number.
+            if backwards {
+                return;
+            }
+            self.voters.remove(&id);
             self.put_in_state(id, state, who, true);
             return;
         }
@@ -230,12 +302,21 @@ impl<C: Client> Room<C> {
         let Some(item) = self.ground.arrangement.item(id) else {
             return;
         };
-        let is_touched = is_one_of(item, &ALWAYS_SHUFFLED)
-            || (item.definition.kind.yields.to_change && !is_one_of(item, &NEVER_SHUFFLED));
+        let is_touched = match &item.chest {
+            Some(chest) => chest.is_steered(),
+            None => {
+                is_one_of(item, &ALWAYS_SHUFFLED)
+                    || (item.definition.kind.yields.to_change && !is_one_of(item, &NEVER_SHUFFLED))
+            }
+        };
         if !is_touched {
             return;
         }
-        let states = usize::try_from(item.definition.states).unwrap_or(0).max(1);
+        let states = if item.chest.is_some() {
+            2
+        } else {
+            usize::try_from(item.definition.states).unwrap_or(0).max(1)
+        };
         let state = self.chance.below(states).to_string();
         if state != item.state {
             self.put_in_state(id, state, who, true);
@@ -269,6 +350,7 @@ impl<C: Client> Room<C> {
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {
                 self.tell(furniture_packet::floor_item_changed(&item));
+                self.chest_shown(id);
             } else {
                 self.wired.news.state(id);
                 self.tell_at_once(true);
@@ -337,31 +419,29 @@ impl<C: Client> Room<C> {
         }
         let name = about.unwrap_or(&reader.profile.name).to_owned();
         let text = self.filled_in(message, &name, scene);
-        if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
+        self.wake(Who::Visitor(visit));
+        let line = Line {
+            emotion: Emotion::None,
+            ..line_of(text, message.bubble)
+        };
+        if let Some(words) = self.whisper(visit, line, message.width) {
             self.wired.news.words(words);
             self.tell_at_once(true);
         }
     }
 
-    /// What somebody is to read in a bubble over their own head, which wakes them.
-    fn whisper(
-        &mut self,
-        visit: VisitId,
-        text: String,
-        bubble: i32,
-        width: Option<u8>,
-    ) -> Option<Words> {
-        self.wake(Who::Visitor(visit));
+    /// What somebody is to read in a bubble over their own head.
+    fn whisper(&self, visit: VisitId, line: Line, width: Option<u8>) -> Option<Words> {
         let reader = self.visitor(visit)?;
         let line = Line {
             voice: Voice::Whisper(reader.profile.id),
-            text,
-            emotion: Emotion::None,
-            bubble,
-            colour: String::new(),
-            stirs: None,
+            ..line
         };
-        let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
+        let balloon = Balloon {
+            width,
+            ..Balloon::default()
+        };
+        let packet = packet::line_in(&line, reader.unit.id(), &NameStyle::default(), balloon);
         let packet = self.sound(packet)?;
         Some(Words::Message(visit, packet))
     }
@@ -396,21 +476,23 @@ impl<C: Client> Room<C> {
             is_owner.then(|| rules.owner_unkickable.clone())
         };
         if let Some(why_not) = why_not {
-            self.let_know(visit, why_not);
+            self.let_know(visit, &why_not);
             return;
         }
 
         // They read an empty line where there is nothing to say.
         let message = self.worded(message.to_owned(), scene);
-        self.let_know(visit, message);
+        self.let_know(visit, &message);
         let due = self.wired.clock.after(UNTIL_KICKED);
         self.wired.plan(due, Job::Kick(visit));
         self.glow(Who::Visitor(visit), GLOW, due);
     }
 
-    /// Has somebody read what is said about what is done with them, before anybody hears of what else a stack does.
-    pub(super) fn let_know(&mut self, visit: VisitId, text: String) {
-        if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
+    /// Has somebody read what is said about what is done with them, before anybody hears of what else a stack does. That does
+    /// not wake them.
+    pub(super) fn let_know(&mut self, visit: VisitId, text: &str) {
+        let line = line_of(text.replace(['\r', '\n'], ""), Message::USUAL_BUBBLE);
+        if let Some(words) = self.whisper(visit, line, None) {
             self.tell_words(vec![words]);
         }
     }

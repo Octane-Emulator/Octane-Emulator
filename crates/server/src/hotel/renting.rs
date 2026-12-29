@@ -5,6 +5,7 @@ use std::time::Duration;
 use polaris_game::{Command, ItemId, VisitId};
 use polaris_net::ConnectionId;
 
+use super::chests::News;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::furniture::packet::{item_changed, item_removed};
@@ -221,9 +222,11 @@ impl Hotel {
 
     fn forget_run_out(&self, item: ItemId, now: Moment) {
         let now = now.seconds();
-        self.desk.note(MOVABLES, "what has run out", move |store| {
-            store.discard_run_out(item, now)
-        });
+        self.desk.ask(
+            MOVABLES,
+            move |store| store.discard_run_out(item, now),
+            |released| Message::Chest(Box::new(News::Released(released))),
+        );
     }
 
     /// Takes away what has run out of all that people have with them, when it is time.

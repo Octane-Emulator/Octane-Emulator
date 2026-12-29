@@ -90,13 +90,17 @@ impl Stage {
             keys: Keys::default(),
             wired: WiredPass::default(),
             understands: Understanding::default(),
+            pocket: Arc::default(),
+            headway: polaris_game::Headway::default(),
             muted_until: 0,
+            silenced_until: 0,
             effect: 0,
             effect_for: 0,
             pace: Pace::Walk,
             welcome: Vec::new(),
             poll: None,
             afterword: Vec::new(),
+            sent: None,
             client: ear.clone(),
         })));
         (visit, ear)

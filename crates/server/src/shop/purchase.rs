@@ -12,6 +12,7 @@ use crate::habbicon::Change;
 use crate::music::Songs;
 use crate::pet::Fauna;
 use crate::purse::{Booked, Currency};
+use crate::wired::api::Enough;
 
 /// How long the state of a new copy may be.
 const LONGEST_STATE: usize = 1000;
@@ -230,6 +231,8 @@ pub enum Refusal {
     HasEffect,
     /// There is only a bubble to talk in in it, and they have that.
     HasBubble,
+    /// They have as many boxes that let programs at a room as they can.
+    EnoughBoxes(Enough),
     /// They have bought this many copies of editions today, and may not buy more.
     EnoughToday(i32),
     /// The same, of this one.

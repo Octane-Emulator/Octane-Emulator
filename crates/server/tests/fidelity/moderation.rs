@@ -311,7 +311,7 @@ fn ours(book: &Handbook, what: &str) -> Result<Packet, WriteError> {
                 .map(numbered)
                 .filter(|ticket| ticket.condition != Condition::Closed)
                 .collect();
-            packet::tool(book, &tickets, &holding(mask), NOW)
+            packet::tool(book, &tickets, (&holding(mask), false), NOW)
         }
         ("ticket", &[id]) => packet::ticket(&numbered(id), NOW),
         ("picked", &[id]) => packet::picked_by_another(&numbered(id)),

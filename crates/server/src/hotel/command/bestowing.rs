@@ -154,7 +154,7 @@ impl Hotel {
                         ),
                     };
                     if let Some((here, badge)) = here.zip(badge) {
-                        hotel.tell(here, notice::badge_from(&badge, &sender));
+                        hotel.badge_here(here, &badge, &sender);
                         hotel.tell(here, things_are_new(&[(BADGE, vec![badge.id])]));
                         hotel.tell(
                             here,
@@ -230,6 +230,9 @@ impl Hotel {
                 let Ok((had, code, badges, worn)) = left else {
                     return;
                 };
+                if let Some(guest) = hotel.guest_called(user) {
+                    guest.lose_badge(&code);
+                }
                 if let Some(here) = hotel.here(user) {
                     if !had {
                         return hotel.answer_of(
@@ -294,7 +297,7 @@ impl Hotel {
             |hotel, given, _| {
                 for (user, badge) in given.unwrap_or_default() {
                     if let Some(id) = hotel.here(user) {
-                        hotel.tell(id, notice::badge(&badge));
+                        hotel.badge_here(id, &badge, "");
                         hotel.tell(id, notice::badge_notice(&badge.code, &hotel.hails_badge()));
                     }
                 }

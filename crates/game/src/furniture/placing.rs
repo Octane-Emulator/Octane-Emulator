@@ -64,6 +64,10 @@ pub enum Refusal {
     SecondDimmer,
     /// There are as many notes on the walls as there can be.
     NotesFull,
+    /// Whoever has a box that lets programs at a room can only put it in a room of their own.
+    NotTheirRoom,
+    /// There is one of those already.
+    SecondWebBox,
 }
 
 impl Refusal {
@@ -76,6 +80,8 @@ impl Refusal {
             Self::RoomFull => "${room.error.max_furniture}",
             Self::SecondDimmer => "${room.error.max_dimmers}",
             Self::NotesFull => "${room.error.max_stickies}",
+            Self::NotTheirRoom => "${wiredfurni.web_api.error.own_room_only}",
+            Self::SecondWebBox => "${wiredfurni.web_api.error.one_per_room}",
         }
     }
 }

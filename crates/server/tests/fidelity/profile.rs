@@ -13,7 +13,7 @@ use polaris_server::profile::{
     stood,
 };
 use polaris_server::sample;
-use polaris_server::session::{ProfileRequest, Request};
+use polaris_server::session::{ProfileRequest, Request, WiredRequest};
 
 const NOW: i64 = 1_790_000_000;
 
@@ -249,11 +249,15 @@ fn people_are_told_of_as_the_emulator_does() {
             }
             "prefer" => {
                 let body = row[2].strip_prefix('.').unwrap();
-                let ProfileRequest::Prefer(preference) = asked(row[1].parse().unwrap(), body)
-                else {
-                    panic!("{line} is no preference");
-                };
-                preference.settle(&mut account.preferences);
+                let likes = &mut account.preferences;
+                match Request::read(Header::new(row[1].parse().unwrap()), &bytes(body)) {
+                    Ok(Some(Request::Profile(ProfileRequest::Prefer(one)))) => one.settle(likes),
+                    Ok(Some(Request::Wired(WiredRequest::KeepMenu(menu)))) => {
+                        likes.no_wired_whispers = menu.mutes_whispers;
+                        likes.wired_menu = menu.text();
+                    }
+                    other => panic!("{line} is {other:?}"),
+                }
                 assert_eq!(
                     super::hex(&preferences(&account).unwrap()),
                     row[3],

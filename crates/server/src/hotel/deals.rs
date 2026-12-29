@@ -4,6 +4,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;
+use super::voucher::Means;
 use super::{Hotel, Message, Moment};
 use crate::purse::Currency;
 use crate::shop::deal::{deal as window, no_deal};
@@ -197,7 +198,7 @@ impl Hotel {
             return self.tell(id, failure);
         }
         let offer = offer.record.id;
-        let Some(order) = self.order_for(id, offer, now) else {
+        let Some(order) = self.order_for(id, offer, Means::Code, now) else {
             return;
         };
         let room = self.room_for(id, &order);

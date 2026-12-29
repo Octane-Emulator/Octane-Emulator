@@ -11,7 +11,7 @@ pub(crate) mod table;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::Goal;
+use polaris_game::{Exercise, Goal, Headway, OpenTo, TaskHeadway};
 
 use crate::date::DateFormat;
 use crate::prize::Reward;
@@ -57,6 +57,8 @@ pub struct Task {
     pub image: String,
     /// The lower, the sooner it comes.
     pub order: i32,
+    /// The rooms in which wired may get people further with it.
+    pub open_to: OpenTo,
 }
 
 /// All there are, those with a bonus last.
@@ -120,6 +122,25 @@ pub type OnDay = (i64, i32);
 pub struct Efforts(pub BTreeMap<OnDay, Effort>);
 
 impl Efforts {
+    /// What a room has to know of those of today.
+    #[must_use]
+    pub fn headway(&self, now: i64) -> Headway {
+        let today = day(now);
+        let efforts = self.0.range((today, i32::MIN)..=(today, i32::MAX));
+        let tasks = efforts.map(|(&(_, task), effort)| {
+            let how = TaskHeadway {
+                repeats: effort.repeats,
+                is_open: effort.status == Status::Open,
+            };
+            (task, how)
+        });
+        Headway {
+            day: today,
+            tasks: tasks.collect(),
+            ..Headway::default()
+        }
+    }
+
     /// How far they are with this one.
     #[must_use]
     pub fn of(&self, at: OnDay) -> Effort {
@@ -172,6 +193,16 @@ impl Tasks {
     #[must_use]
     pub fn get(&self, id: i32) -> Option<&Arc<Task>> {
         self.0.iter().find(|task| task.id == id)
+    }
+
+    /// What rooms have to know of all of them.
+    pub fn exercises(&self) -> impl Iterator<Item = Exercise> {
+        self.0.iter().map(|task| Exercise {
+            id: task.id,
+            code: task.code.clone(),
+            needed: task.needed,
+            open_to: task.open_to.clone(),
+        })
     }
 
     /// Those for which there is this to do.

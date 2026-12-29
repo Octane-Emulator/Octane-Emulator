@@ -3,29 +3,70 @@
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
 mod alias;
+mod approach;
+mod bot;
+mod chest;
+mod contract;
+mod directive;
+mod drawn;
+mod film;
+mod game;
 mod gauge;
+mod gift;
+mod happening;
+mod leaderboard;
 mod link;
+mod look;
+mod media;
+mod person;
+mod place;
+mod progress;
 mod shared;
+mod style;
+mod supply;
 mod table;
+mod treat;
+mod web;
+mod window;
 mod wording;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+pub(crate) use drawn::form;
+pub(crate) use leaderboard::rankable;
+pub use leaderboard::{Ranked, RankedHere};
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+pub(crate) use web::new_key;
 
+use super::bot::ActKind;
+use super::directive::DirectiveKind;
+use super::enrolling::OwnGuild;
+use super::film::ShotKind;
 use super::form::Fault;
-use super::kind::{BoxKind, EffectKind, Family, PICKS};
+use super::game::Play;
+use super::happening::Happening;
+use super::kind::Traits;
+use super::kind::{BoxKind, CheckKind, EffectKind, Family, PICKS};
+use super::leaderboard::Leaderboard;
+use super::log::Note;
+use super::menu::Button;
+use super::person::PersonKind;
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
+    Aspects, Beat, Check, Deed, Effect, Extra, Keyword, Matching, Message, Patrol, Physics,
+    Quantifier, Setup, Snapshot, Trigger,
 };
 use super::shared::Neighbour;
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
+use super::style::{StyleKind, Wardrobe};
 use super::table::{Survey, TableLimits};
+use super::treat::TreatKind;
 use super::variable::{
-    Age, Described, Holder, Listed, Moments, Naming, Operand, Subject, Variable, VariableWatch,
+    Age, Described, Holder, Listed, Moments, Naming, Operand, Ranking, Subject, Variable,
+    VariableWatch,
 };
 use super::wording::SAID;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
@@ -43,6 +84,11 @@ const MAKER: Header = Header::new(2955);
 /// The number of the part of a form that lists what can be written in a message for something else
 /// to be put in its place.
 const PLACES: i32 = 7;
+
+/// The number of the part that lists the groups that can be chosen.
+const GUILDS: i32 = 9;
+/// The number of the part that lists the effects people can be had to wear.
+const EFFECTS: i32 = 13;
 
 /// The numbers of the parts that say what the numbers of a variable are: those of everything of one sort that
 /// has it, and the one of the room.
@@ -93,9 +139,21 @@ pub struct Around<'a> {
     most_picks: Option<usize>,
     /// What the other rooms of the owner offer.
     neighbours: &'a [Neighbour],
+    /// The buttons that boxes of the room are, by their numbers.
+    buttons: Vec<(ItemId, &'a Button)>,
+    /// Whether a trigger there waits for somebody to say something.
+    is_spoken_to: bool,
+    /// The groups of whoever has the box.
+    guilds: &'a [OwnGuild],
+    /// The effects the hotel lets boxes have people wear.
+    wardrobe: Option<&'a Wardrobe>,
     /// The variables there are in the room, and how much there may be of tables.
-    known: Vec<Described<'a>>,
+    known: Cow<'a, [Described<'a>]>,
     tables: TableLimits,
+    /// What a board can rank people by.
+    ranked: RankedHere,
+    /// Who is shown the form.
+    viewer: i32,
 }
 
 impl<'a> Around<'a> {
@@ -109,9 +167,14 @@ impl<'a> Around<'a> {
         let mut places = BTreeSet::new();
         let mut catches = BTreeSet::new();
         let mut captions = Vec::new();
+        let mut is_spoken_to = false;
         for beside in beside {
             match beside {
-                Setup::Trigger(Trigger::Says(_) | Trigger::Message(_)) => {
+                Setup::Trigger(Trigger::Says(_) | Trigger::Happens(Happening::SaysOwnName(_))) => {
+                    is_spoken_to = true;
+                    places.insert(SAID.to_owned());
+                }
+                Setup::Trigger(Trigger::Message(_)) => {
                     places.insert(SAID.to_owned());
                 }
                 Setup::Trigger(Trigger::Frame(intake)) => {
@@ -147,16 +210,34 @@ impl<'a> Around<'a> {
             holders: Vec::new(),
             most_picks: None,
             neighbours: &[],
-            known: Vec::new(),
+            buttons: Vec::new(),
+            is_spoken_to,
+            guilds: &[],
+            wardrobe: None,
+            known: Cow::default(),
             tables: TableLimits::default(),
+            ranked: RankedHere::default(),
+            viewer: 0,
         }
+    }
+
+    /// The same for this user.
+    #[must_use]
+    pub fn shown_to(self, viewer: i32) -> Self {
+        Self { viewer, ..self }
+    }
+
+    /// The same where a board can rank people by this.
+    #[must_use]
+    pub fn ranking(self, ranked: RankedHere) -> Self {
+        Self { ranked, ..self }
     }
 
     /// The same with the variables there are in the room, and how much there may be of tables.
     #[must_use]
-    pub fn knowing(self, known: Vec<Described<'a>>, tables: TableLimits) -> Self {
+    pub fn knowing(self, known: impl Into<Cow<'a, [Described<'a>]>>, tables: TableLimits) -> Self {
         Self {
-            known,
+            known: known.into(),
             tables,
             ..self
         }
@@ -172,6 +253,27 @@ impl<'a> Around<'a> {
     #[must_use]
     pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
         Self { neighbours, ..self }
+    }
+
+    /// The same with the buttons that boxes of the room are, by the numbers of those.
+    #[must_use]
+    pub fn showing(self, buttons: Vec<(ItemId, &'a Button)>) -> Self {
+        Self { buttons, ..self }
+    }
+
+    /// The same where whoever has the box has these groups.
+    #[must_use]
+    pub fn with_guilds(self, guilds: &'a [OwnGuild]) -> Self {
+        Self { guilds, ..self }
+    }
+
+    /// The same where the hotel lets boxes have people wear these effects.
+    #[must_use]
+    pub fn offering(self, wardrobe: &'a Wardrobe) -> Self {
+        Self {
+            wardrobe: Some(wardrobe),
+            ..self
+        }
     }
 
     /// The same where so many pieces of furniture can be picked.
@@ -199,29 +301,7 @@ pub fn sheet(
 ) -> Result<Packet, WriteError> {
     let kind = setup.kind();
     let traits = kind.traits();
-    let mut sheet = Sheet::of(setup);
-    if let Setup::Extra(Extra::Notice(notice)) = setup {
-        sheet = Sheet::of_notice(notice, around.neighbours);
-    }
-    if let Some(text) = table::text(setup, around) {
-        sheet.text = text;
-    }
-    if is_fresh {
-        if !traits.numbers.is_empty() {
-            sheet.numbers = traits.numbers.to_vec();
-        }
-        if !traits.furni.is_empty() {
-            sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual).collect();
-        }
-        if !traits.people.is_empty() {
-            sheet.user_sources = traits.people.iter().map(|lot| lot.usual).collect();
-        }
-    }
-    if let (Setup::Trigger(Trigger::Signalled(_)), Some(senders)) =
-        (setup, sheet.numbers.get_mut(1))
-    {
-        *senders = length(around.senders);
-    }
+    let sheet = filled(shown, setup, is_fresh, around, arrangement);
 
     let header = match kind.family() {
         Family::Trigger => TRIGGER,
@@ -240,11 +320,12 @@ pub fn sheet(
         }
     };
     // The usual number is the hotel's to say, and others are not.
-    let most = match sheet.most_picks.unwrap_or(traits.picks) {
-        PICKS => around
+    let most = match (sheet.most_picks, traits.picks) {
+        (Some(most), _) => most,
+        (None, PICKS) => around
             .most_picks
             .map_or(PICKS, |most| i32::try_from(most).unwrap_or(i32::MAX)),
-        other => other,
+        (None, other) => other,
     };
     packet.write_i32(most);
     for picks in [&sheet.picks, &sheet.second_picks] {
@@ -274,27 +355,101 @@ pub fn sheet(
         | Setup::Maker(_)
         | Setup::Reference(_)
         | Setup::Echo(_)
-        | Setup::Pointer(_) => {}
+        | Setup::Pointer(_)
+        | Setup::Pursuit(_) => {}
     }
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
     choices(&mut packet, kind);
-    if let BoxKind::Condition { is_negated, .. } = kind {
+    if let BoxKind::Condition { is_negated, what } = kind {
         packet.write_u8(traits.quantifier);
-        packet.write_bool(is_negated && traits.quantifier != 0);
+        packet.write_bool(is_negated && traits.quantifier != 0 && what.says_opposite());
     }
+    appendix(&mut packet, shown, setup, around, arrangement)?;
+    numbers(&mut packet, traits.numbers);
+    Packet::seal(packet)
+}
+
+/// The square of a box, as numbers.
+fn square_of(shown: &FloorItem) -> (i32, i32) {
+    (shown.position.x.into(), shown.position.y.into())
+}
+
+/// What stands on a form, with all that is not the box's to say.
+fn filled(
+    shown: &FloorItem,
+    setup: &Setup,
+    is_fresh: bool,
+    around: &Around<'_>,
+    arrangement: &Arrangement,
+) -> Sheet {
+    let mut sheet = Sheet::of(setup);
+    if let Setup::Extra(Extra::Notice(notice)) = setup {
+        sheet = Sheet::of_notice(notice, around.neighbours);
+    }
+    match setup {
+        Setup::Extra(Extra::Leaderboard(Some(board))) => sheet = Sheet::of_leaderboard(board),
+        Setup::Extra(Extra::Leaderboard(None)) => {
+            sheet.numbers = Leaderboard::usual_numbers(square_of(shown));
+        }
+        Setup::Extra(Extra::WebApi(keys)) => {
+            sheet = Sheet::of_web_keys(keys, around.viewer == shown.item.owner.id);
+        }
+        _ => {}
+    }
+    if let Some(text) = table::text(setup, around) {
+        sheet.text = text;
+    }
+    if is_fresh {
+        sheet.begin_as(&setup.kind().traits());
+    }
+    sheet.look_around(setup, around, arrangement);
+    sheet
+}
+
+/// What the form of a box has at its end: what there is to choose from, or what the box makes.
+fn appendix(
+    packet: &mut PacketWriter,
+    shown: &FloorItem,
+    setup: &Setup,
+    around: &Around<'_>,
+    arrangement: &Arrangement,
+) -> Result<(), WriteError> {
+    let kind = setup.kind();
     match setup {
         Setup::Maker(maker) if maker.is_named() => {
             let made = Described::made(shown.item.id, maker, around.naming.clone());
-            has_made(&mut packet, &Listed::made(made), &around.holders)?;
+            has_made(packet, &Listed::made(made), &around.holders)?;
         }
         Setup::Reference(reference) => {
-            shared::choices(&mut packet, reference, around.neighbours)?;
+            shared::choices(packet, reference, around.neighbours)?;
         }
-        _ => places(&mut packet, kind, around)?,
+        Setup::Extra(Extra::Leaderboard(_)) => {
+            leaderboard::ranked(packet, &around.ranked, square_of(shown))?;
+        }
+        Setup::Trigger(Trigger::Happens(Happening::ChoosesButton(_))) => {
+            happening::buttons(packet, &around.buttons)?;
+        }
+        Setup::Trigger(Trigger::Happens(Happening::AnswersWindow(answers))) => {
+            window::inputs(packet, answers, arrangement)?;
+        }
+        _ if kind == BoxKind::Effect(EffectKind::Direct(DirectiveKind::Audience)) => {
+            directive::speech(packet, around.is_spoken_to);
+        }
+        Setup::Effect(Effect {
+            deed: Deed::Enrol(_),
+            ..
+        }) => list_guilds(packet, around.guilds)?,
+        _ if names_effects(kind) => {
+            let nothing = Wardrobe::default();
+            let wardrobe = around.wardrobe.unwrap_or(&nothing);
+            packet.write_i32(1);
+            packet.write_i32(EFFECTS);
+            numbers(packet, &wardrobe.in_room(arrangement));
+        }
+        _ => places(packet, kind, around)?,
     }
-    numbers(&mut packet, traits.numbers);
-    Packet::seal(packet)
+    Ok(())
 }
 
 /// A box has been set as somebody asked.
@@ -358,11 +513,33 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
     packet.write_bool(traits.offers_walls);
 }
 
+/// Whether the form of a box has the effects on it that people can be had to wear.
+const fn names_effects(kind: BoxKind) -> bool {
+    matches!(
+        kind,
+        BoxKind::Effect(EffectKind::Style(StyleKind::Outfit))
+            | BoxKind::Condition {
+                what: CheckKind::Person(PersonKind::Dressed),
+                ..
+            }
+    )
+}
+
 /// What can be written in a message for something else to be put in its place.
 fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Result<(), WriteError> {
     let is_message = matches!(
         kind,
-        BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise | EffectKind::Message)
+        BoxKind::Effect(
+            EffectKind::Say
+                | EffectKind::SayOtherwise
+                | EffectKind::Message
+                | EffectKind::Cue(ActKind::Speak | ActKind::Address)
+                | EffectKind::Direct(DirectiveKind::Alert)
+                | EffectKind::Treat(TreatKind::Hold)
+                | EffectKind::Film(ShotKind::Speak)
+                // Nothing is written in this one, but it was made out of the one for messages.
+                | EffectKind::Style(StyleKind::Effect)
+        )
     );
     if !is_message {
         packet.write_i32(0);
@@ -375,6 +552,18 @@ fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Resu
         for name in names {
             packet.write_string(name)?;
         }
+    }
+    Ok(())
+}
+
+/// The groups that can be chosen for a box.
+fn list_guilds(packet: &mut PacketWriter, guilds: &[OwnGuild]) -> Result<(), WriteError> {
+    packet.write_i32(1);
+    packet.write_i32(GUILDS);
+    packet.write_i32(length(guilds.len()));
+    for guild in guilds {
+        packet.write_i32(guild.id);
+        packet.write_string(&guild.name)?;
     }
     Ok(())
 }
@@ -419,9 +608,9 @@ impl Sheet {
                 let sheet = Self::of_deed(&effect.deed);
                 Self {
                     delay,
-                    // This one says it twice.
+                    // These say it twice.
                     numbers: match effect.deed {
-                        Deed::Dim => vec![delay],
+                        Deed::Dim | Deed::Play(Play::WipeHighScores) => vec![delay],
                         _ => sheet.numbers,
                     },
                     ..sheet
@@ -433,6 +622,7 @@ impl Sheet {
             Setup::Reference(reference) => Self::of_reference(reference),
             Setup::Echo(echo) => Self::of_echo(echo),
             Setup::Pointer(pointer) => Self::of_pointer(pointer),
+            Setup::Pursuit(pursuit) => Self::of_pursuit(pursuit),
             Setup::Maker(maker) => {
                 let has_value = i32::from(maker.is_in_numbers());
                 let lasts = maker.availability();
@@ -490,15 +680,7 @@ impl Sheet {
 
     fn of_trigger(trigger: &Trigger) -> Self {
         match trigger {
-            Trigger::Says(keyword) => {
-                let matching = match keyword.matching {
-                    Matching::Contains => 0,
-                    Matching::Whole => 1,
-                    Matching::Anything => 2,
-                };
-                let ticks = [keyword.by_owner.into(), matching, keyword.is_hidden.into()];
-                Self::written(&keyword.key).and(&ticks)
-            }
+            Trigger::Says(keyword) => Self::of_keyword(keyword),
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
                 Self::with(picks)
             }
@@ -512,7 +694,9 @@ impl Sheet {
                 Self::default().and(&[steps(*beat, *time)])
             }
             Trigger::Enters(name) | Trigger::Leaves(name) => Self::written(name),
-            Trigger::Collides => Self::default(),
+            Trigger::Collides | Trigger::Round { .. } | Trigger::Result { .. } => Self::default(),
+            Trigger::BotArrives { bots, picks } => Self::of_awaited_bots(bots, Some(picks)),
+            Trigger::BotMeets(bots) => Self::of_awaited_bots(bots, None),
             // How many send to it is not for the box to say.
             Trigger::Signalled(listening) => {
                 Self::with(&listening.antennas).and(&[listening.channel, 0, MOST_SENDERS])
@@ -520,7 +704,31 @@ impl Sheet {
             Trigger::Varied(watch) => Self::of_varied(watch),
             Trigger::Message(links) => Self::of_links(links),
             Trigger::Frame(intake) => Self::of_intake(intake),
+            Trigger::Dealt { by, .. } => Self {
+                furni_sources: vec![FurniSource::Picked.number()],
+                ..Self::picking(by)
+            },
+            Trigger::Scored { score, side } => Self::default().and(&[*score, side.number()]),
+            Trigger::Ticked { picks, time } => Self::with(picks).and(&time.numbers()),
+            Trigger::Acts(action) => Self::of_action(*action),
+            Trigger::Happens(happening) => Self::of_happening(happening),
         }
+    }
+
+    fn of_keyword(keyword: &Keyword) -> Self {
+        let matching = match keyword.matching {
+            Matching::Contains => 0,
+            Matching::Whole => 1,
+            Matching::Anything => 2,
+        };
+        let ticks = [keyword.by_owner.into(), matching, keyword.is_hidden.into()];
+        Self::written(&keyword.key).and(&ticks)
+    }
+
+    fn of_note(note: &Note) -> Self {
+        Self::written(&note.text)
+            .about(note.users)
+            .and(&[note.level.number().into()])
     }
 
     fn of_deed(deed: &Deed) -> Self {
@@ -533,11 +741,31 @@ impl Sheet {
             Deed::ResetTimers | Deed::Dim => Self::default(),
             Deed::Message(letter) => Self::of_letter(letter),
             Deed::Frame(frame) => Self::of_frame(frame),
-            Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
-                message.to_everybody.into(),
-                message.bubble,
-                message.width.map_or(ANY_WIDTH, i32::from),
-            ]),
+            Deed::Cue(cue) => Self::of_cue(cue),
+            Deed::Grant(gift) => Self::of_gift(gift),
+            Deed::Raffle(raffle) => Self::of_raffle(raffle),
+            Deed::Pay(payout) => Self::of_payout(payout),
+            Deed::Deal(dealing) => Self::of_dealing(dealing),
+            Deed::Rescind(rescission) => {
+                Self::with(&rescission.contracts).and(&[rescission.is_any.into()])
+            }
+            Deed::Play(play) => Self::of_play(play),
+            Deed::Supply(supply) => Self::of_supply(supply),
+            Deed::Media(media) => Self::of_media(media),
+            Deed::Treat(treat) => Self::of_treat(treat),
+            Deed::Approach(approach) => Self::of_approach(approach),
+            Deed::Progress(progress) => Self::of_progress(progress),
+            Deed::Enrol(enrolling) => Self::of_enrolling(enrolling),
+            Deed::Look(look) => Self::of_look(look),
+            Deed::Tune(tuning) => Self::of_tuning(tuning),
+            Deed::Style(style) => Self::of_style(style),
+            Deed::Direct(directive) => Self::of_directive(directive),
+            Deed::Film(film) => Self::of_film(film),
+            Deed::Window(deed) => Self::with(&deed.picks)
+                .about(deed.users)
+                .and(&[deed.reaches_group.into()]),
+            Deed::Say { message, .. } => Self::of_message(message),
+            Deed::Note(note) => Self::of_note(note),
             Deed::Teleport {
                 picks,
                 users,
@@ -547,21 +775,47 @@ impl Sheet {
                 Self::written(message).about(*users)
             }
             Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
+            Deed::Move { .. }
+            | Deed::Patrol(_)
+            | Deed::Join { .. }
+            | Deed::Shift { .. }
+            | Deed::Raise { .. }
+            | Deed::MoveTogether(_)
+            | Deed::StepTogether { .. }
+            | Deed::Bring { .. }
+            | Deed::PutOn { .. }
+            | Deed::Gather { .. } => Self::of_deed_that_moves(deed),
+            Deed::Signal { signal, .. } => Self::of_signal(signal),
+            Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
+            } => Self::with(picks).about(*users).and(&[(*is_at_once).into()]),
+            Deed::Push { users, push } => Self::of_push(*users, *push, &[]),
+            Deed::PushFar {
+                users,
+                push,
+                squares,
+            } => Self::of_push(*users, *push, &[(*squares).into()]),
+            Deed::Freeze { users, freeze } => Self::default()
+                .about(*users)
+                .and(&[freeze.place(), freeze.ends_elsewhere.into()]),
+            Deed::Thaw(users) => Self::default().about(*users),
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
+                Self::of_deed_with_a_variable(deed)
+            }
+        }
+    }
+
+    /// The same of one that has furniture, or people, be somewhere else.
+    fn of_deed_that_moves(deed: &Deed) -> Self {
+        match deed {
             Deed::Move {
                 picks,
                 heading,
                 turn,
             } => Self::with(picks).and(&[heading.0, turn.0]),
-            Deed::Patrol(patrol) => Self {
-                picks: patrol.courses.iter().map(|course| course.id).collect(),
-                furni_sources: vec![patrol.source.number()],
-                ..Self::default()
-            }
-            .and(&[
-                patrol.start.rotation().into(),
-                patrol.detour.number(),
-                patrol.hits_people.into(),
-            ]),
+            Deed::Patrol(patrol) => Self::of_patrol(patrol),
             Deed::Join { picks, side, gap } => Self::with(picks).and(&[*side, (*gap).into()]),
             Deed::Shift {
                 picks,
@@ -585,31 +839,12 @@ impl Sheet {
                 ])
             }
             Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
-            Deed::Signal { signal, .. } => Self::of_signal(signal),
-            Deed::WalkTo {
-                picks,
-                users,
-                is_at_once,
-            } => Self::with(picks).about(*users).and(&[(*is_at_once).into()]),
-            Deed::Push { users, push } => Self::of_push(*users, *push, &[]),
-            Deed::PushFar {
-                users,
-                push,
-                squares,
-            } => Self::of_push(*users, *push, &[(*squares).into()]),
-            Deed::Freeze { users, freeze } => Self::default()
-                .about(*users)
-                .and(&[freeze.place(), freeze.ends_elsewhere.into()]),
-            Deed::Thaw(users) => Self::default().about(*users),
             Deed::Bring { picks, users } => Self::with(picks).about(*users),
             Deed::PutOn {
                 picks,
                 users,
                 resume,
             } => Self::with(picks).about(*users).and(&[resume.number()]),
-            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
-                Self::of_deed_with_a_variable(deed)
-            }
             Deed::Gather { picks, onto } => {
                 // The client knows either lot as what was picked for it.
                 let onto_source = match onto.source {
@@ -622,7 +857,29 @@ impl Sheet {
                     ..Self::with(picks)
                 }
             }
+            _ => Self::default(),
         }
+    }
+
+    fn of_message(message: &Message) -> Self {
+        Self::written(&message.text).about(message.users).and(&[
+            message.to_everybody.into(),
+            message.bubble,
+            message.width.map_or(ANY_WIDTH, i32::from),
+        ])
+    }
+
+    fn of_patrol(patrol: &Patrol) -> Self {
+        Self {
+            picks: patrol.courses.iter().map(|course| course.id).collect(),
+            furni_sources: vec![patrol.source.number()],
+            ..Self::default()
+        }
+        .and(&[
+            patrol.start.rotation().into(),
+            patrol.detour.number(),
+            patrol.hits_people.into(),
+        ])
     }
 
     fn of_push(users: UserSource, push: Push, further: &[i32]) -> Self {
@@ -778,9 +1035,40 @@ impl Sheet {
         .and(&[state, rotation, position, altitude].map(i32::from))
     }
 
+    /// Puts what is usual on a form nobody has filled in yet.
+    fn begin_as(&mut self, usual: &Traits) {
+        if !usual.numbers.is_empty() {
+            self.numbers = usual.numbers.to_vec();
+        }
+        if !usual.furni.is_empty() {
+            self.furni_sources = usual.furni.iter().map(|lot| lot.usual).collect();
+        }
+        if !usual.people.is_empty() {
+            self.user_sources = usual.people.iter().map(|lot| lot.usual).collect();
+        }
+    }
+
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
             Check::Survey(survey) => Self::of_survey(survey),
+            Check::Wealth {
+                has,
+                users,
+                quantifier,
+            } => Self::of_wealth(has, *users).for_all(*quantifier),
+            Check::Stock(stock) => Self::of_stock(stock),
+            Check::Game(check) => Self::of_game_check(check),
+            Check::Timing(timing) => Self::of_timing(timing),
+            Check::Place(check) => Self::of_place(check),
+            Check::Person(check) => Self::of_person(check),
+            Check::Filmed { users, quantifier } => {
+                Self::default().about(*users).for_all(*quantifier)
+            }
+            Check::Windows(check) => Self::with(&check.picks)
+                .about(check.users)
+                .for_all(check.quantifier)
+                .and(&[check.by_group.into()]),
+            Check::Stored(stored) => Self::of_stored(stored),
             Check::Has {
                 what, quantifier, ..
             } => Self::of_subject(what)
@@ -819,6 +1107,7 @@ impl Sheet {
             Check::Covered { picks, quantifier } => {
                 Self::with(picks).and(&[(*quantifier == Quantifier::All).into()])
             }
+            Check::MovesFit => Self::default(),
             Check::Before(time) | Check::After(time) => {
                 let time = i32::try_from(*time).unwrap_or(i32::MAX);
                 Self::default().and(&[time.saturating_add(1)])
@@ -858,19 +1147,19 @@ impl Sheet {
                 are,
                 users,
                 quantifier,
-            } => {
-                let number = match *are {
-                    Being::Frozen(number) | Being::Wearing(number) | Being::Holding(number) => {
-                        number.into()
-                    }
-                    Being::Facing(ways) => ways.into(),
-                };
-                Self::default()
-                    .about(*users)
-                    .for_all(*quantifier)
-                    .and(&[number])
-            }
+            } => Self::of_being(*are).about(*users).for_all(*quantifier),
         }
+    }
+
+    /// Of a box that asks what people are.
+    fn of_being(are: Being) -> Self {
+        let number = match are {
+            Being::Frozen(number) | Being::Wearing(number) | Being::Holding(number) => {
+                number.into()
+            }
+            Being::Facing(ways) => ways.into(),
+        };
+        Self::default().and(&[number])
     }
 
     fn of_survey(survey: &Survey) -> Self {
@@ -914,7 +1203,7 @@ impl Sheet {
             Sought::FurniSignalled | Sought::PeopleSignalled => Self::default(),
             Sought::Sorts(sorts) => Self::default().and(&[sorts.number()]),
             Sought::Players(team) => Self::default().and(&[team.map_or(0, i32::from)]),
-            Sought::Doing(action) => Self::written(&action.text()).and(&[action.number()]),
+            Sought::Doing(action) => Self::of_action(*action),
             Sought::Named(names) => Self::written(names),
             Sought::Holding(thing) => Self::default().and(&[*thing]),
             Sought::Members { is_other, group } => {
@@ -1006,12 +1295,49 @@ impl Sheet {
         ])
     }
 
+    /// The numbers for how many conditions have to be met. The client has one choice for the three that go with a number.
+    fn of_tally(tally: super::setup::Tally, value: u16) -> [i32; 3] {
+        let (choice, of_three) = match tally.number() {
+            number @ 0..4 => (number, 0),
+            number => (-1, number - 4),
+        };
+        [choice, of_three, i32::from(value)]
+    }
+
+    /// Puts in what the box does not know by itself.
+    fn look_around(&mut self, setup: &Setup, around: &Around<'_>, arrangement: &Arrangement) {
+        match setup {
+            // It remembers what is gone.
+            Setup::Trigger(Trigger::Dealt { .. }) => {
+                self.picks.retain(|id| arrangement.item(*id).is_some());
+            }
+            Setup::Trigger(Trigger::Signalled(_)) => {
+                if let Some(number) = self.numbers.get_mut(1) {
+                    *number = length(around.senders);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn of_ranking(ranking: &Ranking) -> Self {
+        let amount = &ranking.amount;
+        let variable = ranking.variable.as_ref();
+        Self::of_choice((ranking.of, variable), amount, amount.is_variable).and(&[
+            amount.number,
+            ranking.rank.number(),
+            amount.is_variable.into(),
+            amount.what.holder.on_the_wire(),
+        ])
+    }
+
     fn of_extra(extra: &Extra) -> Self {
         match extra {
             Extra::Random { pick, skip } => {
                 Self::default().and(&[i32::from(*skip), i32::from(*pick)])
             }
-            Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
+            // Clients do not know that a label is a box.
+            Extra::Unseen | Extra::InOrder | Extra::Still | Extra::Label(_) => Self::default(),
             Extra::Pace(time) => Self::default().and(&[i32::from(*time)]),
             Extra::Carry { by_square, users } => {
                 let users = users.number();
@@ -1063,17 +1389,10 @@ impl Sheet {
                     is_random.into(),
                 ])
             }
-            Extra::Rank(ranking) => {
-                let amount = &ranking.amount;
-                let variable = ranking.variable.as_ref();
-                Self::of_choice((ranking.of, variable), amount, amount.is_variable).and(&[
-                    amount.number,
-                    ranking.rank.number(),
-                    amount.is_variable.into(),
-                    amount.what.holder.on_the_wire(),
-                ])
-            }
+            Extra::Rank(ranking) => Self::of_ranking(ranking),
             Extra::Insert(insert) => Self::of_insert(insert),
+            Extra::Stocktaking(stocktaking) => Self::of_stocktaking(stocktaking),
+            Extra::Contract(contract) => Self::of_contract(contract),
             Extra::Catch(catcher) => Self::of_catcher(catcher),
             Extra::Bookmark(mark) => Self::picking(&mark.items).and(&[
                 mark.table.of.number_on_a_table(),
@@ -1082,30 +1401,33 @@ impl Sheet {
                 mark.which.number(),
                 mark.is_any_enough.into(),
             ]),
+            Extra::OrEval {
+                tally,
+                value,
+                picks,
+            } => Self::with(picks).and(&Self::of_tally(*tally, *value)),
+            Extra::Limit { times, window } => {
+                let steps = i32::try_from(window.div_euclid(500)).unwrap_or(i32::MAX);
+                Self::default().and(&[i32::from(*times), steps])
+            }
+            other => Self::of_trimming(other),
+        }
+    }
+
+    /// The same of those that lie with variables and Links, and of those that say nothing on their forms.
+    fn of_trimming(extra: &Extra) -> Self {
+        match extra {
             Extra::Speaker(speaker) => Self::of_speaker(speaker),
             // What there is to choose from is not the box's to say.
             Extra::Notice(notice) => Self::of_notice(notice, &[]),
             Extra::Share(ticks) | Extra::Import(ticks) => Self::of_ticks(*ticks),
             Extra::Gauge(gauge) => Self::of_gauge(gauge),
+            Extra::Button(button) => Self::of_button(button),
+            Extra::Achievements(names) => Self::written(&names.join("\n")),
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
             Extra::Calendar(calendar) => Self::of_calendar(*calendar),
-            Extra::OrEval {
-                tally,
-                value,
-                picks,
-            } => {
-                // The client has one choice for the three that go with a number.
-                let (choice, of_three) = match tally.number() {
-                    number @ 0..4 => (number, 0),
-                    number => (-1, number - 4),
-                };
-                Self::with(picks).and(&[choice, of_three, i32::from(*value)])
-            }
-            Extra::Limit { times, window } => {
-                let steps = i32::try_from(window.div_euclid(500)).unwrap_or(i32::MAX);
-                Self::default().and(&[i32::from(*times), steps])
-            }
+            _ => Self::default(),
         }
     }
 }

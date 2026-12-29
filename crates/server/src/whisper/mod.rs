@@ -384,6 +384,10 @@ impl Answers for Whisper {
     fn busy(&self) -> WebReply {
         self.inner.busy()
     }
+
+    fn speaks_for_itself(&self, path: &str) -> bool {
+        self.inner.speaks_for_itself(path)
+    }
 }
 
 /// What only the client asks, so that it is odd when it is not encrypted.

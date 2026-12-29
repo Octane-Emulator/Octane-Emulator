@@ -48,13 +48,13 @@ impl Reading<'_> {
         }
         let name = Maker::tidied(&typed);
         let name = if name.is_empty() {
-            Echo::name_after(called)
+            Echo::name_after(&called)
         } else {
             name
         };
         Maker::typed_name(&name, terms.names()).map_err(Fault::Name)?;
         Ok(Echo {
-            name_there: called.to_owned(),
+            name_there: called.into_owned(),
             ..Echo::new(holder, name, Some(variable))
         })
     }

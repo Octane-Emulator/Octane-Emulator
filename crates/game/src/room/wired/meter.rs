@@ -14,49 +14,98 @@ const SECOND_IN_PULSES: u64 = 20;
 /// How many things of one sort one person may set wired off with in a second.
 const BY_ONE_PERSON: u32 = 5;
 
-/// How many things of one sort may set it off in a second, whoever does them.
-const OF_ONE_SORT: u32 = 1_000;
-
-/// How many things that wired itself does may, in a second.
-const BY_WIRED: u32 = 1_000;
+/// How many signals and calls of its own may set it off in a second, with what becomes of variables.
+pub(super) const BY_WIRED: u32 = 1_000;
 
 /// How many times it may be set off by time in a second.
-const BY_TIME: u32 = 200;
-
-/// How much work it may do in a second.
-const WORK: u32 = 10_000;
+pub(super) const BY_TIME: u32 = 200;
 
 /// How much work it is to call a stack.
 pub(super) const CALL: u32 = 10;
 
 /// How many stacks may go off because of one that did.
-const STACKS_IN_A_CHAIN: u32 = 500;
+pub(super) const STACKS_IN_A_CHAIN: u32 = 500;
 
 /// How much furniture and how many people they may be about, all together.
-const TARGETS_IN_A_CHAIN: u32 = 25_000;
+pub(super) const TARGETS_IN_A_CHAIN: u32 = 25_000;
 
-/// Counts what wired does in a second.
+/// Whether something may set wired off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Admission {
+    /// It may.
+    Granted,
+    /// There has been too much already, and this is what of. Nobody has been told of that yet.
+    Refused(Excess),
+    /// The same, and it is known.
+    RefusedAgain,
+}
+
+impl Admission {
+    /// Whether it may.
+    pub(super) const fn is_granted(self) -> bool {
+        matches!(self, Self::Granted)
+    }
+}
+
+/// What there has been too much of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Excess {
+    /// Something of one sort that happened: so many times.
+    OfOneSort(u32),
+    /// What wired has done to itself.
+    ByWired,
+    /// What time has set off.
+    ByTime,
+}
+
+/// How often something has been, and whether it is known that this was too often.
+#[derive(Debug, Clone, Copy, Default)]
+struct Count {
+    so_far: u32,
+    is_known: bool,
+}
+
+impl Count {
+    /// Counts one more, and says whether there may be that many.
+    fn admits(&mut self, most: u32, excess: impl FnOnce(u32) -> Excess) -> Admission {
+        self.so_far = self.so_far.saturating_add(1);
+        if self.so_far <= most {
+            return Admission::Granted;
+        }
+        if std::mem::replace(&mut self.is_known, true) {
+            Admission::RefusedAgain
+        } else {
+            Admission::Refused(excess(self.so_far))
+        }
+    }
+}
+
+/// Counts what sets wired off.
 #[derive(Debug, Default)]
 pub(super) struct Meter {
     /// The cycle the second began in.
     since: u64,
     /// What people have done, by the pulse that the second of each began in.
     by_person: BTreeMap<(VisitId, Cause), (u64, u32)>,
-    by_sort: BTreeMap<Cause, u32>,
-    by_wired: u32,
-    by_time: u32,
-    work: u32,
+    by_wired: Count,
+    by_time: Count,
+    /// The cycle in which the while began that things of one sort are counted for.
+    sorts_since: u64,
+    by_sort: BTreeMap<Cause, Count>,
 }
 
 impl Meter {
-    /// Comes to a cycle. What was counted is forgotten once a second is over.
-    pub(super) fn come_to(&mut self, cycle: u64) {
+    /// Comes to a cycle. What was counted is forgotten once a second is over, and things of one sort are once so many
+    /// cycles are.
+    pub(super) fn come_to(&mut self, cycle: u64, cycles_for_sorts: u64) {
         if cycle >= self.since + SECOND {
-            *self = Self {
-                since: cycle,
-                by_person: std::mem::take(&mut self.by_person),
-                ..Self::default()
-            };
+            self.since = cycle;
+            self.by_wired = Count::default();
+            self.by_time = Count::default();
+        }
+        if cycle >= self.sorts_since + cycles_for_sorts {
+            self.sorts_since = cycle;
+            self.by_sort.clear();
         }
     }
 
@@ -69,28 +118,33 @@ impl Meter {
         count(so_far, 1, BY_ONE_PERSON)
     }
 
-    /// Whether something of this sort may set it off.
-    pub(super) fn admits(&mut self, cause: Cause, is_by_wired: bool) -> bool {
+    /// Whether something of this sort may set it off, of which there may be so many. Nobody is told of it if there are too
+    /// many because of what `somebody` does.
+    pub(super) fn admits(
+        &mut self,
+        cause: Cause,
+        (is_by_wired, is_by_somebody): (bool, bool),
+        most: u32,
+    ) -> Admission {
         match cause {
-            Cause::Time => count(&mut self.by_time, 1, BY_TIME),
-            _ if is_by_wired => count(&mut self.by_wired, 1, BY_WIRED),
-            _ => count(self.by_sort.entry(cause).or_default(), 1, OF_ONE_SORT),
+            Cause::Time => self.by_time.admits(BY_TIME, |_| Excess::ByTime),
+            _ if is_by_wired && cause.is_of_wired() => self.admits_call(),
+            _ => {
+                let count = self.by_sort.entry(cause).or_default();
+                let was_known = count.is_known;
+                let admission = count.admits(most, Excess::OfOneSort);
+                if is_by_somebody && !was_known && !admission.is_granted() {
+                    count.is_known = false;
+                    return Admission::RefusedAgain;
+                }
+                admission
+            }
         }
     }
 
     /// Whether it may call a stack.
-    pub(super) const fn admits_call(&mut self) -> bool {
-        count(&mut self.by_wired, 1, BY_WIRED)
-    }
-
-    /// Whether there would be time left for so much work.
-    pub(super) const fn has_time_for(&self, work: u32) -> bool {
-        self.work.saturating_add(work) <= WORK
-    }
-
-    /// Whether there is time left for so much work.
-    pub(super) const fn admits_work(&mut self, work: u32) -> bool {
-        count(&mut self.work, work, WORK)
+    pub(super) fn admits_call(&mut self) -> Admission {
+        self.by_wired.admits(BY_WIRED, |_| Excess::ByWired)
     }
 }
 
@@ -112,19 +166,37 @@ pub(super) struct Chain {
     is_at_an_end: bool,
 }
 
+/// What a chain has had too much of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum End {
+    /// Stacks.
+    Stacks,
+    /// Furniture and people they were about.
+    Targets,
+}
+
 impl Chain {
     /// Whether one was too many already.
     pub(super) const fn is_at_an_end(self) -> bool {
         self.is_at_an_end
     }
 
-    /// Whether one more may go off that is about so many. If not, no other may either.
-    pub(super) fn admits(&mut self, targets: usize) -> bool {
+    /// Lets one more go off that is about so many.
+    ///
+    /// # Errors
+    ///
+    /// Why it may not. No other may after that either.
+    pub(super) fn admit(&mut self, targets: usize) -> Result<(), End> {
         let targets = u32::try_from(targets).unwrap_or(u32::MAX);
-        let is_admitted = count(&mut self.stacks, 1, STACKS_IN_A_CHAIN)
-            && count(&mut self.targets, targets, TARGETS_IN_A_CHAIN);
-        self.is_at_an_end |= !is_admitted;
-        is_admitted
+        let admitted = if !count(&mut self.stacks, 1, STACKS_IN_A_CHAIN) {
+            Err(End::Stacks)
+        } else if !count(&mut self.targets, targets, TARGETS_IN_A_CHAIN) {
+            Err(End::Targets)
+        } else {
+            Ok(())
+        };
+        self.is_at_an_end |= admitted.is_err();
+        admitted
     }
 }
 
@@ -140,7 +212,7 @@ pub(in crate::room) struct Ration {
 
 impl Ration {
     /// Whether they may be shown another in this pulse.
-    pub(super) fn admits(&mut self, now: u64) -> bool {
+    pub(in crate::room) fn admits(&mut self, now: u64) -> bool {
         let within = |shown: &VecDeque<u64>, pulses: u64| {
             let is_recent = |&&at: &&u64| at + pulses > now;
             shown.iter().rev().take_while(is_recent).count()
@@ -161,7 +233,7 @@ impl Ration {
 
 #[cfg(test)]
 mod tests {
-    use super::{Meter, Ration};
+    use super::{Admission, BY_WIRED, Excess, Meter, Ration};
     use crate::room::visitor::VisitId;
     use crate::room::wired::event::Cause;
 
@@ -175,17 +247,45 @@ mod tests {
         assert!(meter.admits_person((visit, Cause::Clicked), 20));
         assert!(meter.admits_person((VisitId::new(2), Cause::Said), 7));
 
-        meter.come_to(2);
+        meter.come_to(2, 2);
         assert!(!meter.admits_person((visit, Cause::Said), 26));
         assert!(meter.admits_person((visit, Cause::Said), 27));
     }
 
     #[test]
-    fn work_that_does_not_fit_takes_nothing_from_what_does() {
+    fn too_much_of_one_sort_is_known_once_and_not_because_of_somebody() {
         let mut meter = Meter::default();
-        assert!(meter.admits_work(9_999));
-        assert!(!meter.admits_work(2));
-        assert!(meter.admits_work(1));
+        let walk = |meter: &mut Meter, is_by_somebody| {
+            meter.admits(Cause::WalkedOn, (false, is_by_somebody), 2)
+        };
+        assert!(walk(&mut meter, true).is_granted());
+        assert!(walk(&mut meter, false).is_granted());
+        assert_eq!(walk(&mut meter, true), Admission::RefusedAgain);
+        let excess = Excess::OfOneSort(4);
+        assert_eq!(walk(&mut meter, false), Admission::Refused(excess));
+        assert_eq!(walk(&mut meter, false), Admission::RefusedAgain);
+
+        meter.come_to(3, 4);
+        assert!(!walk(&mut meter, false).is_granted());
+        meter.come_to(4, 4);
+        assert!(walk(&mut meter, false).is_granted());
+    }
+
+    #[test]
+    fn signals_and_calls_are_counted_together_and_apart_from_all_else() {
+        let mut meter = Meter::default();
+        for _ in 0..BY_WIRED {
+            assert!(
+                meter
+                    .admits(Cause::Signalled, (true, false), 5)
+                    .is_granted()
+            );
+        }
+        assert_eq!(meter.admits_call(), Admission::Refused(Excess::ByWired));
+        let collided = meter.admits(Cause::Collided, (true, false), 5);
+        assert!(collided.is_granted());
+        meter.come_to(2, 2);
+        assert!(meter.admits_call().is_granted());
     }
 
     #[test]

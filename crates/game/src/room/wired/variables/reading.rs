@@ -13,7 +13,7 @@ use crate::room::wired::stack::Scene;
 /// Something that has variables, or could. What goes with an occasion is had by the stacks that go off then,
 /// and there is no telling them apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Target {
+pub(in crate::room::wired) enum Target {
     Occasion,
     Lasting(Keeper),
 }
@@ -142,7 +142,12 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether something has a variable. The room has all of its own.
-    pub(super) fn has(&self, target: Target, variable: &Variable, scene: &Scene) -> bool {
+    pub(in crate::room::wired) fn has(
+        &self,
+        target: Target,
+        variable: &Variable,
+        scene: &Scene,
+    ) -> bool {
         match variable {
             Variable::BuiltIn(name) => self.has_fact(target, name, scene),
             Variable::Made(id) => {
@@ -158,7 +163,7 @@ impl<C: Client> Room<C> {
 
     /// The number of a variable that something has. One that a box makes is zero for what does not have it,
     /// unless it goes with an occasion.
-    pub(super) fn number_of(
+    pub(in crate::room::wired) fn number_of(
         &self,
         target: Target,
         variable: &Variable,
@@ -218,9 +223,22 @@ impl<C: Client> Room<C> {
     /// The number of a variable for the first of what has it that a box goes by, as near to it as those it is for can count.
     pub(in crate::room::wired) fn number_by(&self, what: &Subject, scene: &Scene) -> Option<i32> {
         let what = &*self.pointed(what, scene);
-        let variable = what.variable.as_ref()?;
-        let number = |target| match variable {
-            Variable::BuiltIn(_) => {
+        let mut targets = self.targets(what, scene).into_iter();
+        targets.find_map(|target| self.number_at(what, target, scene))
+    }
+
+    /// The same for each that has it.
+    pub(in crate::room::wired) fn numbers_by(&self, what: &Subject, scene: &Scene) -> Vec<i32> {
+        let what = &*self.pointed(what, scene);
+        let targets = self.targets(what, scene).into_iter();
+        targets
+            .filter_map(|target| self.number_at(what, target, scene))
+            .collect()
+    }
+
+    fn number_at(&self, what: &Subject, target: Target, scene: &Scene) -> Option<i32> {
+        match what.variable.as_ref()? {
+            variable @ Variable::BuiltIn(_) => {
                 let number = self.number_of(target, variable, scene)?;
                 small(variable, number)
             }
@@ -229,8 +247,7 @@ impl<C: Client> Room<C> {
                 let number = || self.number_had(target, *id, scene);
                 known.has_number.then(number).flatten()
             }
-        };
-        self.targets(what, scene).into_iter().find_map(number)
+        }
     }
 
     /// The number of a variable for the first that has it, among what `beside` says the box is about.

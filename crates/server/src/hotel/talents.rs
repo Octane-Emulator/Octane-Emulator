@@ -15,7 +15,6 @@ use crate::furniture::packet::{items_are_new, out_of_date};
 use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::session::TalentRequest;
-use crate::shop::notice;
 use crate::store::StoreError;
 use crate::talent::{Climb, Level, Rewards, Track, packet};
 
@@ -217,7 +216,7 @@ impl Hotel {
             self.tell(id, out_of_date());
         }
         for badge in &rewards.badges {
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
         }
         for level in levels {
             self.tell(id, packet::reached(climb.track, level));

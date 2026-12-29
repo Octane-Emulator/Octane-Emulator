@@ -8,6 +8,7 @@ use polaris_net::ConnectionId;
 use super::ledger::MOVABLES;
 use super::renting::let_rents_run;
 use super::{Hotel, Message, Moment};
+use crate::badge::Badge;
 use crate::market::Offer;
 use crate::session::Session;
 use crate::store::StoreError;
@@ -23,6 +24,8 @@ pub struct Belongings {
     pub bots: Vec<Bot>,
     /// Their pets.
     pub pets: Vec<Pet>,
+    /// Their badges.
+    pub badges: Vec<Badge>,
 }
 
 impl Hotel {
@@ -32,12 +35,13 @@ impl Hotel {
         self.desk.ask(
             MOVABLES,
             move |store| {
-                Ok(Belongings {
+                Ok(Box::new(Belongings {
                     furniture: catalogue.items(store.furniture_of(user)?, now.seconds()),
                     offers: store.offers_of(user)?,
                     bots: store.bots_of(user)?,
                     pets: store.pets_of(user, &fauna)?,
-                })
+                    badges: store.badges_of(user)?,
+                }))
             },
             move |belongings| Message::BelongingsRead { id, belongings },
         );
@@ -64,7 +68,7 @@ impl Hotel {
     pub(super) fn belongings_read(
         &mut self,
         id: ConnectionId,
-        belongings: Result<Belongings, StoreError>,
+        belongings: Result<Box<Belongings>, StoreError>,
     ) {
         let studio = &self.studio;
         let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
@@ -88,6 +92,7 @@ impl Hotel {
         let offers_are_awaited = guest.stall.fill(belongings.offers);
         let bots_are_awaited = guest.bots.fill(belongings.bots);
         let pets_are_awaited = guest.pets.fill(belongings.pets);
+        guest.compare_badges(belongings.badges);
         if furniture_is_awaited {
             self.show_furniture(id);
         }
