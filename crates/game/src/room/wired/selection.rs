@@ -238,8 +238,11 @@ impl<C: Client> Room<C> {
         again.selection = Selection::default();
         let mut search = Search::default();
         search.is_ahead = true;
+        // It was told already what they miss.
+        self.wired.begin_looking();
         self.have_looked(&all, &mut again, &mut search);
         self.sift(stack, &mut again);
+        self.wired.end_looking();
         let Selection { furni, people, .. } = again.selection;
         if furni.is_sought || people.is_sought {
             scene.selection.otherwise = Some(Box::new(Otherwise {

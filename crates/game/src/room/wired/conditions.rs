@@ -85,6 +85,8 @@ impl<C: Client> Room<C> {
                 !furniture.is_empty()
                     && quantifier.holds(furniture, |id| self.is_covered(id) == wants)
             }
+            // The stack is gone through for this by itself.
+            Check::MovesFit => wants,
             // The half second the clocks were started in does not count.
             Check::Before(time) => self.wired.elapsed() <= u64::from(*time) + 1,
             Check::After(time) => self.wired.elapsed() > u64::from(*time),

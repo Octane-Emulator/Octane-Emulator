@@ -6,8 +6,8 @@
 //! the first in has to wait until its furniture has been looked up ([`Hotel::room_furnished`]).
 
 use std::collections::HashMap;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, LazyLock};
+use std::time::{Duration, Instant};
 
 use polaris_game::furniture::chest::Refusal as ChestRefusal;
 use polaris_game::furniture::wired::Setup;
@@ -24,12 +24,12 @@ use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::RoomId;
 
 use super::entrance::key;
-use super::furniture::may_build_high;
+use super::furniture::{may_build_high, shown_rights};
 use super::ledger::{Books, MOVABLES};
 use super::music::{discs, jukebox_in};
 use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
-use crate::account::{Account, Rank};
+use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
 use crate::commons;
@@ -271,6 +271,8 @@ impl Hotel {
             && let Some(guest) = self.guest(id)
         {
             found.room.score = open.record.score;
+            found.room.wired = open.record.wired;
+            found.room.timezone.clone_from(&open.record.timezone);
             open.amend(guest.account.id, &mut found.standing, now.seconds());
         }
         let lookup = match lookup {
@@ -424,7 +426,8 @@ impl Hotel {
             return;
         };
         let rights = standing.rights(&room, &guest.account.rank);
-        let may_build = may_build_high(&guest.account.rank, rights);
+        let may_build = may_build_high(&guest.account, rights);
+        let shown = shown_rights(&guest.account, rights);
         guest.comes_by = comes_by;
         guest.place = Place::AtDoor(Box::new((room.clone(), standing)));
         session.send(packet::opened());
@@ -435,7 +438,7 @@ impl Hotel {
         if rights == Rights::Owner {
             session.send(packet::is_owner());
         }
-        session.send(packet::rights(rights));
+        session.send(packet::rights(shown));
         session.send(packet::build_height(may_build, self.house.building));
         if let Some(people) = right_holders {
             session.send(regime::packet::right_holders(room.id, &people));
@@ -614,7 +617,7 @@ impl Hotel {
         };
         let rights = standing.rights(&room, &guest.account.rank);
         if rights != expected {
-            tell_rights(&outbound, &guest.account.rank, rights, self.house.building);
+            tell_rights(&outbound, &guest.account, rights, self.house.building);
         }
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);
@@ -724,7 +727,8 @@ impl Hotel {
         .with_music(interior.jukebox)
         .with_variables(interior.variables, now.millis)
         .with_tables(interior.tables)
-        .with_loan(interior.loan);
+        .with_loan(interior.loan)
+        .with_stopwatch(gone_by);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -1019,11 +1023,17 @@ pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
     });
 }
 
+/// How long it has been since this was asked first.
+fn gone_by() -> Duration {
+    static BEGAN: LazyLock<Instant> = LazyLock::new(Instant::now);
+    BEGAN.elapsed()
+}
+
 /// Tells a client that has the room up already what its user may do there after all.
-fn tell_rights(outbound: &Outbound, rank: &Rank, rights: Rights, heights: (i32, i32)) {
+fn tell_rights(outbound: &Outbound, account: &Account, rights: Rights, heights: (i32, i32)) {
     let news = [
-        packet::rights(rights),
-        packet::build_height(may_build_high(rank, rights), heights),
+        packet::rights(shown_rights(account, rights)),
+        packet::build_height(may_build_high(account, rights), heights),
     ];
     for packet in news.into_iter().flatten() {
         // One that cannot be written to is closing, and says so by itself.

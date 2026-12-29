@@ -23,6 +23,9 @@ use crate::room::wired::Sway;
 /// The article that every poster is a copy of.
 const POSTER: &str = "poster";
 
+/// What the creator tools call it that people deal.
+const DEALING: &str = "init_transaction";
+
 /// The number of credits among the currencies.
 const CREDITS: i32 = -1;
 
@@ -82,6 +85,11 @@ impl<C: Client> Room<C> {
     /// The hotel says what has come of a deal.
     pub(in crate::room) fn conclude(&mut self, who: Option<Who>, item: ItemId, outcome: Outcome) {
         let who = who.filter(|&who| self.unit_of(who).is_some());
+        if let Outcome::Failed(why) = outcome
+            && self.contract(item).is_some()
+        {
+            self.note_no_deal(why, DEALING, item);
+        }
         self.hear_of_deal(who, item, outcome);
     }
 
@@ -114,6 +122,7 @@ impl<C: Client> Room<C> {
         }
         let who = scene.event.who;
         let fail = |room: &mut Self, item, why| {
+            room.note_no_deal(why, DEALING, id);
             room.hear_of_deal(who, item, Outcome::Failed(why));
         };
         let &[contract_id] = contracts.as_slice() else {

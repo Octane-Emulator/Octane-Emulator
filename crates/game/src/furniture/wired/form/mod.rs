@@ -8,6 +8,7 @@ mod game;
 mod gauge;
 mod gift;
 mod link;
+mod log;
 mod look;
 mod person;
 mod place;
@@ -730,6 +731,9 @@ impl Reading<'_> {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
             },
+            EffectKind::Note | EffectKind::NoteOtherwise => {
+                Deed::Note(self.note(kind == EffectKind::NoteOtherwise)?)
+            }
             EffectKind::Teleport => Deed::Teleport {
                 picks: self.furni_present()?,
                 users: self.users(),
@@ -1071,6 +1075,7 @@ impl Reading<'_> {
                     quantifier: for_all(self.is_ticked(0)),
                 }
             }
+            CheckKind::MovesFit => Check::MovesFit,
             CheckKind::Before => Check::Before(self.time()?),
             CheckKind::After => Check::After(self.time()?),
             CheckKind::Crowd => {

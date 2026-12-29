@@ -33,6 +33,8 @@ pub(super) struct Memory {
     ways: BTreeMap<ItemId, Direction>,
     /// Where furniture is going that goes on in one direction.
     courses: BTreeMap<ItemId, Course>,
+    /// Which way furniture is to go, where that was settled before the conditions were met, and the cycle that was in.
+    foreseen: (u64, BTreeMap<ItemId, Direction>),
     /// How far away from each piece another was put last.
     gaps: BTreeMap<ItemId, u32>,
     /// The occasion on which it last had somebody turn to where they throw something.
@@ -102,6 +104,17 @@ impl Memory {
             self.moved = (cycle, BTreeSet::new());
         }
         self.moved.1.insert(id);
+    }
+
+    /// It is settled which ways these are to go in this cycle.
+    pub(super) fn foresee(&mut self, ways: BTreeMap<ItemId, Direction>, cycle: u64) {
+        self.foreseen = (cycle, ways);
+    }
+
+    /// Which way a piece is to go in this cycle, if that is settled. It is not any more after that.
+    pub(super) fn take_foreseen(&mut self, id: ItemId, cycle: u64) -> Option<Direction> {
+        let (settled_in, ways) = &mut self.foreseen;
+        (*settled_in == cycle).then(|| ways.remove(&id)).flatten()
     }
 
     /// The way a piece went last that goes after people.

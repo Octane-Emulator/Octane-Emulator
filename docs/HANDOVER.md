@@ -144,6 +144,16 @@ The creator tools will look into tables and change them. `Room::change_table` in
 by it, ask whether that may be, keep what comes of it and write it down. Whoever calls them has to ask `allows_work` first and
 have the triggers go off with `tell_of_table`.
 
+Whatever looks for furniture or people for a box asks `furniture_for` or `people_for` in `room/wired/sources.rs`, which note it if there is
+nothing. Where that is as it should be, as with what goes along with a signal, it is `furniture_at` or `people_at`, and whatever is
+only tried out goes between `begin_looking` and `end_looking`. Whatever cannot be done and somebody who builds should know of is
+another `note_…` in `room/wired/monitor/report.rs`. What is noted has to be the same each time a room is played again, so nothing of the
+clock may be in it.
+
+An effect that moves furniture by itself has to be in `foreseeing.rs` too, or the condition for that takes it for one that can.
+
+What somebody wants to build is refused in `room/testing.rs` while they try a room out. A new command that builds belongs in its list.
+
 An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those for
 lists are not here yet.
 
@@ -203,8 +213,8 @@ What the emulator changed up to `841c57a` is here, but for three more variables 
 `-247`): the recordings with the list of them have to be made again for those. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
-Wired, a block at a time and each in a pull request of its own. The next are the
-creator tools.
+Wired, a block at a time and each in a pull request of its own. Of the creator tools what is about a room as a whole is
+here; what is left of them is about variables, and copying the setup of a room.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with

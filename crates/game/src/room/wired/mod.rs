@@ -53,6 +53,7 @@ mod contracts;
 mod effects;
 mod event;
 mod following;
+mod foreseeing;
 mod freezing;
 mod games;
 mod gauges;
@@ -63,15 +64,18 @@ mod look_packet;
 mod looks;
 mod memory;
 mod meter;
+mod monitor;
 mod movers;
 mod moves;
 mod news;
+mod noting;
 mod order;
 mod packet;
 mod passes;
 mod persons;
 mod places;
 mod pushing;
+mod restoring;
 mod riders;
 mod run;
 mod seek;
@@ -87,9 +91,11 @@ mod tuning;
 mod variables;
 mod wording;
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use bots::{Delivery as Carrying, Tail};
 use clock::Clock;
@@ -107,6 +113,8 @@ use looks::Looks;
 use memory::Memory;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
+use monitor::Unmet;
+pub use monitor::{About, LogLevel, LogQuery, Monitor, MonitorRules, MonitorWish, Trouble};
 use news::News;
 use passes::Passed;
 use pushing::{Arrival, Departing};
@@ -137,9 +145,6 @@ const MOST_WAITING: usize = 1_000;
 /// How long dice roll that boxes throw, in thousandths of a second.
 const ROLLS_FOR: u32 = 1_500;
 
-/// How many effects may be planned for later.
-const MOST_PLANNED: usize = 1_000;
-
 /// What holds for the wired of a room.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WiredRules {
@@ -163,6 +168,10 @@ pub struct WiredRules {
     pub looks: LookLimits,
     /// The effects that boxes can have people wear.
     pub wardrobe: Arc<Wardrobe>,
+    /// How much it may do, and from when on that is too much.
+    pub monitor: MonitorRules,
+    /// How many variables a person or a piece of furniture can have.
+    pub held: usize,
 }
 
 impl Default for WiredRules {
@@ -178,6 +187,8 @@ impl Default for WiredRules {
             wares: Arc::default(),
             looks: LookLimits::default(),
             wardrobe: Arc::default(),
+            monitor: MonitorRules::default(),
+            held: variables::USUALLY_HELD,
         }
     }
 }
@@ -205,6 +216,8 @@ pub struct WiredPass {
     pub is_unkickable: bool,
     /// What they may have boxes give people.
     pub bounty: Bounty,
+    /// Whether they only try the room out, and build nothing in it.
+    pub is_testing: bool,
 }
 
 /// What somebody's client understands of how furniture and people move. It is told of nothing else.
@@ -342,8 +355,8 @@ pub(super) struct Wired {
     /// What is planned, by the pulse it is due in and then the order it was planned in.
     planned: BTreeMap<(u64, u64), Job>,
     next_plan: u64,
-    /// What has happened while something else was being seen to.
-    waiting: VecDeque<Event>,
+    /// What has happened while something else was being seen to, and how deep in the middle of other things that was.
+    waiting: VecDeque<(Event, u32)>,
     is_busy: bool,
     /// Whether a signal arrives as soon as it is sent, which it does if time had something go off.
     is_prompt: bool,
@@ -392,6 +405,12 @@ pub(super) struct Wired {
     acts: Vec<(VisitId, Action)>,
     /// The boxes that have let somebody by since that was written down.
     passed: Passed,
+    /// How it gets on, for whoever builds with it.
+    monitor: Monitor,
+    /// What the stacks that are going off have not found, the innermost last.
+    unmet: RefCell<Vec<Unmet>>,
+    /// What tells how long stacks take, if anything does.
+    stopwatch: Option<fn() -> Duration>,
 }
 
 impl Wired {
@@ -437,6 +456,17 @@ impl Wired {
             rolling: BTreeMap::new(),
             acts: Vec::new(),
             passed: Passed::default(),
+            monitor: Monitor::default(),
+            unmet: RefCell::default(),
+            stopwatch: None,
+        }
+    }
+
+    /// The same where there may be so much of it.
+    pub(super) fn under(rules: &WiredRules) -> Self {
+        Self {
+            monitor: Monitor::new(rules.monitor),
+            ..Self::none()
         }
     }
 
@@ -624,15 +654,8 @@ impl Wired {
         }
     }
 
-    /// Plans something for a pulse. There is an end to how many effects can be, but whoever is on their way
-    /// somewhere always gets there.
+    /// Plans something for a pulse.
     fn plan(&mut self, due: u64, job: Job) {
-        if matches!(job, Job::Act(..)) && self.planned.len() >= MOST_PLANNED {
-            let is_effect = |job: &&Job| matches!(job, Job::Act(..));
-            if self.planned.values().filter(is_effect).count() >= MOST_PLANNED {
-                return;
-            }
-        }
         self.planned.insert((due, self.next_plan), job);
         self.next_plan += 1;
     }
@@ -654,7 +677,11 @@ impl Wired {
     /// The next thing that is due by now.
     fn next_due(&mut self) -> Option<Job> {
         let first = self.planned.first_entry()?;
-        (first.key().0 <= self.clock.now()).then(|| first.remove())
+        let job = (first.key().0 <= self.clock.now()).then(|| first.remove())?;
+        if matches!(job, Job::Act(_)) {
+            self.monitor.end_wait();
+        }
+        Some(job)
     }
 }
 
@@ -680,7 +707,13 @@ impl<C: Client> Room<C> {
                 self.wired.nesting -= 1;
                 self.wired.is_prompt = true;
             } else if self.wired.waiting.len() < MOST_WAITING {
-                self.wired.waiting.push_back(event);
+                // What wired has put off itself is in the middle of nothing.
+                let before = if event.cause.is_put_off() {
+                    0
+                } else {
+                    self.wired.nesting
+                };
+                self.wired.waiting.push_back((event, before + 1));
             }
             return;
         }
@@ -767,11 +800,11 @@ impl<C: Client> Room<C> {
         self.wired.is_late = false;
         self.wired.nesting = 1;
         let mut signals = VecDeque::new();
-        while let Some(event) = self.wired.waiting.pop_front() {
+        while let Some((event, nesting)) = self.wired.waiting.pop_front() {
             if event.signal.is_none() {
-                self.set_off(&event);
+                self.set_off_in(nesting, &event);
             } else if self.wired.line.keeps_signals {
-                signals.push_back(event);
+                signals.push_back((event, nesting));
             } else {
                 self.see_through(|room| {
                     room.set_off(&event);
@@ -799,27 +832,39 @@ impl<C: Client> Room<C> {
     fn see_through(&mut self, what: impl FnOnce(&mut Self)) {
         let mut others = std::mem::take(&mut self.wired.waiting);
         what(self);
-        while let Some(event) = self.wired.waiting.pop_front() {
+        while let Some((event, nesting)) = self.wired.waiting.pop_front() {
             if self.wired.is_late && event.signal.is_some() {
-                others.push_back(event);
+                others.push_back((event, nesting));
             } else {
-                self.set_off(&event);
+                self.set_off_in(nesting, &event);
             }
         }
         self.wired.waiting = others;
     }
 
+    /// Has every trigger go off that has waited for something so deep in the middle of others, unless that is too deep.
+    fn set_off_in(&mut self, nesting: u32, event: &Event) {
+        let deepest = self.wired.monitor.rules().depth;
+        if nesting > deepest {
+            self.note_depth(nesting, deepest, event.cause.name());
+            return;
+        }
+        let before = std::mem::replace(&mut self.wired.nesting, nesting);
+        self.set_off(event);
+        self.wired.nesting = before;
+    }
+
     /// Has every trigger go off that has waited for this.
     fn set_off(&mut self, event: &Event) {
+        self.wired.come_to_cycle();
         let (meter, clock) = (&mut self.wired.meter, &self.wired.clock);
-        meter.come_to(clock.cycle());
         if let Some(Who::Visitor(visit)) = event.who
             && !event.is_by_wired
             && !meter.admits_person((visit, event.cause), clock.now())
         {
             return;
         }
-        if !meter.admits(event.cause, event.is_by_wired) {
+        if !self.admits(event) {
             return;
         }
         self.wired.news.open();
@@ -845,7 +890,11 @@ impl<C: Client> Room<C> {
             let Some(trigger) = stack::trigger(&setup) else {
                 continue;
             };
-            if let Some(caught) = self.awaits(id, trigger, event) {
+            // What a trigger goes by is not what its stack is about.
+            self.wired.begin_looking();
+            let caught = self.awaits(id, trigger, event);
+            self.wired.end_looking();
+            if let Some(caught) = caught {
                 self.start(id, event.clone(), &caught);
             }
         }
@@ -886,7 +935,7 @@ impl<C: Client> Room<C> {
             self.wired.clock.end_with(pulses.end - 1);
             return;
         }
-        self.wired.meter.come_to(self.wired.clock.cycle());
+        self.wired.come_to_cycle();
         let last = pulses.end - 1;
         for pulse in pulses {
             self.wired.clock.come_to(pulse);
@@ -910,11 +959,12 @@ impl<C: Client> Room<C> {
             let trigger = stack::trigger(&placed.setup);
             let is_due =
                 trigger.is_some_and(|trigger| placed.memory.is_due(trigger, &self.wired.clock));
-            if is_due && self.wired.meter.admits(Cause::Time, false) {
+            let event = Event::new(Cause::Time, None);
+            if is_due && self.admits(&event) {
                 self.see_to(|room| {
                     room.wired.is_prompt = true;
                     room.wired.news.open();
-                    room.start(id, Event::new(Cause::Time, None), &Caught::default());
+                    room.start(id, event, &Caught::default());
                     room.publish();
                 });
             }

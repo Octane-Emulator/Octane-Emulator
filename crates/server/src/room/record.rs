@@ -100,13 +100,15 @@ pub struct Papers {
 
 impl RoomRecord {
     /// Sets the room as this one is, but for what has its own way of changing and may have done so since: how many like it,
-    /// its papers, its poll, and who may press pads in it.
+    /// its papers, its poll, who may press pads in it, and what holds for its wired boxes.
     pub(crate) fn revise(&mut self, revised: &Self) {
         let (score, papers) = (self.score, self.papers.clone());
         let (poll, soundboard) = (self.poll, self.soundboard);
+        let (wired, timezone) = (self.wired, std::mem::take(&mut self.timezone));
         self.clone_from(revised);
         (self.score, self.papers) = (score, papers);
         (self.poll, self.soundboard) = (poll, soundboard);
+        (self.wired, self.timezone) = (wired, timezone);
     }
 }
 

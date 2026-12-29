@@ -73,6 +73,7 @@ mod pocket;
 mod promising;
 mod quizzing;
 mod renting;
+mod restoring;
 mod revision;
 mod rights;
 mod rolling;
@@ -82,6 +83,7 @@ mod snares;
 mod spending;
 mod sticking;
 mod survey;
+mod testing;
 mod timetable;
 mod tread;
 mod visitor;
@@ -139,9 +141,10 @@ pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
-    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, LookLimits,
-    Needs, SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, Who,
-    WiredCommand, WiredPass, WiredRules,
+    About, Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan,
+    LogLevel, LogQuery, LookLimits, Monitor, MonitorRules, MonitorWish, Needs, SharedNews,
+    Shipment, Sway, TableEntry, Told, Trouble, Understanding, VariableEntry, Who, WiredCommand,
+    WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -326,6 +329,8 @@ pub struct Room<C> {
     chance: Chance,
     /// Who looks into which chests.
     chests: Chests,
+    /// How it was when it opened.
+    restoring: restoring::Restoring,
 }
 
 impl<C> fmt::Debug for Room<C> {
@@ -350,17 +355,20 @@ impl<C: Client> Room<C> {
         arrangement: Arrangement,
         ledger: impl Ledger,
     ) -> Self {
+        let wired = Wired::under(&settings.wired);
+        let restoring = restoring::Restoring::of(&arrangement);
         let mut room = Self {
             id,
             ledger: Box::new(ledger),
             ground: Ground::new(layout, arrangement, settings.walking),
             chance: Chance::from_seed(settings.seed),
             chests: Chests::default(),
+            restoring,
             settings,
             visitors: Vec::new(),
             residents: Vec::new(),
             companions: Vec::new(),
-            wired: Wired::none(),
+            wired,
             gifts: Vec::new(),
             cracked: Vec::new(),
             spending: Vec::new(),
@@ -1046,7 +1054,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
     fn apply(&mut self, command: Self::Command) {
         self.wired.interrupt();
-        self.obey(command);
+        if let Some(command) = self.hold_back(command) {
+            self.obey(command);
+        }
         self.follow_up();
     }
 

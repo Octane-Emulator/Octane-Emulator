@@ -3,7 +3,7 @@
 use super::folds::Fold;
 use super::known::{Known, WorkedOut};
 use super::reading::{Pairing, References, Target};
-use super::{Held, Keeper, MOST_HELD, Place, VariableEntry, Varied};
+use super::{Held, Keeper, Place, VariableEntry, Varied};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
     Deed, Holder, Moments, Operand, Operation, Origins, Subject, Variable,
@@ -12,9 +12,6 @@ use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event, Who};
 use crate::room::wired::stack::Scene;
-
-/// How deep one thing may be in the middle of another that it comes of.
-const DEEPEST: u32 = 10;
 
 /// What a box that makes a variable shows when something has become of it.
 ///
@@ -294,10 +291,11 @@ impl<C: Client> Room<C> {
         by: &Operand,
         scene: &Scene,
     ) -> Option<References> {
+        // They are looked for even if they make no difference, so that it is told if there are none.
+        let mut references = self.references(what, by, scene);
         if operation.is_alone() {
             return Some(References::Fixed(0));
         }
-        let mut references = self.references(what, by, scene);
         if let Some(References::Of { numbers, dealt, .. }) = &mut references
             && by.what.holder == Holder::Furni
         {
@@ -339,7 +337,11 @@ impl<C: Client> Room<C> {
             return self.assign_by_echo(place, number, replaces);
         }
         let before = self.wired.values.get(place).copied();
-        if (before.is_some() && !replaces) || (before.is_none() && self.has_too_many(place.0)) {
+        if before.is_some() && !replaces {
+            return false;
+        }
+        if before.is_none() && self.has_too_many(place.0) {
+            self.note_full(place.0, place.1);
             return false;
         }
         if !self.may_write(place) {
@@ -359,7 +361,7 @@ impl<C: Client> Room<C> {
     /// Whether something has as many variables as it can. Those of other rooms are not counted here.
     pub(super) fn has_too_many(&self, keeper: Keeper) -> bool {
         let is_own = |id| self.wired.reference(id).is_none();
-        self.wired.values.count(keeper, is_own) >= MOST_HELD
+        self.wired.values.count(keeper, is_own) >= self.settings.wired.held
     }
 
     /// A variable at some place that is worked out of another, and where that is.
@@ -453,7 +455,7 @@ impl<C: Client> Room<C> {
             return false;
         }
         let wired = &mut self.wired;
-        wired.meter.come_to(wired.clock.cycle());
+        wired.come_to_cycle();
         if let Some(Who::Visitor(visit)) = event.who
             && wired.is_prompt
             && wired.acting.is_none()
@@ -463,9 +465,15 @@ impl<C: Client> Room<C> {
         {
             return false;
         }
-        if !wired.meter.admits(event.cause, event.is_by_wired) || wired.nesting >= DEEPEST {
+        if !self.admits(event) {
             return false;
         }
+        let (nesting, deepest) = (self.wired.nesting, self.wired.monitor.rules().depth);
+        if nesting >= deepest {
+            self.note_depth(nesting + 1, deepest, event.cause.name());
+            return false;
+        }
+        let wired = &mut self.wired;
         let chain = wired.chain;
         let is_prompt = std::mem::take(&mut wired.is_prompt);
         wired.nesting += 1;

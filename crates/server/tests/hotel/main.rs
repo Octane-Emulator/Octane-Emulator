@@ -34,6 +34,7 @@ mod commons;
 mod contracts;
 mod cracking;
 mod crafting;
+mod creator;
 mod deals;
 mod door;
 mod echoes;

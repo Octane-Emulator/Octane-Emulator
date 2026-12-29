@@ -71,6 +71,55 @@ pub(in crate::room) enum Cause {
     Acted,
 }
 
+impl Cause {
+    /// Whether wired sets itself off with it where wired has done it, as with a signal. All of that is counted together.
+    pub(super) const fn is_of_wired(self) -> bool {
+        matches!(
+            self,
+            Self::Signalled | Self::Varied | Self::Changed | Self::Message | Self::Frame
+        )
+    }
+
+    /// Whether wired that has it happen sees to it once it is done with what it is doing, and so not in the middle of that.
+    pub(super) const fn is_put_off(self) -> bool {
+        matches!(
+            self,
+            Self::Signalled | Self::Collided | Self::Varied | Self::Dealt | Self::Undealt
+        )
+    }
+
+    /// What the creator tools call it. What time does they call by the trigger.
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Said => "USER_SAYS",
+            Self::WalkedOn => "USER_WALKS_ON",
+            Self::WalkedOff => "USER_WALKS_OFF",
+            Self::Clicked => "USER_CLICKS_FURNI",
+            Self::Toggled => "FURNI_STATE_CHANGED",
+            Self::Changed => "FURNI_STATE_UPDATED",
+            Self::Time => "TIMER_REPEAT",
+            Self::Entered => "USER_ENTERS_ROOM",
+            Self::Left => "USER_LEAVES_ROOM",
+            Self::Collided => "BOT_COLLISION",
+            Self::Arrived => "BOT_REACHED_FURNI",
+            Self::Met => "BOT_REACHED_USER",
+            Self::Signalled => "SIGNAL_RECEIVED",
+            Self::Varied => "VARIABLE_CHANGED",
+            Self::Message => "LINK_MESSAGE_RECEIVED",
+            Self::Frame => "LINK_DATAFRAME_RECEIVED",
+            Self::Dealt => "TRANSACTION_COMPLETE",
+            Self::Undealt => "TRANSACTION_FAIL",
+            Self::Began => "GAME_STARTS",
+            Self::Over => "GAME_ENDS",
+            Self::Won => "TEAM_WINS",
+            Self::Lost => "TEAM_LOSES",
+            Self::Scored => "SCORE_ACHIEVED",
+            Self::Ticked => "CLOCK_COUNTER_REACHED",
+            Self::Acted => "USER_PERFORMS_ACTION",
+        }
+    }
+}
+
 /// Somebody in the room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Who {

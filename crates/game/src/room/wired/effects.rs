@@ -82,6 +82,7 @@ impl<C: Client> Room<C> {
             Deed::Dim => self.switch_by_wired(scene.event.who),
             Deed::ResetTimers => self.wired.reset_timers(),
             Deed::Say { message, .. } => self.show(message, scene),
+            Deed::Note(note) => self.write_down_note(scene, id, note),
             Deed::Teleport {
                 picks,
                 users,
@@ -100,6 +101,45 @@ impl<C: Client> Room<C> {
             Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
             Deed::Message(letter) => self.send_letter(scene, id, letter),
             Deed::Frame(frame) => self.send_frame(scene, id, frame),
+            Deed::Restore(_)
+            | Deed::Move { .. }
+            | Deed::Chase(_)
+            | Deed::Flee(_)
+            | Deed::Patrol(_)
+            | Deed::Shift { .. }
+            | Deed::Raise { .. }
+            | Deed::MoveTogether(_)
+            | Deed::StepTogether { .. }
+            | Deed::Join { .. } => self.move_about(scene, id, deed),
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
+                return self.deal_with_variables(scene, id, deed);
+            }
+            Deed::WalkTo { .. }
+            | Deed::Bid { .. }
+            | Deed::Push { .. }
+            | Deed::PushFar { .. }
+            | Deed::Freeze { .. }
+            | Deed::Thaw(_)
+            | Deed::Bring { .. }
+            | Deed::PutOn { .. }
+            | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
+            Deed::Cue(cue) => self.act_out(scene, cue),
+            Deed::Grant(gift) => self.grant(scene, gift),
+            Deed::Raffle(raffle) => self.draw_prizes(scene, id, raffle),
+            Deed::Pay(payout) => self.pay_out_of_chests(scene, id, payout),
+            Deed::Deal(dealing) => self.deal(scene, id, dealing),
+            Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
+            Deed::Play(play) => self.play_along(scene, id, play),
+            Deed::Look(look) => self.change_looks(scene, look),
+            Deed::Tune(tuning) => self.tune(scene, id, tuning),
+            Deed::Style(style) => self.style(scene, style),
+        }
+        true
+    }
+
+    /// The same for one that has furniture be somewhere else, or look otherwise as well.
+    fn move_about(&mut self, scene: &Scene, id: ItemId, deed: &Deed) {
+        match deed {
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);
@@ -144,30 +184,8 @@ impl<C: Client> Room<C> {
                 self.step_together(&manner, &furniture, *way);
             }
             Deed::Join { picks, side, gap } => self.join_to(scene, id, picks, *side, *gap),
-            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
-                return self.deal_with_variables(scene, id, deed);
-            }
-            Deed::WalkTo { .. }
-            | Deed::Bid { .. }
-            | Deed::Push { .. }
-            | Deed::PushFar { .. }
-            | Deed::Freeze { .. }
-            | Deed::Thaw(_)
-            | Deed::Bring { .. }
-            | Deed::PutOn { .. }
-            | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
-            Deed::Cue(cue) => self.act_out(scene, cue),
-            Deed::Grant(gift) => self.grant(scene, gift),
-            Deed::Raffle(raffle) => self.draw_prizes(scene, id, raffle),
-            Deed::Pay(payout) => self.pay_out_of_chests(scene, id, payout),
-            Deed::Deal(dealing) => self.deal(scene, id, dealing),
-            Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
-            Deed::Play(play) => self.play_along(scene, id, play),
-            Deed::Look(look) => self.change_looks(scene, look),
-            Deed::Tune(tuning) => self.tune(scene, id, tuning),
-            Deed::Style(style) => self.style(scene, style),
+            _ => {}
         }
-        true
     }
 
     fn join_to(&mut self, scene: &Scene, id: ItemId, picks: &Picks, side: i32, gap: u8) {

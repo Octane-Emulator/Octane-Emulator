@@ -228,9 +228,12 @@ impl<C: Client> Room<C> {
         if !self.is_bearer_here(row.target)
             || !self.may_change(row.target, row.variable)
             || !self.allows_work(
-                1,
-                length,
-                self.written(row.target, row.variable, columns + 1),
+                row.variable,
+                (
+                    1,
+                    length,
+                    self.written(row.target, row.variable, columns + 1),
+                ),
             )
         {
             return;

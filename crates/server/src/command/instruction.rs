@@ -101,6 +101,7 @@ pub enum Verb {
     AddPlaylist,
     UserInfo,
     WordQuiz,
+    Wired,
 }
 
 /// Something that can be typed, and who may.
@@ -148,7 +149,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 99] = [
+pub(super) static ALL: [Instruction; 100] = [
     anybody(
         Verb::About,
         None,
@@ -601,4 +602,5 @@ pub(super) static ALL: [Instruction; 99] = [
         "update_chat_bubbles",
         "UpdateChatBubblesCommand"
     ),
+    anybody(Verb::Wired, None, "wired", "WiredCommand"),
 ];

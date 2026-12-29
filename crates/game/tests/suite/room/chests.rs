@@ -195,6 +195,7 @@ const NOTHING: WiredPass = WiredPass {
     may_set: Sway::Nothing,
     is_unkickable: false,
     bounty: polaris_game::furniture::wired::Bounty::Nothing,
+    is_testing: false,
 };
 
 fn builder() -> WiredPass {

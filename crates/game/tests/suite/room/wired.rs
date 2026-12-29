@@ -20,6 +20,7 @@ mod bots;
 mod chests;
 mod commons;
 mod contracts;
+mod creator;
 mod facts;
 mod finding;
 mod games;
@@ -275,6 +276,7 @@ impl Stage {
             may_set: Sway::Everything,
             is_unkickable: false,
             bounty: Bounty::Nothing,
+            is_testing: false,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));
         ear.take();

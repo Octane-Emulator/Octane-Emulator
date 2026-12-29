@@ -983,6 +983,8 @@ pub fn named(user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
 /// Why something could not be done with a bot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BotRefusal {
+    /// Whoever brings it only tries the room out.
+    NotWelcome,
     /// There are as many in the room as it holds.
     TooMany,
     /// Something or somebody is on the square already.
@@ -998,6 +1000,7 @@ pub enum BotRefusal {
 /// None that can happen: the packet is of one size.
 pub fn bot_refused(why: BotRefusal) -> Result<Packet, WriteError> {
     let number = match why {
+        BotRefusal::NotWelcome => 1,
         BotRefusal::TooMany => 2,
         BotRefusal::SquareTaken => 3,
         BotRefusal::BadName => 4,

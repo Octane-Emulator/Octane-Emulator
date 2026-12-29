@@ -145,6 +145,10 @@ pub enum EffectKind {
     Say,
     /// The same, when the conditions are not met.
     SayOtherwise,
+    /// It writes something down for whoever builds with it.
+    Note,
+    /// The same, when the conditions are not met.
+    NoteOtherwise,
     /// It takes people to furniture.
     Teleport,
     /// It shows people out.
@@ -244,6 +248,8 @@ pub enum CheckKind {
     Occupied,
     /// Whether there is furniture on furniture.
     Covered,
+    /// Whether all that the stack is about to move can go where it is to.
+    MovesFit,
     /// Whether the clocks of the room have not come to some time yet.
     Before,
     /// Whether they are past it.
@@ -919,6 +925,8 @@ impl EffectKind {
             // The client has no window for a dimmer, and is shown that for the timers.
             Self::ResetTimers | Self::Dim => Traits::of(1, IDLE_PICKS),
             Self::Say | Self::SayOtherwise => Traits::of(7, 0).and_people(),
+            // It is about people without the client being told where they can come from.
+            Self::Note | Self::NoteOtherwise => Traits::of(49, 0),
             Self::Teleport => Traits::of(8, PICKS).about(ONE_LOT).and_people(),
             Self::Kick => Traits::of(19, IDLE_PICKS).and_people(),
             Self::Call => Traits::of(18, PICKS),
@@ -1177,6 +1185,7 @@ impl CheckKind {
             (Self::Covered, true) => 18,
             (Self::Alike, true) => 19,
             (Self::Count, _) => 38,
+            (Self::MovesFit, _) => 39,
             (Self::Wearing, false) => 12,
             (Self::Wearing, true) => 23,
             (Self::Holding, false) => 25,
@@ -1223,7 +1232,7 @@ impl CheckKind {
                 numbers: &[20],
                 ..Traits::of(code, IDLE_PICKS)
             },
-            Self::Crowd => Traits::of(code, IDLE_PICKS),
+            Self::Crowd | Self::MovesFit => Traits::of(code, IDLE_PICKS),
             Self::Count => Traits::of(code, PICKS)
                 .about(COUNTED_LOT)
                 .and(CHOSEN_PEOPLE)
@@ -1515,6 +1524,8 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "toggle_moodlight" => EffectKind::Dim,
         "show_message" | "show_message_room" => EffectKind::Say,
         "neg_show_message" => EffectKind::SayOtherwise,
+        "log" => EffectKind::Note,
+        "neg_log" => EffectKind::NoteOtherwise,
         "teleport_to" | "teleport_all" | "teleport_blue" | "teleport_green" | "teleport_red"
         | "teleport_yellow" => EffectKind::Teleport,
         "kick_user" => EffectKind::Kick,
@@ -1629,6 +1640,7 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         | "is_state"
         | "trg_state_is" => (CheckKind::Matches, false),
         "not_match_snap" | "not_match_snap_new" => (CheckKind::Matches, true),
+        "valid_moves" => (CheckKind::MovesFit, false),
         "trggrer_on_frn" => (CheckKind::Stands, false),
         "not_trggrer_on" => (CheckKind::Stands, true),
         "furnis_hv_avtrs"

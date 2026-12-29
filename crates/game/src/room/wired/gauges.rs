@@ -115,6 +115,8 @@ impl Viewer {
 pub(super) struct Gauges {
     /// The extras that show something, and those that have what other rooms show count here.
     own: BTreeSet<ItemId>,
+    /// How many of them are too many to be shown.
+    left_out: usize,
     imports: BTreeSet<ItemId>,
     /// What everybody's client has been told of each.
     faces: BTreeMap<ItemId, Face>,
@@ -196,6 +198,7 @@ impl<C: Client> Room<C> {
     }
 
     fn tell_of_gauges(&mut self) {
+        self.count_gauges();
         if self.wired.gauges.is_idle() {
             self.wired.gauges.viewers.clear();
             self.wired.gauges.entries.clear();
@@ -211,6 +214,19 @@ impl<C: Client> Room<C> {
         gauges.told_at = self.wired.values.changes();
         self.tell_all(&mut gauges, faces, entries);
         self.wired.gauges = gauges;
+    }
+
+    /// Notes when more extras of the room are to show something than may, and again when there are more of them.
+    fn count_gauges(&mut self) {
+        let gauges = &self.wired.gauges;
+        let most = self.settings.wired.gauges;
+        let (all, left_out) = (gauges.own.len(), gauges.own.len().saturating_sub(most));
+        let (was_left_out, first) = (gauges.left_out, gauges.own.iter().nth(most));
+        let first = first.map_or(0, |id| id.get());
+        self.wired.gauges.left_out = left_out;
+        if left_out > was_left_out {
+            self.note_gauges(all, most, first);
+        }
     }
 
     /// The extras of the room that show something, and then those of other rooms that count here. There is an end to how

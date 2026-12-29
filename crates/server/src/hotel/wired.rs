@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::{Command, ItemId, Understanding, WiredCommand, WiredRules};
 use polaris_net::ConnectionId;
@@ -41,6 +42,18 @@ impl Hotel {
             WiredRequest::SetContract(draft) => {
                 self.act(id, |visit| WiredCommand::SetContract(visit, draft).into());
             }
+            WiredRequest::ShowRules => self.show_wired_rules(id),
+            WiredRequest::SetRules(masks, timezone) => {
+                self.set_wired_rules(id, masks, timezone.as_deref());
+            }
+            WiredRequest::Watch(wish) => {
+                self.act(id, |visit| WiredCommand::Watch(visit, wish).into());
+            }
+            WiredRequest::ApplySnapshot(item) => {
+                self.act(id, |visit| WiredCommand::ApplySnapshot(visit, item).into());
+            }
+            WiredRequest::Reopen { rolls_back } => self.reopen_room(id, rolls_back),
+            WiredRequest::KeepMenu(menu) => self.keep_menu(id, &menu, now),
         }
     }
 
@@ -84,7 +97,6 @@ impl Hotel {
     /// What holds for wired in a room. Boxes that ask what time it is go by the clocks its owner has chosen, or
     /// else by the hotel's.
     pub(super) fn wired_rules(&self, room: &RoomRecord) -> WiredRules {
-        let zone = date::known_zone(room.timezone.trim());
         let otherwise = WiredRules::default();
         let say = |name, otherwise: &str| self.texts.say(name, otherwise);
         WiredRules {
@@ -97,13 +109,21 @@ impl Hotel {
                 "hotel.wired.kickexception.owner",
                 &otherwise.owner_unkickable,
             ),
-            zone: zone.unwrap_or_else(|| date::zone(&self.house.timezone)),
+            zone: self.wired_zone(&room.timezone),
             links: self.house.wired.links,
             gauges: self.house.wired.gauges,
             looks: self.house.wired.looks,
             own_chests_only: self.house.wired.own_chests_only,
             wares: self.catalogue.wares(),
             wardrobe: Arc::clone(&self.house.wired.wardrobe),
+            monitor: self.house.wired.monitor,
+            held: self.house.wired.held,
         }
+    }
+
+    /// The clocks of a place, or those of the hotel if it is none.
+    pub(super) fn wired_zone(&self, name: &str) -> TimeZone {
+        let zone = date::known_zone(name.trim());
+        zone.unwrap_or_else(|| date::zone(&self.house.timezone))
     }
 }

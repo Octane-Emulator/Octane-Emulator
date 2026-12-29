@@ -70,6 +70,7 @@ const PLACES: &str = include_str!("../golden/wired_places.txt");
 const LOOKS: &str = include_str!("../golden/wired_looks.txt");
 const TIMES: &str = include_str!("../golden/wired_times.txt");
 const PERSONS: &str = include_str!("../golden/wired_persons.txt");
+const LOGS: &str = include_str!("../golden/wired_logs.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -1051,6 +1052,11 @@ fn conditions_know_what_time_it_is_just_as_well() {
 #[test]
 fn boxes_about_who_people_are_and_what_they_wear_are_too() {
     replay(PERSONS);
+}
+
+#[test]
+fn boxes_that_write_something_down_or_look_whether_furniture_fits_are_too() {
+    replay(LOGS);
 }
 
 fn replay(golden: &'static str) {

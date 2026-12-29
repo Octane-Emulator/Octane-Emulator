@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use super::drawing;
 use super::kind::SelectorKind;
 use super::setup::{self, Lift, LiftWay};
-use super::source::{FurniSource, Picks, Source};
+use super::source::{FurniSource, Picks, Source, UserSource};
 use super::variable::{Having, Holder};
 use crate::furniture::ItemId;
 
@@ -588,6 +588,14 @@ impl Sought {
         match self {
             Self::OnFurni { picks, .. } | Self::PeopleOnFurni(picks) => {
                 picks.source == FurniSource::Selector
+            }
+            Self::Having(having) if having.by_number && having.with.is_variable => {
+                let what = &having.with.what;
+                match what.holder {
+                    Holder::Furni => what.furni.source == FurniSource::Selector,
+                    Holder::User => what.users == UserSource::Selector,
+                    Holder::Context | Holder::Room => false,
+                }
             }
             _ => false,
         }

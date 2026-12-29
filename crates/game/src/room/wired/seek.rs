@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::event::Who;
+use super::event::{Cause, Who};
 use super::selection::Found;
 use super::setting::is_box;
 use super::stack::{Scene, Stack};
@@ -62,9 +62,12 @@ impl<C: Client> Room<C> {
             return;
         }
         if selector.seeks.is_about_found() && !search.is_ahead && !scene.selection.is_sought() {
+            // What they miss is told when they look for themselves.
+            self.wired.begin_looking();
             search.is_ahead = true;
             self.ask_ahead(scene, search);
             search.is_ahead = false;
+            self.wired.end_looking();
         }
         match &selector.seeks {
             Sought::FurniNear(around) => self.seek_furniture_near(selector, around, scene),
@@ -79,8 +82,11 @@ impl<C: Client> Room<C> {
                     let found = self.sent_or_picked(items, scene);
                     self.settle_furniture(selector, found, scene);
                 } else {
-                    self.ask_others(id, *by_all, *count, boxes, scene, search)
-                        .settle(self, selector, scene);
+                    // What is missing for others is theirs to tell of.
+                    self.wired.begin_looking();
+                    let found = self.ask_others(id, *by_all, *count, boxes, scene, search);
+                    self.wired.end_looking();
+                    found.settle(self, selector, scene);
                 }
             }
             sought => {
@@ -179,7 +185,7 @@ impl<C: Client> Room<C> {
                 };
                 let models = match picks.source {
                     FurniSource::Selector => Vec::new(),
-                    _ => self.furniture_for(picks, scene),
+                    _ => self.picked_at(picks, scene),
                 };
                 let models = models.into_iter().filter_map(|id| arrangement.item(id));
                 let sorts: BTreeSet<_> = models.map(sort).collect();
@@ -217,6 +223,8 @@ impl<C: Client> Room<C> {
                 having.variable.as_ref()?;
                 self.furniture_having(having, scene)
             }
+            // Without a signal there is nothing amiss: it finds nothing.
+            Sought::FurniSignalled if scene.event.cause != Cause::Signalled => Vec::new(),
             Sought::FurniSignalled => {
                 self.furniture_from(FurniSource::Signal, [].into_iter(), scene)
             }
@@ -249,6 +257,7 @@ impl<C: Client> Room<C> {
                 let everybody = self.persons().into_iter().map(|person| person.who);
                 Some(self.people_having(everybody.collect(), having, scene))
             }
+            Sought::PeopleSignalled if scene.event.cause != Cause::Signalled => Some(Vec::new()),
             Sought::PeopleSignalled => Some(self.people_for(UserSource::Signal, scene)),
             Sought::Sorts(sorts) => whoever(&|person| match person.who {
                 Who::Visitor(_) => sorts.has_players(),
@@ -413,9 +422,9 @@ impl<C: Client> Room<C> {
 
     /// The furniture that came along with a signal, or else what was picked.
     fn sent_or_picked(&self, picked: &[ItemId], scene: &Scene) -> Vec<ItemId> {
-        let sent = self.furniture_from(FurniSource::Signal, [].into_iter(), scene);
+        let sent = self.furniture_at(FurniSource::Signal, [].into_iter(), scene);
         if sent.is_empty() {
-            self.furniture_from(FurniSource::Picked, picked.iter().copied(), scene)
+            self.furniture_at(FurniSource::Picked, picked.iter().copied(), scene)
         } else {
             sent
         }

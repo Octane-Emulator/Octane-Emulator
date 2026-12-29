@@ -4,18 +4,22 @@ use std::sync::Arc;
 
 use super::event::Event;
 use super::meter::CALL;
+use super::monitor::About;
 use super::selection::Selection;
 use super::stack::{self, Laid, Scene, Stack};
 use super::variables::folds::Fold;
 use super::wording::Caught;
 use super::{Job, Late, order};
-use crate::furniture::wired::{Deed, FurniSource, Picks, UserSource};
+use crate::furniture::wired::{Check, Deed, FurniSource, Picks, Trigger, UserSource};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
 use crate::room::visitor::Client;
 
 /// How many stacks may call one another in a row.
 const DEEPEST: u32 = 10;
+
+/// What the creator tools call it that a stack has been called.
+pub(super) const CALLED: &str = "CUSTOM";
 
 /// How many squares one effect calls the stacks of, and how many stacks.
 const CALLED_AT_ONCE: usize = 20;
@@ -54,48 +58,69 @@ impl<C: Client> Room<C> {
         if !scene.is_called {
             self.flash(scene.trigger);
         }
-        let work = stack.work(scene.depth);
-        if !self.may_run(&stack) || !self.wired.meter.has_time_for(work) {
+        let since = self.wired.stopwatch();
+        let work = stack.work(self.wired.nesting);
+        if !self.may_run(&stack) || !self.has_time_for((&scene, &stack), work, false) {
             return;
         }
-        let looked = stack.acts().then(|| self.select(&stack, &mut scene));
+        self.wired.begin_looking();
+        let has_run = self.run_stack(&mut scene, &stack, trigger, work);
+        let unmet = self.wired.end_looking();
+        if has_run {
+            self.note_run((&scene, &stack), since, &unmet);
+        }
+    }
+
+    /// Has a stack look for what it is about, and do what it does if its conditions are met. Says whether it has gone off.
+    fn run_stack(
+        &mut self,
+        scene: &mut Scene,
+        stack: &Stack,
+        trigger: &Trigger,
+        work: u32,
+    ) -> bool {
+        let looked = stack.acts().then(|| self.select(stack, scene));
         if looked.as_ref().is_some_and(|looked| !looked.suffices) {
-            return;
+            return false;
         }
 
-        self.take_stock(&stack, &scene);
-        self.mark_rows(&stack, &scene);
-        let met = self.weigh(&stack, &scene);
+        let scene = &*scene;
+        self.take_stock(stack, scene);
+        self.mark_rows(stack, scene);
+        let met = self.weigh(stack, scene);
         let is_met = stack.is_met(&met) != scene.is_negated;
         let effects = stack.effects_if(is_met);
-        let does_something = !effects.is_empty() || (is_met && trigger.hides_line());
-        if !does_something {
-            return;
+        if effects.is_empty() && !(is_met && trigger.hides_line()) {
+            return false;
         }
         let found = &scene.selection;
         let work = work.saturating_add(found.work(&scene.event));
-        if !self.wired.chain.admits(found.size(&scene.event)) || !self.wired.meter.admits_work(work)
-        {
-            return;
+        if let Err(end) = self.wired.chain.admit(found.size(&scene.event)) {
+            self.note_end(scene, end);
+            return false;
+        }
+        if !self.has_time_for((scene, stack), work, true) {
+            return false;
         }
         // What is called because something is not so spends nothing.
         if is_met && !scene.is_negated {
-            self.let_by(&met, &scene);
+            self.let_by(&met, scene);
         }
         self.wired.line.is_hushed |= !scene.is_called && trigger.hides_line();
-        self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
+        self.light_up(scene, stack, looked.map(|looked| looked.selectors));
         let is_at_once = !stack.is_in_order();
         self.wired.news.begin(is_at_once);
         if is_at_once {
             self.wired.folds.push(Fold::default());
         }
         self.begin_strides();
-        self.set_going(&scene, &stack, effects);
+        self.set_going(scene, stack, effects);
         self.end_strides();
         self.wired.news.end();
         if is_at_once {
             self.close_fold();
         }
+        true
     }
 
     /// Whether the stack of a trigger would go off for a line if its conditions were looked at now. Its selectors
@@ -158,7 +183,14 @@ impl<C: Client> Room<C> {
     fn weigh(&mut self, stack: &Stack, scene: &Scene) -> Vec<ItemId> {
         let mut met = Vec::new();
         for (id, setup) in &stack.conditions {
-            if stack::condition(setup).is_some_and(|condition| self.is_met(*id, condition, scene)) {
+            let is_met = match stack::condition(setup) {
+                Some(condition) if condition.check == Check::MovesFit => {
+                    self.is_all_movable(stack, scene)
+                }
+                Some(condition) => self.is_met(*id, condition, scene),
+                None => false,
+            };
+            if is_met {
                 self.flash(*id);
                 met.push(*id);
             }
@@ -213,7 +245,11 @@ impl<C: Client> Room<C> {
                 effects: ids,
                 needs: stack.essentials(),
             };
-            self.wired.plan(due, Job::Act(Box::new(late)));
+            let number = together.first().and_then(|(_, setup)| stack::effect(setup));
+            let number = number.map_or(0, |effect| effect.delay.number());
+            if self.may_wait(&late, number) {
+                self.wired.plan(due, Job::Act(Box::new(late)));
+            }
         }
     }
 
@@ -321,6 +357,7 @@ impl<C: Client> Room<C> {
     /// Has the stacks go off that lie where some furniture is, but for the one that calls them.
     pub(super) fn call(&mut self, scene: &Scene, caller: ItemId, picks: &Picks, is_negated: bool) {
         if scene.depth >= DEEPEST {
+            self.note_depth(scene.depth + 1, DEEPEST, CALLED);
             return;
         }
         let arrangement = &self.ground.arrangement;
@@ -362,12 +399,14 @@ impl<C: Client> Room<C> {
         let furni = if furni == FurniSource::Trigger && scene.event.item.is_none() {
             Vec::new()
         } else {
-            self.furniture_from(furni, [].into_iter(), scene)
+            self.furniture_at(furni, [].into_iter(), scene)
         };
-        let selection = Selection::passed_on(furni, self.people_for(people, scene));
+        let selection = Selection::passed_on(furni, self.people_at(people, scene));
         let glossary = self.glossary(scene);
         for trigger in triggers {
-            if !self.wired.meter.admits_call() || !self.wired.meter.admits_work(CALL) {
+            if !self.admits_call()
+                || !self.admits_work(CALL, "stack call", About::named("call_stacks"))
+            {
                 return;
             }
             let event = Event {

@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 458 | 719 | 64% |
+| Requests of a client that are read | 469 | 719 | 65% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 260 | 327 | 80% |
+| Wired boxes | 263 | 327 | 80% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2740 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2774 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -65,8 +65,8 @@ There are 2740 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 29 | 45 |
-| 🟡 | Effects | 81 | 123 |
-| 🟡 | Conditions | 85 | 90 |
+| 🟡 | Effects | 83 | 123 |
+| 🟡 | Conditions | 86 | 90 |
 | 🟡 | Extras | 45 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
@@ -92,10 +92,12 @@ have furniture and people be seen less, or shine, for everybody or only for some
 fast rollers go.
 Conditions ask who somebody is, what they say about themselves, what they do and how far off they are, and let them by once, once a
 day or once in a while. Boxes give people tags and have them wear effects.
+In the creator tools owners say who may look into boxes and set them, and see what wired has to do in their room, what goes wrong and what
+boxes write down for them. They can have the room opened again or put back to how it was, and try it out as a guest finds it.
 
 Still to come, in this order:
 
-1. the creator tools
+1. what the creator tools do with variables, and copying the setup of a room
 2. what is left of small boxes
 
 ## What comes next

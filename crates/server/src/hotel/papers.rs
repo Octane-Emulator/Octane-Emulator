@@ -66,6 +66,9 @@ impl Hotel {
             return;
         };
         let Some(guest) = session.guest() else { return };
+        if guest.account.builds_nothing() {
+            return;
+        }
         let Some(paper) = guest.furniture.get(item) else {
             if guest.furniture.is_known() {
                 session.send(item_removed(item.get()));

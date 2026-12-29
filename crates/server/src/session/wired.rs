@@ -4,12 +4,24 @@ use std::time::Duration;
 
 use polaris_game::furniture::wired::contract::Draft;
 use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{ItemId, LinkWish, Understanding};
+use polaris_game::{ItemId, LinkWish, LogQuery, MonitorWish, Understanding};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::link;
-use crate::wired::form;
+use crate::account::Menu;
+use crate::wired::{Masks, form};
 
+const TROUBLES: Header = Header::new(1132);
+const KEEP_MENU: Header = Header::new(1226);
+const CLEAR: Header = Header::new(1632);
+const SET_RULES: Header = Header::new(1936);
+const STATS: Header = Header::new(1957);
+const APPLY_SNAPSHOT: Header = Header::new(3373);
+const REOPEN: Header = Header::new(3761);
+const PAGE: Header = Header::new(3882);
+const EVERYTHING: Header = Header::new(10021);
+const SHOW_RULES: Header = Header::new(10022);
+const SET_RULES_OF_OLD: Header = Header::new(10023);
 const OPEN_BOX: Header = Header::new(768);
 const COMPARE_VARIABLES: Header = Header::new(1497);
 const SET_TRIGGER: Header = Header::new(1520);
@@ -23,6 +35,9 @@ const SHOW_CONTRACT: Header = Header::new(9346);
 const SET_CONTRACT: Header = Header::new(9347);
 const UNDERSTAND: Header = Header::new(10029);
 
+/// How many bytes there are in what a client of old says of who may do what.
+const RULES_OF_OLD: usize = 8;
+
 /// How many variables a client can say it knows of. What comes after them is not read.
 const MOST_VARIABLES: usize = 4_096;
 
@@ -30,9 +45,12 @@ const MOST_VARIABLES: usize = 4_096;
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     let pause = match header {
         SUM_UP_VARIABLES | COMPARE_VARIABLES => 50,
-        SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER => 200,
-        OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT => 250,
-        UNDERSTAND => 500,
+        SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER
+        | EVERYTHING | STATS | TROUBLES => 200,
+        OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT | PAGE | SHOW_RULES | SET_RULES
+        | SET_RULES_OF_OLD => 250,
+        UNDERSTAND | CLEAR | APPLY_SNAPSHOT => 500,
+        REOPEN => 5_000,
         _ if link::has_pause(header) => link::PAUSE,
         _ => return None,
     };
@@ -58,6 +76,21 @@ pub enum WiredRequest {
     SetContract(Box<Draft>),
     /// Somebody wants something with a Link.
     Link(ItemId, LinkWish),
+    /// Somebody wants to know who may do what with the boxes in a room, and by which clocks they go.
+    ShowRules,
+    /// Somebody says so. A client of old says nothing of the clocks.
+    SetRules(Masks, Option<String>),
+    /// Somebody wants to see how the wired of a room gets on.
+    Watch(MonitorWish),
+    /// Somebody has the furniture of a box put back as it was when that was set.
+    ApplySnapshot(ItemId),
+    /// Somebody has the room closed and opened again.
+    Reopen {
+        /// Whether everything is to be as it was when it opened.
+        rolls_back: bool,
+    },
+    /// Somebody likes the creator tools like this.
+    KeepMenu(Menu),
 }
 
 impl WiredRequest {
@@ -77,6 +110,41 @@ impl WiredRequest {
             UNDERSTAND => Self::Understand(understanding(body)?),
             SUM_UP_VARIABLES => Self::SumUpVariables,
             COMPARE_VARIABLES => Self::CompareVariables(variables(body)?),
+            SHOW_RULES => Self::ShowRules,
+            SET_RULES => {
+                let (modify, inspect) = (body.read_i32()?, body.read_i32()?);
+                let timezone = body.read_string()?.into_owned();
+                Self::SetRules(Masks { inspect, modify }, Some(timezone))
+            }
+            // Without anything in it, it asks what they are.
+            SET_RULES_OF_OLD if body.remaining() < RULES_OF_OLD => Self::ShowRules,
+            SET_RULES_OF_OLD => {
+                let (inspect, modify) = (body.read_i32()?, body.read_i32()?);
+                Self::SetRules(Masks { inspect, modify }, None)
+            }
+            STATS => Self::Watch(MonitorWish::Stats),
+            TROUBLES => Self::Watch(MonitorWish::Troubles),
+            CLEAR => Self::Watch(MonitorWish::Clear),
+            EVERYTHING => {
+                let wish = if body.remaining() < 4 {
+                    0
+                } else {
+                    body.read_i32()?
+                };
+                Self::Watch(MonitorWish::Everything { clears: wish == 1 })
+            }
+            PAGE => Self::Watch(MonitorWish::Page(LogQuery {
+                page: body.read_i32()?,
+                size: body.read_i32()?,
+                level: body.read_i32()?,
+                source: body.read_i32()?,
+                text: body.read_string()?.into_owned(),
+            })),
+            APPLY_SNAPSHOT => Self::ApplySnapshot(ItemId::new(body.read_i32()?)),
+            REOPEN => Self::Reopen {
+                rolls_back: body.read_bool()?,
+            },
+            KEEP_MENU => Self::KeepMenu(menu(body)?),
             SHOW_CONTRACT => Self::Contract(ItemId::new(body.read_i32()?)),
             SET_CONTRACT => {
                 return Ok(Draft::read(body)?.map(|draft| Self::SetContract(Box::new(draft))));
@@ -94,6 +162,23 @@ impl WiredRequest {
             form::read(body, family).map(Box::new),
         ))
     }
+}
+
+/// How somebody likes the creator tools.
+fn menu(body: &mut PacketReader<'_>) -> Result<Menu, ReadError> {
+    let (has_button, inspects) = (body.read_bool()?, body.read_bool()?);
+    let tries_rooms = body.read_bool()?;
+    // Nobody knows what this is.
+    body.read_i32()?;
+    let menu = Menu {
+        has_button,
+        inspects,
+        tries_rooms,
+        mutes_whispers: body.read_bool()?,
+        shows_all: body.read_bool()?,
+        style: String::new(),
+    };
+    Ok(menu.in_style(&body.read_string()?))
 }
 
 /// The variables a client knows of, each by its name and the number that goes with it.

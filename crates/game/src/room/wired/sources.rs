@@ -8,13 +8,33 @@ use crate::room::Room;
 use crate::room::visitor::Client;
 
 impl<C: Client> Room<C> {
-    /// The furniture a box is about, as far as it is in the room.
+    /// The furniture a box is about, as far as it is in the room. If there is none, that is something to tell whoever
+    /// builds with it.
     pub(super) fn furniture_for(&self, picks: &Picks, scene: &Scene) -> Vec<ItemId> {
         self.furniture_from(picks.source, picks.items.iter().copied(), scene)
     }
 
+    /// The same where it does not matter if there is none.
+    pub(super) fn picked_at(&self, picks: &Picks, scene: &Scene) -> Vec<ItemId> {
+        self.furniture_at(picks.source, picks.items.iter().copied(), scene)
+    }
+
     /// The furniture from some source, these being the pieces that were picked.
     pub(super) fn furniture_from(
+        &self,
+        source: FurniSource,
+        picked: impl Iterator<Item = ItemId>,
+        scene: &Scene,
+    ) -> Vec<ItemId> {
+        let furniture = self.furniture_at(source, picked, scene);
+        if furniture.is_empty() {
+            self.wired.miss(|unmet| unmet.no_furni(source));
+        }
+        furniture
+    }
+
+    /// The same where it does not matter if there is none.
+    pub(super) fn furniture_at(
         &self,
         source: FurniSource,
         picked: impl Iterator<Item = ItemId>,
@@ -38,8 +58,18 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// The people a box is about, as far as they are in the room.
+    /// The people a box is about, as far as they are in the room. If there is nobody, that is something to tell whoever
+    /// builds with it.
     pub(super) fn people_for(&self, users: UserSource, scene: &Scene) -> Vec<Who> {
+        let people = self.people_at(users, scene);
+        if people.is_empty() {
+            self.wired.miss(|unmet| unmet.nobody(users));
+        }
+        people
+    }
+
+    /// The same where it does not matter if there is nobody.
+    pub(super) fn people_at(&self, users: UserSource, scene: &Scene) -> Vec<Who> {
         let people = match users {
             UserSource::Trigger => scene.event.who.into_iter().collect(),
             UserSource::Reached => scene.event.target.into_iter().collect(),

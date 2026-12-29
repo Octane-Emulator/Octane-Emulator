@@ -127,6 +127,7 @@ impl<C: Client> Room<C> {
         self.tell_heights(&squares);
         self.chest_put_down(placed.item.id);
         self.tell(packet::floor_item_added(&placed));
+        self.restoring.note((&placed).into());
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
         self.settle_people(&squares);
         let placed = self.as_it_is(placed);
@@ -138,6 +139,7 @@ impl<C: Client> Room<C> {
         if is_box(&placed.item) || placed.item.chest.is_some() {
             self.offer_box(visit, placed.item.id);
         }
+        self.note_placed(placed.item.id);
         self.count_furniture(&placed.item);
         Ok(())
     }
@@ -162,6 +164,7 @@ impl<C: Client> Room<C> {
         item.stage = Stage::Untouched;
         let placed = WallItem { item, place };
         self.tell(packet::wall_item_added(&placed));
+        self.restoring.note((&placed).into());
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
         let id = placed.item.id;
         self.ground.arrangement.hang(placed);
