@@ -15,12 +15,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
 use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::{Advert, SharedId};
+use polaris_game::furniture::wired::{Advert, SharedId, WebKeys};
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::room::profile::Gender;
-use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
+use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
@@ -734,6 +734,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn name_of(&self, user: i32) -> Result<Option<String>, StoreError>;
+
+    /// Who some users are: their names and how they look. Those there are not are left out.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn faces(&self, users: &[i32]) -> Result<Vec<Face>, StoreError>;
+
+    /// The keys for programs in the boxes of a room, whether it is open or not.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn web_keys(&self, room: i32) -> Result<Vec<WebKeys>, StoreError>;
 
     /// What may be in a box of some colour, or of none, that two people open: what the shop sells, and how likely each
     /// is.

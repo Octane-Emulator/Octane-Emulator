@@ -43,6 +43,7 @@ mod tracks;
 mod trade;
 mod wheel;
 mod wired;
+mod wired_tools;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;

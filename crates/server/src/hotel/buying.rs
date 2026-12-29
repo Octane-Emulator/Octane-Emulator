@@ -644,6 +644,10 @@ impl Hotel {
                 self.tell(id, notice::remark(&text));
                 self.tell(id, notice::setback(Setback::Told));
             }
+            Refusal::EnoughBoxes(enough) => {
+                self.tell(id, notice::notice(enough.text(), &[]));
+                self.tell(id, notice::setback(Setback::Told));
+            }
             Refusal::EnoughToday(most) => limit(
                 "error.catalog.buy.limited.daily.total",
                 "You cannot purchase any limited furniture as you have reached the limited of \

@@ -26,6 +26,7 @@ use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
 use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
+use crate::wired::api::boxes;
 
 type Conn = Prepared<PooledConn>;
 
@@ -120,7 +121,9 @@ pub(crate) fn empty(
         }
     }
     let mut prize = Vec::new();
-    if let Some(article) = remains.prize {
+    if let Some(article) = remains.prize
+        && boxes::may_have(&mut work, remains.finder, article)?
+    {
         let id = id_of(&work.exec_iter(
             "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, '0:0')",
             (remains.finder, article, &remains.state),
@@ -151,7 +154,7 @@ pub(crate) fn make(
 ) -> Result<Option<StoredItem>, StoreError> {
     let known: Option<i32> =
         work.exec_first("SELECT id FROM items_base WHERE id = ?", (article,))?;
-    if known.is_none() {
+    if known.is_none() || !boxes::may_have(work, user, article)? {
         return Ok(None);
     }
     let id = id_of(&work.exec_iter(
@@ -229,6 +232,9 @@ pub(crate) fn share_out(
     let people = haul.spent.iter().map(|&(_, user)| user);
     for ((user, prizes), share) in people.zip(&haul.prizes).zip(&mut shares) {
         for &article in prizes {
+            if !boxes::may_have(&mut work, user, article)? {
+                continue;
+            }
             let id = id_of(&work.exec_iter(
                 "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
                 (user, article),
@@ -600,17 +606,19 @@ fn article(
     let heights: String = row.get_or("multiheight", String::new())?;
     let details: String = row.get_or("customparams", String::new())?;
     let hands_out: String = row.get_or("vending_ids", String::new())?;
+    // It never changes hands, whatever is said of it.
+    let stays_put = boxes::is_one(&behaviour, &name);
     let (effect_on_men, effect_on_women) =
         (row.get("effect_id_male")?, row.get("effect_id_female")?);
 
     Ok(Article {
         title: public_name.clone(),
         category: Category::of(&behaviour, &name),
-        is_tradable: row.flag("allow_trade")?,
-        is_recyclable: row.flag("allow_recycle")?,
-        is_sellable: row.flag("allow_marketplace_sell")?,
-        is_stackable: row.flag("allow_inventory_stack")?,
-        is_giftable: row.flag("allow_gift")?,
+        is_tradable: row.flag("allow_trade")? && !stays_put,
+        is_recyclable: row.flag("allow_recycle")? && !stays_put,
+        is_sellable: row.flag("allow_marketplace_sell")? && !stays_put,
+        is_stackable: row.flag("allow_inventory_stack")? && !stays_put,
+        is_giftable: row.flag("allow_gift")? && !stays_put,
         is_storable: crate::chest::keeps(&behaviour, &name),
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
         is_for_pets: is_for_pets(&Kind::behaviour(&behaviour, &public_name, &name)),

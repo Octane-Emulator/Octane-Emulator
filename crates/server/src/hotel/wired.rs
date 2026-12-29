@@ -2,15 +2,26 @@
 
 use std::sync::Arc;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{Command, ItemId, Understanding, WiredCommand, WiredRules};
+use polaris_game::furniture::wired::{Family, Form, WebKey};
+use polaris_game::{Command, Face, ItemId, Understanding, WiredCommand, WiredRules};
 use polaris_net::ConnectionId;
 
-use super::{Hotel, Moment};
+use super::ledger::MOVABLES;
+use super::{Hotel, Message, Moment};
 use crate::date;
 use crate::room::RoomRecord;
 use crate::session::WiredRequest;
+use crate::store::StoreError;
+
+/// A key for programs that nobody could guess.
+fn new_key() -> Option<WebKey> {
+    let mut bytes = [0; 32];
+    getrandom::fill(&mut bytes).ok()?;
+    WebKey::read(&URL_SAFE_NO_PAD.encode(bytes))
+}
 
 impl Hotel {
     /// Somebody's client asks something about wired.
@@ -62,6 +73,21 @@ impl Hotel {
                 self.act(id, |visit| WiredCommand::ApplySnapshot(visit, item).into());
             }
             WiredRequest::Reopen { rolls_back } => self.reopen_room(id, rolls_back),
+            WiredRequest::ChangeKey { item, reads } => {
+                let Some(key) = new_key() else {
+                    tracing::error!("there is nothing random to make a key of");
+                    return;
+                };
+                self.act(id, |visit| {
+                    WiredCommand::ChangeKey(visit, item, reads, key).into()
+                });
+            }
+            WiredRequest::Board(wish) => {
+                self.act(id, |visit| WiredCommand::Board(visit, wish).into());
+            }
+            WiredRequest::Tool(wish) => {
+                self.act(id, |visit| WiredCommand::Tool(visit, wish).into());
+            }
             WiredRequest::KeepMenu(menu) => self.keep_menu(id, &menu, now),
         }
     }
@@ -102,6 +128,38 @@ impl Hotel {
             guest.understands = what;
             self.act(id, |visit| Command::Understand(visit, what));
         }
+    }
+
+    /// A room wants to know who some people are who are not in it.
+    pub(super) fn faces_asked(&self, room: i32, users: Vec<i32>) {
+        let asked = users.clone();
+        self.desk.ask(
+            MOVABLES,
+            move |store| store.faces(&users),
+            move |faces| Message::FacesFound { room, asked, faces },
+        );
+    }
+
+    /// It has been looked up. Whoever is not in the database has no name, and so has everybody if nobody can say.
+    pub(super) fn faces_found(
+        &self,
+        room: i32,
+        asked: &[i32],
+        faces: Result<Vec<Face>, StoreError>,
+    ) {
+        let mut faces = faces.unwrap_or_else(|error| {
+            tracing::error!(room, %error, "who some people are is not known");
+            Vec::new()
+        });
+        for &user in asked {
+            if faces.iter().all(|face| face.user != user) {
+                faces.push(Face {
+                    user,
+                    ..Face::default()
+                });
+            }
+        }
+        self.tell_room(room, WiredCommand::HearFaces(faces).into());
     }
 
     /// What holds for wired in a room. Boxes that ask what time it is go by the clocks its owner has chosen, or

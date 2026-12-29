@@ -36,7 +36,13 @@ pub(super) struct WorkedOut<'a> {
 }
 
 impl Wired {
-    fn setup_of(&self, id: ItemId) -> Option<&Setup> {
+    /// Whether any box makes a variable.
+    pub(super) fn has_any_variables(&self) -> bool {
+        let mut made = self.boxes.values().filter_map(|placed| placed.setup.made());
+        made.any(Maker::is_named)
+    }
+
+    pub(in crate::room::wired) fn setup_of(&self, id: ItemId) -> Option<&Setup> {
         self.setup(id).map(|setup| &**setup)
     }
 
@@ -125,6 +131,26 @@ impl<C: Client> Room<C> {
         }
         let naming = self.trimmings(id).naming;
         (maker.has_value && naming.is_there()).then_some(naming)
+    }
+
+    /// What a variable that lasts is for somebody, if they have it, with a number if one goes with it.
+    pub(in crate::room::wired) fn number_or_nothing(&self, place: Place) -> Option<Held> {
+        let known = self.known(place.1, place.0.holder())?;
+        if self.wired.pointer(place.1).is_some() {
+            return None;
+        }
+        let held = self.kept(place)?;
+        Some(if known.has_number {
+            Held {
+                number: held.number.or(Some(0)),
+                ..held
+            }
+        } else {
+            Held {
+                number: None,
+                ..held
+            }
+        })
     }
 
     /// What a variable is for something, if it has it. One that is worked out of another is had with that, and

@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 477 | 719 | 66% |
+| Requests of a client that are read | 486 | 719 | 68% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 308 | 330 | 93% |
+| Wired boxes | 310 | 330 | 94% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3003 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3077 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -67,7 +67,7 @@ There are 3003 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Triggers | 42 | 45 |
 | 🟡 | Effects | 110 | 122 |
 | 🟡 | Conditions | 86 | 90 |
-| 🟡 | Extras | 50 | 53 |
+| 🟡 | Extras | 52 | 53 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -101,10 +101,12 @@ buttons into the menus that open then. Boxes say who hears a line, talk to peopl
 carry out commands, and keep them quiet.
 In the creator tools owners say who may look into boxes and set them, and see what wired has to do in their room, what goes wrong and what
 boxes write down for them. They can have the room opened again or put back to how it was, and try it out as a guest finds it.
+They look for variables there and change what people and things have, also of people who are away. Boards in the room rank whoever has
+the most of one, and programs read and change them over the web with keys out of a box, if the hotel lets them.
 
 Still to come, in this order:
 
-1. what the creator tools do with variables, and copying the setup of a room
+1. copying the setup of a room in the creator tools
 2. what is left of small boxes
 
 ## What comes next

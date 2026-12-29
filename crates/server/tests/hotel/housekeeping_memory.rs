@@ -7,6 +7,7 @@ use polaris_server::housekeeping::records::{
 use polaris_server::housekeeping::{Citizen, LogLine, Sheet, Tallies};
 use polaris_server::shop::NewBadge;
 use polaris_server::store::StoreError;
+use polaris_server::wired::api::Enough;
 
 use crate::memory::{Memory, Tables};
 
@@ -109,8 +110,14 @@ impl HousekeepingRecords for Memory {
         Ok(true)
     }
 
-    fn give_items(&self, user: i32, article: i32, count: i32) -> Result<(), StoreError> {
+    fn give_items(
+        &self,
+        user: i32,
+        article: i32,
+        count: i32,
+    ) -> Result<Result<(), Enough>, StoreError> {
         self.jot(format!("{user} gets {count} of {article}"))
+            .map(Ok)
     }
 
     fn end_club(&self, user: i32, now: i64) -> Result<Membership, StoreError> {

@@ -192,11 +192,26 @@ impl<C: Client> Room<C> {
     /// Puts somebody on a square, as high as people are there, and says whether they could be. Clients are told
     /// at once.
     pub(super) fn put_somebody_at(&mut self, manner: &Manner, who: Who, to: Position) -> bool {
+        self.put_somebody_facing(manner, who, to, None)
+    }
+
+    /// The same with the way they come to face there, if it is to be another.
+    pub(super) fn put_somebody_facing(
+        &mut self,
+        manner: &Manner,
+        who: Who,
+        to: Position,
+        way: Option<Direction>,
+    ) -> bool {
         let who = self.whoever_rides(who);
         let (Some(unit), Some(tile)) = (self.unit_of(who), self.ground.layout.tile(to)) else {
             return false;
         };
-        let (from, body, head) = (unit.position(), unit.body(), unit.head());
+        let from = unit.position();
+        let (body, head) = (
+            way.unwrap_or_else(|| unit.body()),
+            way.unwrap_or_else(|| unit.head()),
+        );
         let arrangement = &self.ground.arrangement;
         let helper = arrangement.at(to).find(|piece| {
             let helper = piece.item.definition.kind.helper;

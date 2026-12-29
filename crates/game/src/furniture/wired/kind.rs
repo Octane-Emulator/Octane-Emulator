@@ -391,6 +391,10 @@ pub enum ExtraKind {
     Import,
     /// What a variable is can be seen beside whoever has it.
     Gauge(GaugeKind),
+    /// Everybody is shown who has the most of it.
+    Leaderboard,
+    /// Programs can get at the variables of the room over the web.
+    WebApi,
     /// It is a button in a menu about people, or about furniture.
     Button,
     /// It names what boxes of the room can get people further with.
@@ -1541,6 +1545,8 @@ impl ExtraKind {
             Self::Share => Traits::of(1_003, 0),
             Self::Import => Traits::of(1_004, 0),
             Self::Gauge(kind) => Traits::of(FIRST_GAUGE + kind.number(), 0),
+            Self::Leaderboard => Traits::of(1_005, 0),
+            Self::WebApi => Traits::of(2_002, 0),
             Self::Button => Traits::of(2_004, 0).starting_with(&menu::USUAL),
             Self::Achievements => Traits::of(2_001, 0),
         }
@@ -2049,6 +2055,8 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "text_output_global" => ExtraKind::Notice,
         "var_share" => ExtraKind::Share,
         "var_import" => ExtraKind::Import,
+        "var_leaderboard" => ExtraKind::Leaderboard,
+        "var_web_api" => ExtraKind::WebApi,
         "varfx_hp" | "var_fx_health" => ExtraKind::Gauge(GaugeKind::Health),
         "varfx_prog" | "var_fx_progress" => ExtraKind::Gauge(GaugeKind::Progress),
         "varfx_levelling" | "var_fx_level" => ExtraKind::Gauge(GaugeKind::Level),

@@ -65,7 +65,14 @@ impl<C: Client> Room<C> {
         if let Some(kind) = kind {
             let setup = setup.filter(|setup| setup.kind() == kind);
             let is_fresh = setup.is_none();
-            let setup = setup.unwrap_or_else(|| Setup::fresh(kind));
+            let owner = arrangement.item(id).map_or(0, |item| item.owner.id);
+            let setup = match setup.unwrap_or_else(|| Setup::fresh(kind)) {
+                // Keys are no good for another box, or for somebody else who has it now.
+                Setup::Extra(Extra::WebApi(keys)) => {
+                    Setup::Extra(Extra::WebApi(Box::new(keys.bound_to(id, owner))))
+                }
+                setup => setup,
+            };
             self.wired.install(id, setup, is_fresh);
         }
     }
@@ -234,6 +241,12 @@ impl<C: Client> Room<C> {
         let around = around.showing(buttons.collect());
         let tables = self.settings.wired.limits.tables;
         let around = around.knowing(self.known_variables(), tables);
+        let viewer = self.visitor(visit).map_or(0, |v| v.profile.id);
+        let around = around.shown_to(viewer);
+        let around = match &*placed.setup {
+            Setup::Extra(Extra::Leaderboard(_)) => around.ranking(self.ranked_here(id)),
+            _ => around,
+        };
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true
@@ -279,8 +292,12 @@ impl<C: Client> Room<C> {
             return;
         };
         let terms = Terms::new(self.settings.wired.limits, pass.may_set == Sway::Everything);
+        let asker = self.visitor(visit).map_or(0, |v| v.profile.id);
         let rank = self.visitor(visit).map(|visitor| visitor.keys.rank);
-        let terms = terms.giving(pass.bounty).among(enquiry.neighbours);
+        let terms = terms
+            .giving(pass.bounty)
+            .among(enquiry.neighbours)
+            .asked_by(asker);
         let terms = terms.with_guilds(enquiry.guilds);
         let terms = terms.dressing(Tailor {
             wardrobe: Some(&self.settings.wired.wardrobe),

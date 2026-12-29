@@ -15,6 +15,8 @@ use polaris_game::{
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
 
+mod tools;
+
 /// Something a client was told, in words.
 pub(super) type Heard = Arc<Mutex<Vec<String>>>;
 
@@ -26,6 +28,14 @@ impl Ear {
     /// What it heard since last asked.
     pub(super) fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
+    }
+
+    /// How often it was told of all variables there are since last asked.
+    pub(super) fn count_overviews(&self) -> usize {
+        let mut told = self.1.lock().unwrap();
+        let before = told.len();
+        told.retain(|kind| kind != "variables");
+        before - told.len()
     }
 
     fn note(&self, what: String) {
@@ -44,6 +54,11 @@ impl Client for Ear {
             if !(is_first && is_usual) {
                 self.note(words);
             }
+            return;
+        }
+        if packet.header().get() == 5103 {
+            // Whoever may look into boxes hears of all variables whenever anything becomes of one.
+            self.1.lock().unwrap().push("variables".to_owned());
             return;
         }
         let words = in_words(packet);
@@ -738,6 +753,7 @@ fn changed(body: &mut PacketReader<'_>) -> String {
 /// Packets about boxes with a pet in them, and about horses.
 fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
     match header {
+        _ if tools::HEADERS.contains(&header) => tools::in_words(header, body),
         546 => {
             let [id, verdict] = std::array::from_fn(|_| body.read_i32().unwrap());
             format!(

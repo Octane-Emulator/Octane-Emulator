@@ -1,4 +1,4 @@
-//! Telling clients which variables there are in a room.
+//! Overviews clients which variables there are in a room.
 
 use std::collections::BTreeMap;
 
@@ -12,7 +12,7 @@ const AT_ONCE: usize = 100;
 
 impl<C: Client> Room<C> {
     /// The variables there are in the room, in the order clients list them in.
-    fn listed(&self) -> Vec<Listed<'_>> {
+    pub(super) fn listed(&self) -> Vec<Listed<'_>> {
         let made = self.known_variables().into_iter();
         let made = made.chain(self.marked_variables());
         Listed::all(made, |holder, name| self.is_had_by_any(holder, name))

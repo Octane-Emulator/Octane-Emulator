@@ -10,6 +10,7 @@ mod game;
 mod gauge;
 mod gift;
 mod happening;
+mod leaderboard;
 mod link;
 mod log;
 mod look;
@@ -26,6 +27,7 @@ mod table;
 mod terms;
 mod treat;
 mod variable;
+mod web;
 mod wording;
 
 pub use table::{Holdings, TableFault};
@@ -41,6 +43,7 @@ use super::game::{GameFault, PlayKind};
 use super::gift::{GiftFault, GiftLimits};
 use super::hours::Zone;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+use super::leaderboard::LeaderboardFault;
 use super::letters::length;
 use super::link::LinkFault;
 use super::look::LookFault;
@@ -119,6 +122,8 @@ pub struct Form {
     pub line: String,
     /// What was typed, as people may be told it who get something.
     pub praise: String,
+    /// What was typed for a board, as everybody in the room may read it.
+    pub board: String,
     /// What was typed, as a tag that people may have in this hotel.
     pub tag: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
@@ -253,6 +258,10 @@ pub enum Fault {
     Chest(ChestFault),
     /// Something about games.
     Game(GameFault),
+    /// Something about boards beside variables.
+    Leaderboard(LeaderboardFault),
+    /// Somebody wants a key out of a box that is not theirs, or that is in a room which is not.
+    NoKey,
     /// Something about furniture that comes or goes.
     Supply(SupplyFault),
     /// Something about what a room is heard and seen by.
@@ -376,6 +385,8 @@ impl Fault {
             Self::Gift(fault) => fault.text().to_owned(),
             Self::Chest(fault) => fault.text().to_owned(),
             Self::Game(fault) => fault.text()?.to_owned(),
+            Self::Leaderboard(fault) => fault.text().to_owned(),
+            Self::NoKey => "wiredfurni.error.invalid_api_keys".to_owned(),
             Self::Supply(fault) => fault.text().to_owned(),
             Self::Media(fault) => fault.text().to_owned(),
             Self::Treat(fault) => fault.text().to_owned(),
@@ -1331,6 +1342,8 @@ impl Reading<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind, before, terms)?)),
+            ExtraKind::Leaderboard => Extra::Leaderboard(Some(Box::new(self.leaderboard(terms)?))),
+            ExtraKind::WebApi => Extra::WebApi(Box::new(self.web_keys(before, terms))),
             ExtraKind::Button => Extra::Button(Box::new(self.button(terms)?)),
             ExtraKind::Achievements => Extra::Achievements(self.achievements(terms)?),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),

@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1291 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1327 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1471 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1509 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -626,8 +626,8 @@ once. What is in the offer is made into a list of [`Good`](../crates/server/src/
 somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
-Not here yet: clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; and how a member of the
+Not here yet: clothes that are worn at once and icons of
+one's own, which are refused; and how a member of the
 builders' club stands, which follows their index.
 
 ## The club and vouchers
@@ -908,7 +908,7 @@ Furniture is given as plain single copies, whatever it is: a teleporter comes wi
 `giveroom` copies a room with all that is in it ([`room/replica`](../crates/server/src/room/replica/mod.rs)), wired boxes included, and those then work on the copies: what a box remembers has the numbers of other furniture in it, and they are told by the
 names of their fields. Pets, those with rights, the score and furniture of a limited number stay behind. `sendroombundle` gives what the shop sells, for nothing.
 
-Not here yet: promotions of a room (`giveroomad`), of which only boxes make any here; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
+Not here yet: promotions of a room (`giveroomad`), of which only boxes make any here; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -1728,7 +1728,7 @@ under "Wired". Nobody has played any of it in a client.
 
 Not here yet: whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
 Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). A panel that ranks
-whoever has a variable (`wf_xtra_var_leaderboard`) has nothing to do with boards, and comes with what is left of wired.
+whoever has a variable (`wf_xtra_var_leaderboard`) has nothing to do with boards, and is among [the creator tools](#what-the-creator-tools-do-with-variables).
 
 ## Talking
 
@@ -2371,7 +2371,7 @@ and frames. In those a Link hears itself, and what comes out of it does so once 
 rooms that go by the variables and texts of another, in which things happen as well. `wired_tables.txt` holds the boxes that
 make tables and those that have to do with them, and `wired_lists.txt` 43 rooms that keep some, with what is in each after
 every click. Nothing is shuffled there, and no box with levels or times lies beside one that makes a table. `wired_aliases.txt`
-holds the boxes that have variables go by other names or show them, and those that go by such a name, `wired_doings.txt` those that wait for what people do and that talk to them, `wired_told.txt` in `game` what clients are told of clicks, of menus and of who hears a line, `wired_games.txt` those about games, `wired_highscores.txt` those about boards for the best scores, `wired_places.txt` conditions about the time and about where furniture is
+holds the boxes that have variables go by other names or show them, and those that go by such a name, `wired_panels.txt` boards beside variables and the box with keys for programs, `wired_doings.txt` those that wait for what people do and that talk to them, `wired_told.txt` in `game` what clients are told of clicks, of menus and of who hears a line, `wired_games.txt` those about games, `wired_highscores.txt` those about boards for the best scores, `wired_places.txt` conditions about the time and about where furniture is
 and how, `wired_looks.txt` the boxes that change how things look and what a room does by itself, and `wired_persons.txt` those that ask who people are and those that give them effects and tags. `wired_sights.txt` is 75 rooms in which
 nobody moves, with two people, two bots and a pet that are all kinds of things, and boxes that are asked about them or dress them:
 what comes of each, and what everybody is told. It says nothing of what happens as time goes by, nor in which order several people
@@ -2609,10 +2609,63 @@ How somebody likes the menu is a text in `users_settings` that belongs to their 
 | Whoever tries a room out, and is staff who move furniture anywhere | is shown no rights, and builds | is as well |
 
 Not here yet: what variables say of a throw on its way; what they say of trades, plants that grow and furniture in colours, which are here by now
-but are not read for them yet. The button that has
-other rooms look at a shared variable again, for they always know how it is. Showing somebody's view around, and until then the box that has people walk to furniture for a scene only says that nothing shows
-theirs; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal. In the creator tools: looking for a variable, for who has it and for what somebody or something is to boxes, and changing it there; having the setup of
+but are not read for them yet. Showing somebody's view around, and until then the box that has people walk to furniture for a scene only says that nothing shows
+theirs; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal. In the creator tools: having the setup of
 a room copied into another; and furniture that somebody gives themselves to try something.
+
+### What the creator tools do with variables
+
+Whoever may look into boxes sees all variables of the room and what has them, and whoever may set boxes changes that by hand
+(`room/wired/variables/tools`). `session/wired_tools.rs` reads what is asked, and the room answers all of it by itself, but for who people are
+that are not there: it asks the hotel for their names and looks (`Entry::FacesAsked`), keeps them for a while, and tells whoever waits
+once they have come.
+
+- **Everything at once** (5103) goes to whoever may look, when they come in and once in a cycle when anything has changed, and at once to
+  whoever has changed something. With it goes a text that says which variables boxes name, list and point to.
+- **One thing** (238) says what a piece, somebody or the room has and which boxes a piece was picked for. A table is shown a page at a
+  time (5111), and a number in it is typed there. Gravity is read and set for a piece by itself (5108).
+- **All that have a variable** come as one list (9462) or page by page in any of six orders (9461). Clearing one takes it from people who
+  are away as well, and only whoever has the box may, or staff who have every room.
+- **What somebody has for good** (2933) is there whether they are or not, and can be changed (2425). Of whoever is not there no trigger hears.
+- **People, pets and bots are moved** or turned from the window: whoever may set boxes moves pets, bots and themselves, and the owner everybody.
+
+A trigger for variables can say who has to have changed one, and tells the tools, programs, boxes and other rooms apart (`Origins`).
+
+**Boards rank whoever has a variable** (`furniture/wired/leaderboard.rs`, `room/wired/rankings.rs`). An extra beside boxes for variables of people has
+everybody shown a board above some square. A client asks which there are when it comes in, and then for the rows it shows, fifty at a time; it is told of
+whatever changes in the next cycle. Whoever has the variable for good is on it whether they are there or not. Nothing is written down but what the box is set to.
+
+**Programs get at the variables of a room over the web** (`wired/api`), if the hotel has that switched on (`wired.api.enabled`). A box holds a key for reading
+and one for changing things as well, which only whoever has it is shown, and has made anew (`room/wired/keys.rs`). It never changes hands,
+somebody has one of them (`wired.api.max_per_user`, which only the database says) and a room one, and it is only good in a room of theirs. Requests come in below
+`/api/public` on the port of the game. The hotel looks at the address, the path and the keys, and then sends a `WebCall` into the room, which does all of
+a request in one go. So nobody can come in halfway through. A room that is not open is opened for whoever has one of its keys, its triggers go off
+as in any other, and if nobody comes in the hotel closes it 25 seconds later (`close_lonely` in `hotel/rooms.rs`), before it would do so by itself. Whatever
+is asked while it closes waits until it is open again. What is not there for programs is what is not for good, tables, and what another room lends.
+
+What somebody does in the tools was compared with the emulator's own classes in 35 rooms (`wired_tools.txt`), and the boards in 20
+(`wired_ranked.txt`), with every packet about them. `wired_web.txt` holds 360 requests over the web, right and wrong ones, and all that is said to them, with
+rooms that are only made up on both sides. The document that describes the requests is the emulator's own (`wired/api/api.json`). Nobody has tried any of it in a real client.
+
+| | The emulator | Here |
+|---|---|---|
+| All variables of a room | are told again up to twenty times a second, and to everybody when a box has been set | are once in a cycle, and only to whoever may look |
+| A room that never had a variable | tells that there are none | says nothing until somebody asks |
+| What boxes change because somebody has changed something by hand, or a program has | counts as done by hand, or by a program | counts as done by boxes |
+| Who has changed a variable, in a message | goes by numbers that the client has for others | goes by the client's |
+| The boxes a piece was picked for | are those that write it down under one name | are all of them |
+| The times on a page of all that have a variable, and of what somebody has for good | are those of the machine | are those of the hotel's clocks |
+| A number that is typed for a table of the room as if it were one number | is kept beside it, out of reach | is refused |
+| Taking a table from the room by hand | takes it away | empties it |
+| What is changed of somebody who is away | is known to other rooms once they are opened again | is at once |
+| Looking at a shared variable again (9495) | has other rooms read it again and what is drawn of it shown again | shows again what is drawn, for they always know how it is |
+| A board that has changed just when somebody comes in | is only told to them, and to nobody else until it changes again | is told to everybody |
+| Rows of a board, when names or looks have changed | are looked up after ten seconds by the clock | are after twenty cycles |
+| A request over the web with signs in its address that make no sense | is refused before it is counted | is counted |
+| A room that cannot be opened for a program | is as if the key were wrong | is an error of the hotel's, and not held against whoever asks |
+| The settings for programs | are read with every request | are read when the hotel starts, but for how many boxes somebody can have |
+
+Not here yet: the colour of a piece, which cannot be read or set there until boxes can.
 
 ## Guild badges
 

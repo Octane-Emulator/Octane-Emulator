@@ -98,7 +98,8 @@ use links::Switchboard;
 use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
 use polaris_game::{
-    Census, Command, Departure, Disc, Entry, ItemId, Loan, Needs, Playlists, Room, Stock, VisitId,
+    Census, Command, Departure, Disc, Entry, Face, ItemId, Loan, Needs, Playlists, Room, Stock,
+    VisitId,
 };
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
@@ -135,6 +136,7 @@ use crate::purse::Verdict;
 use crate::quest::Quests;
 use crate::reception::Enquiry;
 use crate::recycler::Prizes;
+use crate::room::RoomRecord;
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
 use crate::room::line::Lines;
@@ -188,7 +190,7 @@ pub enum Message {
         /// The visit they are on.
         visit: VisitId,
         /// The room, with what they are to it. `None` is nowhere.
-        to: Result<Option<Box<(crate::room::RoomRecord, crate::room::Standing)>>, StoreError>,
+        to: Result<Option<Box<(RoomRecord, crate::room::Standing)>>, StoreError>,
     },
     /// It has been looked up where a teleporter leads that somebody is in.
     TeleporterLeads {
@@ -269,6 +271,15 @@ pub enum Message {
         asked: Needs,
         /// What they have.
         loan: Result<Loan, StoreError>,
+    },
+    /// Who some people are has been looked up, for a room they are not in.
+    FacesFound {
+        /// The room.
+        room: i32,
+        /// Whom it has asked for.
+        asked: Vec<i32>,
+        /// Who they are, as far as there are such users.
+        faces: Result<Vec<Face>, StoreError>,
     },
     /// What the other rooms of an owner offer has been looked up, for somebody who opens a box or sets it.
     NeighboursFound {
@@ -518,6 +529,13 @@ pub enum Message {
         /// Why, or `None` when the room could not say.
         why: Option<Departure>,
     },
+    /// There is no more of a room, and nothing comes of what is sent to it.
+    RoomGone {
+        /// Which room.
+        room: i32,
+        /// Which opening of any room it was.
+        number: u64,
+    },
     /// Everything that was on its way to the database when somebody asked for this is there.
     Settled,
     /// Something the hotel knows has been read again, as somebody asked: what, and what it says now.
@@ -660,11 +678,11 @@ pub struct Hotel {
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
-    /// The rooms that are open. One without any visits is forgotten, and opened again from the
+    /// The rooms that are open. One that everybody has left is forgotten, and opened again from the
     /// database for the next to come in.
     open: HashMap<i32, OpenRoom>,
-    /// The rooms whose furniture is being looked up, and who waits to be let in.
-    openings: HashMap<i32, Vec<ConnectionId>>,
+    /// The rooms whose furniture is being looked up, and who waits for that.
+    openings: rooms::Openings,
     /// The rooms that are being deleted or have been. Nobody gets into one, whatever was known of it
     /// before.
     deleted: HashSet<i32>,
@@ -813,7 +831,7 @@ impl Hotel {
             names: HashMap::new(),
             visits: HashMap::new(),
             open: HashMap::new(),
-            openings: HashMap::new(),
+            openings: rooms::Openings::default(),
             deleted: HashSet::new(),
             reloads: HashMap::new(),
             guild_parts: knowledge.guild_parts,
@@ -853,6 +871,7 @@ impl Hotel {
                 Next::Message(message) => self.handle(message, Moment::now()),
                 Next::Turn => {
                     self.take_turns(Moment::now());
+                    self.close_lonely(Moment::now());
                     self.clean_up(Moment::now());
                     self.collect_rents(Moment::now());
                     self.end_effects(Moment::now());
@@ -930,6 +949,7 @@ impl Hotel {
         let wakes_at = turn
             .into_iter()
             .chain(self.closes_at)
+            .chain(self.openings.wakes_at())
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
             .chain(self.effects_at)
@@ -974,6 +994,7 @@ impl Hotel {
             Message::WishGranted(by, granted) => self.wish_granted(by, granted),
             Message::NetworksRead { user, networks } => self.networks_read(user, networks),
             Message::LoanFound { room, asked, loan } => self.loan_found(room, &asked, loan, now),
+            Message::FacesFound { room, asked, faces } => self.faces_found(room, &asked, faces),
             Message::NeighboursFound { room, neighbours } => {
                 self.neighbours_found(room, neighbours, now);
             }
@@ -1051,6 +1072,7 @@ impl Hotel {
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
             Message::Entered { room, entry } => self.entered(room, entry, now),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
+            Message::RoomGone { room, number } => self.room_gone((room, number), now),
             Message::Learnt(id, subject, lesson) => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
             Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),

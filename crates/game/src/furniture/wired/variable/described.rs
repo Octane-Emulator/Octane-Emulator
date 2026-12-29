@@ -30,6 +30,8 @@ pub(super) enum Origin {
 struct Echoed {
     has_number: bool,
     is_fixed: bool,
+    /// How long it lasts, by the client's number, if anybody says so.
+    availability: Option<i32>,
 }
 
 impl Echoed {
@@ -37,6 +39,7 @@ impl Echoed {
     const MISSING: Self = Self {
         has_number: true,
         is_fixed: true,
+        availability: None,
     };
 
     /// One that is there by itself, if it can be asked for.
@@ -73,32 +76,32 @@ pub struct Described<'a> {
 
 impl<'a> Described<'a> {
     /// Whether it is this one, and whatever is of this sort has it.
-    pub(in crate::furniture::wired) fn is(&self, id: ItemId, of: Holder) -> bool {
+    pub(crate) fn is(&self, id: ItemId, of: Holder) -> bool {
         self.id == id && self.of == of
     }
 
     /// The box that makes it.
-    pub(in crate::furniture::wired) const fn id(&self) -> ItemId {
+    pub(crate) const fn id(&self) -> ItemId {
         self.id
     }
 
     /// What it is called.
-    pub(in crate::furniture::wired) fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
     /// What has it.
-    pub(in crate::furniture::wired) const fn holder(&self) -> Holder {
+    pub(crate) const fn holder(&self) -> Holder {
         self.of
     }
 
     /// How it is laid out, if it is a table.
-    pub(in crate::furniture::wired) const fn table(&self) -> Option<&'a Layout> {
+    pub(crate) const fn table(&self) -> Option<&'a Layout> {
         self.table
     }
 
     /// Whether it is remembered for good.
-    pub(in crate::furniture::wired) const fn is_kept(&self) -> bool {
+    pub(crate) const fn is_kept(&self) -> bool {
         self.availability >= 10
     }
 
@@ -115,12 +118,12 @@ impl<'a> Described<'a> {
     }
 
     /// Whether it stands for others while a stack goes off, and for nothing otherwise.
-    pub(in crate::furniture::wired) const fn is_pointer(&self) -> bool {
+    pub(crate) const fn is_pointer(&self) -> bool {
         matches!(self.origin, Origin::Pointed)
     }
 
     /// Whether nothing can be done with it but read it.
-    pub(in crate::furniture::wired) const fn is_fixed(&self) -> bool {
+    pub(crate) const fn is_fixed(&self) -> bool {
         match self.origin {
             Origin::Written | Origin::Pointed | Origin::Pursued => false,
             Origin::Read => true,
@@ -151,7 +154,7 @@ impl<'a> Described<'a> {
     }
 
     /// Whether it is a number.
-    pub(in crate::furniture::wired) const fn has_number(&self) -> bool {
+    pub(crate) const fn has_number(&self) -> bool {
         self.has_number
     }
 
@@ -166,8 +169,28 @@ impl<'a> Described<'a> {
     }
 
     /// Whether it is worked out of another.
-    pub(super) const fn is_worked_out(&self) -> bool {
+    pub(crate) const fn is_worked_out(&self) -> bool {
         matches!(self.origin, Origin::WorkedOut)
+    }
+
+    /// Whether any box says what its numbers are called, be there nothing on it.
+    pub(crate) const fn is_named_by_boxes(&self) -> bool {
+        !self.is_pointer() && self.naming.is_there()
+    }
+
+    /// How long it lasts, by the client's number.
+    pub(crate) const fn availability(&self) -> i32 {
+        self.availability
+    }
+
+    /// Whether it is another by one more name.
+    pub(crate) const fn is_echo(&self) -> bool {
+        self.is_echo
+    }
+
+    /// Has some be in the order of their names, whichever letters are capitals, and of their numbers.
+    pub(crate) fn sort(variables: &mut [Self]) {
+        variables.sort_by_cached_key(|known| (known.name.to_lowercase(), known.id));
     }
 
     /// Whether its numbers are called something.
@@ -293,6 +316,9 @@ impl<'a> Described<'a> {
                 Origin::Written
             },
             is_echo: true,
+            availability: there
+                .availability
+                .unwrap_or_else(|| echo.made.availability()),
             ..Self::made(id, &echo.made, naming)
         }
     }
@@ -308,6 +334,7 @@ impl<'a> Described<'a> {
         Some(Echoed {
             has_number: there.has_number,
             is_fixed: there.is_fixed(),
+            availability: Some(there.availability),
         })
     }
 

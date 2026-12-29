@@ -3,6 +3,7 @@
 //!
 //! What a box does is the room's: see `room::wired` in `polaris-game`.
 
+pub mod api;
 pub mod form;
 pub mod packet;
 pub mod progress;
@@ -20,8 +21,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Advert, Bounty, Form, FormLimits, Message, Mute, Notice, Payout, Quality, Setup, Speech,
-    StoredRows, Wardrobe, Zone,
+    Advert, Bounty, Form, FormLimits, Leaderboard, Message, Mute, Notice, Payout, Quality, Setup,
+    Speech, StoredRows, Wardrobe, Zone,
 };
 use polaris_game::{
     AlertLooks, Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights,
@@ -37,6 +38,9 @@ use crate::room::{RoomRecord, Standing};
 
 /// Whoever holds this may have boxes say anything, and give people whatever there is.
 pub(crate) const SUPERWIRED: &str = "acc_superwired";
+
+/// Whoever holds this has every room, and every box in one.
+const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 
 /// Whoever holds this is shown out by nobody, boxes included.
 const UNKICKABLE: &str = "acc_unkickable";
@@ -129,6 +133,7 @@ impl WiredCare {
                 Bounty::Nothing
             },
             is_testing: account.builds_nothing(),
+            owns_all: account.rank.holds(OWNS_ANY_ROOM),
         }
     }
 
@@ -156,6 +161,7 @@ impl WiredCare {
         form.notice = censor(&Notice::words_on_form(&form.text));
         let line = Speech::on_form(&form.text).1;
         form.line = censor(shorten(line, self.line_length));
+        form.board = Leaderboard::worded(&form.text, censor);
         form.advert = self.advert(&form.text, form.numbers.first().copied(), editor);
         form.keyword = shorten(&form.text, keyword_length).to_owned();
         form.hush = censor(&Mute::typed(&form.text));

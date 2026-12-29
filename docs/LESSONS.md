@@ -70,6 +70,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Copy the order of a Java `HashMap` where a client sees it.** The parts of a figure are put together in that order. Run the
   emulator's own class on a few long examples; one short example can be right by chance.
 
+- **Ask what ends a thing when what usually ends it never begins.** The hotel closed a room when the last visit was over. One that was opened
+  for a program had none, so that it was never closed for the hotel: it could not be deleted, and whatever was sent there later was lost. A room now
+  says itself that it is gone, however it ends (`Books`).
+
 - **Leave counting to whoever keeps the count.** What the hotel remembers of how far somebody is runs behind while a step is on its
   way. "Up to so much" is settled in the transaction, where it cannot count twice.
 
@@ -121,6 +125,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   end of the hotel just takes it away.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
+
+- **Play the whole router, and not only the calls behind it.** The requests of programs were recorded with made-up rooms and a clock that stands still, so
+  that every header counts, down to how much is left to whoever asks. That showed which of two counts an answer says when the room refuses it.
+- **A year has other clocks in another file.** What a time in 1901 is by the clocks of Amsterdam depends on which list of time zones a program
+  has. Leave numbers that stand for such times out of a recording.
 
 ## Working on it
 

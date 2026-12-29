@@ -56,9 +56,11 @@ mod sights;
 mod soundboard;
 mod talents;
 mod tasks;
+mod tools;
 mod tracks;
 mod trade;
 mod variables;
+mod web;
 mod wired;
 
 use std::collections::HashMap;

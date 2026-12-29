@@ -7,6 +7,7 @@ use polaris_game::furniture::wired::{
 use serde::{Deserialize, Serialize};
 
 use super::link::those_there;
+use super::official::OfficialText;
 use super::{Source, numbers};
 
 /// What the text has for the width of a bubble that is for the client to say.
@@ -105,26 +106,6 @@ struct DanceText {
     delay: i32,
     bot_name: String,
     dance_type: i32,
-}
-
-/// The text of one that sends pets to furniture. It has a place for whatever a box of the newer sort could have.
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct RoamingText {
-    #[serde(deserialize_with = "those_there")]
-    item_ids: Vec<i32>,
-    #[serde(deserialize_with = "those_there")]
-    item_ids2: Vec<i32>,
-    #[serde(deserialize_with = "those_there")]
-    int_params: Vec<i32>,
-    text: String,
-    #[serde(deserialize_with = "those_there")]
-    furni_sources: Vec<i32>,
-    #[serde(deserialize_with = "those_there")]
-    user_sources: Vec<i32>,
-    variable_id: String,
-    quantifier: i32,
-    delay: i32,
 }
 
 /// Whether what a box is written down as has fields that go by other names in the text of others.
@@ -375,7 +356,7 @@ impl Source<'_> {
     }
 
     fn roaming(&self) -> Cue {
-        let text: RoamingText = self.own_fields().unwrap_or_default();
+        let text: OfficialText = self.own_fields().unwrap_or_default();
         let furni = text.furni_sources.first();
         let pets = text.user_sources.first();
         Cue {
@@ -467,13 +448,13 @@ fn write_cue(cue: &Cue, delay: i32) -> serde_json::Result<String> {
             bot_name: name,
             dance_type: *dance,
         }),
-        Act::Roam(picks) => serde_json::to_string(&RoamingText {
+        Act::Roam(picks) => serde_json::to_string(&OfficialText {
             item_ids: numbers(&picks.items),
             text: name,
             furni_sources: vec![picks.source.number()],
             user_sources: vec![cast.source.number_for_pets()],
             delay,
-            ..RoamingText::default()
+            ..OfficialText::default()
         }),
     }
 }

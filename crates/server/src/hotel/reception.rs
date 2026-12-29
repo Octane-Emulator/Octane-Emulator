@@ -1,5 +1,7 @@
 //! What the reception has to hear from the hotel, for a web page.
 
+use polaris_game::WiredCommand;
+
 use super::{Hotel, Moment};
 use crate::reception::Enquiry;
 use crate::session::packet::{Dismissal, dismissed};
@@ -31,6 +33,13 @@ impl Hotel {
                 answer.try_send(who).ok();
             }
             Enquiry::LoggedOut(user) => self.log_out(user, now),
+            Enquiry::Call(room, call) => {
+                let open = self.open.get(&room);
+                if open.is_some_and(|open| open.closing.is_none()) {
+                    self.tell_room(room, WiredCommand::Browse(call).into());
+                }
+            }
+            Enquiry::OpenFor(room, call) => self.open_for(*room, call, now),
             Enquiry::Renamed(user, name) => {
                 for open in self.open.values_mut() {
                     if open.record.owner_id == user {

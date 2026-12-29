@@ -7,8 +7,8 @@ use super::super::{Keeper, VariableEntry, Varied};
 use super::reading::Bearer;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Exchange, Handling, Layout, Moments, Operand, Operation, Origins, Subject, Table, TableNews,
-    Upkeep, Variable,
+    Exchange, Handling, Layout, Moments, Operand, Operation, Subject, Table, TableNews, Upkeep,
+    Variable,
 };
 use crate::room::Room;
 use crate::room::chance::Chance;
@@ -152,6 +152,16 @@ impl<C: Client> Room<C> {
         news: TableNews,
         scene: &Scene,
     ) {
+        let event = self.table_event(variable, bearer, news);
+        self.interject(&Event {
+            who: event.who.or(scene.event.who),
+            scope: scene.scope,
+            ..event.by_wired()
+        });
+    }
+
+    /// What has become of a table, as something that triggers wait for.
+    pub(super) fn table_event(&self, variable: ItemId, bearer: Bearer, news: TableNews) -> Event {
         let who = match bearer.target {
             Target::Lasting(keeper @ Keeper::Somebody(_)) => self.who_is(keeper),
             _ => None,
@@ -165,16 +175,14 @@ impl<C: Client> Room<C> {
             holder: bearer.target.holder(),
             became: Moments::NONE,
             numbers: (0, 0),
-            origin: Origins::WIRED,
+            origin: self.wired.values.origin(),
             table: Some(news),
         };
-        let event = Event::new(Cause::Varied, who.or(scene.event.who)).by_wired();
-        self.interject(&Event {
+        Event {
             varied: Some(varied),
             item,
-            scope: scene.scope,
-            ..event
-        });
+            ..Event::new(Cause::Varied, who)
+        }
     }
 
     /// Whether there is time left to give or take the tables of a variable.

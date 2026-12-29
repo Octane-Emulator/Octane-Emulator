@@ -314,6 +314,7 @@ impl Hotel {
             | Entry::Declared(..)
             | Entry::Shared(_)
             | Entry::Consulted(..)
+            | Entry::FacesAsked(_)
             | Entry::Provided(_)
             | Entry::Granted(..)
             | Entry::Raffled(..)

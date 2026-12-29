@@ -6,13 +6,14 @@ use jiff::tz::TimeZone;
 
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::contract::{Draft, Outcome};
-use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle};
+use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle, WebKey};
 use crate::furniture::{Item, ItemId};
 use crate::room::syllabus::Headway;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
 use crate::room::wired::{
-    Delivery, Exit, LinkWish, Loan, MenuOf, MonitorWish, SharedNews, Telling,
+    BoardWish, Delivery, Exit, Face, LinkWish, Loan, MenuOf, MonitorWish, SharedNews, Telling,
+    ToolWish, WebCall,
 };
 use crate::room::{Command, Room};
 
@@ -66,6 +67,16 @@ pub enum WiredCommand {
     /// Something has come of a contract, or of what a box gives, or nothing has. This is whom triggers are to hear of it about,
     /// if anybody.
     Conclude(Option<Who>, ItemId, Outcome),
+    /// Somebody who builds with wired wants something with the variables of the room, or with what has them.
+    Tool(VisitId, ToolWish),
+    /// Somebody's client wants something with the boards beside variables.
+    Board(VisitId, BoardWish),
+    /// A program wants something of the room over the web.
+    Browse(WebCall),
+    /// Somebody wants another key for programs in a box, the one for reading or the other. This is it, if they may.
+    ChangeKey(VisitId, ItemId, bool, WebKey),
+    /// This is who some users are that the room has asked for. One that is nobody has no name.
+    HearFaces(Vec<Face>),
     /// Whoever comes in from now on does not see the boxes, and none of them lights up, or they do again.
     HideBoxes(bool),
     /// This is what the room has [asked for](crate::room::Provision::Make), for this square, facing this way.
@@ -103,6 +114,13 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
             WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
+            WiredCommand::Tool(visit, wish) => self.see_to_tools(visit, wish),
+            WiredCommand::Board(visit, wish) => self.see_to_boards(visit, wish),
+            WiredCommand::Browse(call) => self.browse(call),
+            WiredCommand::ChangeKey(visit, id, reads, key) => {
+                self.change_key(visit, id, reads, key);
+            }
+            WiredCommand::HearFaces(faces) => self.hear_faces(faces),
             WiredCommand::PressKey(visit, key) => self.press_key(visit, key),
             WiredCommand::Tap(visit, unit, told) => self.tap(visit, unit, told),
             WiredCommand::Choose(visit, of, button) => self.choose(visit, of, button),

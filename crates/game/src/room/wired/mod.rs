@@ -63,6 +63,7 @@ mod gauges;
 mod gifts;
 mod gravity;
 mod happenings;
+mod keys;
 mod links;
 mod look_packet;
 mod looks;
@@ -83,6 +84,7 @@ mod places;
 mod progress;
 pub(super) mod provisions;
 mod pushing;
+mod rankings;
 mod restoring;
 mod riders;
 mod run;
@@ -119,6 +121,7 @@ use following::Follower;
 use gauges::Gauges;
 use gravity::Gravity;
 use jiff::tz::TimeZone;
+use keys::Renewals;
 use links::Links;
 pub use links::{Delivery, Errand, LinkRules, LinkStanding, LinkWish, Shipment};
 pub use looks::LookLimits;
@@ -134,6 +137,8 @@ use passes::Passed;
 pub use progress::{Advancement, Gain};
 pub use provisions::{Bequest, Dispatch, Exit, OtherRoom, Provision, Stock};
 use pushing::{Arrival, Departing};
+pub use rankings::BoardWish;
+use rankings::Rankings;
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
 use stack::{Laid, Scene};
@@ -144,8 +149,11 @@ use variables::commons::Commons;
 pub use variables::commons::{Loan, Needs, SharedNews, Told};
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
-pub use variables::{Held, Keeper, TableEntry, VariableEntry};
-use variables::{Strides, Values};
+pub use variables::{
+    ByHand, CellQuery, Face, Held, HolderQuery, Keeper, PieceWish, SetNumber, TableEntry, ToolWish,
+    Upkeep, VariableEntry, WebCall, WebRoom, WebSort, WebVariable,
+};
+use variables::{Faces, Overviews, Strides, Values};
 use wording::Caught;
 
 use super::Room;
@@ -251,6 +259,10 @@ pub enum Sway {
 
 /// What somebody may do with wired in a room, and it with them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says something of its own that somebody may do"
+)]
 pub struct WiredPass {
     /// Whether they may see what the boxes are set to.
     pub may_look: bool,
@@ -262,6 +274,8 @@ pub struct WiredPass {
     pub bounty: Bounty,
     /// Whether they only try the room out, and build nothing in it.
     pub is_testing: bool,
+    /// Whether every room is as good as theirs, and so is every box in one.
+    pub owns_all: bool,
 }
 
 /// What somebody's client understands of how furniture and people move. It is told of nothing else.
@@ -488,6 +502,8 @@ pub(super) struct Wired {
     nesting: u32,
     gravity: Gravity,
     gauges: Gauges,
+    rankings: Rankings,
+    renewals: Renewals,
     /// Where people are to be once the effects are done that say so.
     strides: Strides,
     /// What clients know of the boxes there are, and how often one had been set by then. Nothing yet if it has not been told of
@@ -509,6 +525,10 @@ pub(super) struct Wired {
     monitor: Monitor,
     /// What the stacks that are going off have not found, the innermost last.
     unmet: RefCell<Vec<Unmet>>,
+    /// What clients have been told of the variables.
+    telling: Overviews,
+    /// Who people are who are not here.
+    faces: Faces,
     /// What tells how long stacks take, if anything does.
     stopwatch: Option<fn() -> Duration>,
 }
@@ -555,6 +575,8 @@ impl Wired {
             nesting: 0,
             gravity: Gravity::default(),
             gauges: Gauges::default(),
+            rankings: Rankings::default(),
+            renewals: Renewals::default(),
             strides: Strides::default(),
             pursuits: BTreeSet::new(),
             day: 0,
@@ -565,6 +587,8 @@ impl Wired {
             passed: Passed::default(),
             monitor: Monitor::default(),
             unmet: RefCell::default(),
+            telling: Overviews::default(),
+            faces: Faces::default(),
             stopwatch: None,
         }
     }
@@ -703,6 +727,7 @@ impl Wired {
         self.stop_listening(id);
         self.stop_referring(id);
         self.gauges.note(id, &setup);
+        self.rankings.note(id, &setup);
         if matches!(setup, Setup::Pursuit(_)) {
             self.pursuits.insert(id);
         }
@@ -751,6 +776,8 @@ impl Wired {
         self.passed.forget(id);
         self.gravity.let_go(id);
         self.gauges.forget(id);
+        self.rankings.forget(id);
+        self.renewals.forget(id);
         self.pursuits.remove(&id);
         self.looks.forget(id);
         self.rolling.remove(&id);
@@ -1015,8 +1042,10 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// The same, however often anything has gone off already.
+    /// The same, however often anything has gone off already. What the stacks do with variables they have done themselves,
+    /// whoever has set them off by changing one.
     fn rouse(&mut self, event: &Event) {
+        let origin = self.wired.values.change_by(None);
         for (id, _) in self.triggers_for(event.cause) {
             // It may have been set to something else by now, or be gone.
             let Some(setup) = self.wired.setup(id).map(Arc::clone) else {
@@ -1033,6 +1062,7 @@ impl<C: Client> Room<C> {
                 self.start(id, event.clone(), &caught);
             }
         }
+        self.wired.values.change_by(origin);
     }
 
     /// The triggers that wait for something of some sort, and what they are set to.
@@ -1055,6 +1085,8 @@ impl<C: Client> Room<C> {
         self.run_pulses(cycles);
         self.turn_day();
         self.show_gauges();
+        self.tell_of_variables();
+        self.show_rankings();
     }
 
     fn run_pulses(&mut self, cycles: u32) {

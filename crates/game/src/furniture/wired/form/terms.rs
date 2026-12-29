@@ -25,8 +25,10 @@ pub struct Terms<'a> {
     pub(super) bounty: Bounty,
     /// What they may have people wear.
     pub(super) tailor: Tailor<'a>,
-    /// Whose the box is.
+    /// The box, whose it is, and who sets it.
+    pub(super) own: Option<ItemId>,
     pub(super) owner: i32,
+    pub(super) asker: i32,
     /// The groups they have. They are only known for forms that go by that.
     pub(super) guilds: &'a [OwnGuild],
     /// The other boxes that make variables, and what those are.
@@ -68,7 +70,9 @@ impl<'a> Terms<'a> {
                 reserved: None,
                 rank: 0,
             },
+            own: None,
             owner: 0,
+            asker: 0,
             guilds: &[],
             makers: Vec::new(),
             names: Vec::new(),
@@ -121,6 +125,12 @@ impl<'a> Terms<'a> {
         Self { owner, ..self }
     }
 
+    /// The same where this user sets it.
+    #[must_use]
+    pub fn asked_by(self, asker: i32) -> Self {
+        Self { asker, ..self }
+    }
+
     /// The same where whoever has the box has these groups.
     #[must_use]
     pub fn with_guilds(self, guilds: &'a [OwnGuild]) -> Self {
@@ -134,6 +144,7 @@ impl<'a> Terms<'a> {
         own: ItemId,
         boxes: impl IntoIterator<Item = (ItemId, &'a Setup)>,
     ) -> Self {
+        self.own = Some(own);
         for (id, setup) in boxes {
             match setup {
                 Setup::Echo(_) => {

@@ -4,10 +4,12 @@ use std::time::Duration;
 
 use polaris_game::furniture::wired::contract::Draft;
 use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{ItemId, LinkWish, LogQuery, MenuOf, MonitorWish, Telling, Understanding};
+use polaris_game::{
+    BoardWish, ItemId, LinkWish, LogQuery, MenuOf, MonitorWish, Telling, ToolWish, Understanding,
+};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
-use super::link;
+use super::{link, wired_tools};
 use crate::account::Menu;
 use crate::wired::{Masks, form};
 
@@ -48,16 +50,19 @@ const MOST_VARIABLES: usize = 4_096;
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     let pause = match header {
-        SUM_UP_VARIABLES | COMPARE_VARIABLES | TAP_FOR_MENU => 50,
+        SUM_UP_VARIABLES | TAP_FOR_MENU => 50,
         CHOOSE | PRESS_KEY => 100,
         SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER
         | EVERYTHING | STATS | TROUBLES => 200,
         OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT | PAGE | SHOW_RULES | SET_RULES
-        | SET_RULES_OF_OLD => 250,
+        | SET_RULES_OF_OLD | COMPARE_VARIABLES => 250,
         UNDERSTAND | CLEAR | APPLY_SNAPSHOT => 500,
         REOPEN => 5_000,
         _ if link::has_pause(header) => link::PAUSE,
-        _ => return None,
+        _ => match wired_tools::pause_after(header) {
+            Some(pause) => pause,
+            None => return None,
+        },
     };
     Some(Duration::from_millis(pause))
 }
@@ -102,6 +107,17 @@ pub enum WiredRequest {
     },
     /// Somebody likes the creator tools like this.
     KeepMenu(Menu),
+    /// Somebody wants another key for programs in a box of theirs.
+    ChangeKey {
+        /// The box.
+        item: ItemId,
+        /// Whether it is the one for reading.
+        reads: bool,
+    },
+    /// A client wants something with the boards beside variables.
+    Board(BoardWish),
+    /// Somebody wants something in them with the variables of a room, or with what has them.
+    Tool(ToolWish),
 }
 
 impl WiredRequest {
@@ -173,7 +189,18 @@ impl WiredRequest {
             SET_CONTRACT => {
                 return Ok(Draft::read(body)?.map(|draft| Self::SetContract(Box::new(draft))));
             }
-            _ => return Ok(link::read(header, body)?.map(|(link, wish)| Self::Link(link, wish))),
+            _ => {
+                if let Some((item, reads)) = wired_tools::read_key(header, body)? {
+                    return Ok(Some(Self::ChangeKey { item, reads }));
+                }
+                if let Some(wish) = wired_tools::read_board(header, body)? {
+                    return Ok(Some(Self::Board(wish)));
+                }
+                if let Some(wish) = wired_tools::read(header, body)? {
+                    return Ok(Some(Self::Tool(wish)));
+                }
+                return Ok(link::read(header, body)?.map(|(link, wish)| Self::Link(link, wish)));
+            }
         }))
     }
 

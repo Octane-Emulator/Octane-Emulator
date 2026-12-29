@@ -138,6 +138,21 @@
 //! - `!`: what has come up since the line before it, the last first, with its name, how grave it is, the number and the name
 //!   of the box it is about, and why.
 //!
+//! `tests/golden/wired_tools.txt` is of somebody in the creator tools, in rooms like those with tables and like those where
+//! variables go by other names. It has the lines of those, and besides them:
+//!
+//! - `held`: what user `999`, who is not there and whom nobody knows, has of a variable from before, written as after `~`,
+//!   where they are user `9`;
+//! - `> tool`: somebody wants something in the creator tools, by the number of the packet and all that is in it. `room` is
+//!   the number of the room, `u0` that of the first person there, and texts come last;
+//! - `0 2704 tool`: what they are told of it, by the number of the packet. Of all variables there is only how long that is
+//!   and a digest of it, but for the first time in some of the rooms, where all of it is there. `room` and `u0` stand for
+//!   the same as above, and `look` for how somebody looks.
+//!
+//! `tests/golden/wired_ranked.txt` is of people who look at boards beside variables, in rooms like those with tables. It has the
+//! lines of the one about the creator tools, where `2833` is what somebody wants with a board, `1494` all boards there are
+//! and `3979` the rows of one: whose each is, what it says, and `look` for how somebody looks.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -161,8 +176,8 @@ use polaris_game::room::pet::{Lodging, Needs, Pet, Words};
 use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
-    Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, MonitorRules, MonitorWish, Pace, Pocket,
-    Position, Presence, Rights, Room, Rules, Settings, SharedNews, Sway, TableEntry, Told,
+    Face, Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, MonitorRules, MonitorWish, Pace,
+    Pocket, Position, Presence, Rights, Room, Rules, Settings, SharedNews, Sway, TableEntry, Told,
     Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
 };
 use polaris_protocol::{Packet, PacketReader};
@@ -172,6 +187,7 @@ use polaris_server::sample;
 use polaris_server::wired::stored;
 
 use crate::screen::{self, Screen};
+use crate::tools;
 
 const MOVES: &str = include_str!("../golden/wired_moves.txt");
 const THROWS: &str = include_str!("../golden/wired_throws.txt");
@@ -186,6 +202,8 @@ const GAUGES: &str = include_str!("../golden/wired_gauges.txt");
 const DOUBLES: &str = include_str!("../golden/wired_doubles.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
+const RANKED: &str = include_str!("../golden/wired_ranked.txt");
+const TOOLS: &str = include_str!("../golden/wired_tools.txt");
 const VISTAS: &str = include_str!("../golden/wired_vistas.txt");
 const WATCHED: &str = include_str!("../golden/wired_watched.txt");
 
@@ -254,6 +272,10 @@ struct Heard {
     pet_at: String,
     /// What it is written down for.
     subject: Option<Subject>,
+    /// Whether they are being told something in the creator tools, and whether they have asked for somebody by the number
+    /// they go by in the room.
+    is_in_tools: bool,
+    asks_by_unit: bool,
     /// The doubles that were seen, in the order they came in.
     doubles: Vec<i32>,
 }
@@ -355,6 +377,13 @@ impl Heard {
         }
     }
 
+    /// Something is told in the creator tools, or of a board.
+    fn note_tool(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let by_unit = self.asks_by_unit;
+        let told = tools::told(header, body, |unit| self.number(unit), by_unit);
+        self.messages.push(format!("2704 tool {header} {told}"));
+    }
+
     fn note(&mut self, packet: &Packet) {
         let (frame, _) = polaris_protocol::frame::decode(packet.frame())
             .unwrap()
@@ -403,6 +432,8 @@ impl Heard {
                     self.states.insert(id, state.to_string());
                 }
             }
+            header if tools::is_told(header, self.is_in_tools) => self.note_tool(header, &mut body),
+            header if tools::HEADERS.contains(&header) => return,
             // What somebody is told of this who comes in is only written down of whoever does last.
             header @ (1454 | 1684 | 1826 | 3664 | 5109 | 9468)
                 if matches!(self.subject, None | Some(Subject::Facts)) =>
@@ -822,6 +853,8 @@ struct Scene {
     persons: [Account; 2],
     /// What the owner's client is told of variables, if that is written down.
     list: Option<&'static str>,
+    /// What somebody has who is not there.
+    held: Vec<(Keeper, ItemId, Held)>,
     /// The room that it goes by, if there is one.
     other: Other,
 }
@@ -915,6 +948,7 @@ impl Scene {
             pets: Vec::new(),
             persons: [sample::account(2), sample::account(3)],
             list: None,
+            held: Vec::new(),
             other: Other::default(),
         };
         for line in lines {
@@ -956,6 +990,12 @@ impl Scene {
                     let item = ItemId::new(item.parse().unwrap());
                     let held = held(number, since, changed);
                     scene.other.held.push((item, keeper(who), held));
+                }
+                ["held", item, who, number, since, changed] => {
+                    let item = ItemId::new(item.parse().unwrap());
+                    scene
+                        .held
+                        .push((keeper(who), item, held(number, since, changed)));
                 }
                 ["list", bytes] => scene.list = Some(bytes),
                 ["pet", id, name, x, y, z] => scene.pets.push(Lodging {
@@ -1038,6 +1078,7 @@ fn settings(articles: Articles) -> Settings {
             id: 2,
             name: NAMES[0].into(),
         },
+        zone: TimeZone::get("Europe/Amsterdam").unwrap(),
         // Nobody puts down what they hold there.
         hold_for: None,
         wired: WiredRules {
@@ -1069,6 +1110,7 @@ impl Stage {
             pets,
             persons,
             list,
+            held,
             other,
         } = Scene::read(catalogue, lines);
 
@@ -1116,7 +1158,7 @@ impl Stage {
         let opened = OPENED * 1_000 - if has_bot { 500 } else { 0 };
         let room = room
             .with_wired(setups, Arc::default())
-            .with_variables([], opened)
+            .with_variables(held.clone(), opened)
             .with_loan(other.loan(&references))
             .with_bots(bots)
             .with_pets(pets);
@@ -1133,6 +1175,10 @@ impl Stage {
             other,
             references,
         };
+        for (keeper, item, held) in held {
+            let (_, _, words) = remembered(&VariableEntry::Kept(keeper, item, held));
+            stage.held.insert((item, keeper), words);
+        }
         let has: Vec<_> = stage.other.held.clone();
         for (item, keeper, held) in has {
             stage.hears(&VariableEntry::Kept(keeper, item, held));
@@ -1284,6 +1330,7 @@ impl Stage {
             skipped: 0,
         });
         self.deliver();
+        self.say_who_they_are();
     }
 
     /// Has somebody do something, and what comes of it that goes through a Link come out again.
@@ -1362,6 +1409,26 @@ impl Stage {
         lines
     }
 
+    /// Somebody wants something in the creator tools, or with a board.
+    fn use_tools(&mut self, who: &str, header: &str, words: &[&str]) -> Vec<String> {
+        let who: usize = who.parse().unwrap();
+        let unit = |who: i32| if self.has_bot() { (who + 1) % 3 } else { who };
+        let (wish, asks_by_unit) = tools::wish(header, words, unit);
+        {
+            let mut heard = self.ears[who].0.lock().unwrap();
+            (heard.is_in_tools, heard.asks_by_unit) = (true, asks_by_unit);
+        }
+        if let Some(wish) = wish {
+            self.apply(wish.of(visit(who)).into());
+            self.say_who_they_are();
+        }
+        self.ears[who].0.lock().unwrap().is_in_tools = false;
+        let mut lines = self.heard('*');
+        self.tick();
+        lines.extend(self.heard('+'));
+        lines
+    }
+
     /// What came of something at once, and what in the cycle after.
     fn at_once_and_after(&mut self) -> Vec<String> {
         let mut lines = self.heard('*');
@@ -1417,6 +1484,7 @@ impl Stage {
                 }
                 self.at_once_and_after()
             }
+            ["tool", who, header, words @ ..] => self.use_tools(who, header, words),
             ["pick", id] => {
                 let id = ItemId::new(id.parse().unwrap());
                 self.apply(Command::PickUp(visit(0), id));
@@ -1456,6 +1524,28 @@ impl Stage {
             lines.extend(news.iter().map(|news| format!("^ {who} {news}")));
         }
         lines
+    }
+
+    fn has_bot(&self) -> bool {
+        self.ears[0].0.lock().unwrap().has_bot
+    }
+
+    /// Tells the room of those it has asked for, whom nobody knows.
+    fn say_who_they_are(&mut self) {
+        let mut asked = Vec::new();
+        self.pages.0.lock().unwrap().retain(|entry| match entry {
+            Entry::FacesAsked(users) => {
+                asked.extend(users.iter().map(|&user| Face {
+                    user,
+                    ..Face::default()
+                }));
+                false
+            }
+            _ => true,
+        });
+        if !asked.is_empty() {
+            self.apply(WiredCommand::HearFaces(asked).into());
+        }
     }
 
     /// Somebody else comes in, and says what they are told of how things look.
@@ -1567,6 +1657,7 @@ impl Stage {
                 let (variable, keeper) = place;
                 let whose = match keeper {
                     Keeper::Somebody(id @ (2 | 3)) => format!("user {}", id - 2),
+                    Keeper::Somebody(999) => "user 9".to_owned(),
                     Keeper::Somebody(_) => "user 2".to_owned(),
                     Keeper::Piece(id) => format!("furni {id}"),
                     Keeper::Room => "room room".to_owned(),
@@ -1718,6 +1809,16 @@ fn wired_keeps_tables_the_same_way() {
 }
 
 #[test]
+fn the_creator_tools_do_and_tell_the_same() {
+    assert!(replay(TOOLS, Subject::Values) > 300);
+}
+
+#[test]
+fn boards_rank_whoever_has_a_variable_the_same_way() {
+    assert!(replay(RANKED, Subject::Values) > 200);
+}
+
+#[test]
 fn wired_goes_by_other_names_and_shows_variables_the_same_way() {
     assert!(replay(GAUGES, Subject::Values) > 400);
 }
@@ -1810,6 +1911,7 @@ fn replay(golden: &'static str, subject: Subject) -> usize {
             let (done, theirs) = act.split_first().unwrap();
             let ours = stage.act(&done[2..]);
             let theirs: Vec<String> = theirs.iter().map(|&line| line.to_owned()).collect();
+            let ours = tools::as_told_there(ours, &theirs);
             let (ours, theirs) = match subject {
                 Subject::People | Subject::Facts | Subject::Casts | Subject::Monitor => {
                     (in_order(ours), in_order(theirs))

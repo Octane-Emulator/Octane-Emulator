@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row, TxOpts, Value, params};
 use polaris_game::furniture::wired::{Holder, Rows, StoredRows};
-use polaris_game::{Held, ItemId, Keeper, TableEntry, VariableEntry};
+use polaris_game::{Face, Held, ItemId, Keeper, TableEntry, VariableEntry};
 use polaris_persistence::Prepared;
 
 use super::{Masks, Remembered, RememberedTable};
@@ -38,6 +38,29 @@ pub(crate) fn set_rules(
              modify_mask = VALUES(modify_mask), timezone = VALUES(timezone)",
         (room, masks.inspect, masks.modify, timezone),
     )?)
+}
+
+/// How many people are looked up at once.
+const PEOPLE_AT_ONCE: usize = 300;
+
+/// Who some users are.
+pub(crate) fn faces(conn: &mut Conn, users: &[i32]) -> Result<Vec<Face>, StoreError> {
+    let mut faces = Vec::new();
+    for users in users.chunks(PEOPLE_AT_ONCE) {
+        let places = vec!["?"; users.len()].join(", ");
+        let query = format!("SELECT id, username, look FROM users WHERE id IN ({places})");
+        let users: Vec<Value> = users.iter().map(|&user| user.into()).collect();
+        let found: Vec<Row> = conn.exec(query, users)?;
+        for row in found {
+            let mut row = Columns(row);
+            faces.push(Face {
+                user: row.get("id")?,
+                name: row.get("username")?,
+                figure: row.get::<Option<String>>("look")?.unwrap_or_default(),
+            });
+        }
+    }
+    Ok(faces)
 }
 
 /// Everything in a room that has a variable for good, and what it is for it.

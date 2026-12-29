@@ -150,6 +150,11 @@ impl Gauges {
         self.imports.remove(&id);
     }
 
+    /// Has every client be shown all of it once more.
+    pub(super) fn show_again(&mut self) {
+        self.viewers.clear();
+    }
+
     /// Whether there is nothing to show, and nothing was.
     fn is_idle(&self) -> bool {
         self.own.is_empty() && self.imports.is_empty() && self.faces.is_empty()

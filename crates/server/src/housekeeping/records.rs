@@ -4,6 +4,7 @@ use super::{Citizen, LogLine, Sheet, Tallies};
 use crate::club::Membership;
 use crate::shop::NewBadge;
 use crate::store::StoreError;
+use crate::wired::api::Enough;
 
 /// How a temporary rank is said to have been given in the [records](RankChange) of who had which.
 pub const TEMPORARY: &str = "temporary";
@@ -117,7 +118,12 @@ pub trait HousekeepingRecords {
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it. Then they have none of them.
-    fn give_items(&self, user: i32, article: i32, count: i32) -> Result<(), StoreError>;
+    fn give_items(
+        &self,
+        user: i32,
+        article: i32,
+        count: i32,
+    ) -> Result<Result<(), Enough>, StoreError>;
 
     /// Has somebody not be in the club any more.
     ///

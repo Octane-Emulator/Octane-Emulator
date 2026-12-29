@@ -38,13 +38,16 @@ mod places;
 mod progress;
 mod provisions;
 mod pursuits;
+mod rankings;
 mod riders;
 mod signals;
 mod supplies;
 mod surroundings;
 mod tables;
+mod tools;
 mod tuning;
 mod variables;
+mod web;
 mod wording;
 
 use super::stage::{Ear, Pages, arrival, at, enter, line, numbered, settle, tick};
@@ -285,6 +288,7 @@ impl Stage {
             is_unkickable: false,
             bounty: Bounty::Nothing,
             is_testing: false,
+            owns_all: false,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));
         ear.take();

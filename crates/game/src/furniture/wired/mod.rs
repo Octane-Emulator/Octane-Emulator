@@ -28,6 +28,7 @@ mod gift;
 mod happening;
 mod hours;
 mod kind;
+mod leaderboard;
 mod letters;
 mod link;
 mod log;
@@ -52,6 +53,7 @@ mod table;
 mod treat;
 mod tuning;
 mod variable;
+mod web;
 mod wording;
 
 pub use approach::{Approach, ApproachFault, ApproachKind, Errand};
@@ -81,6 +83,10 @@ pub use kind::{
 };
 pub(crate) mod packet;
 
+pub use leaderboard::{
+    BoardColumn, BoardFilter, Head, Leaderboard, LeaderboardFault, RankedBy, Wanted,
+};
+pub(crate) use leaderboard::{box_of, order_number};
 pub(crate) use letters::is_same;
 pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
 pub use log::{LogLevel, Note};
@@ -119,7 +125,7 @@ pub use table::{
     Handling, Layout, LayoutFault, Named, OneCell, Owned, RowCell, RowId, Rows, Share, State,
     StoredRows, Survey, Table, TableLimits, TableRow, TableWatch, Upkeep, Which,
 };
-pub(crate) use table::{Exchange, TableNews, is_marked, mark_and_column};
+pub(crate) use table::{Exchange, Sight, TableNews, is_marked, mark_and_column};
 pub use treat::{SendOff, Treat, TreatFault, TreatKind};
 pub use tuning::{Tuning, TuningKind};
 pub use variable::{
@@ -127,7 +133,8 @@ pub use variable::{
     Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins,
     Pointer, Rank, Ranking, Rise, Subject, Unit, Variable, VariableWatch,
 };
-pub(crate) use variable::{Part, PartId, Trimmings, setups_beside};
+pub(crate) use variable::{Part, PartId, Trimmings, remarks, setups_beside};
+pub use web::{WebKey, WebKeys};
 pub(crate) use wording::{Draft, SAID, place};
 pub use wording::{Insert, InsertFault, Written};
 

@@ -263,6 +263,9 @@ pub struct House {
     pub hold_for: u32,
     /// How long a place in a full room is kept for whoever was next in line. No setting changes it.
     pub holds_places_for: Duration,
+    /// How long a room is kept open that nobody has come into since it was opened for a program. It has to be less than
+    /// the half a minute after which rooms close by themselves. No setting changes it.
+    pub stays_open_for: Duration,
     /// The lowest rank that counts as staff.
     pub staff_from: i32,
     /// Whether people may know how the hotel is doing.
@@ -383,6 +386,7 @@ impl House {
             approaches_the_taken: settings.flag("pathfinder.occupied_goal.walk_adjacent", true),
             hold_for: settings.number("hotel.rooms.handitem.time", 10),
             holds_places_for: Duration::from_secs(30),
+            stays_open_for: Duration::from_secs(25),
             staff_from: settings.number("commands.cmd_staffonline.min_rank", 2),
             shows_statistics: settings.flag("info.shown", true),
             chat: etiquette(settings),

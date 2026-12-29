@@ -9,6 +9,7 @@
 //! - [`mail`] brings letters away, and [`robot`] asks who is none.
 //! - [`token`] signs what a page shows to be believed, and [`cookie`] is where it may keep that.
 //! - [`limiter`] counts who guesses.
+//! - `programs` is how programs get at the variables of rooms, whom [`wired::api`](crate::wired::api) sees to.
 //! - [`records`] is what is asked of the database.
 //!
 //! Every request has a thread of its own that may wait, for the database or for the hotel. The hotel
@@ -23,6 +24,7 @@ pub mod limiter;
 mod lobby;
 mod login;
 pub mod mail;
+mod programs;
 pub mod records;
 mod reset;
 pub mod robot;
@@ -34,13 +36,16 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, SyncSender, sync_channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use polaris_game::WebCall;
 use polaris_net::{Answers, Origins, WebReply, WebRequest};
 use polaris_session::Ticket;
 use serde::Serialize;
 
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
+use crate::room::RoomRecord;
 use crate::store::{Store, StoreError};
+use crate::wired::api::{self, Api};
 
 pub use care::ReceptionCare;
 use form::Form;
@@ -48,6 +53,7 @@ use joining::{Known, Queues};
 use limiter::Limiter;
 use lobby::Paper;
 use mail::Postman;
+use programs::Passage;
 use token::Seal;
 
 /// The most a page may send.
@@ -68,6 +74,10 @@ pub enum Enquiry {
     LoggedOut(i32),
     /// Somebody has another name, and has to come in again with it.
     Renamed(i32, String),
+    /// A program wants something of a room that is open. If it is not, the call is dropped.
+    Call(i32, WebCall),
+    /// A program wants something of a room that is not open, and is to be.
+    OpenFor(Box<RoomRecord>, WebCall),
 }
 
 /// Why a request came to nothing.
@@ -103,6 +113,8 @@ pub struct Reception {
     queues: Queues,
     paper: Paper,
     since: Instant,
+    /// What programs ask for that want the variables of rooms.
+    api: Api<Passage>,
 }
 
 impl fmt::Debug for Reception {
@@ -137,6 +149,13 @@ impl Reception {
             known: Known::new(care.known),
             queues: Queues::default(),
             paper: Paper::default(),
+            api: Api::new(
+                care.programs.clone(),
+                Passage {
+                    store: Arc::clone(&store),
+                    hotel: hotel.clone(),
+                },
+            ),
             since: Instant::now(),
             store,
             hotel,
@@ -261,6 +280,9 @@ impl Reception {
 
 impl Answers for Reception {
     fn answer(&self, request: &WebRequest) -> WebReply {
+        if api::handles(&request.path) {
+            return self.api.answer(request, self.now());
+        }
         self.route(request).unwrap_or_else(|trouble| {
             tracing::error!(path = request.path, %trouble, "a page could not be answered");
             wrong(500, "Server error.")
@@ -269,6 +291,10 @@ impl Answers for Reception {
 
     fn busy(&self) -> WebReply {
         wrong(503, "Server busy, try again shortly.")
+    }
+
+    fn speaks_for_itself(&self, path: &str) -> bool {
+        api::handles(path)
     }
 }
 
