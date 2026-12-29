@@ -77,9 +77,12 @@ pub async fn run(
     let rcon = house.rcon.clone();
 
     let asked = Arc::clone(&store);
-    let knowledge = tokio::task::spawn_blocking(move || Knowledge::gather(&*asked))
-        .await
-        .map_err(|_| StoreError::Panicked)??;
+    let care = house.gamedata.clone();
+    let knowledge = tokio::task::spawn_blocking(move || {
+        Knowledge::gather(&*asked).map(|known| known.with_gamedata(&care, &*asked))
+    })
+    .await
+    .map_err(|_| StoreError::Panicked)??;
     tracing::info!(
         furniture = knowledge.catalogue.len(),
         words = knowledge.words.len(),

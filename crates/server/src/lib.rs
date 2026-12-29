@@ -56,6 +56,7 @@ pub mod finery;
 pub mod friend;
 pub mod front;
 pub mod furniture;
+pub mod gamedata;
 pub mod games;
 pub mod goal;
 pub mod guide;
@@ -91,6 +92,7 @@ pub mod raid;
 pub mod rcon;
 pub mod reception;
 pub mod recycler;
+pub mod refit;
 pub mod respect;
 pub mod room;
 #[doc(hidden)]

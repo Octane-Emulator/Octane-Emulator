@@ -91,6 +91,7 @@ use crate::rcon::bounty::BountyRecords;
 use crate::rcon::records::RconRecords;
 use crate::reception::records::ReceptionRecords;
 use crate::recycler::{Exchange, Exchanged, Opened, Prize};
+use crate::refit::records::RefitRecords;
 use crate::respect::records::RespectRecords;
 use crate::room::estate::NewRoom;
 use crate::room::redrawing::PlanRecords;
@@ -174,6 +175,7 @@ pub trait Store:
     + SundryRecords
     + LoanRecords
     + ComposerRecords
+    + RefitRecords
     + StudioRecords
     + ContestRecords
     + GuideRecords

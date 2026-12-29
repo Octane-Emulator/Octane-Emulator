@@ -13,6 +13,7 @@ use crate::clothing::Clothing;
 use crate::craft::Recipes;
 use crate::front::{Choices, Front, View};
 use crate::furniture::Catalogue;
+use crate::gamedata::{Gamedata, GamedataCare};
 use crate::goal::Goal;
 use crate::guild::badge::Parts;
 use crate::house::House;
@@ -88,6 +89,8 @@ pub struct Knowledge {
     pub calendars: Vec<Campaign>,
     /// What everybody works for together.
     pub goal: Option<Goal>,
+    /// What clients know of furniture.
+    pub gamedata: Gamedata,
 }
 
 /// What people see who are in no room. A hotel can do without any part of it.
@@ -160,8 +163,36 @@ impl Knowledge {
                 tracing::error!(%error, "it is not known what everybody works for");
                 None
             }),
+            gamedata: Gamedata::default(),
         })
     }
+
+    /// Learns what clients know of furniture as well, which may be clothing nobody has listed.
+    #[must_use]
+    pub fn with_gamedata(mut self, care: &GamedataCare, store: &dyn Store) -> Self {
+        self.gamedata = Gamedata::open(care);
+        if let Some(clothing) = listed(store, &self.gamedata.learned.clothing) {
+            self.clothing = clothing;
+        }
+        self
+    }
+}
+
+/// Lists clothing that is not listed yet, and gives back all there is then. Nothing if there was nothing to list.
+pub(crate) fn listed(store: &dyn Store, found: &[(String, String)]) -> Option<Clothing> {
+    if found.is_empty() {
+        return None;
+    }
+    let read = || -> Result<Option<Clothing>, StoreError> {
+        if store.list_clothing(found)? == 0 {
+            return Ok(None);
+        }
+        Ok(Some(store.clothing()?.into_iter().collect()))
+    };
+    read().unwrap_or_else(|error| {
+        tracing::warn!(%error, "clothing that only the client knows of is not listed");
+        None
+    })
 }
 
 /// Something the hotel can read again while it is open.

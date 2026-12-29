@@ -288,6 +288,8 @@ pub(crate) struct Tables {
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
     pub(crate) loans: crate::lending_memory::Loans,
+    /// What was done with the files that clients fetch.
+    pub(crate) refits: Vec<polaris_server::refit::Note>,
     pub(crate) studio: crate::studio_memory::Catalogue,
     pub(crate) raids: crate::raid_memory::Raids,
     /// People who are not in the hotel, to be named.

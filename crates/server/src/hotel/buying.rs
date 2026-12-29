@@ -652,9 +652,9 @@ impl Hotel {
         let limit = |key: &str, usual: &str, limit: i32| {
             let sold = self.shop.offer(Wing::Normal, order.offer);
             let what = sold.and_then(|offer| self.articles_of(offer).next());
-            let what = what.map_or("", |article| article.title.as_str());
+            let what = what.map(|article| self.called(article)).unwrap_or_default();
             let text = self.texts.say(key, usual);
-            let text = text.replace("%itemname%", what);
+            let text = text.replace("%itemname%", &what);
             self.refuse_with(id, &text.replace("%limit%", &limit.to_string()));
         };
         match refusal {

@@ -84,6 +84,7 @@ mod raid;
 mod rcon;
 mod reception;
 mod recycler;
+mod refit;
 mod regime;
 mod renting;
 mod rooms;
@@ -652,6 +653,8 @@ pub struct Hotel {
     census: Arc<Census>,
     desk: Desk,
     studio: Studio,
+    /// What clients know of furniture.
+    archive: refit::Archive,
     /// Where photos are made.
     darkroom: Darkroom,
     /// Where messages to the hotel go; for the occupants of its rooms.
@@ -768,6 +771,7 @@ impl Hotel {
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             decorated: insignia::Decorated::default(),
             figures: Arc::new(Figures::open(&house.looks)),
+            archive: refit::Archive::open(knowledge.gamedata, &house, &inbox)?,
             studio: Studio::open(house.drawings.clone())?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
@@ -1243,6 +1247,7 @@ impl Hotel {
             Window::Raid(request) => self.attend_raid(id, &request, now),
             Window::Lending(request) => self.attend_lending(id, request, now),
             Window::Studio(request) => self.attend_studio(id, *request),
+            Window::Refit(request) => self.attend_refit(id, request, now),
             Window::Sundry(request) => self.attend_sundry(id, request, now),
         }
     }

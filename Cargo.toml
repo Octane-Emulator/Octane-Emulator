@@ -48,7 +48,7 @@ html5ever = "0.40"
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls", "ring", "webpki-roots"] }
 getrandom = "0.4.4"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 png = "0.18"
 gif = "0.14"
 zune-jpeg = "0.5"

@@ -2666,3 +2666,33 @@ CREATE TABLE `catalog_manager_state` (
   CONSTRAINT `chk_catalog_manager_state_singleton` CHECK (`singleton_id` = 1),
   CONSTRAINT `chk_catalog_manager_state_revision` CHECK (`revision` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `furnidata_edit_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `classname` varchar(255) NOT NULL,
+  `action` enum('edit','revert','create') NOT NULL DEFAULT 'edit',
+  `old_name` varchar(256) NOT NULL DEFAULT '',
+  `new_name` varchar(256) NOT NULL DEFAULT '',
+  `old_description` varchar(256) NOT NULL DEFAULT '',
+  `new_description` varchar(256) NOT NULL DEFAULT '',
+  `timestamp` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_classname` (`classname`),
+  KEY `idx_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `wired_chest_items` (
+  `id` int(11) NOT NULL,
+  `chest_id` int(11) NOT NULL,
+  `sequence` bigint(20) NOT NULL DEFAULT 0,
+  `item_id` int(11) NOT NULL DEFAULT 0,
+  `extra_data` varchar(1024) NOT NULL DEFAULT '',
+  `wired_data` varchar(10000) NOT NULL DEFAULT '',
+  `limited_data` varchar(10) NOT NULL DEFAULT '0:0',
+  `guild_id` int(11) NOT NULL DEFAULT 0,
+  `expires` int(11) NOT NULL DEFAULT 0,
+  `allow_underpass` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_wired_chest_items_chest` (`chest_id`,`sequence`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

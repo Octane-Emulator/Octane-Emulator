@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 647 | 719 | 90% |
+| Requests of a client that are read | 656 | 719 | 91% |
 | `:commands` | 141 | 145 | 97% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2649 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2668 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -43,7 +43,7 @@ There are 2649 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding, breeding, monster plants, retiring | swimming |
 | 🟡 | Wired | see below | see below |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
-| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens, the builders' club, changing the shop from within it | clothes that are worn at once, icons of one's own, boxes of somebody's web API |
+| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens, the builders' club, changing the shop and furniture from within it | clothes that are worn at once, icons of one's own, boxes of somebody's web API |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
 | ✅ | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | |
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |

@@ -170,6 +170,7 @@ async fn furniture_faces_the_ways_it_is_drawn() {
         drawings: Drawings {
             folder: Some(folder_with_a_drawing(&chair.name)),
             longest: 1 << 20,
+            ..Drawings::default()
         },
         releases: "TEST".to_owned(),
         ..House::default()

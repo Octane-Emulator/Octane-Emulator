@@ -134,5 +134,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
 - **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
   stand in another order. Name columns, also in a test.
+- **When a time is taken matters when it is held against another.** Whether a piece was added here is known by when it was written down against when the file was
+  put aside. The first was taken before the work and the second within it, and now and then a second had gone by in between. It showed as a test that failed one time in ten.
+- **A default is not the same in both structures.** What a recorder leaves out of an `INSERT` is something else in the old one. Name every column whose default differs.
 - **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
   linked in one order is gone through in another. Look at which map is read, not at which one is filled.

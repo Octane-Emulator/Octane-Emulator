@@ -51,6 +51,7 @@ use super::profile::{self, ProfileRequest};
 use super::promises;
 use super::quests::QuestRequest;
 use super::raid::{self, RaidRequest};
+use super::refit::RefitRequest;
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
@@ -217,6 +218,8 @@ pub enum Window {
     Lending(LendingRequest),
     /// Something about changing the shop.
     Studio(Box<StudioRequest>),
+    /// Changing furniture.
+    Refit(RefitRequest),
 }
 
 impl Window {
@@ -247,6 +250,9 @@ impl Window {
         }
         if let Some(request) = ComposerRequest::read(header, body)? {
             return Ok(Some(Self::Composer(request)));
+        }
+        if let Some(request) = RefitRequest::read(header, body) {
+            return Ok(Some(Self::Refit(request)));
         }
         if let Some(request) = StudioRequest::read(header, body) {
             return Ok(Some(Self::Studio(Box::new(request))));

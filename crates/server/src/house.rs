@@ -37,6 +37,7 @@ use crate::event::EventCare;
 use crate::friend::FriendCare;
 use crate::front::FrontCare;
 use crate::furniture::drawing::Drawings;
+use crate::gamedata::{GamedataCare, Usual};
 use crate::guide::GuideCare;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
@@ -289,6 +290,8 @@ pub struct House {
     pub building: (i32, i32),
     /// Where its drawings are.
     pub drawings: Drawings,
+    /// How it deals with what clients know of furniture.
+    pub gamedata: GamedataCare,
     /// Where the hotel is, for the time of day.
     pub timezone: String,
     /// How long people may do nothing in a room.
@@ -392,18 +395,10 @@ impl House {
     /// The rules these settings make.
     #[must_use]
     pub fn new(settings: &Settings) -> Self {
-        let (proxies, unread) = Proxies::parse(
-            &settings.text("ws.ip.header", ""),
-            &settings.text("ws.ip.header.trusted", ""),
-        );
-        if !unread.is_empty() {
-            tracing::warn!(entries = ?unread, "ws.ip.header.trusted holds what is no address");
-        }
-
         Self {
             releases: settings.text("client.release.allowed", release::DEFAULT_ALLOWED),
             origins: Origins::parse(&settings.text("ws.whitelist", "localhost")),
-            proxies,
+            proxies: proxies(settings),
             limits: limits(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
@@ -483,6 +478,7 @@ impl House {
             pets: pet_care(settings),
             wired: wired_care(settings),
             drawings: drawings(settings),
+            gamedata: GamedataCare::read(settings),
             navigator: navigator_care(settings),
             money: money_care(settings),
             reserved_tags: reserved_tags(settings),
@@ -1058,6 +1054,17 @@ fn link_rules(settings: &Settings) -> LinkRules {
     }
 }
 
+fn proxies(settings: &Settings) -> Proxies {
+    let (proxies, unread) = Proxies::parse(
+        &settings.text("ws.ip.header", ""),
+        &settings.text("ws.ip.header.trusted", ""),
+    );
+    if !unread.is_empty() {
+        tracing::warn!(entries = ?unread, "ws.ip.header.trusted holds what is no address");
+    }
+    proxies
+}
+
 fn drawings(settings: &Settings) -> Drawings {
     const BYTES_IN_A_MEGABYTE: u64 = 1 << 20;
     let drawings = settings.text("furni.directions.assets_dir", "");
@@ -1070,6 +1077,7 @@ fn drawings(settings: &Settings) -> Drawings {
             .filter(|_| settings.flag("furni.directions.enabled", true))
             .map(|folder| PathBuf::from(folder.trim())),
         longest: longest.clamp(1, 1024) * BYTES_IN_A_MEGABYTE,
+        usual: Usual::default(),
     }
 }
 

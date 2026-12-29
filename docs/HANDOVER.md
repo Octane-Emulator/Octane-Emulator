@@ -3,7 +3,7 @@
 Where the work stands, for whoever goes on with it. Rewrite this file rather than adding to it: git keeps
 the old ones. Decisions that last belong in [ARCHITECTURE.md](ARCHITECTURE.md), not here.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## The goal
 
@@ -20,7 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Changing the shop from within it (`studio/`, `session/studio.rs`, `hotel/studio.rs`, `shop/reshelving.rs`); "Changing the shop from within it" in
+Changing furniture from within the hotel (`gamedata/`, `refit/`, `session/refit.rs`, `hotel/refit.rs`); "Changing furniture from within it" in ARCHITECTURE.md says
+how it works. The client's file is also noticed when somebody changes it by hand.
+
+Before that changing the shop from within it (`studio/`, `session/studio.rs`, `hotel/studio.rs`, `shop/reshelving.rs`); "Changing the shop from within it" in
 ARCHITECTURE.md says how it works. Replaying the emulator's shop beside this one also showed that `@n` in the contents of an offer of the builders' club means an offer
 of the ordinary shop, which was wrong here.
 
@@ -196,6 +199,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `refit.txt`: `POLARIS_REFIT_GOLDEN`, for `--test database refit_golden -- --ignored`, with a database.
 - `studio.txt`: `POLARIS_STUDIO_GOLDEN`, for `--test database studio_golden -- --ignored`, with a database.
 - `html.txt`: `POLARIS_HTML_GOLDEN`, for `--test fidelity studio -- --ignored`.
 - `guides.txt`: `POLARIS_GUIDES_GOLDEN`, for `--test fidelity guides -- --ignored`.

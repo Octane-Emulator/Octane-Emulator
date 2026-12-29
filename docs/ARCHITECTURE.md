@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1499 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1518 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -666,6 +666,33 @@ database and had in their shop after each of some thousand requests, over both s
 
 Answers here may be longer than the 417 792 bytes of other packets, up to 16 MiB. Not tried in a real client.
 
+### Changing furniture from within it
+
+Whoever has `acc_catalogfurni` can look for furniture in their client and change it (10040 to 10049): what the database says of it, and what the client's own
+file calls it. The first is in [`refit/`](../crates/server/src/refit/mod.rs); the file, or the folder of them that it may be, is in
+[`gamedata/`](../crates/server/src/gamedata/mod.rs).
+
+Where the file is comes from `furni.editor.renderer.config.path` (the client's own configuration), from `furni.editor.asset.base.path` or from
+`items.furnidata.path`, in that order. It may have remarks and last commas, and may be one file or a folder with a `manifest.json` that lists `core`, `custom`
+and `seasonal` ones. An address on the web is read, and cannot be changed.
+
+A change leaves everything else in the file as it stands, remarks included. The file is put aside first (`.bak.<when>`), and nothing is written when too much
+of the furniture would be gone by it. Taking back goes through what was put aside, one change of one piece at a time, and removes a piece only if
+`furnidata_edit_log` says that it was added here. When a name is another one afterwards, everybody hears of it (10047), and so they do when somebody changes the file by
+hand while the hotel is open.
+
+It is held to the emulator by `refit.txt`: what its own handlers told, wrote into the files, put aside and left in the database after each of some thousand requests, with
+files made at random and over both structures.
+
+| | The emulator | Here |
+|---|---|---|
+| What a client sends as JSON | is read by a parser that forgives much | has to be JSON |
+| A file that somebody changes by hand | is noticed by the system, and pieces are shown with it at once in the editor | is looked at once a second, and shown when it has been left alone for `items.furnidata.watch.debounce.ms` |
+| A changed or removed piece | is taken over by itself | has all furniture read again, which is the same to everybody |
+| The names of the real hotel | may be of any length | may be 64 MiB |
+
+Not tried in a real client.
+
 ## The club and vouchers
 
 [`club/`](../crates/server/src/club/mod.rs) knows who is in the club, and in the builders' club, until when, and for
@@ -1167,8 +1194,8 @@ somebody's own, and wardrobes. All agree.
 | A figure with blanks around it that is longer than there is room for | worn, and not kept by the database | none |
 | Two looks at one place of a wardrobe, as an old database may have | whichever comes last | the one that was written last |
 
-Not here yet: `items.figuredata.path` and `items.furnidata.path` as an address on the web, and finding them by the client's own configuration
-(`furni.editor.renderer.config.path`); without the file sold clothing has to be somebody's own, which the hotel says as it starts. The
+Not here yet: `items.figuredata.path` as an address on the web, and finding it by the client's own configuration
+(`furni.editor.renderer.config.path`), which `items.furnidata.path` can; without the file sold clothing has to be somebody's own, which the hotel says as it starts. The
 settings `hotel.users.clothingvalidation.on…`, which have the hotel repair what people wear by the client's `figuredata.xml` and
 which the emulator leaves off.
 

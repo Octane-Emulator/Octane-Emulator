@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**647 of 719** headers a client may send are read.
+**656 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -31,7 +31,7 @@ for, such as wired, games and what happens by the clock.
 | guilds/forums | 12 | 12 |  |
 | guides | 11 | 11 |  |
 | inventory | 10 | 10 |  |
-| furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
+| furnieditor | 9 | 9 |  |
 | trading | 9 | 9 |  |
 | gamecenter | 8 | 8 |  |
 | habbicons | 8 | 8 |  |

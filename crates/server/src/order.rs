@@ -31,13 +31,25 @@ pub(crate) fn copied(numbers: Vec<i32>) -> Vec<i32> {
 /// In which order the emulator comes by things that it has these numbers for, of which some can be the same.
 /// What comes out is the place of each in what was given.
 pub(crate) fn places_of(hashes: Vec<i32>) -> Vec<usize> {
-    let mut places = 16_usize;
+    places_among(hashes, 16)
+}
+
+/// The same for a map that was made with so many places, which is a power of two.
+pub(crate) fn places_among(hashes: Vec<i32>, mut places: usize) -> Vec<usize> {
     while hashes.len().saturating_mul(4) > places.saturating_mul(3) {
         places = places.saturating_mul(2);
     }
     let mut all: Vec<(usize, i32)> = hashes.into_iter().enumerate().collect();
     all.sort_by_key(|&(_, hash)| place(hash, places));
     all.into_iter().map(|(at, _)| at).collect()
+}
+
+/// The number that the emulator puts a text in its maps by.
+pub(crate) fn hash_of(text: &str) -> i32 {
+    let letters = text.encode_utf16().map(i32::from);
+    letters.fold(0, |hash: i32, letter| {
+        hash.wrapping_mul(31).wrapping_add(letter)
+    })
 }
 
 /// Where a map with so many places has a number.

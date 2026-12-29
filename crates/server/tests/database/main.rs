@@ -67,6 +67,8 @@ mod raids;
 mod rcon;
 mod reception;
 mod recycler;
+mod refit;
+mod refit_golden;
 mod regime;
 mod renting;
 mod replicas;
