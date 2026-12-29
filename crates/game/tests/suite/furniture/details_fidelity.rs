@@ -91,7 +91,6 @@ fn set(kind: &str, state: &str, said: &str) -> String {
 }
 
 #[test]
-#[ignore = "details.txt is of an older emulator, and a newer one is still to be put there by hand"]
 fn what_furniture_shows_is_as_the_emulator_has_it() {
     let mut wrong = Vec::new();
     let mut lines = 0;

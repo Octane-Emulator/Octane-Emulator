@@ -244,8 +244,7 @@ calls for help only changes rows, so nothing here depends on it.
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
 The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `POLARIS_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
-Two of them are of the emulator before `841c57a`, which changed what a mannequin puts on somebody and what a client may choose for its chat: `details.txt` in `crates/game/tests/golden/` and
-`portraits.txt` in `crates/server/tests/golden/`. New ones are made and agree, and somebody who may still has to put them there. Then the `#[ignore]`s in `details_fidelity.rs` and `profile.rs` go.
+Only `shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel.
 
 ## Next, as proposed
 
