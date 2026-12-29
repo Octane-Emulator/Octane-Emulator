@@ -7,13 +7,13 @@
 //! What is answered is for whoever runs the hotel to say, through [`Answers`]. What is here is how a
 //! request is read, how many are answered at a time, and which pages may read an answer.
 
+use crate::wire::Wire;
 use std::fmt;
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
@@ -172,12 +172,12 @@ impl Head {
 /// A connection that is still asking, with what has come in and is not used.
 #[derive(Debug)]
 pub(crate) struct Line {
-    pub(crate) stream: TcpStream,
+    pub(crate) stream: Wire,
     pub(crate) unused: Vec<u8>,
 }
 
 impl Line {
-    pub(crate) const fn new(stream: TcpStream) -> Self {
+    pub(crate) const fn new(stream: Wire) -> Self {
         Self {
             stream,
             unused: Vec::new(),
@@ -209,6 +209,7 @@ impl Line {
         {
             let go_on = b"HTTP/1.1 100 Continue\r\n\r\n";
             self.stream.write_all(go_on).await.ok()?;
+            self.stream.flush().await.ok()?;
         }
         while self.unused.len() < length {
             self.read().await?;
@@ -224,7 +225,8 @@ impl Line {
 
     /// Writes an answer, for the pages that may read it.
     pub(crate) async fn reply(&mut self, reply: &WebReply, manner: &Manner) -> Option<()> {
-        self.stream.write_all(&manner.write(reply)).await.ok()
+        self.stream.write_all(&manner.write(reply)).await.ok()?;
+        self.stream.flush().await.ok()
     }
 }
 

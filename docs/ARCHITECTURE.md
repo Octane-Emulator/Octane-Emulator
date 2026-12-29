@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1521 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1522 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -173,11 +173,26 @@ Two consequences worth stating, because both are decisions rather than accidents
   a write fails with `Backlogged` and the connection is asked to close. An unbounded queue is a
   server one slow client can exhaust, and a client that far behind is not playable anyway.
 
-Deliberately not here yet: TLS, the optional WebSocket crypto handshake (`crypto.ws.enabled`, off by
-default in the reference implementation), and the HTTP side-services its pipeline also carries —
-auth, the CMS API, badge and profile images, stats. Those are a web server's work that happens to
-share a port, not the game transport, and mixing them in would make the transport harder to reason
-about than it needs to be.
+### Keeping what is said to oneself
+
+A hotel can speak TLS itself: with `ssl/cert.pem` and `ssl/privkey.pem` where it runs, pages connect with `wss` and nobody comes in without. A certificate that is of no use is reported, and
+the hotel opens without TLS, as the emulator does. [`wire`](../crates/net/src/wire.rs) has it.
+
+Where something else ends TLS, or nobody has it, the hotel and the client can agree on a key of their own (`crypto.ws.enabled`, off by default). [`cipher`](../crates/net/src/cipher.rs) says how that goes. The
+hotel says hello first; once the client has answered, each message is sealed with AES-256-GCM. A client that asks for the subprotocol `octane-ws-v2` gets a key and a count for each way, so that
+nothing is heard twice. With `crypto.ws.signing.enabled` the hotel signs its half with a key that is made up once, kept in `emulator_settings`, and told at `GET /api/auth/server-key`.
+
+| | The emulator | Here |
+|---|---|---|
+| A client that never answers the hello | is pinged in the open, and let go after a minute | is let go after half a minute |
+| When it counts as connected | once it has been told hello | once there is a key |
+| `crypto.ws.enabled` | is looked at for each connection | when the hotel opens |
+| Clients that are no web page and come in over a port of their own (`game.tcp`), with the older key exchange (3110 and 773) | are served, encrypted if it has been given keys (`enc.*`) | are not: there is no such port. Whoever asks for a key that way is shown out, as the emulator does without `enc.enabled` |
+
+`golden/seal.txt` in `net` holds 200 keys to sign with, as the emulator writes them, 200 agreements and 2,400 messages it sealed or opened: all are read, opened and sealed the same. The emulator in
+turn took 50 keys and signed hellos made here. TLS and the whole exchange are tested over a real socket. Nobody has tried it in a real client.
+
+The other things its pipeline carries over HTTP are a web server's work that happens to share a port, and are in `server`.
 
 ## The front door
 
@@ -265,7 +280,7 @@ compared with the emulator's own classes. The rest was read from it and is held 
 
 Mail and Turnstile were tried against servers of the tests' own, never against real ones.
 
-Not here yet: `server-key` and encrypted connections (`crypto.ws.enabled`), which is answered with 501; and the
+Not here yet: requests that are encrypted one by one (`X-Nitro-Api`), and files that are; and the
 emulator's other pages, such as those for badges, profile pictures and the hotel's website.
 
 ## Where the settings come from

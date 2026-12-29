@@ -336,6 +336,7 @@ mod tests {
             include_str!("rcon/care.rs"),
             include_str!("reception/care.rs"),
             include_str!("reception/mail.rs"),
+            include_str!("reception/signet.rs"),
             include_str!("respect/mod.rs"),
             include_str!("room/drawing.rs"),
             include_str!("looks/mod.rs"),

@@ -57,6 +57,8 @@ pub enum CloseReason {
     Backlogged,
     /// What arrived was not a packet stream, and there is no way to resynchronise.
     MalformedStream,
+    /// What arrived could not be opened with the key of the connection.
+    BadSeal,
     /// The socket failed.
     Transport,
     /// The server asked for it, through [`Outbound::close`].

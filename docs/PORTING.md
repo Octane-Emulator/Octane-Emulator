@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**657 of 719** headers a client may send are read.
+**659 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -38,7 +38,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/competition | 8 | 8 |  |
 | catalog/catalogadmin/studio | 7 | 7 |  |
 | communitygoals | 7 | 7 |  |
-| handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
+| handshake | 7 | 7 |  |
 | quests/admin | 7 | 7 |  |
 | rooms/bots | 7 | 7 |  |
 | soundboard | 7 | 7 |  |

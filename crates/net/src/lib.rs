@@ -10,6 +10,7 @@
 //! - [`policy`] decides whether a connection is a Flash cross-domain policy request.
 //! - [`rate_limit`] decides whether a packet is accepted, dropped, or the last straw.
 //! - [`keepalive`] decides when to ping a quiet connection and when to give up on it.
+//! - [`cipher`] seals what goes over a connection, if the hotel has that on.
 //! - [`web`] reads what a web page asks on the same port, and writes what it is told.
 //! - [`stream`] reassembles whole packets out of the WebSocket payloads they arrive in.
 //!
@@ -26,6 +27,7 @@
 //! room-load request and left players staring at a black screen. Where a limit has an off-by-one
 //! or a window that is wider than it looks, it is kept and documented at the field it affects.
 
+pub mod cipher;
 pub mod connection;
 pub mod keepalive;
 pub mod origin;
@@ -37,13 +39,16 @@ pub mod stream;
 pub mod web;
 
 mod socket;
+mod wire;
 
+pub use cipher::{Cipher, SigningKey};
 pub use connection::{CloseReason, ConnectionEvent, ConnectionId, Outbound, SendError, Source};
 pub use keepalive::{Action, Keepalive, KeepaliveConfig};
 pub use origin::Origins;
 pub use policy::{CROSS_DOMAIN_POLICY, FirstByte, classify};
 pub use proxy::Proxies;
 pub use rate_limit::{GlobalLimit, RateLimitConfig, RateLimiter, UnixSeconds, Verdict};
-pub use server::{MAX_WEBSOCKET_MESSAGE, Ping, ServerConfig, serve};
+pub use server::{MAX_WEBSOCKET_MESSAGE, Ping, Sealing, ServerConfig, serve};
 pub use stream::{Packets, Received};
 pub use web::{Answers, Web, WebReply, WebRequest};
+pub use wire::{Certificate, CertificateError};

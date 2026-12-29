@@ -134,6 +134,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
 - **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
   stand in another order. Name columns, also in a test.
+- **Look at which port a handshake belongs to before porting it.** The key exchange with RSA and RC4 encrypts the bytes of the socket itself, so it can only ever have worked on the emulator's
+  second port, for clients that are no web page. In front of a WebSocket it would have garbled the WebSocket as well.
+- **With TLS a write is not sent until it is flushed.** `write_all` alone did for a bare socket.
+- **A test that needs a certificate can write one.** Forty lines with what is there already, against twenty packages or a private key in the repository.
 - **A test that leaves out who owns the room proves the wrong thing.** Who may pick up what was only ever checked in a room without an owner, and a rule that was too narrow went unseen. The replay
   against the emulator caught it as soon as the rule was right and the room was not.
 - **Count what is missing by name, not by subject.** A list of headers under "chests" had one in it that has nothing to do with chests.

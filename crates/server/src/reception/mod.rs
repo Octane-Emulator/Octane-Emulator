@@ -26,6 +26,7 @@ pub mod mail;
 pub mod records;
 mod reset;
 pub mod robot;
+pub mod signet;
 pub(crate) mod table;
 pub mod token;
 
@@ -150,6 +151,7 @@ impl Reception {
             | "/api/maintenance"
             | "/api/public-settings"
             | "/api/auth/room-templates"
+            | "/api/auth/server-key"
             | "/api/auth/news" => {
                 if matches!(request.method.as_str(), "GET" | "HEAD") {
                     self.show(request)
@@ -177,10 +179,6 @@ impl Reception {
                     Ok(wrong(405, "Use POST."))
                 }
             }
-            "/api/auth/server-key" => {
-                tracing::warn!(path = request.path, "a page asks what is not here yet");
-                Ok(wrong(501, "The hotel cannot do this yet."))
-            }
             _ => Ok(wrong(404, "Not found.")),
         }
     }
@@ -192,6 +190,7 @@ impl Reception {
             "/api/public-settings" => Ok(self.show_settings()),
             "/api/auth/room-templates" => self.show_templates(),
             "/api/auth/news" => self.show_news(request),
+            "/api/auth/server-key" => Ok(self.show_key()),
             _ => Ok(lobby::health()),
         }
     }

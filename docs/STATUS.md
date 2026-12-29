@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 657 | 719 | 91% |
+| Requests of a client that are read | 659 | 719 | 92% |
 | `:commands` | 141 | 145 | 97% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2676 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2684 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 

@@ -93,6 +93,10 @@ const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
+/// What an old client that is no web page asks for a key with, and gives its half of one with. It is shown out, as it
+/// is by the emulator unless that has been given keys for it.
+const ASK_FOR_KEY: Header = Header::new(3110);
+const GIVE_KEY: Header = Header::new(773);
 const MACHINE: Header = Header::new(2490);
 const TEACH_BOT: Header = Header::new(2624);
 const INVENTORY: Header = Header::new(3150);
@@ -541,7 +545,7 @@ impl Request {
                 Self::ChooseBubble(bubble, size)
             }
             LEAVE_ROOM => Self::LeaveRoom,
-            DISCONNECT => Self::Disconnect,
+            DISCONNECT | ASK_FOR_KEY | GIVE_KEY => Self::Disconnect,
             _ => return elsewhere(header, &mut body),
         }))
     }

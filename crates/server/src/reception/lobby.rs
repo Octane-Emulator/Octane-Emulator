@@ -7,7 +7,7 @@ use polaris_net::{WebReply, WebRequest};
 use serde::Serialize;
 
 use super::records::{Story, Template};
-use super::{Answered, Enquiry, Reception, reply, wrong_for};
+use super::{Answered, Enquiry, Reception, reply, wrong, wrong_for};
 
 /// How long the news stays as it is.
 const FRESH_FOR: Duration = Duration::from_secs(30);
@@ -54,7 +54,30 @@ pub(super) fn health() -> WebReply {
     reply(200, &Health { status: "ok" })
 }
 
+/// What the hotel signs its half of a key with.
+#[derive(Serialize)]
+struct ServerKey {
+    #[serde(rename = "publicKey")]
+    public: String,
+    algorithm: &'static str,
+}
+
 impl Reception {
+    /// The key that whoever checks who they are talking to has to know. It is made if there is none, sealed connections
+    /// or not.
+    pub(super) fn show_key(&self) -> WebReply {
+        match self.care.sealing.signet.key(&*self.store) {
+            Some((_, public)) => reply(
+                200,
+                &ServerKey {
+                    public,
+                    algorithm: "ECDSA-P256-SHA256",
+                },
+            ),
+            None => wrong(500, "Server error."),
+        }
+    }
+
     pub(super) fn show_maintenance(&self) -> Answered {
         let maintenance = self.ask(Enquiry::Maintenance)?;
         Ok(reply(

@@ -97,7 +97,25 @@ async fn a_page_that_asks_the_wrong_way_is_told_the_right_one() {
         (wrong.status, text(&wrong.body, "error")),
         (413, "Payload too large.")
     );
-    assert_eq!(world.look_at("/api/auth/server-key").await.status, 501);
+}
+
+#[tokio::test]
+async fn a_page_is_told_what_the_hotel_signs_with_and_always_the_same() {
+    let world = hotel().await;
+    let first = world.look_at("/api/auth/server-key").await;
+    assert_eq!(first.status, 200);
+    assert_eq!(text(&first.body, "algorithm"), "ECDSA-P256-SHA256");
+    let key = text(&first.body, "publicKey");
+    assert!(key.starts_with("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"));
+    let again = world.look_at("/api/auth/server-key").await;
+    assert_eq!(text(&again.body, "publicKey"), key);
+    assert_eq!(
+        world
+            .web("POST", "/api/auth/server-key", "", "")
+            .await
+            .status,
+        405
+    );
 }
 
 #[tokio::test]

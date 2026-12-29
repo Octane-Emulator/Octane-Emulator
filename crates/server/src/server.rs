@@ -1,10 +1,12 @@
 //! The hotel and the network in front of it, joined.
 
+use std::io::ErrorKind;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::thread::Builder;
 
-use polaris_net::{KeepaliveConfig, Ping, ServerConfig, Web, serve};
+use polaris_net::{Certificate, KeepaliveConfig, Ping, Sealing, ServerConfig, Web, serve};
 use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -76,6 +78,20 @@ pub async fn run(
     let origins = house.origins.clone();
     let rcon = house.rcon.clone();
 
+    let sealing = reception.sealing.clone();
+    let asked = Arc::clone(&store);
+    // Made at once if it is not there, and not when the first client is at the door.
+    let signs_with = tokio::task::spawn_blocking(move || {
+        let known = sealing.signs.then(|| sealing.signet.key(&*asked));
+        known.flatten().map(|(key, _)| key)
+    });
+    if reception.sealing.is_on {
+        let signs_with = signs_with.await.map_err(|_| StoreError::Panicked)?;
+        config.sealing = Some(Sealing { signs_with });
+    }
+
+    config.certificate = certificate(Path::new("ssl"));
+
     let asked = Arc::clone(&store);
     let care = house.gamedata.clone();
     let knowledge = tokio::task::spawn_blocking(move || {
@@ -126,5 +142,31 @@ pub async fn run(
     match tokio::task::spawn_blocking(move || thread.join()).await {
         Ok(Ok(())) => Ok(()),
         _ => Err(RunError::Panicked),
+    }
+}
+
+/// Who the hotel can prove to be, if there is a certificate in this folder. Without one it speaks no TLS itself, and one
+/// that is of no use is as good as none.
+fn certificate(folder: &Path) -> Option<Certificate> {
+    let chain = std::fs::read(folder.join("cert.pem"));
+    let key = std::fs::read(folder.join("privkey.pem"));
+    let (chain, key) = match (chain, key) {
+        (Ok(chain), Ok(key)) => (chain, key),
+        (Err(error), _) | (_, Err(error)) => {
+            if error.kind() != ErrorKind::NotFound {
+                tracing::warn!(%error, "the certificate cannot be read, so the hotel speaks no TLS");
+            }
+            return None;
+        }
+    };
+    match Certificate::read(&chain, &key) {
+        Ok(certificate) => {
+            tracing::info!("the hotel speaks TLS: pages connect with wss");
+            Some(certificate)
+        }
+        Err(error) => {
+            tracing::warn!(%error, "the certificate is of no use, so the hotel speaks no TLS");
+            None
+        }
     }
 }
