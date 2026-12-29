@@ -1,0 +1,34 @@
+# Written by the emulator's own classes -- do not edit by hand. What is told, and the frame in hex, with a tab between.
+# Behind 'named' is a name, and what it is worth: the currency and how much, or - for nothing.
+credits 0	000000070d930003302e30
+credits 100	000000090d9300053130302e30
+credits 2147483647	000000100d93000c323134373438333634372e30
+all 0;5;103	0000001e07e20000000300000000000000320000000500000007000000677fffffff
+all 5	0000000e07e2000000010000000500000007
+all 0;5;;	0000001607e20000000200000000000000320000000500000007
+all 103;0;7	0000001e07e200000003000000677fffffff00000000000000320000000700000000
+changed 12 5 103	0000000e08e30000000c0000000500000067
+changed 3 -9 0	0000000e08e300000003fffffff700000000
+named gem_20_shell	103 20
+named gem_20_shells	103 20
+named gem_20_Shell	103 20
+named shell_20	-
+named gem_x_20_big_duckets	0 20
+named gem_0_20_shell	103 20
+named gem_20_ghost	-
+named gem_20_gold	-
+named gem_20_credits	-1 20
+named gem_20_credit	-1 20
+named 20_shell	-
+named gem_020_shell	103 20
+named gem_-5_shell	-
+named gem_99999999999_shell	-
+named gem_99999999999_7_shell	103 7
+named gem__5__shell	103 5
+named gem_5_shell_7_ducket	103 5
+named gem_5_gold_diamond	5 5
+named gem	-
+named 	-
+named _5_shell	103 5
+named gem_5_shellss	103 5
+named gem_+5_shell	-
