@@ -9,8 +9,8 @@ use octane_game::furniture::wired::{
 };
 use octane_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, WallPlace};
 use octane_game::{
-    Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
-    Rights, Room, Settings, Sway, VisitId, Voice, WiredCommand, WiredPass, WiredRules,
+    Arrangement, Census, Command, Definition, Direction, Entry, Handling, Item, ItemId, Placement,
+    Position, Rights, Room, Settings, Sway, VisitId, Voice, WiredCommand, WiredPass, WiredRules,
 };
 use octane_runtime::Room as _;
 
@@ -60,6 +60,8 @@ mod wording;
 use super::stage::{Ear, Pages, arrival, at, enter, line, numbered, settle, tick};
 
 const OWNER: u8 = 1;
+/// Something else in the room.
+const GATE: ItemId = ItemId::new(3);
 
 /// Where the stack lies that most tests are about, and where the furniture stands that it is about.
 const STACK: Position = Position::new(4, 0);
@@ -1035,6 +1037,94 @@ fn what_is_picked_up_is_forgotten() {
         .room
         .apply(WiredCommand::OpenBox(owner, trigger).into());
     assert_eq!(ear.take(), ["box 10 with []: "], "nobody has set it");
+}
+
+#[test]
+fn what_is_put_back_is_still_picked() {
+    let on = Setup::Trigger(Trigger::WalksOn(picked(&[CARPET])));
+    let mut stage = Stage::with(&[
+        &[says("light"), toggles(&[LAMP])],
+        &[on, effect(tells("on"))],
+    ]);
+    let (owner, ear) = stage.enter_owner();
+    for (id, states, square) in [(LAMP, 3, at(1, 0)), (CARPET, 1, at(1, 1))] {
+        stage.room.apply(Command::PickUp(owner, ItemId::new(id)));
+        stage.say(owner, "light");
+        ear.take();
+        let item = Box::new(piece(id, "default", states, FURNITURE, 0.0).item);
+        let place = Placement::Floor(square, Direction::North);
+        stage.room.apply(Command::Place(owner, item, place));
+        ear.take();
+    }
+    tick(&mut stage.room);
+    ear.take();
+    stage.say(owner, "light");
+    let told = news(&ear);
+    assert!(told[0].starts_with("1="), "{told:?}");
+    settle(&mut stage.room, owner, at(1, 1));
+    let told = news(&ear);
+    assert!(told.contains(&"0 whispers on".to_owned()), "{told:?}");
+}
+
+#[test]
+fn everybody_who_steps_on_something_at_once_has_a_prize_coming() {
+    let carpets = [(CARPET, at(1, 1)), (3, at(2, 1))];
+    let floor = carpets.map(|(id, square)| piece(id, "default", 1, square, 0.0));
+    let on = Setup::Trigger(Trigger::WalksOn(picked(&[CARPET, 3])));
+    let raffle = effect(Deed::Raffle(Box::default()));
+    let mut stage = Stage::around(floor.into(), &[&[on, raffle]]);
+    let (one, _) = enter(&mut stage.room, 2);
+    settle(&mut stage.room, one, at(1, 2));
+    let (two, _) = enter(&mut stage.room, 3);
+    settle(&mut stage.room, two, at(2, 2));
+    stage.pages.take_all();
+    stage.room.apply(Command::Walk(one, at(1, 1)));
+    stage.room.apply(Command::Walk(two, at(2, 1)));
+    let drawing = || {
+        let entered = stage.pages.take_all().into_iter();
+        let drawing = entered.filter_map(|entry| match entry {
+            Entry::Raffled(visit, ..) => Some(visit),
+            _ => None,
+        });
+        drawing.collect::<Vec<_>>()
+    };
+    let mut drawn = Vec::new();
+    for _ in 0..3 {
+        tick(&mut stage.room);
+        drawn.push(drawing());
+    }
+    drawn.retain(|now| !now.is_empty());
+    assert_eq!(drawn, [[one, two]]);
+}
+
+#[test]
+fn boxes_hear_of_whoever_uses_something_that_minds_nobody() {
+    for (kind, used) in [
+        (
+            "onewaygate",
+            Command::Handle(VisitId::new(2), GATE, Handling::PassThrough),
+        ),
+        ("onewaygate", Command::Use(VisitId::new(2), GATE)),
+        ("cannon", Command::Use(VisitId::new(2), GATE)),
+        ("information_terminal", Command::Use(VisitId::new(2), GATE)),
+    ] {
+        let watch = Watch {
+            only_saved: false,
+            source: FurniSource::Picked,
+            states: vec![(GATE, String::new())],
+        };
+        let floor = vec![piece(3, kind, 2, at(3, 2), 0.0)];
+        let on = Setup::Trigger(Trigger::Changed(watch));
+        let mut stage = Stage::around(floor, &[&[on, effect(tells("used"))]]);
+        // They are nowhere near, and may do nothing in the room.
+        let (_, ear) = enter(&mut stage.room, 2);
+        stage.room.apply(used);
+        let told = news(&ear);
+        assert!(
+            told.contains(&"0 whispers used".to_owned()),
+            "{kind}: {told:?}"
+        );
+    }
 }
 
 #[test]

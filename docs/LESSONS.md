@@ -249,3 +249,6 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A build folder grows without an end.** After some days it was 56 GB, and the compiler gave up with an error that says nothing of a disk but in its last line. `cargo clean` and `CARGO_INCREMENTAL=0` for the large suites.
 - **A check on a class in the Java counts for what is made from that class too.** `InteractionTeleport.class.isAssignableFrom` takes in the tile for the
   club, and a list of names here had left it out, so it was sold alone and led nowhere. Look up who extends a class before writing its names down.
+- **A new name is not done until the tests over a database have run.** `cargo test` was green after the rename, for those tests pass without a database. One of them compared the name of the server with a recording.
+- **What comes before the check counts too.** `InteractionOneWayGate.onClick` calls `super.onClick` before it looks where somebody stands, and that alone tells wired. Read what a method inherits, not only what it adds.
+- **An address has more than one spelling.** Java writes `2001:db8:0:0:0:0:0:1` and Rust `2001:db8::1`. Whatever is looked up by a text that the emulator wrote has to be tried in its spelling as well.

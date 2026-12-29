@@ -147,6 +147,8 @@ pub enum Command<C> {
     /// Somebody goes, to another room or out of the hotel. Their client is not shown the hotel view:
     /// whoever asks knows where they are going.
     Leave(VisitId),
+    /// Somebody who is about to go comes back right away, to where they are now.
+    KeepPlace(VisitId),
     /// Somebody may say nothing in the room until then, in seconds since 1970, or may again if that has been.
     Mute(VisitId, i64),
     /// The same, but nowhere in the hotel.

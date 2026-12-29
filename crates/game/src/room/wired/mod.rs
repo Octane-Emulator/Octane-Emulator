@@ -174,7 +174,9 @@ use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::contract::Wares;
 use crate::furniture::wired::{Action, Bounty, FormLimits, Freeze, Setup, Wardrobe};
-use crate::furniture::{Articles, FloorItem, Footing, Hues, ItemId, Nature, Rule, Teleporter};
+use crate::furniture::{
+    Arrangement, Articles, FloorItem, Footing, Hues, ItemId, Nature, Rule, Teleporter,
+};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -344,7 +346,21 @@ struct Placed {
     setup: Arc<Setup>,
     /// Nobody has set it yet.
     is_fresh: bool,
+    /// What it has picked that somebody has taken up. It may be back by now.
+    away: BTreeSet<ItemId>,
     memory: Memory,
+}
+
+impl Placed {
+    /// What it is set to, but for furniture that has been taken up and is not back.
+    fn setup_here(&self, arrangement: &Arrangement) -> Arc<Setup> {
+        let mut setup = Arc::clone(&self.setup);
+        let away = self.away.iter();
+        for id in away.filter(|id| arrangement.item(**id).is_none()) {
+            Arc::make_mut(&mut setup).forget(*id);
+        }
+        setup
+    }
 }
 
 /// Effects that wait before they go off.
@@ -787,6 +803,7 @@ impl Wired {
         let placed = self.boxes.entry(id).or_insert_with(|| Placed {
             setup: Arc::new(Setup::fresh(setup.kind())),
             is_fresh,
+            away: BTreeSet::new(),
             memory: Memory::default(),
         });
         placed.memory.wind(&setup, &self.clock);
@@ -797,6 +814,7 @@ impl Wired {
         }
         placed.setup = Arc::new(setup);
         placed.is_fresh = is_fresh;
+        placed.away.clear();
     }
 
     fn stop_referring(&mut self, id: ItemId) {
@@ -813,8 +831,17 @@ impl Wired {
         }
     }
 
-    /// Something has left the room. If it was a box it is gone, and if it was picked for others they do
-    /// without it.
+    /// Something that was picked for boxes will never be in the room again, and they do without it.
+    pub(super) fn unpick(&mut self, id: ItemId) {
+        for placed in self.boxes.values_mut() {
+            if placed.setup.mentions(id) {
+                Arc::make_mut(&mut placed.setup).forget(id);
+            }
+        }
+    }
+
+    /// Something has left the room. If it was a box it is gone. Where it was picked for others it still is, though they
+    /// do without it for as long as it is away.
     pub(super) fn forget(&mut self, id: ItemId) {
         self.settings = self.settings.wrapping_add(1);
         self.stop_referring(id);
@@ -834,7 +861,7 @@ impl Wired {
         for placed in self.boxes.values_mut() {
             placed.memory.forget(id);
             if placed.setup.mentions(id) {
-                Arc::make_mut(&mut placed.setup).forget(id);
+                placed.away.insert(id);
             }
         }
     }

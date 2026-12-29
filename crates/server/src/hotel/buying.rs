@@ -664,15 +664,6 @@ impl Hotel {
             Ok(Outcome::Done(receipt)) => {
                 self.report_mockery(order.user, &receipt, now);
                 self.hand_over(order, *receipt, now);
-                let sold = self.shop.offer(Wing::Normal, order.offer);
-                let has_furniture = sold.is_some_and(|sold| {
-                    let is_furniture = |one: &Article| matches!(one.sort, Sort::Floor | Sort::Wall);
-                    // A habbicon is all there is in its offer.
-                    sold.record.icon <= 0 && self.articles_of(sold).any(is_furniture)
-                });
-                if has_furniture {
-                    self.strive(order.user, Goal::BuyFurniture, now);
-                }
                 return true;
             }
             Ok(Outcome::Refused(refusal)) => refusal,
@@ -841,6 +832,11 @@ impl Hotel {
         let sold = self.shop.offer(Wing::Normal, order.offer);
         let has_disc =
             sold.is_some_and(|sold| self.articles_of(sold).any(|one| one.make == Make::Disc));
+        let is_furniture = |one: &Article| matches!(one.sort, Sort::Floor | Sort::Wall);
+        let has_furniture = sold.is_some_and(|sold| self.articles_of(sold).any(is_furniture));
+        if has_furniture {
+            self.strive(order.user, Goal::BuyFurniture, now);
+        }
         self.achieve(order.user, "PetLover", Step::By(pets));
         self.achieve(order.user, "MusicCollector", Step::By(has_disc.into()));
     }

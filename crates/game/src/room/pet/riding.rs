@@ -8,6 +8,7 @@ use super::packet as pet_packet;
 use super::{Horse, Looks, PetId};
 use crate::room::Who;
 use crate::room::intent::{Act, Intent};
+use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, packet};
 use crate::walking::{Bond, StatusRecord};
@@ -120,6 +121,7 @@ impl<C: Client> Room<C> {
         let Some((horse, rider)) = horse.zip(rider) else {
             return;
         };
+        self.ledger.enter(Entry::Rode(visit, true));
         rider.unit.get_done();
         rider.unit.set_bond(Bond::Rides);
         rider.unit.place(at, horse.unit.height());
@@ -147,6 +149,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let id = horse.pet.id;
+        self.ledger.enter(Entry::Rode(visit, false));
         horse.set_free();
         let height = horse.unit.height();
         let below = horse.unit.report(now);

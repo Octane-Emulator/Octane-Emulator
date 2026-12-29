@@ -8,7 +8,7 @@ use octane_protocol::PacketReader;
 use octane_server::sample;
 
 use crate::memory::Tables;
-use crate::people::rooms;
+use crate::people::{grant, rooms, talk, told, with};
 use crate::world::{Client, World};
 
 const HAS: u16 = 994;
@@ -124,6 +124,7 @@ async fn nobody_does_up_the_horse_of_another() {
 async fn somebody_rides_their_horse_and_gets_off() {
     let world = World::with(|tables| {
         stable(tables);
+        with(tables, 1, |one| grant(one, "cmd_teleport"));
         let (_, lodging) = tables.pets.get_mut(&PetId::new(HORSE)).unwrap();
         if let Looks::Horse(horse) = &mut lodging.pet.looks {
             horse.saddle = Some(saddle(21));
@@ -143,6 +144,12 @@ async fn somebody_rides_their_horse_and_gets_off() {
         let mut body = PacketReader::new(&packet);
         body.read_i32().unwrap();
         worn.push(body.read_i32().unwrap());
+        if gets_on {
+            // It does nothing up there, and is not for later either.
+            talk(&mut one, ":teleport").await;
+        }
     }
+    talk(&mut one, ":teleport").await;
+    told(&mut one, "Teleporting enabled!").await;
     assert_eq!(worn, [77, 0]);
 }

@@ -1329,7 +1329,7 @@ impl Hotel {
             Request::Say(said) => self.say(id, said, now),
             Request::Type(is_typing) => self.act(id, |visit| Command::Type(visit, is_typing)),
             Request::IgnoredUsers => self.list_ignored(id),
-            Request::Ignore(user) => self.ignore(id, user),
+            Request::Ignore(user, is_in_room) => self.ignore(id, user, is_in_room),
             Request::StopIgnoring(user) => self.stop_ignoring(id, user),
             Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
             Request::LeaveRoom => self.leave_room(id, now),

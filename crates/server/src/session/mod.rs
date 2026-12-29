@@ -230,8 +230,6 @@ pub(crate) struct Guest {
     pub(crate) closet: Closet,
     /// The effect they have on by a command, which goes before that one. Zero is none.
     pub(crate) effect: i32,
-    /// Whether they walk fast, wherever they may.
-    pub(crate) walks_fast: bool,
     /// What comes of it when they use furniture.
     pub(crate) touch: Touch,
     /// The room whose bell they have rung, or for a place in which they wait.
@@ -295,7 +293,6 @@ impl Guest {
             drew_at: None,
             pace: Pace::default(),
             effect: 0,
-            walks_fast: false,
             touch: Touch::Uses,
             waits_at: None,
             invitation: None,
@@ -506,6 +503,10 @@ pub(crate) struct Stay {
     pub(crate) protection: i32,
     /// What has been done to them by typing it.
     pub(crate) spell: Spell,
+    /// Whether they are on a horse, on which most of what they type does nothing.
+    pub(crate) rides: bool,
+    /// Whether they walk fast.
+    pub(crate) walks_fast: bool,
 }
 
 /// What has been done to somebody in a room by typing it, for as long as they stay.

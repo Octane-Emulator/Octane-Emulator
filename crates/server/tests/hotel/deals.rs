@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use octane_game::Goal;
 use octane_protocol::PacketReader;
 use octane_server::House;
 use octane_server::furniture::{Article, Sort};
@@ -11,10 +12,12 @@ use octane_server::shop::{Assortment, Deal, Dealings, ShopCare, StoredOffer, Sto
 
 use crate::memory::Tables;
 use crate::people::{NOTICE, grant, line, now, rooms, talk, with};
+use crate::quests::{on, quest};
 use crate::world::{Client, World, number};
 
 const DEAL: u16 = 119;
 const ALERT: u16 = 3801;
+const TRACKED: u16 = 230;
 const BOUGHT: u16 = 869;
 const NO_DEAL: u16 = 1237;
 const FAILED: u16 = 1404;
@@ -122,19 +125,26 @@ fn shown(body: &[u8]) -> (i32, i32, i32) {
 
 #[tokio::test]
 async fn somebody_takes_a_deal_as_often_as_they_may() {
-    let world = World::open(holding_out(1), deals).await;
+    let world = World::open(holding_out(1), |tables| {
+        deals(tables);
+        tables.quests.all = vec![quest(1, "shop", Goal::BuyFurniture, 9)];
+        on(tables, 1, 1, 0);
+    })
+    .await;
     let mut one = world.log_in(1).await;
     assert_eq!(shown(&one.until(DEAL).await), (0, 1, 5));
     take(&mut one, 1, 3).await;
-    let each = [NEW_THINGS, BOUGHT, OUT_OF_DATE];
+    let each = [NEW_THINGS, BOUGHT, OUT_OF_DATE, TRACKED];
     assert_eq!(
-        one.hear(11).await,
+        one.hear(14).await,
         [&[CREDITS, CHANGED], &each[..], &each, &each].concat()
     );
     world.change(|tables| {
         assert_eq!((tables.has(1, -1), tables.has(1, 5)), (70, 47));
         assert_eq!(tables.furniture.len(), 3);
     });
+    let bought = |tables: &Tables| tables.quests.pursuits[&(1, 1)].progress;
+    world.keeps(bought, 3).await;
 
     one.say(2041, |body| {
         body.write_i32(1);
@@ -144,7 +154,7 @@ async fn somebody_takes_a_deal_as_often_as_they_may() {
     one.say(2487, |_| {}).await;
     assert_eq!(shown(&one.until(DEAL).await), (4, 1, 2));
     take(&mut one, 1, 99).await;
-    assert_eq!(one.hear(8).await[..2], [CREDITS, CHANGED]);
+    assert_eq!(one.hear(10).await[..2], [CREDITS, CHANGED]);
     take(&mut one, 1, 1).await;
     assert_eq!(one.hear(2).await, [DEAL, FAILED]);
     world.change(|tables| {

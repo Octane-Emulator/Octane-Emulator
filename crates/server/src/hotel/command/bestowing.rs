@@ -19,6 +19,8 @@ use crate::moderation::Subject;
 use crate::shop::{Parcel, notice, packet};
 use crate::store::StoreError;
 
+/// What tells somebody that a thing is only for whoever has bought it.
+const NOT_TO_BE_GIVEN: &str = "wiredfurni.web_api.error.not_transferable";
 /// The most money there is in one present.
 const MOST_MONEY: i32 = 1_000_000;
 /// The longest badge there can be.
@@ -443,10 +445,14 @@ impl Hotel {
             );
             return None;
         };
-        if self.catalogue.article(item).is_none() {
+        let Some(article) = self.catalogue.article(item) else {
             let text = "commands.error.cmd_gift.not_found";
             let with = ("%itemid%", item.to_string());
             self.answer_about(by, text, "%itemid% not found!", (with.0, &with.1));
+            return None;
+        };
+        if article.definition.is_web_box() {
+            self.tell(by.id, notice::notice(NOT_TO_BE_GIVEN, &[]));
             return None;
         }
         Some(item)

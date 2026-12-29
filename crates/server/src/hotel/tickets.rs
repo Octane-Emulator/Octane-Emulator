@@ -426,7 +426,7 @@ impl Hotel {
             let whom = open.reported.0;
             if self.guest(caller).is_some() {
                 if ignores {
-                    self.ignore(caller, whom);
+                    self.ignore(caller, whom, false);
                 }
                 self.tell(caller, packet::message(&reply));
             }

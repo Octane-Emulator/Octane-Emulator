@@ -67,6 +67,15 @@ fn the_ban_that_lasts_longest_counts() {
     assert_eq!(bar(Barred::User(2)), None);
     assert_eq!(bar(Barred::Address("10.0.0.9")).unwrap().reason, "There");
     assert_eq!(bar(Barred::Address("10.0.0.8")), None);
+
+    // The emulator writes newer addresses with all their zeros, and those of a proxy as they come.
+    for written in ["2001:db8:0:0:0:0:0:1", "2001:db8::1"] {
+        hotel.run(&format!(
+            "UPDATE bans SET ip = '{written}' WHERE type = 'ip';\n"
+        ));
+        let there = bar(Barred::Address("2001:db8::1"));
+        assert_eq!(there.unwrap().reason, "There", "{written}");
+    }
 }
 
 #[test]

@@ -452,7 +452,7 @@ impl House {
             keeps_tickets: settings.flag("debug_sso", false),
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),
-            notices: settings.flag("bubblealerts.enabled", false),
+            notices: settings.flag("bubblealerts.enabled", true),
             promises_last: promises_last(settings),
             has_talents: settings.flag("hotel.talenttrack.enabled", false),
             trading_is_earned: trading_is_earned(settings),

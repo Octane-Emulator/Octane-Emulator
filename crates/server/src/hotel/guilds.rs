@@ -756,6 +756,7 @@ impl Hotel {
                 self.tell_boxes_of_group(whom, guild.id, false);
             }
         }
+        self.tell_withdrawn(let_in.withdrawn.iter().copied());
     }
 
     /// Lets the wired of the room somebody is in know that they have come to be in a group, or are not in it any more.

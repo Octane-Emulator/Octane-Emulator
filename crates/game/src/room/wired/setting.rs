@@ -88,6 +88,16 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn unwire(&mut self, id: ItemId) {
         self.take_label_away(id);
         self.take_windows_away(id);
+        // What is put back later is what it was to the boxes that have picked it, as whoever only wants it elsewhere
+        // expects. An antenna is not, and what is there for a while never comes back.
+        let item = self.ground.arrangement.item(id);
+        let comes_back = item.is_some_and(|item| {
+            let is_antenna = item.definition.kind.nature == Nature::Antenna;
+            !is_antenna && !id.is_passing() && !id.is_on_loan()
+        });
+        if !comes_back {
+            self.wired.unpick(id);
+        }
         self.wired.forget(id);
     }
 
@@ -239,10 +249,11 @@ impl<C: Client> Room<C> {
             return false;
         };
         let viewer = self.visitor(visit).map_or(0, |v| v.profile.id);
-        let around = self.around(item, &placed.setup, self.known_variables());
+        let setup = placed.setup_here(arrangement);
+        let around = self.around(item, &setup, self.known_variables());
         let around = around.had_by(self.holders_of(id)).shown_to(viewer);
         let around = around.among(enquiry.neighbours).with_guilds(enquiry.guilds);
-        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
+        let sheet = sheet::sheet(item, &setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true
     }
@@ -282,8 +293,9 @@ impl<C: Client> Room<C> {
         known: &[Described<'_>],
     ) -> Option<(Form, bool)> {
         let placed = self.wired.boxes.get(&item.item.id)?;
-        let around = self.around(item, &placed.setup, known);
-        let form = sheet::form(item, &placed.setup, &around, &self.ground.arrangement);
+        let setup = placed.setup_here(&self.ground.arrangement);
+        let around = self.around(item, &setup, known);
+        let form = sheet::form(item, &setup, &around, &self.ground.arrangement);
         Some((form, placed.is_fresh))
     }
 

@@ -4,7 +4,7 @@
 //! they step into it, and are sent on to the other side.
 
 use super::Room;
-use super::visitor::{Client, VisitId};
+use super::visitor::{Client, VisitId, Visitor};
 use super::wired::{Cause, Event, Who};
 use crate::floor::{Direction, Position};
 use crate::furniture::{Conduct, ItemId, packet};
@@ -28,15 +28,23 @@ fn across(facing: Direction) -> Direction {
 impl<C: Client> Room<C> {
     /// Somebody wants to be let through a gate. One with no way out behind it stays shut.
     pub(super) fn pass_through(&mut self, visit: VisitId, id: ItemId) {
+        let gate = self.ground.arrangement.floor_item(id);
+        let is_gate =
+            gate.is_some_and(|gate| gate.item.definition.kind.conduct == Conduct::LetThrough);
+        let is_shut = !self.passages.iter().any(|passage| passage.gate == id);
+        let is_travelling = |visitor: &Visitor<C>| visitor.is_travelling;
+        if !is_gate || !is_shut || self.visitor(visit).is_none_or(is_travelling) {
+            return;
+        }
+        // Boxes hear of whoever asks, wherever they are, and may do something about the gate.
+        self.notice_use(visit, id);
         let Some(gate) = self.ground.arrangement.floor_item(id) else {
             return;
         };
         let at = gate.position;
         let before = self.ground.layout.step(at, gate.rotation, 0);
         let beyond = self.ground.layout.step(at, across(gate.rotation), 0);
-        let is_gate = gate.item.definition.kind.conduct == Conduct::LetThrough;
-        let is_free = is_gate
-            && !self.ground.occupied.contains(at)
+        let is_free = !self.ground.occupied.contains(at)
             && !self
                 .passages
                 .iter()

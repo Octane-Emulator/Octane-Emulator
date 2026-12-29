@@ -28,7 +28,7 @@ fn hotel(tables: &mut Tables) {
     rooms(tables);
     tables.ranks_of = (1..=3).map(|user| (user, 1)).collect();
     tables.ranks_of.insert(1, BOSS);
-    tables.catalogue = [(1, "chair"), (6, "present")]
+    tables.catalogue = [(1, "chair"), (6, "present"), (7, "wf_xtra_var_web_api")]
         .map(|(id, name)| {
             let mut article = sample::article(id);
             name.clone_into(&mut Arc::make_mut(&mut article.definition).name);
@@ -169,6 +169,19 @@ async fn somebody_gets_a_present_or_money_in_one() {
     two.until(OUT_OF_DATE).await;
     let notice = two.until(BUBBLE).await;
     assert!(String::from_utf8_lossy(&notice).contains("You've received a gift!"));
+}
+
+#[tokio::test]
+async fn nobody_is_given_the_box_that_lets_programs_in() {
+    let world = World::with(hotel).await;
+    let [mut one, _two] = together(&world).await;
+    for line in [":gift user-2 7", ":massgift 7", ":roomgift 7"] {
+        talk(&mut one, line).await;
+        let notice = one.until(BUBBLE).await;
+        let notice = String::from_utf8_lossy(&notice).into_owned();
+        assert!(notice.contains("web_api.error.not_transferable"), "{line}");
+    }
+    assert!(world.change(|tables| tables.furniture.is_empty()));
 }
 
 #[tokio::test]

@@ -5,6 +5,7 @@ use std::time::Duration;
 use octane_game::furniture::{Kind, Mount};
 use octane_protocol::PacketReader;
 use octane_server::House;
+use octane_server::account::{Rank, Ranks};
 use octane_server::promise::Promise;
 use octane_server::sample;
 use octane_server::trade::TradeCare;
@@ -501,4 +502,39 @@ async fn the_staff_keep_somebody_from_trading() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("it is not written down");
+}
+
+#[tokio::test]
+async fn whoever_is_trading_is_not_summoned_with_their_rank() {
+    let world = World::open(market(), |tables| {
+        traders(tables);
+        tables.ranks = Ranks::new(
+            [1, 7].map(|id| Rank {
+                id,
+                ..Rank::default()
+            }),
+            [].into(),
+        );
+        with(tables, 3, |staff| {
+            staff.rank.id = 7;
+            grant(staff, "cmd_summonrank");
+        });
+    })
+    .await;
+    let mut staff = world.log_in(3).await;
+    staff.go_to(2).await;
+    let mut four = world.log_in(4).await;
+    four.so_far().await;
+    let [mut one, mut two] = together(&world).await;
+    one.say(1481, |body| body.write_i32(1)).await;
+    one.until(BEGUN).await;
+    two.until(BEGUN).await;
+    talk(&mut staff, ":summonrank 0").await;
+    assert_eq!(four.hear(1).await, [160]);
+    for trader in [&mut one, &mut two] {
+        // They may still be getting up from the door.
+        let mut heard = trader.so_far().await;
+        heard.retain(|&header| header != 1640);
+        assert_eq!(heard, [0; 0]);
+    }
 }

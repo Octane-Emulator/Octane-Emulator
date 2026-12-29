@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 78 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1485 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1488 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1963 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1969 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -2124,6 +2124,9 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
+**Whoever asks for the room they are in comes back to where they are**, looking as they do at the door, if that square can be walked on (`Command::KeepPlace`).
+Whether they walk fast, leap or are unseen is over all the same: that lasts for one visit.
+
 An empty room asks its shard to close it after half a minute. 
 
 ### Dancing, waving, signs and respect
@@ -2626,6 +2629,8 @@ with a recording (`perms.txt`), with three differences:
 | tells a client that a value is over within a minute after it is | tells it when it is over |
 | reads somebody's values again when they are asked for and more than five minutes old | reads those of everybody in the hotel again every five minutes, and tells them when a website has changed one |
 | sends permissions in the order of its hash table, and those somebody has only themselves last | sends them all by name |
+
+Somebody on a horse who types `:teleport` or `:fastwalk`, or for whom `:enable` is typed, has nothing come of it and is told nothing, as in the emulator. The room says who rides (`Entry::Rode`).
 
 `:test` (with `debug.mode`) and `:debugload` (with `debug_load`) are for those who work on the server, and are off unless the settings say so.
 
@@ -3334,6 +3339,7 @@ and were told the same, but for the order within one packet, and this:
 | The same furniture picked twice | is written down twice | is written down once |
 | A chain that reaches 25000 pieces of furniture and people | ends there | ends by the other limits alone |
 | An effect | rests for 50 milliseconds, so two things at once may count as one | goes off once for each thing that happens |
+| Furniture that is picked up and put back while a box has it picked | is picked still, until somebody opens the form of the box in the meantime | is picked still, whether or not somebody does |
 | A window of a limit that is too long for a number | is over at once | is the longest there is |
 | Furniture with a state below nothing | is toggled to another such | is toggled to one it has |
 | Saving boxes | one pause for all kinds | a pause for each kind |
@@ -3514,6 +3520,10 @@ The box that switches the dimmer came later, and was compared with what the emul
 The monitor was compared with the emulator's own class by what it sends after rooms full of things that came up at random
 (`wired_monitor.txt` in `game`). In `wired_watched.txt` rooms with boxes that write something down or look first whether furniture fits are
 played again, together with how much work it was and every line in the log.
+
+Not here yet: six settings. `wired.gravity.max_items_per_room`, `wired.gravity.settle_delay_ms`, `wired.gravity.retry_delay_ms`,
+`wired.opacity.max_updates_per_packet` and `wired.visualization.max_entries_per_packet` are always what the emulator has when nobody has set them. `wired.custom.enabled` is not read either: it is
+off unless somebody turns it on, and lets an effect that rests go off for somebody else.
 
 ### The creator tools
 

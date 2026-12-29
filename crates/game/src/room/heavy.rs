@@ -85,6 +85,8 @@ impl<C: Client> Room<C> {
 
     /// Somebody lights a cannon, if they are at its fuse and it has cooled down.
     pub(super) fn light_cannon(&mut self, visit: VisitId, id: ItemId) {
+        // Boxes hear of whoever tries to, wherever they are.
+        self.notice_use(visit, id);
         let Some(cannon) = self.ground.arrangement.floor_item(id) else {
             return;
         };

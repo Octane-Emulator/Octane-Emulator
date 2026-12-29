@@ -4,6 +4,7 @@ use mysql::{Transaction, TxOpts, params};
 use octane_persistence::Prepared;
 
 use super::care::{Secret, Welcome};
+use super::limiter::spellings;
 use super::records::{
     Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
     Renaming, Reset, Story, Template, Trait,
@@ -76,12 +77,15 @@ impl ReceptionRecords for MySqlStore {
                  ORDER BY ban_expire DESC LIMIT 1",
                 (user, now),
             )?,
-            Barred::Address(address) => conn.exec_first(
-                "SELECT type, ban_reason, ban_expire FROM bans \
-                 WHERE ip = ? AND ban_expire >= ? AND type IN ('ip', 'super') \
+            Barred::Address(address) => {
+                let [address, in_full] = spellings(address);
+                conn.exec_first(
+                    "SELECT type, ban_reason, ban_expire FROM bans \
+                 WHERE ip IN (?, ?) AND ban_expire >= ? AND type IN ('ip', 'super') \
                  ORDER BY ban_expire DESC LIMIT 1",
-                (address, now),
-            )?,
+                    (address, in_full, now),
+                )?
+            }
         };
         Ok(bar.map(|(kind, reason, until)| Bar {
             kind,

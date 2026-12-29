@@ -350,8 +350,8 @@ impl Hotel {
         self.put_before(whom, &told);
     }
 
-    /// Has everybody of a rank and above come, but for those they may not order about, and no more of
-    /// them than there is room for.
+    /// Has everybody of a rank and above come, but for those they may not order about and those who are
+    /// trading, and no more of them than there is room for.
     pub(super) fn summon_rank(&mut self, by: &Typist, typed: &Typed, now: Moment) {
         if typed.arguments() == 0 {
             return;
@@ -372,7 +372,9 @@ impl Hotel {
                     && self.whereabouts(id).is_none_or(|(room, _)| room != by.room)
                     && self.guest(id).is_some_and(|guest| {
                         let rank = &guest.account.rank;
-                        rank.id >= lowest && !rank.holds("acc_unkickable")
+                        rank.id >= lowest
+                            && !rank.holds("acc_unkickable")
+                            && !self.is_trading(guest.account.id)
                     })
             })
             .take(places)

@@ -205,6 +205,25 @@ async fn whoever_joins_by_themselves_needs_no_invitation() {
 }
 
 #[tokio::test]
+async fn whoever_is_let_in_needs_no_invitation() {
+    let world = World::open(house(), |tables| {
+        hotel(tables);
+        tables.guilds.get_mut(&3).unwrap().openness = Openness::Exclusive;
+        tables.invitations = vec![invitation(1, 3, 8), invitation(2, 9, 8)];
+    })
+    .await;
+    let mut guest = world.log_in(8).await;
+    ask(&mut guest, 998, &[3]).await;
+    guest.until(INFO).await;
+    assert_eq!(world.change(|tables| tables.invitations.len()), 2);
+    let [mut owner] = enter(&world, [1]).await;
+    ask(&mut owner, 3386, &[3, 8]).await;
+    assert_eq!(numbers(&guest.until(CHANGED).await), [1, 1, 3, 1]);
+    let left = world.change(|tables| tables.invitations.clone());
+    assert_eq!(left, [invitation(2, 9, 8)]);
+}
+
+#[tokio::test]
 async fn whoever_comes_in_is_told_how_many_invitations_they_have() {
     let world = World::with(|tables| {
         let mut account = sample::account(8);

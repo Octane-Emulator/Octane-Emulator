@@ -194,6 +194,8 @@ const EMPTY_CYCLES: u32 = 60;
 
 /// How many cycles people hold something, in a hotel that does not say: ten seconds.
 const HOLD_FOR: u32 = 20;
+/// For how many seconds the place is kept of whoever goes to come right back.
+const PLACE_IS_KEPT: i32 = 5;
 
 /// How a room is set up.
 #[derive(Debug, Clone, PartialEq)]
@@ -362,6 +364,8 @@ pub struct Room<C> {
     /// How long until the pets are written down again.
     pets_due: Countdown,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
+    /// Where those stood who have gone to come right back, by their number, and since when.
+    kept_places: Vec<(i32, Position, i32)>,
     /// cannot take somebody new for somebody who has left.
     next_unit: i32,
     empty_cycles: u32,
@@ -444,6 +448,7 @@ impl<C: Client> Room<C> {
             quiz: None,
             tally: feat::Tally::default(),
             afterwards: Vec::new(),
+            kept_places: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
@@ -466,7 +471,7 @@ impl<C: Client> Room<C> {
 
         let landing = arrival.by.and_then(|by| Some((by, self.landing_on(by)?)));
         let sent = arrival.sent.filter(|_| landing.is_none());
-        let (by, (at, height, facing)) = self.entrance_of(landing, sent);
+        let (by, (at, height, facing)) = self.entrance_of(user, landing, sent);
         let mut unit = Unit::new(self.next_unit, at, height, facing)
             .with_status(Status::FlatControl, arrival.rights.level().to_string());
         unit.set_pace(arrival.pace);
@@ -569,16 +574,23 @@ impl<C: Client> Room<C> {
 
     /// How somebody comes in who comes out of a teleporter or was sent by a box, or does neither, and where that is.
     fn entrance_of(
-        &self,
+        &mut self,
+        user: i32,
         landing: Option<(ItemId, Standpoint)>,
         sent: Option<Entrance>,
     ) -> (Entrance, Standpoint) {
+        let kept = self.kept_place(user);
         let beside = match sent {
             Some(Entrance::Teleporter(by)) => self.landing_at(by).map(|at| (by, at)),
             _ => None,
         };
         if let Some((by, at)) = landing.or(beside) {
             return (Entrance::Teleporter(by), at);
+        }
+        if sent.is_none()
+            && let Some(at) = kept
+        {
+            return (Entrance::Door, at);
         }
         let is_by_link = sent == Some(Entrance::Link);
         let by = if is_by_link {
@@ -879,6 +891,30 @@ impl<C: Client> Room<C> {
     }
 
     /// Somebody wants to go.
+    /// Remembers where somebody stands, who goes and comes right back.
+    fn keep_place(&mut self, visit: VisitId) {
+        let now = self.wired.seconds();
+        let Some(visitor) = self.visitor(visit) else {
+            return;
+        };
+        let kept = (visitor.profile.id, visitor.unit.position(), now);
+        self.kept_places.retain(|&(user, _, since)| {
+            user != kept.0 && now.saturating_sub(since) <= PLACE_IS_KEPT
+        });
+        self.kept_places.push(kept);
+    }
+
+    /// Where somebody comes in whose place was kept, if nothing has been put there. They look as from the door.
+    fn kept_place(&mut self, user: i32) -> Option<Standpoint> {
+        let now = self.wired.seconds();
+        let index = self.kept_places.iter().position(|kept| kept.0 == user)?;
+        let (_, at, since) = self.kept_places.swap_remove(index);
+        let layout = &self.ground.layout;
+        let tile = layout.tile(at).filter(|tile| tile.is_walkable())?;
+        (now.saturating_sub(since) <= PLACE_IS_KEPT)
+            .then(|| (at, tile.stack_height(), layout.door_direction()))
+    }
+
     fn walk_out(&mut self, visit: VisitId) {
         self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
     }
@@ -1047,6 +1083,7 @@ impl<C: Client> Room<C> {
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => self.walk_out(visit),
+            Command::KeepPlace(visit) => self.keep_place(visit),
             Command::Mute(visit, until) => self.mute(visit, until),
             Command::Silence(visit, until) => self.silence(visit, until),
             Command::Hush(is_quiet) => self.settings.chat.is_quiet = is_quiet,

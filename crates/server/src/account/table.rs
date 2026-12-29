@@ -29,6 +29,7 @@ use crate::permission::{Own, table as permission};
 use crate::profile::table::setting;
 use crate::purse::{Purse, table as money};
 use crate::quest::{Pursuits, table as quests};
+use crate::reception::limiter::spellings;
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 use crate::talent::Standing;
@@ -92,16 +93,16 @@ pub(crate) fn ban(
     caller: &Caller,
     now: i64,
 ) -> Result<Option<Ban>, StoreError> {
-    let address = caller.address.to_string();
+    let [address, in_full] = spellings(&caller.address.to_string());
     let ban: Option<(bool, String, i64)> = conn.exec_first(
         "SELECT user_id = ? AND type IN ('account', 'super') AS on_user, ban_reason, ban_expire \
          FROM bans \
          WHERE ban_expire >= ? AND ( \
              (user_id = ? AND type IN ('account', 'super')) \
-             OR (ip = ? AND type IN ('ip', 'super')) \
+             OR (ip IN (?, ?) AND type IN ('ip', 'super')) \
              OR (machine_id = ? AND machine_id <> '' AND type IN ('machine', 'super'))) \
          ORDER BY on_user DESC, ban_expire DESC LIMIT 1",
-        (user, now, user, address, &caller.machine),
+        (user, now, user, address, in_full, &caller.machine),
     )?;
     Ok(ban.map(|(on_user, reason, until)| Ban {
         user: on_user.then_some(user),

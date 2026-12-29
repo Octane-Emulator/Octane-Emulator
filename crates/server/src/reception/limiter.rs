@@ -153,7 +153,11 @@ impl Limiter {
         let bucket = bucket(address);
         lock(&self.addresses).remove(&bucket);
         if let Some(account) = account {
-            lock(&self.accounts).remove(&(key(account), bucket));
+            let mut counts = lock(&self.accounts);
+            // The guesses at a password by whoever was in already count for no address.
+            for bucket in [bucket, String::new()] {
+                counts.remove(&(key(account), bucket));
+            }
         }
     }
 
@@ -250,6 +254,16 @@ pub(crate) fn bucket(address: &str) -> String {
     }
 }
 
+/// The two ways in which an address may have been written down: the short one, and with all its zeros, as the emulator
+/// does for whoever does not come by way of a proxy. For all but the newer addresses they are the same.
+pub(crate) fn spellings(address: &str) -> [String; 2] {
+    let in_full = match address.parse::<IpAddr>() {
+        Ok(IpAddr::V6(address)) => address.segments().map(|part| format!("{part:x}")).join(":"),
+        _ => address.to_owned(),
+    };
+    [address.to_owned(), in_full]
+}
+
 /// An account as the database tells one from another, which has no regard for case or accents.
 fn key(account: &str) -> String {
     let bare: String = account
@@ -333,8 +347,13 @@ mod tests {
                 .account_locked("admin", "1.1.1.1", at(now))
                 .is_some()
         );
+        for _ in 0..2 {
+            limiter.account_failed("admin", "", at(now));
+        }
         limiter.succeeded("1.1.1.1", Some("admin"));
-        assert_eq!(limiter.account_locked("admin", "1.1.1.1", at(now)), None);
+        for address in ["1.1.1.1", ""] {
+            assert_eq!(limiter.account_locked("admin", address, at(now)), None);
+        }
     }
 
     #[test]

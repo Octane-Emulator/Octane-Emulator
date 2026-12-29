@@ -23,8 +23,6 @@ use crate::store::{Store, StoreError};
 
 /// How long before somebody's time in the club is over they hear of it, in seconds.
 const ENDS_SOON: i64 = 72 * 3600;
-/// The box that whoever owns it lets others in with, which is not lent.
-const SPEAKS_FOR_ITS_OWNER: &str = "wf_xtra_var_web_api";
 
 /// Where somebody is who may want something on loan.
 #[derive(Debug, Clone, Copy)]
@@ -349,7 +347,7 @@ impl Hotel {
             }
             Aim::Wall(_) => definition.mount == Mount::Wall,
         };
-        if !fits || definition.name.eq_ignore_ascii_case(SPEAKS_FOR_ITS_OWNER) {
+        if !fits || definition.is_web_box() {
             return None;
         }
         let state = if piece.make == Make::Coloured {

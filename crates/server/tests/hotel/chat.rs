@@ -295,7 +295,7 @@ async fn somebody_ignored_is_not_heard_until_they_are_again() {
     );
 
     let times = |tables: &Tables| tables.achieved.of(1, "SelfModIgnoreSeen");
-    world.keeps(times, 3).await;
+    world.keeps(times, 1).await;
 
     talk(&mut two, "can you hear me?").await;
     heard(&mut two).await;

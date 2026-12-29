@@ -1,9 +1,19 @@
 //! What a client may ask about the effects somebody has.
 
+use std::time::Duration;
+
 use octane_protocol::{Header, PacketReader, ReadError};
 
 const BEGIN: Header = Header::new(2959);
 const WEAR: Header = Header::new(1752);
+
+/// How long a client has to wait before it asks the same again.
+pub(super) const fn pause_after(header: Header) -> Option<Duration> {
+    match header {
+        BEGIN | WEAR => Some(Duration::from_millis(250)),
+        _ => None,
+    }
+}
 
 /// Something a client asks about an effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

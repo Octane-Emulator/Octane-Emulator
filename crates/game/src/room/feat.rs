@@ -82,6 +82,10 @@ fn building_with(item: &Item) -> Option<&'static str> {
     })
 }
 
+fn up_to(number: usize) -> Step {
+    Step::UpTo(i32::try_from(number).unwrap_or(i32::MAX))
+}
+
 impl<C> Room<C> {
     /// Somebody has done something, wherever they are by now.
     pub(super) fn feat(&self, user: i32, name: impl Into<Cow<'static, str>>, step: Step) {
@@ -122,25 +126,26 @@ impl<C: Client> Room<C> {
     /// things, and for the owner of the room how many of some there are.
     pub(super) fn count_furniture(&self, item: &Item) {
         let owner = item.owner.id;
+        let theirs = || self.furniture().filter(|item| item.owner.id == owner);
+        let kinds: BTreeSet<i32> = theirs().map(|item| item.definition.id).collect();
+        self.feat(owner, "RoomDecoFurniCount", up_to(theirs().count()));
+        self.feat(owner, "RoomDecoFurniTypeCount", up_to(kinds.len()));
+        self.count_building(item);
+    }
+
+    /// Something has been put in the room, whose owner has so many of it if it is of what counts for them.
+    pub(super) fn count_building(&self, item: &Item) {
+        if let Some(name) = building_with(item) {
+            let alike = self.furniture();
+            let alike = alike.filter(|other| building_with(other) == Some(name));
+            self.feat(self.settings.owner.id, name, up_to(alike.count()));
+        }
+    }
+
+    fn furniture(&self) -> impl Iterator<Item = &Item> {
         let arrangement = &self.ground.arrangement;
         let floor = arrangement.floor_items().map(|item| &item.item);
-        let all = || {
-            floor
-                .clone()
-                .chain(arrangement.wall_items().map(|item| &item.item))
-        };
-        let count = |number: usize| Step::UpTo(i32::try_from(number).unwrap_or(i32::MAX));
-        let built = building_with(item).map(|name| {
-            let alike = all().filter(|other| building_with(other) == Some(name));
-            (name, count(alike.count()))
-        });
-        let theirs = || all().filter(|item| item.owner.id == owner);
-        let kinds: BTreeSet<i32> = theirs().map(|item| item.definition.id).collect();
-        self.feat(owner, "RoomDecoFurniCount", count(theirs().count()));
-        self.feat(owner, "RoomDecoFurniTypeCount", count(kinds.len()));
-        if let Some((name, step)) = built {
-            self.feat(self.settings.owner.id, name, step);
-        }
+        floor.chain(arrangement.wall_items().map(|item| &item.item))
     }
 
     /// Lets some cycles go by for what is counted by time.

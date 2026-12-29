@@ -70,6 +70,8 @@ pub struct LetIn {
     pub setbacks: Vec<Setback>,
     /// Whether whoever let them in has another list to look at.
     pub is_list_new: bool,
+    /// The invitations of theirs that there is no more need for.
+    pub withdrawn: Vec<Withdrawn>,
 }
 
 /// Somebody has not been let into a group.
@@ -335,6 +337,7 @@ pub fn let_in(
         who: Vec::new(),
         setbacks: Vec::new(),
         is_list_new: whom.is_none(),
+        withdrawn: Vec::new(),
     };
     let asking = if let Some(user) = whom {
         let missed = match tie(store, guild.id, user)?.map(|member| member.tie) {
@@ -361,6 +364,8 @@ pub fn let_in(
             guild.members = guild.members.saturating_add(1);
             done.who.push(user);
             done.is_list_new = true;
+            let withdrawn = invitations::withdraw(store, guild.id, user)?;
+            done.withdrawn.extend(withdrawn);
         }
     }
     if let Some(guild) = store.guild(guild.id)? {

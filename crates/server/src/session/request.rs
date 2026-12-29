@@ -19,7 +19,7 @@ use super::contest;
 use super::door::DoorRequest;
 use super::drawing::{self, DrawingRequest};
 use super::earnings::{self, EarningsRequest};
-use super::effects::EffectRequest;
+use super::effects::{self, EffectRequest};
 use super::estate::{self, EstateRequest};
 use super::events::{self, EventRequest};
 use super::finery::{self, FineryRequest};
@@ -174,6 +174,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             events::pause_after(header),
             gestures::pause_after(header),
             drawing::pause_after(header),
+            effects::pause_after(header),
             insignia::pause_after(header),
             looks::pause_after(header),
             finery::pause_after(header),
@@ -377,8 +378,8 @@ pub enum Request {
     Type(bool),
     /// It wants to know whom its user ignores.
     IgnoredUsers,
-    /// Somebody wants to hear nothing more of this user.
-    Ignore(i32),
+    /// Somebody wants to hear nothing more of this user. Whether that is somebody in the room with them.
+    Ignore(i32, bool),
     /// Somebody wants to hear this user again.
     StopIgnoring(i32),
     /// Somebody chooses the bubble they talk in, and perhaps how large they read, from 0 to 4.
@@ -554,7 +555,8 @@ impl Request {
             START_TYPING => Self::Type(true),
             STOP_TYPING => Self::Type(false),
             IGNORED_USERS => Self::IgnoredUsers,
-            IGNORE | IGNORE_IN_ROOM => Self::Ignore(body.read_i32()?),
+            IGNORE => Self::Ignore(body.read_i32()?, false),
+            IGNORE_IN_ROOM => Self::Ignore(body.read_i32()?, true),
             STOP_IGNORING => Self::StopIgnoring(body.read_i32()?),
             CHOOSE_BUBBLE => {
                 let bubble = body.read_i32()?;

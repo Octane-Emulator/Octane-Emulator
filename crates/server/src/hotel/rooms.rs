@@ -30,7 +30,7 @@ use super::ledger::{Books, MOVABLES};
 use super::music::{discs, jukebox_in};
 use super::progress::headway;
 use super::regime::{Amendment, Roll};
-use super::{Hotel, Message, Moment, command};
+use super::{Hotel, Message, Moment};
 use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
 use crate::cinema::Cinema;
@@ -266,6 +266,10 @@ impl Hotel {
         }
         guest.last_asked = Some((room, now.instant));
 
+        // Whoever asks for the room they are in comes back to where they are.
+        if let Some((_, visit)) = self.whereabouts(id).filter(|(inside, _)| *inside == room) {
+            self.tell_room(room, Command::KeepPlace(visit));
+        }
         self.step_out(id);
         self.next_lookup = self.next_lookup.wrapping_add(1);
         let number = self.next_lookup;
@@ -752,6 +756,8 @@ impl Hotel {
             may_like: standing.may_like(),
             protection: room.chat.protection,
             spell: Spell::default(),
+            rides: false,
+            walks_fast: false,
         });
         let (place, user, came_at) = (room.id, guest.account.id, now.seconds());
         guest.account.badge_rank = self.decorated.place(user);
@@ -771,8 +777,6 @@ impl Hotel {
         }
         open.crowd = open.crowd.saturating_add(1);
         write_down_crowd(&self.desk, place, open.crowd);
-        // Where they may not hurry they stop doing so, for good.
-        guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
         let is_new_to_them = guest.is_first_visit && room.owner_id != user;
 
@@ -797,11 +801,7 @@ impl Hotel {
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open.mutes.get(&user).copied().unwrap_or_default(),
             silenced_until: guest.account.chat.muted_until,
-            pace: if guest.walks_fast {
-                Pace::Fast
-            } else {
-                Pace::Walk
-            },
+            pace: Pace::Walk,
             sent,
             welcome: welcome(&room, standing, &guest.account, &self.house, open, now),
             poll: super::polls::offer(&self.polls, open, &room, standing),

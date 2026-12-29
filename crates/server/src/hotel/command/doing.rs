@@ -2,6 +2,7 @@
 
 use octane_game::room::profile::Gender;
 use octane_game::{Away, Command, Force, Order, Pace, Shove, Voice};
+use octane_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, number};
 use crate::chat::Entry;
@@ -110,6 +111,9 @@ impl Hotel {
                 whom
             }
         };
+        if self.rides(whom) {
+            return;
+        }
         let may_wear = self
             .guest(whom)
             .is_some_and(|guest| self.ranks.may_wear(effect, guest.account.rank.id));
@@ -155,8 +159,17 @@ impl Hotel {
         Outcome::Done
     }
 
-    /// Has somebody walk fast, or as they do.
+    /// Whether somebody is on a horse.
+    fn rides(&self, id: ConnectionId) -> bool {
+        let stay = self.guest(id).and_then(|guest| guest.stay());
+        stay.is_some_and(|stay| stay.rides)
+    }
+
+    /// Has somebody walk fast, or as they do, as long as they are in the room.
     pub(super) fn hurry(&mut self, by: &Typist, typed: &Typed) {
+        if self.rides(by.id) {
+            return;
+        }
         let whom = match typed.argument(0) {
             None => by.id,
             Some(name) => match self.person_in(by.room, name) {
@@ -164,11 +177,11 @@ impl Hotel {
                 None => return self.not_here(by, name),
             },
         };
-        let Some(guest) = self.guest_mut(whom) else {
+        let Some(stay) = self.guest_mut(whom).and_then(|guest| guest.stay_mut()) else {
             return;
         };
-        guest.walks_fast = !guest.walks_fast;
-        let pace = if guest.walks_fast {
+        stay.walks_fast = !stay.walks_fast;
+        let pace = if stay.walks_fast {
             Pace::Fast
         } else {
             Pace::Walk
@@ -178,6 +191,9 @@ impl Hotel {
 
     /// Has them leap to where they click, or walk there.
     pub(super) fn leap(&mut self, by: &Typist) {
+        if self.rides(by.id) {
+            return;
+        }
         let Some(stay) = self.guest_mut(by.id).and_then(|guest| guest.stay_mut()) else {
             return;
         };
@@ -355,7 +371,7 @@ impl Hotel {
             .replace("%gender_name%", &them)
     }
 
-    fn shove(&self, by: &Typist, whom: octane_net::ConnectionId, shove: Shove) {
+    fn shove(&self, by: &Typist, whom: ConnectionId, shove: Shove) {
         if let Some((_, whom)) = self.whereabouts(whom) {
             self.tell_room(by.room, Command::Shove(by.visit, whom, Box::new(shove)));
         }

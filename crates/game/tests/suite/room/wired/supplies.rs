@@ -377,8 +377,12 @@ fn furniture_is_asked_for_where_there_is_a_place_and_put_there_once_it_has_come(
     assert_eq!(asked[0], Entry::Provided(Provision::Make(stock)));
 
     let put_out = |items| WiredCommand::PutOut(items, at(1, 0), Direction::South);
+    stage.pages.take_feats();
     stage.room.apply(put_out(vec![made(50), made(51)]).into());
     assert_eq!(news(&ear), ["put down 50", "put down 51"]);
+    let feats = stage.pages.take_feats();
+    let all = "1 RoomDecoFurniCount =";
+    assert_eq!(feats.iter().filter(|feat| feat.starts_with(all)).count(), 2);
     let kept: Vec<Entry> = entries(&stage);
     let heights = kept.iter().map(|entry| match entry {
         Entry::Changed(record) => (record.id.get(), record.owner),

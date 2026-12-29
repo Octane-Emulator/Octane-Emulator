@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3709 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3718 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -52,8 +52,8 @@ There are 3709 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | People who are new | the tour and its gift, a look and a room to begin with, and an address for mail | |
 | ✅ | Profiles | the window about somebody, what is behind them, blocking people, how they like their client, and pictures of their own, also ones that move | |
 | ✅ | Looks | what people look like, their motto, the looks they keep, clothing that is sold or for the club, furniture that dresses people, repairing looks by `figuredata.xml` | |
-| 🟡 | Achievements and badges | seeing one's badges and wearing them; the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
-| 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
+| ✅ | Achievements and badges | seeing one's badges and wearing them; the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | |
+| ✅ | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | |
 | ✅ | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | |
 | ✅ | Camera | photos that clients or the hotel draw: taking, buying and publishing them, the competition, reporting them, pictures of rooms for the navigator; the livecam, on which a website shows rooms to whoever is on it | |
 | ✅ | Crafting | making things by their recipes, finding out secret ones, what can only be made so often | |

@@ -1,6 +1,7 @@
 //! Typing something with a colon in front.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use octane_game::room::profile::Gender;
 use octane_protocol::PacketReader;
@@ -92,7 +93,7 @@ async fn typed(world: &World, count: usize) -> Vec<(&'static str, String, bool)>
             let entries = commands.into_iter();
             return entries.map(|e| (e.command, e.line, e.is_done)).collect();
         }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("too little was written down");
 }
@@ -286,12 +287,12 @@ async fn an_effect_goes_along_from_room_to_room() {
 }
 
 #[tokio::test]
-async fn nobody_hurries_on_where_they_may_not() {
+async fn nobody_hurries_on_in_the_next_room() {
     let world = World::with(|tables| {
         rooms(tables);
         with(tables, 1, |one| {
             let permissions = &mut one.rank.permissions;
-            permissions.insert("cmd_fastwalk".to_owned(), Grant::InOwnRooms);
+            permissions.insert("cmd_fastwalk".to_owned(), Grant::Held);
         });
     })
     .await;
@@ -301,11 +302,36 @@ async fn nobody_hurries_on_where_they_may_not() {
     one.walk(3, 1).await;
     assert!(status(&mut one).await.contains("/mv 2,1,"));
 
-    // Another room of theirs would let them, but this is not one.
+    // They might there as well, but have not asked for it.
     one.go_to(2).await;
     one.go_to(1).await;
     one.walk(3, 1).await;
     assert!(status(&mut one).await.contains("/mv 1,1,"));
+}
+
+#[tokio::test]
+async fn whoever_asks_for_the_room_they_are_in_stays_where_they_are() {
+    let world = World::with(rooms).await;
+    let [mut one, mut two] = together(&world).await;
+    one.walk(2, 1).await;
+    while !status(&mut two).await.contains("/mv 2,1,") {}
+    // The same is not heard twice within a second.
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    two.so_far().await;
+    one.go_to(1).await;
+    let body = two.until(STATUS).await;
+    let mut body = PacketReader::new(&body);
+    let [_, _, x, y] = [0; 4].map(|_| body.read_i32().unwrap());
+    assert_eq!((x, y), (2, 1));
+
+    // By way of another room they come in by the door.
+    one.go_to(2).await;
+    two.so_far().await;
+    one.go_to(1).await;
+    let body = two.until(STATUS).await;
+    let mut body = PacketReader::new(&body);
+    let [_, _, x, y] = [0; 4].map(|_| body.read_i32().unwrap());
+    assert_eq!((x, y), (0, 1));
 }
 
 #[tokio::test]
@@ -1042,9 +1068,7 @@ async fn a_room_is_closed_and_opened_again() {
 async fn whoever_comes_while_a_room_closes_waits_for_it() {
     let world = World::with(|tables| {
         staff(&["cmd_unload"])(tables);
-        tables
-            .slow_to_furnish
-            .insert(1, std::time::Duration::from_millis(50));
+        tables.slow_to_furnish.insert(1, Duration::from_millis(50));
     })
     .await;
     let [mut one, mut two] = together(&world).await;

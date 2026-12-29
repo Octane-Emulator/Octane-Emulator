@@ -116,7 +116,8 @@ impl Hotel {
             return true;
         }
         // It counts when somebody is there to hear it, whatever becomes of it.
-        if self.open.get(&room).is_some_and(|open| open.crowd > 1)
+        if !self.is_unseen(id)
+            && self.open.get(&room).is_some_and(|open| open.crowd > 1)
             && let Some(user) = self.user_on(id)
         {
             self.strive(user, Goal::Talk, now);
@@ -355,18 +356,18 @@ impl Hotel {
         }
     }
 
-    /// Somebody wants to hear nothing more of a user, who need not be in the hotel.
-    pub(super) fn ignore(&mut self, id: ConnectionId, other: i32) {
+    /// Hears nothing more of a user for somebody, who need not be in the hotel. Whether they do not.
+    fn hears_no_more_of(&mut self, id: ConnectionId, other: i32) -> bool {
         let Some(user) = self
             .sessions
             .get_mut(&id)
             .and_then(Session::guest)
             .map(|g| g.account.id)
         else {
-            return;
+            return false;
         };
         if other <= 0 || other == user {
-            return;
+            return false;
         }
         if !self.may_be_ignored(other) {
             let refusal = self.texts.say(
@@ -374,18 +375,18 @@ impl Hotel {
                 "You can't ignore this user.",
             );
             self.act(id, |visit| Command::Notify(visit, refusal));
-            return;
+            return false;
         }
         let Some(session) = self.sessions.get_mut(&id) else {
-            return;
+            return false;
         };
         let Some(guest) = session.guest() else {
-            return;
+            return false;
         };
         let (told, no_longer) = match guest.account.chat.ignore(other) {
             Ignored::Already => {
                 session.send(ignoring(other, Ignoring::Begun));
-                return self.achieve_once(id, IGNORES);
+                return true;
             }
             Ignored::Newly => (Ignoring::Begun, None),
             Ignored::InPlaceOf(first) => (Ignoring::BegunInPlaceOfAnother, Some(first)),
@@ -395,7 +396,14 @@ impl Hotel {
             store.ignore(user, other, no_longer)
         });
         self.prick_ears(id);
-        self.achieve_once(id, IGNORES);
+        true
+    }
+
+    /// Somebody wants to hear nothing more of a user. To ask for that in a room is the only way that is an achievement.
+    pub(super) fn ignore(&mut self, id: ConnectionId, other: i32, is_in_room: bool) {
+        if self.hears_no_more_of(id, other) && is_in_room {
+            self.achieve_once(id, IGNORES);
+        }
     }
 
     /// Whether somebody may be ignored. Of those who are not in the hotel nothing is known, so they may.

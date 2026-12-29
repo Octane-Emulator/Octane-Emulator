@@ -1,8 +1,12 @@
 //! One piece of furniture in the catalogue, of which people own copies.
 
 use super::facing::Drawing;
-use super::kind::Kind;
+use super::kind::{Kind, Nature};
 use super::service::Service;
+use super::wired::{BoxKind, ExtraKind};
+
+/// What the box is called that lets programs in.
+const WEB_BOX: &str = "wf_xtra_var_web_api";
 
 /// Where a piece of furniture goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +68,13 @@ pub const RECYCLER_BOX: &str = "ecotron_box";
 pub const MYSTERY_BOX: &str = "matic_box";
 
 impl Definition {
+    /// Whether it is the box that lets programs into the room of whoever has it, which nobody can give away.
+    #[must_use]
+    pub fn is_web_box(&self) -> bool {
+        let is_one = self.kind.nature == Nature::Wired(Some(BoxKind::Extra(ExtraKind::WebApi)));
+        is_one || self.name.eq_ignore_ascii_case(WEB_BOX)
+    }
+
     /// Whether it is a box of the recycler, of which something comes when somebody opens it.
     #[must_use]
     pub fn is_recycler_box(&self) -> bool {

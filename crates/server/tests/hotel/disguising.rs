@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use octane_game::Goal;
 use octane_game::room::pet::Species;
 use octane_game::room::profile::Gender;
 use octane_protocol::PacketReader;
@@ -12,6 +13,7 @@ use tokio::time::sleep;
 
 use crate::memory::Tables;
 use crate::people::*;
+use crate::quests::{on, quest};
 use crate::world::{Client, World, number};
 
 const USER_DATA: u16 = 2725;
@@ -162,7 +164,12 @@ async fn somebody_goes_out_of_sight_and_comes_back() {
 async fn whoever_is_out_of_sight_may_have_to_keep_quiet() {
     let mut house = World::house();
     house.chat.mutes_unseen = true;
-    let world = World::open(house, hotel).await;
+    let world = World::open(house, |tables| {
+        hotel(tables);
+        tables.quests.all = vec![quest(1, "chat", Goal::Talk, 9)];
+        on(tables, 1, 1, 0);
+    })
+    .await;
     let [mut one, _two] = together(&world).await;
     own(
         &mut one,
@@ -174,6 +181,9 @@ async fn whoever_is_out_of_sight_may_have_to_keep_quiet() {
     own(&mut one, ":invisible", "You are now visible again.").await;
     talk(&mut one, "boo").await;
     assert_eq!(heard(&mut one).await, "boo");
+    // To hide counts as something said, but nothing does while they are out of sight.
+    let said = |tables: &Tables| tables.quests.pursuits[&(1, 1)].progress;
+    world.keeps(said, 2).await;
 }
 
 #[tokio::test]

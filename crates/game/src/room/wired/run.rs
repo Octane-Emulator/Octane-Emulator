@@ -332,7 +332,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Has an effect go off, unless it has just done so.
+    /// Has an effect go off, unless it has just done so and is of those that rest.
     fn act(&mut self, scene: &Scene, id: ItemId, lights_up: bool) {
         let errand = self.errand();
         let now = self.wired.clock.now();
@@ -348,7 +348,9 @@ impl<C: Client> Room<C> {
             deed if deed.rests() => REST_AFTER_STEP,
             _ => 0,
         };
-        if !placed.memory.may_act(errand, now, rest) {
+        // Whoever gives prizes never rests: when three win, each of the three has something coming.
+        let never_rests = matches!(effect.deed, Deed::Raffle(_));
+        if !never_rests && !placed.memory.may_act(errand, now, rest) {
             return;
         }
         let other = self.wired.acting.replace(id);

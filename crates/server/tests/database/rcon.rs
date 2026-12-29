@@ -142,9 +142,10 @@ async fn compare(hotel: &Fixture, looks: &[String], expected: &BTreeMap<usize, S
     }
 }
 
-/// An answer without what differs from one time to the next: passwords, moments and how long the hotel is open.
+/// An answer without what differs from one time to the next: passwords, moments and how long the hotel is open. The
+/// software has a name of its own, for which that of the emulator is put.
 fn plain(answer: &str) -> String {
-    let mut answer = answer.to_owned();
+    let mut answer = answer.replace("\\\"Octane\\\"", "\\\"Polaris\\\"");
     for (name, sign) in [
         ("password\\\":\\\"", "P"),
         ("countdown_ends_at\\\":", "T"),

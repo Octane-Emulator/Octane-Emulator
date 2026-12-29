@@ -1,6 +1,7 @@
 //! Effects that come out of boxes, and ways out that one walks onto.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use octane_game::furniture::Kind;
 use octane_server::effect::Owned;
@@ -180,6 +181,8 @@ fn dressed(tables: &mut Tables) {
 }
 
 async fn choose(client: &mut Client, header: u16, effect: i32) {
+    // The same is not heard twice within so long.
+    tokio::time::sleep(Duration::from_millis(260)).await;
     client.say(header, |body| body.write_i32(effect)).await;
 }
 

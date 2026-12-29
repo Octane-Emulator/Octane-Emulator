@@ -91,6 +91,13 @@ impl Hotel {
                 self.promise_asked(room, (visit, item, name), wish, now);
             }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
+            Entry::Rode(visit, is_on) => {
+                let id = self.visits.get(&visit).map(|visit| visit.id);
+                let stay = id.and_then(|id| self.guest_mut(id)?.stay_mut());
+                if let Some(stay) = stay.filter(|stay| stay.visit == visit) {
+                    stay.rides = is_on;
+                }
+            }
             Entry::Kitted(visit, outfit) => self.kitted(visit, outfit, now),
             Entry::CameraOff(_) | Entry::Toned(_) | Entry::RollerSpeed(_) => {
                 self.runs_otherwise(room, &entry);
@@ -329,6 +336,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Strove(..)
         | Entry::PromiseAsked(..)
         | Entry::Skated(..)
+        | Entry::Rode(..)
         | Entry::Unwrapped(..)
         | Entry::Broken(_)
         | Entry::Endowed(..)

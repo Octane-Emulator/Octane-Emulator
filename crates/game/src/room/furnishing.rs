@@ -674,6 +674,7 @@ impl<C: Client> Room<C> {
         }
         match conduct {
             Some(Conduct::Vend(..)) => return self.vend(visit, id),
+            Some(Conduct::LetThrough) => return self.pass_through(visit, id),
             Some(Conduct::Serve(_)) => return self.ask_for(visit, id),
             Some(Conduct::Crack(_)) => {
                 let used = self.ground.arrangement.item(id);
@@ -795,6 +796,14 @@ impl<C: Client> Room<C> {
     pub(super) fn notice_change(&mut self, visit: VisitId, id: ItemId) {
         for cause in [Cause::Toggled, Cause::Changed] {
             self.happen(Event::new(cause, Some(Who::Visitor(visit))).with(id));
+        }
+    }
+
+    /// Lets wired know that somebody uses something that has states, whether or not that changes any.
+    pub(super) fn notice_use(&mut self, visit: VisitId, id: ItemId) {
+        let item = self.ground.arrangement.item(id);
+        if item.is_some_and(|item| item.definition.states > 1) {
+            self.notice_change(visit, id);
         }
     }
 

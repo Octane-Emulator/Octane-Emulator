@@ -345,6 +345,8 @@ pub enum Entry {
     Feat(Feat),
     /// This user has done something that a quest may ask for. It only counts if they are in the hotel.
     Strove(i32, Goal),
+    /// Somebody has got on a horse, or off it if not.
+    Rode(VisitId, bool),
     /// This user has skated for so many seconds, of which each minute counts for this.
     Skated(i32, &'static str, i32),
     /// Somebody wants something with what they have promised on this, which is of this name. It is answered with

@@ -213,6 +213,7 @@ impl<C: Client> Room<C> {
         let placed = self.put_new(item, (square, rotation, z), |placed| {
             Entry::Changed(placed.into())
         });
+        self.count_building(&placed.item);
         let z = match doubling.height {
             DoubleHeight::OnTop => placed.z,
             _ => height,
@@ -320,9 +321,10 @@ impl<C: Client> Room<C> {
             let z = site.place(&item, square, facing);
             let z = z.ok().filter(|_| self.has_place_for(&item, square, facing));
             if let Some(z) = z {
-                self.put_new(item, (square, facing, z), |placed| {
+                let placed = self.put_new(item, (square, facing, z), |placed| {
                     Entry::Changed(placed.into())
                 });
+                self.count_furniture(&placed.item);
             } else {
                 self.ledger.enter(Entry::Discarded(item.id));
             }

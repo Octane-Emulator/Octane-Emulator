@@ -209,6 +209,7 @@ impl<C: Client> Room<C> {
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),
             Details::Promise if has_rights && has_states => self.notice_change(visit, id),
+            Details::Values(Values::Terminal) => self.notice_use(visit, id),
             _ => {}
         }
         true

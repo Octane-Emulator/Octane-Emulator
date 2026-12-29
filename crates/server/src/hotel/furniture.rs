@@ -308,6 +308,7 @@ impl Hotel {
             | Entry::Strove(..)
             | Entry::PromiseAsked(..)
             | Entry::Skated(..)
+            | Entry::Rode(..)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
             | Entry::Called(..)
