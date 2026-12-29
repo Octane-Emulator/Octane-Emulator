@@ -71,7 +71,7 @@ use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner, table as wheel};
-use crate::wired::{Remembered, RememberedTable, table as wired};
+use crate::wired::{Masks, Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -1150,6 +1150,10 @@ impl Store for MySqlStore {
         accounts::block_alerts(&mut self.database.conn()?, user, are_blocked)
     }
 
+    fn keep_menu(&self, user: i32, menu: &str, are_whispers_off: bool) -> Result<(), StoreError> {
+        accounts::keep_menu(&mut self.database.conn()?, user, menu, are_whispers_off)
+    }
+
     fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
         accounts::ignore_bots(&mut self.database.conn()?, user, are_ignored)
     }
@@ -1220,6 +1224,10 @@ impl Store for MySqlStore {
 
     fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
         settings::save(&mut self.database.conn()?, room)
+    }
+
+    fn set_wired_rules(&self, room: i32, masks: Masks, timezone: &str) -> Result<(), StoreError> {
+        wired::set_rules(&mut self.database.conn()?, room, masks, timezone)
     }
 
     fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {

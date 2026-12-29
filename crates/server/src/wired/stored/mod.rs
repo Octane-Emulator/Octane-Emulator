@@ -16,6 +16,7 @@ mod game;
 mod gauge;
 mod gift;
 mod link;
+mod log;
 mod look;
 mod person;
 mod place;
@@ -395,7 +396,8 @@ struct Was {
 /// if nobody has set it, or if the text cannot be read.
 #[must_use]
 pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setup> {
-    if text.is_empty() || (!text.starts_with('{') && game::is_broken(kind, text)) {
+    let is_broken = |text| game::is_broken(kind, text) || log::is_broken(kind, text);
+    if text.is_empty() || (!text.starts_with('{') && is_broken(text)) {
         return None;
     }
     let source = Source {
@@ -416,6 +418,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                 } else if link::has_own_text(kind)
                     || bot::has_own_text(kind)
                     || gift::has_own_text(kind)
+                    || log::has_own_text(kind)
                     || chest::has_own_text(kind)
                     || contract::has_own_text(kind)
                     || person::has_own_text(kind)
@@ -456,7 +459,15 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
 /// The text of what a box is set to.
 #[must_use]
 pub fn write(setup: &Setup) -> String {
-    if matches!(setup, Setup::Trigger(Trigger::Collides)) {
+    // There is nothing to set on these.
+    if matches!(
+        setup,
+        Setup::Trigger(Trigger::Collides)
+            | Setup::Condition(Condition {
+                check: Check::MovesFit,
+                ..
+            })
+    ) {
         return String::new();
     }
     if let Some(text) = variable::write(setup) {
@@ -469,6 +480,7 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| alias::write(setup));
     let own = own.or_else(|| gauge::write(setup));
     let own = own.or_else(|| gift::write(setup));
+    let own = own.or_else(|| log::write(setup));
     let own = own.or_else(|| chest::write(setup));
     let own = own.or_else(|| contract::write(setup));
     let own = own.or_else(|| game::write(setup));
@@ -752,6 +764,9 @@ impl Source<'_> {
             }
             EffectKind::Play(kind) => (game::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Style(kind) => (style::old_delay(kind, self.old), LONGEST_DELAY),
+            EffectKind::Note | EffectKind::NoteOtherwise => {
+                (log::old_delay(self.old), LONGEST_DELAY)
+            }
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -928,15 +943,14 @@ impl Source<'_> {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
             },
+            EffectKind::Note => Deed::Note(self.note(false)),
+            EffectKind::NoteOtherwise => Deed::Note(self.note(true)),
             EffectKind::Teleport => Deed::Teleport {
                 picks: self.effect_picks(),
                 users: self.users(),
                 is_fast: self.is_ticked(|text| &text.fast_teleport),
             },
-            EffectKind::Kick => Deed::Kick {
-                users: self.users(),
-                message: self.words(),
-            },
+            EffectKind::Kick => self.kick(),
             EffectKind::Call | EffectKind::CallOtherwise => Deed::Call {
                 picks: self.effect_picks(),
                 is_negative: kind == EffectKind::CallOtherwise,
@@ -1005,6 +1019,13 @@ impl Source<'_> {
             picks: self.effect_picks(),
             users: self.users(),
             resume: self.resume(),
+        }
+    }
+
+    fn kick(&self) -> Deed {
+        Deed::Kick {
+            users: self.users(),
+            message: self.words(),
         }
     }
 
@@ -1132,6 +1153,7 @@ impl Source<'_> {
                     !(is_for_all || old.is_some_and(|(is_for_all, _)| is_for_all == "1")),
                 ),
             },
+            CheckKind::MovesFit => Check::MovesFit,
             CheckKind::Before | CheckKind::After => {
                 let cycles = self.field(|text| &text.cycles).or(self.old_number());
                 let cycles = u32::try_from(cycles.unwrap_or_default()).unwrap_or_default();
@@ -1657,6 +1679,7 @@ impl Text {
             | Deed::Pay(_)
             | Deed::Deal(_)
             | Deed::Rescind(_)
+            | Deed::Note(_)
             | Deed::Play(_)
             | Deed::Look(_)
             | Deed::Tune(_)
@@ -1817,6 +1840,7 @@ impl Text {
             | Check::Wealth { .. }
             | Check::Stock(_)
             | Check::Stored(_)
+            | Check::MovesFit
             | Check::Game(_)
             | Check::Timing(_)
             | Check::Place(_)

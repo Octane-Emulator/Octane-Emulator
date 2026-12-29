@@ -43,6 +43,7 @@ impl<C: Client> Room<C> {
         note::YELLOW.clone_into(&mut item.state);
         let note = WallItem { item, place };
         self.tell(packet::wall_item_added(&note));
+        self.restoring.note((&note).into());
         self.ledger.enter(Entry::Placed(visit, (&note).into()));
         if !has_rights {
             self.tell_one(visit, room_packet::leave_a_note(Some(note.item.id)));

@@ -13,7 +13,7 @@ use polaris_net::ConnectionId;
 
 use super::renting::let_rents_run;
 use super::{Hotel, Moment};
-use crate::account::Rank;
+use crate::account::Account;
 use crate::furniture::packet;
 use crate::room::occupant::Occupant;
 use crate::session::{FurnitureRequest, Session};
@@ -24,9 +24,20 @@ pub(super) const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 /// Who may build at a height of their own, where they have rights.
 const BUILDS_HIGH: &str = "cmd_buildheight";
 
-/// Whether somebody of this rank may build at a height of their own in a room where they may do this much.
-pub(super) fn may_build_high(rank: &Rank, rights: Rights) -> bool {
-    rights != Rights::None && rank.holds_in_room(BUILDS_HIGH, true)
+/// Whether somebody may build at a height of their own in a room where they may do this much.
+pub(super) fn may_build_high(account: &Account, rights: Rights) -> bool {
+    rights != Rights::None
+        && account.rank.holds_in_room(BUILDS_HIGH, true)
+        && !account.builds_nothing()
+}
+
+/// What the client of somebody is told they may do in a room. Whoever tries it out is told they may do nothing.
+pub(super) fn shown_rights(account: &Account, rights: Rights) -> Rights {
+    if account.preferences.tries_rooms() {
+        Rights::None
+    } else {
+        rights
+    }
 }
 
 impl Hotel {
@@ -188,7 +199,7 @@ impl Hotel {
     fn may_build_high(&self, id: ConnectionId) -> bool {
         self.guest(id).is_some_and(|guest| {
             let stay = guest.stay();
-            stay.is_some_and(|stay| may_build_high(&guest.account.rank, stay.rights))
+            stay.is_some_and(|stay| may_build_high(&guest.account, stay.rights))
         })
     }
 
@@ -268,6 +279,7 @@ impl Hotel {
             | Entry::DiscOut(..)
             | Entry::Played(_)
             | Entry::Plays(..)
+            | Entry::WiredStopped(_)
             | Entry::Scored(_)
             | Entry::HighScores(..)
             | Entry::RollerSpeed(_)

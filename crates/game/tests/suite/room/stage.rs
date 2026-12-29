@@ -448,10 +448,40 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
     }
 }
 
+/// Reads what the monitor of a room has: how much work there has been and how much waits, for how long wired is stopped, and
+/// then what has come up, the last first.
+fn of_monitor(header: u16, body: &mut PacketReader<'_>) -> String {
+    if header == 15 {
+        return "how often everything has come up".to_owned();
+    }
+    let (work, _) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+    let is_heavy = body.read_bool().unwrap();
+    let numbers: [i32; 14] = std::array::from_fn(|_| body.read_i32().unwrap());
+    let (waiting, stopped) = (numbers[0], numbers[6]);
+    for _ in 0..body.read_i32().unwrap() {
+        for _ in 0..3 {
+            body.read_string().unwrap();
+        }
+        body.read_i32().unwrap();
+    }
+    let lines = (0..body.read_i32().unwrap()).map(|_| {
+        let name = body.read_string().unwrap().into_owned();
+        let level = body.read_string().unwrap().into_owned();
+        body.read_i32().unwrap();
+        let why = body.read_string().unwrap().into_owned();
+        body.read_string().unwrap();
+        format!("; {level} {name} {}: {why}", body.read_i32().unwrap())
+    });
+    let lines: String = lines.collect();
+    let heavy = if is_heavy { ", heavy" } else { "" };
+    format!("work {work}, {waiting} waiting, stopped for {stopped}{heavy}{lines}")
+}
+
 /// Reads a packet about wired, or about furniture that comes and goes.
 fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
     match header {
         156 => format!("not set: {}", body.read_string().unwrap()),
+        15 | 5101 => of_monitor(header, body),
         1155 => "set".to_owned(),
         1830 => format!("may open {}", body.read_i32().unwrap()),
         383 | 1108 | 1434 | 2168 => {

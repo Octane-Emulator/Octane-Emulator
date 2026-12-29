@@ -15,6 +15,7 @@ use super::gift::{Gift, Raffle, Stock, Wealth};
 use super::hours::Timing;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
+use super::log::Note;
 use super::look::Look;
 use super::path::{Detour, Heading, Turn};
 use super::person::PersonCheck;
@@ -307,6 +308,8 @@ pub enum Deed {
         /// Whether it does so when the conditions are not met.
         is_negative: bool,
     },
+    /// It writes something down for whoever builds with it.
+    Note(Note),
     /// It takes people to furniture.
     Teleport {
         /// The furniture. Each of them is taken to one piece of it.
@@ -799,6 +802,8 @@ pub enum Check {
         /// Whether it has to be so for all of it.
         quantifier: Quantifier,
     },
+    /// Whether all that the effects beside it are about to move can go where it is to.
+    MovesFit,
     /// Whether the clocks of the room have not come to some time yet, in half seconds.
     Before(u32),
     /// Whether they are past it.
@@ -1255,6 +1260,7 @@ impl Setup {
                 Check::Survey(survey) => survey.items.contains(&id),
                 Check::Place(check) => check.items().contains(&id),
                 Check::Before(_)
+                | Check::MovesFit
                 | Check::After(_)
                 | Check::Timing(_)
                 | Check::Crowd { .. }
@@ -1335,6 +1341,7 @@ impl Setup {
                 Check::Survey(survey) => survey.items.retain(|item| *item != id),
                 Check::Place(check) => check.items_mut().retain(|item| *item != id),
                 Check::Before(_)
+                | Check::MovesFit
                 | Check::After(_)
                 | Check::Timing(_)
                 | Check::Crowd { .. }
@@ -1481,6 +1488,13 @@ impl Deed {
         }
     }
 
+    fn say_nothing(is_negative: bool) -> Self {
+        Self::Say {
+            message: Message::default(),
+            is_negative,
+        }
+    }
+
     fn signal_nobody(is_negative: bool) -> Self {
         Self::Signal {
             signal: Signal::default(),
@@ -1515,10 +1529,10 @@ impl Deed {
             EffectKind::Shuffle => Self::Shuffle(picks),
             EffectKind::ResetTimers => Self::ResetTimers,
             EffectKind::Dim => Self::Dim,
-            EffectKind::Say | EffectKind::SayOtherwise => Self::Say {
-                message: Message::default(),
-                is_negative: kind == EffectKind::SayOtherwise,
-            },
+            EffectKind::Say => Self::say_nothing(false),
+            EffectKind::SayOtherwise => Self::say_nothing(true),
+            EffectKind::Note => Self::Note(Note::fresh(false)),
+            EffectKind::NoteOtherwise => Self::Note(Note::fresh(true)),
             EffectKind::Teleport => Self::Teleport {
                 picks,
                 users,
@@ -1615,6 +1629,10 @@ impl Deed {
                 is_negative: false, ..
             } => EffectKind::Say,
             Self::Say { .. } => EffectKind::SayOtherwise,
+            Self::Note(Note {
+                is_negative: false, ..
+            }) => EffectKind::Note,
+            Self::Note(_) => EffectKind::NoteOtherwise,
             Self::Teleport { .. } => EffectKind::Teleport,
             Self::Kick { .. } => EffectKind::Kick,
             Self::Call {
@@ -1697,7 +1715,10 @@ impl Deed {
             } | Self::Signal {
                 is_negative: true,
                 ..
-            }
+            } | Self::Note(Note {
+                is_negative: true,
+                ..
+            })
         )
     }
 
@@ -1811,6 +1832,7 @@ impl Deed {
             Self::ResetTimers
             | Self::Dim
             | Self::Say { .. }
+            | Self::Note(_)
             | Self::Kick { .. }
             | Self::Bid { .. }
             | Self::Push { .. }
@@ -1899,6 +1921,7 @@ impl Deed {
             Self::ResetTimers
             | Self::Dim
             | Self::Say { .. }
+            | Self::Note(_)
             | Self::Kick { .. }
             | Self::Bid { .. }
             | Self::Push { .. }
@@ -2001,6 +2024,7 @@ impl Check {
                 picks,
                 quantifier: Quantifier::Any,
             },
+            CheckKind::MovesFit => Self::MovesFit,
             CheckKind::Before => Self::Before(0),
             CheckKind::After => Self::After(0),
             CheckKind::Crowd => {
@@ -2047,6 +2071,7 @@ impl Check {
             Self::Stands { .. } => CheckKind::Stands,
             Self::Occupied { .. } => CheckKind::Occupied,
             Self::Covered { .. } => CheckKind::Covered,
+            Self::MovesFit => CheckKind::MovesFit,
             Self::Before(_) => CheckKind::Before,
             Self::After(_) => CheckKind::After,
             Self::Crowd { .. } => CheckKind::Crowd,

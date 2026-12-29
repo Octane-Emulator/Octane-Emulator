@@ -9,7 +9,7 @@ use polaris_game::{Command, Order, Rights, Tool};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
-use super::furniture::may_build_high;
+use super::furniture::{may_build_high, shown_rights};
 use super::rooms::{Lookup, OpenRoom};
 use super::{Hotel, Message, Moment};
 use crate::chat::packet::muted;
@@ -464,8 +464,13 @@ impl Hotel {
         let mut standing = stay.standing;
         open.amend(user, &mut standing, now.seconds());
         let rights = standing.rights(&open.record, &account.rank);
-        let wired = self.house.wired.pass(&open.record, standing, account);
-        let may_build = may_build_high(&account.rank, rights);
+        let care = &self.house.wired;
+        // Whoever has them looked at again may have said already whose room it is, but not what they could do until now.
+        let before = care.access(&open.record, stay.standing, stay.rights);
+        let has_other_say = before != care.access(&open.record, standing, rights);
+        let wired = care.pass(&open.record, standing, account);
+        let may_build = may_build_high(account, rights);
+        let shown = shown_rights(account, rights);
         if let Some(stay) = guest.stay_mut() {
             (stay.standing, stay.rights) = (standing, rights);
         }
@@ -473,11 +478,14 @@ impl Hotel {
         if rights == Rights::Owner {
             session.send(room_packet::is_owner());
         }
-        session.send(room_packet::rights(rights));
+        session.send(room_packet::rights(shown));
         session.send(room_packet::build_height(may_build, self.house.building));
         self.tell_room(stay.room, Command::Entitle(stay.visit, rights, wired));
         if !may_build {
             self.tell_room(stay.room, Command::Build(stay.visit, Tool::Height(None)));
+        }
+        if has_other_say {
+            self.show_wired_rules(id);
         }
         self.hand_keys(id, now);
         self.watch_bell(stay.room);

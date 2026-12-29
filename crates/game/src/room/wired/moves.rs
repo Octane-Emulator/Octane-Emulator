@@ -10,8 +10,10 @@
 
 use std::collections::BTreeSet;
 
+use super::Wired;
 use super::clock::pulses;
 use super::event::Who;
+use super::monitor::Unmet;
 use super::news::{Bent, Ride};
 use super::packet;
 use super::riders::Rider;
@@ -62,6 +64,8 @@ pub(super) struct Manner {
     throws: Vec<Flight>,
     /// Which time it is that a stack goes off.
     firing: u64,
+    /// What the curve was to go by that is not there, which is of no account before something goes along it.
+    amiss: Unmet,
 }
 
 /// How furniture is thrown, and by whom.
@@ -72,6 +76,8 @@ struct Flight {
     throw: Throw,
     /// Whoever turns to where it goes, if somebody is to.
     shooter: Option<Who>,
+    /// What it was to go by that is not there, which is of no account before something is thrown.
+    amiss: Unmet,
 }
 
 /// Who goes along with furniture that goes elsewhere.
@@ -136,6 +142,7 @@ impl Manner {
             bend: None,
             throws: Vec::new(),
             firing: 0,
+            amiss: Unmet::none(),
         }
     }
 
@@ -169,6 +176,16 @@ impl Manner {
     /// How a piece is thrown, if it is.
     fn flight(&self, id: ItemId) -> Option<&Flight> {
         self.throws.iter().find(|flight| flight.throw.is_about(id))
+    }
+
+    /// Notes what it was to go by that is not there, now that a piece goes. Whoever throws it high enough needs no curve.
+    fn miss(&self, flight: Option<&Flight>, wired: &Wired) {
+        if let Some(flight) = flight {
+            wired.miss(|unmet| unmet.join(&flight.amiss));
+        }
+        if flight.is_none_or(|flight| flight.throw.strength() == 0) {
+            wired.miss(|unmet| unmet.join(&self.amiss));
+        }
     }
 
     /// What clients see of the way of a piece that is seen to go so many squares further than it does.
@@ -300,20 +317,30 @@ impl<C: Client> Room<C> {
         let through = through.map(|physics| self.through(physics, scene));
         let throws: Vec<Flight> = stack
             .throws()
-            .map(|(by, throw)| Flight {
-                by,
-                throw: {
-                    let number = |what: Option<Subject>| self.number_by(&what?, scene);
-                    let [time, distance] = throw.numbers_by().map(number);
-                    throw.clone().going_by(time, distance)
-                },
-                shooter: throw.shooter().and_then(|source| {
+            .map(|(by, throw)| {
+                self.wired.begin_looking();
+                let number = |what: Option<Subject>| self.number_by(&what?, scene);
+                let [time, distance] = throw.numbers_by().map(number);
+                let shooter = throw.shooter().and_then(|source| {
                     let shooters = self.people_for(source, scene);
                     shooters.first().copied()
-                }),
+                });
+                Flight {
+                    by,
+                    throw: throw.clone().going_by(time, distance),
+                    shooter,
+                    amiss: self.wired.end_looking(),
+                }
             })
             .collect();
+        self.wired.begin_looking();
+        let bend = stack.curve().map(|curve| {
+            let height = curve.height_by();
+            let height = height.and_then(|what| self.number_by(&what, scene));
+            height.map_or(curve.bend(), |height| curve.as_high_as(height).bend())
+        });
         Manner {
+            amiss: self.wired.end_looking(),
             is_usual: !is_still
                 && pace.is_none()
                 && carries.is_none()
@@ -325,11 +352,7 @@ impl<C: Client> Room<C> {
             pace: pace.unwrap_or(Extra::USUAL_PACE),
             carries,
             through,
-            bend: stack.curve().map(|curve| {
-                let height = curve.height_by();
-                let height = height.and_then(|what| self.number_by(&what, scene));
-                height.map_or(curve.bend(), |height| curve.as_high_as(height).bend())
-            }),
+            bend,
             throws,
             firing: scene.firing,
         }
@@ -339,7 +362,7 @@ impl<C: Client> Room<C> {
     fn reached(&self, users: Reach<UserSource>, scene: &Scene) -> Everybody {
         match users {
             Reach::Room => Everybody::All,
-            Reach::From(source) => Everybody::These(self.people_for(source, scene)),
+            Reach::From(source) => Everybody::These(self.people_at(source, scene)),
         }
     }
 
@@ -348,7 +371,7 @@ impl<C: Client> Room<C> {
             _ if !rule.is_ticked => Pieces::default(),
             Reach::Room => Pieces::All,
             Reach::From(source) => {
-                Pieces::These(self.furniture_from(source, std::iter::empty(), scene))
+                Pieces::These(self.furniture_at(source, std::iter::empty(), scene))
             }
         };
         let people = physics.through_people;
@@ -519,6 +542,7 @@ impl<C: Client> Room<C> {
         let Ok(moved) = self.put_down(manner, &piece, step, &riders) else {
             return false;
         };
+        manner.miss(flight, &self.wired);
 
         let has_gone = piece.position != moved.position || !is_as_high(piece.z, moved.z);
         let along: Vec<Who> = riders.iter().map(|rider| rider.who).collect();

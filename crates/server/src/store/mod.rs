@@ -87,7 +87,7 @@ use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
-use crate::wired::{Remembered, RememberedTable};
+use crate::wired::{Masks, Remembered, RememberedTable};
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1831,6 +1831,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError>;
 
+    /// Notes how somebody likes the creator tools, and whether whispers from wired furniture are off.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_menu(&self, user: i32, menu: &str, are_whispers_off: bool) -> Result<(), StoreError>;
+
     /// Notes whether somebody wants to hear nothing of what bots say.
     ///
     /// # Errors
@@ -1957,6 +1964,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError>;
+
+    /// Notes who may do what with the boxes in a room, and by which clocks they go.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_wired_rules(&self, room: i32, masks: Masks, timezone: &str) -> Result<(), StoreError>;
 
     /// Notes that somebody likes a room.
     ///

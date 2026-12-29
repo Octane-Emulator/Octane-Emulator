@@ -138,6 +138,8 @@ impl<C: Client> Room<C> {
         let people = self.people_for(payout.users, scene);
         if payout.is_everything && people.len() > 1 {
             self.refuse_somebody(scene.event.who, Refusal::AllForMany);
+            let name = self.about(id).name;
+            self.note_no_deal(Refusal::AllForMany, name.trim_start_matches("wf_act_"), id);
             let outcome = Outcome::Failed(Refusal::AllForMany);
             return self.note_outcome(scene, (scene.event.who, id), outcome);
         }

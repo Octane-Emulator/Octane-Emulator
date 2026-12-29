@@ -8,6 +8,7 @@ use polaris_server::room::Access;
 use polaris_server::sample;
 
 use crate::commons::{self, shared};
+use crate::creator;
 use crate::links::{lights_up, linked};
 use crate::memory::Tables;
 use crate::people::{
@@ -24,6 +25,7 @@ const CLOSED: u16 = 2771;
 const ROOM_CHANGED: u16 = 3297;
 const NOT_LET_IN: u16 = 3728;
 const ALERT: u16 = 3801;
+const WIRED_RULES: u16 = 5102;
 const CITIZEN: u16 = 9200;
 const RESULT: u16 = 9201;
 const ROOM: u16 = 9202;
@@ -396,6 +398,7 @@ async fn a_rank_is_given_for_good_or_for_a_while() {
     two.until(PERMISSIONS).await;
     // Every room is as good as theirs with that, and so is the one they are in.
     two.until(339).await;
+    assert_eq!(creator::rules(&two.until(WIRED_RULES).await).2, [true; 3]);
     let (rank, term) = world.change(|tables| (tables.ranks_of[&2], tables.temporary_ranks[&2]));
     assert_eq!((rank, term.1), (HELPER, FIRST));
     assert!((now() + 590..=now() + 600).contains(&term.0));
@@ -638,8 +641,9 @@ async fn a_room_is_muted_handed_over_and_deleted() {
         order(&mut boss, 9115, these(&[1, 2])).await,
         done("room.transfer", 1)
     );
-    // Those who own a room are told so.
+    // Those who own a room are told so, and that they say who sets its boxes.
     two.until(339).await;
+    assert_eq!(creator::rules(&two.until(WIRED_RULES).await).2, [true; 3]);
     world.change(|tables| assert_eq!(tables.rooms[&1].owner_id, 2));
     assert_eq!(
         order(&mut boss, 9116, these(&[1])).await,

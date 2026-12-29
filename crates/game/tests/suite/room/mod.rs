@@ -24,6 +24,7 @@ mod hoppers;
 mod horses;
 mod letting;
 mod machines;
+mod monitor_fidelity;
 mod music;
 mod mystery;
 mod neighbours;

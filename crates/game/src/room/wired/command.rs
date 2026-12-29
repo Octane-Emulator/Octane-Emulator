@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
+use jiff::tz::TimeZone;
+
 use crate::furniture::ItemId;
 use crate::furniture::wired::contract::{Draft, Outcome};
 use crate::furniture::wired::{Family, Form, Neighbour, Offer, Raffle};
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
-use crate::room::wired::{Delivery, LinkWish, Loan, SharedNews};
+use crate::room::wired::{Delivery, LinkWish, Loan, MonitorWish, SharedNews};
 use crate::room::{Command, Room};
 
 /// Something for the wired in a room to do.
@@ -50,6 +52,14 @@ pub enum WiredCommand {
     /// Something has come of a contract, or of what a box gives, or nothing has. This is whom triggers are to hear of it about,
     /// if anybody.
     Conclude(Option<Who>, ItemId, Outcome),
+    /// Somebody who builds with wired wants to see how it gets on.
+    Watch(VisitId, MonitorWish),
+    /// Somebody has the furniture of a box put back as it was when that was set.
+    ApplySnapshot(VisitId, ItemId),
+    /// Everything is to be as it was when the room opened. It has to be closed after this and opened again.
+    RollBack,
+    /// Boxes go by these clocks from now on.
+    KeepTime(TimeZone),
     /// Somebody has won something out of a box, which was set to this.
     CountPrize(ItemId, Box<Raffle>),
 }
@@ -65,6 +75,10 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
             WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
+            WiredCommand::Watch(visit, wish) => self.show_monitor(visit, &wish),
+            WiredCommand::ApplySnapshot(visit, id) => self.apply_snapshot(visit, id),
+            WiredCommand::RollBack => self.roll_back(),
+            WiredCommand::KeepTime(zone) => self.settings.wired.zone = zone,
             WiredCommand::HearCommand(visit, text) => self.say_to_wired(visit, &text),
             WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
             WiredCommand::SetBox(visit, item, family, form) => {

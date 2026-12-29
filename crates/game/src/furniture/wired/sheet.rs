@@ -27,6 +27,7 @@ use super::form::Fault;
 use super::game::Play;
 use super::kind::Traits;
 use super::kind::{BoxKind, CheckKind, EffectKind, Family, PICKS};
+use super::log::Note;
 use super::person::PersonKind;
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
@@ -584,6 +585,12 @@ impl Sheet {
         }
     }
 
+    fn of_note(note: &Note) -> Self {
+        Self::written(&note.text)
+            .about(note.users)
+            .and(&[note.level.number().into()])
+    }
+
     fn of_deed(deed: &Deed) -> Self {
         match deed {
             Deed::Toggle { picks, backwards } => Self::with(picks).and(&[(*backwards).into()]),
@@ -611,6 +618,7 @@ impl Sheet {
                 message.bubble,
                 message.width.map_or(ANY_WIDTH, i32::from),
             ]),
+            Deed::Note(note) => Self::of_note(note),
             Deed::Teleport {
                 picks,
                 users,
@@ -937,6 +945,7 @@ impl Sheet {
             Check::Covered { picks, quantifier } => {
                 Self::with(picks).and(&[(*quantifier == Quantifier::All).into()])
             }
+            Check::MovesFit => Self::default(),
             Check::Before(time) | Check::After(time) => {
                 let time = i32::try_from(*time).unwrap_or(i32::MAX);
                 Self::default().and(&[time.saturating_add(1)])

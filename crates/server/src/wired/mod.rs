@@ -4,13 +4,14 @@
 //! What a box does is the room's: see `room::wired` in `polaris-game`.
 
 pub mod form;
+pub mod packet;
 pub mod stored;
 
 pub(crate) mod table;
 
 mod access;
 
-pub use access::{Access, Masks};
+pub use access::{Access, Masks, place_of};
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -21,7 +22,7 @@ use polaris_game::furniture::wired::{
     Wardrobe, Zone,
 };
 use polaris_game::{
-    Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, Rights, Sway, WiredPass,
+    Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights, Sway, WiredPass,
 };
 
 use crate::account::Account;
@@ -75,15 +76,31 @@ pub struct WiredCare {
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,
+    /// How much wired may do in a room, and from when on that is too much.
+    pub monitor: MonitorRules,
+    /// How many variables a person or a piece of furniture can have.
+    pub held: usize,
 }
 
 impl WiredCare {
+    /// Whom the owner of a room lets at its boxes, or the hotel does where they have not said.
+    #[must_use]
+    pub fn masks(&self, room: &RoomRecord) -> Masks {
+        room.wired.unwrap_or(Masks::unsaid(self.group_admins))
+    }
+
+    /// What somebody may do with the boxes in a room who is this to it and has these rights, and whether they say who may.
+    #[must_use]
+    pub fn access(&self, room: &RoomRecord, standing: Standing, rights: Rights) -> (Access, bool) {
+        let is_owner = rights == Rights::Owner;
+        (self.masks(room).access(standing, is_owner), is_owner)
+    }
+
     /// What somebody has to do with the boxes in a room.
     #[must_use]
     pub fn pass(&self, room: &RoomRecord, standing: Standing, account: &Account) -> WiredPass {
-        let masks = room.wired.unwrap_or(Masks::unsaid(self.group_admins));
-        let is_owner = standing.rights(room, &account.rank) == Rights::Owner;
-        let access = masks.access(standing, is_owner);
+        let rights = standing.rights(room, &account.rank);
+        let (access, is_owner) = self.access(room, standing, rights);
         WiredPass {
             may_look: access.inspect,
             may_set: match (access.modify, is_owner) {
@@ -99,6 +116,7 @@ impl WiredCare {
             } else {
                 Bounty::Nothing
             },
+            is_testing: account.builds_nothing(),
         }
     }
 

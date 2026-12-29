@@ -77,7 +77,7 @@ use polaris_server::track::{Paid, Times, Track};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_server::wheel::{Balance as Turns, Gift as Won, Slice, Spin, Wheel, Winner};
-use polaris_server::wired::{Remembered, RememberedTable};
+use polaris_server::wired::{Masks, Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
@@ -2714,6 +2714,12 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn keep_menu(&self, user: i32, menu: &str, are_whispers_off: bool) -> Result<(), StoreError> {
+        let entry = format!("{user} likes the menu {menu}, without whispers: {are_whispers_off}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
     fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
         let entry = format!("{user} ignores bots: {are_ignored}");
         self.tables()?.book.push(entry);
@@ -2855,7 +2861,20 @@ impl Store for Memory {
     }
 
     fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
-        self.tables()?.rooms.insert(room.id, room.clone());
+        let mut tables = self.tables()?;
+        let mut room = room.clone();
+        // What holds for its boxes is written down somewhere else.
+        if let Some(before) = tables.rooms.get(&room.id) {
+            (room.wired, room.timezone) = (before.wired, before.timezone.clone());
+        }
+        tables.rooms.insert(room.id, room);
+        Ok(())
+    }
+
+    fn set_wired_rules(&self, room: i32, masks: Masks, timezone: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let record = tables.rooms.get_mut(&room).unwrap();
+        (record.wired, record.timezone) = (Some(masks), timezone.to_owned());
         Ok(())
     }
 

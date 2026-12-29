@@ -7,7 +7,7 @@ use polaris_game::furniture::wired::{Holder, Rows, StoredRows};
 use polaris_game::{Held, ItemId, Keeper, TableEntry, VariableEntry};
 use polaris_persistence::Prepared;
 
-use super::{Remembered, RememberedTable};
+use super::{Masks, Remembered, RememberedTable};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -23,6 +23,22 @@ const VARIABLES: &str = "\
     SELECT 2, 0, variable_item_id, value, created_at, updated_at \
         FROM room_wired_variables WHERE room_id = :room \
     ORDER BY sort, keeper, variable_item_id";
+
+/// Writes down who may do what with the boxes in a room, and by which clocks they go.
+pub(crate) fn set_rules(
+    conn: &mut Conn,
+    room: i32,
+    masks: Masks,
+    timezone: &str,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "INSERT INTO room_wired_settings (room_id, inspect_mask, modify_mask, timezone) \
+         VALUES (?, ?, ?, ?) \
+         ON DUPLICATE KEY UPDATE inspect_mask = VALUES(inspect_mask), \
+             modify_mask = VALUES(modify_mask), timezone = VALUES(timezone)",
+        (room, masks.inspect, masks.modify, timezone),
+    )?)
+}
 
 /// Everything in a room that has a variable for good, and what it is for it.
 pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<Remembered>, StoreError> {

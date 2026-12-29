@@ -5,6 +5,7 @@
 
 use super::clock::PULSES;
 use super::event::{Cause, Event, Who};
+use super::monitor::About;
 use super::stack::Scene;
 use super::{Job, Wired};
 use crate::floor::{Direction, Position, TileState};
@@ -584,15 +585,16 @@ impl<C: Client> Room<C> {
         let Some(mut unit) = self.unit_of(who).cloned() else {
             return false;
         };
-        if !self.wired.meter.has_time_for(1) {
-            return false;
+        let now = self.wired.time();
+        if !self.wired.monitor.has_time_for(1, now) {
+            // This notes it.
+            return self.admits_work(1, "looking for a way", About::named("pet_move"));
         }
         unit.stop();
         self.ground.drive(&mut unit, to);
         let work = self.ground.searched().div_ceil(SQUARES_OF_WORK);
-        self.wired
-            .meter
-            .has_done(u32::try_from(work).unwrap_or(u32::MAX));
+        let work = u32::try_from(work).unwrap_or(u32::MAX);
+        self.wired.monitor.has_done(work, now);
         unit.path().next().is_some()
     }
 }

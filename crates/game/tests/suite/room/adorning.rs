@@ -4,7 +4,7 @@ use polaris_game::furniture::placing::Limits;
 use polaris_game::furniture::{FloorItem, Item, ItemId};
 use polaris_game::{
     Adorning, Arrangement, Command, Direction, Entry, Goal, Objection, Position, Rights, Room,
-    Settings, VisitId,
+    Settings, VisitId, WiredCommand,
 };
 
 use polaris_runtime::Room as _;
@@ -266,6 +266,43 @@ fn a_vote_is_opened_and_closed_by_those_with_rights() {
         room.apply(Command::Use(visit, THING));
     }
     assert_eq!(kept(&pages), ["1,7", "0,0"]);
+}
+
+#[test]
+fn what_people_have_left_on_furniture_stays_when_a_room_is_put_back_to_how_it_was() {
+    let put_back = |mut room: Room<Ear>, pages: &Pages| {
+        let was = kept(pages);
+        assert_eq!(was.len(), 1, "{was:?}");
+        room.apply(WiredCommand::RollBack.into());
+        kept(pages)
+    };
+    let (mut trophy, pages) = room("trophy", "");
+    let (one, _) = enter(&mut trophy, 1, Rights::Owner);
+    trophy.apply(Command::Engrave(one, THING, "well done".to_owned()));
+    assert_eq!(put_back(trophy, &pages), [""; 0]);
+
+    let (mut lock, pages) = room("love_lock", "0");
+    let (one, _) = come(&mut lock, 1, Rights::None, at(1, 0));
+    let (two, _) = come(&mut lock, 2, Rights::None, at(3, 0));
+    for visit in [one, two] {
+        lock.apply(Command::Use(visit, THING));
+    }
+    for visit in [two, one] {
+        lock.apply(Command::Adorn(visit, THING, vow(true)));
+    }
+    assert_eq!(put_back(lock, &pages), [""; 0]);
+
+    let (mut votes, pages) = room("vote_counter", "0,7");
+    let (one, _) = enter(&mut votes, 1, Rights::Owner);
+    votes.apply(Command::Use(one, THING));
+    assert_eq!(put_back(votes, &pages), [""; 0]);
+
+    // How something looks does not.
+    let (mut mannequin, pages) = room("mannequin", "m:ch-1-2:Red");
+    let (one, _) = enter(&mut mannequin, 1, Rights::Owner);
+    let name = Adorning::Name("Blue".to_owned());
+    mannequin.apply(Command::Adorn(one, THING, name));
+    assert_eq!(put_back(mannequin, &pages), ["m:ch-1-2:Red"]);
 }
 
 #[test]

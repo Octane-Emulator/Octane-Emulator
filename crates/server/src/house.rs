@@ -14,8 +14,8 @@ use polaris_game::furniture::wired::{FormLimits, GiftLimits, Lastings, TableLimi
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, LookLimits, MusicRules, PlantRules,
-    mystery_colour,
+    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, LookLimits, MonitorRules,
+    MusicRules, PlantRules, mystery_colour,
 };
 use polaris_net::{Origins, Proxies};
 use polaris_photo::{Limits as SceneLimits, Places};
@@ -271,7 +271,7 @@ pub struct House {
     /// What holds for pets.
     pub pets: PetCare,
     /// What holds for wired boxes.
-    pub wired: WiredCare,
+    pub wired: Box<WiredCare>,
     /// What holds for chests.
     pub chests: ChestCare,
     /// What holds for the navigator.
@@ -385,7 +385,7 @@ impl House {
             chat: etiquette(settings),
             bots: bot_care(settings),
             pets: pet_care(settings),
-            wired: wired_care(settings),
+            wired: Box::new(wired_care(settings)),
             chests: chest_care(settings),
             drawings: drawings(settings),
             navigator: navigator_care(settings),
@@ -935,7 +935,39 @@ fn wired_care(settings: &Settings) -> WiredCare {
         }),
         anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
+        monitor: monitor_rules(settings),
+        held: at_most_held(settings),
     }
+}
+
+/// How much wired may do in a room, and from when on that is too much. What is below nothing is nothing.
+fn monitor_rules(settings: &Settings) -> MonitorRules {
+    let least = |number: i32| u32::try_from(number).unwrap_or_default();
+    MonitorRules {
+        window: least(settings.number("wired.monitor.usage.window.ms", 1_000)),
+        work: least(settings.number("wired.monitor.usage.limit", 10_000)),
+        waiting: least(settings.number("wired.monitor.delayed.events.limit", 1_000)),
+        average: least(settings.number("wired.monitor.overload.average.ms", 50)),
+        peak: least(settings.number("wired.monitor.overload.peak.ms", 150)),
+        slow_windows: least(settings.number("wired.monitor.overload.consecutive.windows", 2)),
+        busy_percent: least(settings.number("wired.monitor.heavy.usage.percent", 70)),
+        busy_windows: least(settings.number("wired.monitor.heavy.consecutive.windows", 5)),
+        waiting_percent: least(settings.number("wired.monitor.heavy.delayed.percent", 60)),
+        depth: least(settings.number("wired.abuse.max.recursion.depth", 10)),
+        events: least(settings.number("wired.abuse.max.events.per.window", 1_000)),
+        events_window: least(settings.number("wired.abuse.rate.limit.window.ms", 1_000)),
+        stops_for: least(settings.number("wired.abuse.ban.duration.ms", 0)),
+    }
+    .settled()
+}
+
+/// How many variables a person or a piece of furniture can have. If it is none there is no end to it.
+fn at_most_held(settings: &Settings) -> usize {
+    let most = settings.number("wired.variables.holder.max", 200_i32);
+    usize::try_from(most)
+        .ok()
+        .filter(|&most| most > 0)
+        .unwrap_or(usize::MAX)
 }
 
 /// How much there may be of variables that are whole tables, as far as anybody can say so.
@@ -1255,6 +1287,7 @@ fn shop(settings: &Settings) -> ShopCare {
 
 #[cfg(test)]
 mod tests {
+    use polaris_game::MonitorRules;
     use polaris_game::room::pet::Temper;
 
     use super::{House, Settings};
@@ -1322,6 +1355,28 @@ mod tests {
         let most = |most| house(&[("wired.variablefx.max.boxes", most)]).wired.gauges;
         assert_eq!([most("3"), most("0"), most("-1")], [3, 0, 0]);
         assert_eq!(house(&[]).wired.gauges, 25);
+    }
+
+    #[test]
+    fn what_wired_may_do_is_for_the_hotel_to_say_as_far_as_it_makes_sense() {
+        let rules = house(&[]).wired.monitor;
+        assert_eq!(rules, MonitorRules::default());
+        let rules = house(&[
+            ("wired.monitor.usage.window.ms", "10"),
+            ("wired.monitor.usage.limit", "-5"),
+            ("wired.monitor.overload.average.ms", "200"),
+            ("wired.monitor.heavy.usage.percent", "150"),
+            ("wired.abuse.ban.duration.ms", "600000"),
+        ]);
+        let rules = rules.wired.monitor;
+        assert_eq!((rules.window, rules.work), (250, 1));
+        assert_eq!((rules.average, rules.peak), (200, 200));
+        assert_eq!((rules.busy_percent, rules.stops_for), (100, 600_000));
+        let held = |most| house(&[("wired.variables.holder.max", most)]).wired.held;
+        assert_eq!(
+            [held("7"), held("0"), held("-1")],
+            [7, usize::MAX, usize::MAX]
+        );
     }
 
     #[test]

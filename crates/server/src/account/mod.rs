@@ -183,6 +183,65 @@ pub struct Preferences {
     pub ignores_pets: bool,
 }
 
+impl Preferences {
+    /// Whether they try rooms out as anybody would find them who comes in, and build nothing.
+    #[must_use]
+    pub fn tries_rooms(&self) -> bool {
+        self.wired_menu.split(',').nth(2) == Some("1")
+    }
+}
+
+/// How somebody likes the creator tools, as their client says it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in the menu"
+)]
+pub struct Menu {
+    /// Whether there is a button for them.
+    pub has_button: bool,
+    /// Whether there is one to look into furniture.
+    pub inspects: bool,
+    /// Whether they try rooms out as anybody would find them.
+    pub tries_rooms: bool,
+    /// Whether whispers from wired furniture are off.
+    pub mutes_whispers: bool,
+    /// Whether they are told of everything that comes up.
+    pub shows_all: bool,
+    /// What their client calls the way boxes look.
+    pub style: String,
+}
+
+impl Menu {
+    /// How long the name of a style may be.
+    const LONGEST_STYLE: usize = 24;
+
+    /// The same with a style that is a name and nothing else.
+    #[must_use]
+    pub fn in_style(self, style: &str) -> Self {
+        let style = style
+            .chars()
+            .filter(|letter| letter.is_ascii_alphanumeric() || *letter == '_');
+        Self {
+            style: style.take(Self::LONGEST_STYLE).collect(),
+            ..self
+        }
+    }
+
+    /// The text the client gets back, in which the whispers have no part.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let [button, inspects, tries, all] = [
+            self.has_button,
+            self.inspects,
+            self.tries_rooms,
+            self.shows_all,
+        ]
+        .map(i32::from);
+        format!("{button},{inspects},{tries},{all},{}", self.style)
+    }
+}
+
 /// How loud things are, in percent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Volumes {
@@ -217,7 +276,16 @@ pub struct Privacy {
     pub hides_profile: bool,
 }
 
+/// Whoever holds this moves furniture wherever they are, even while they try a room out.
+const MOVES_ANYTHING: &str = "acc_moverotate";
+
 impl Account {
+    /// Whether they build nothing for now, as they only try rooms out.
+    #[must_use]
+    pub fn builds_nothing(&self) -> bool {
+        self.preferences.tries_rooms() && !self.rank.holds(MOVES_ANYTHING)
+    }
+
     /// They may trade from now on, or not.
     pub fn let_trade(&mut self, is_allowed: bool) {
         self.may_trade = is_allowed;

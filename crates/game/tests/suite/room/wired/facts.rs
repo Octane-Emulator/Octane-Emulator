@@ -6,7 +6,9 @@ use polaris_game::furniture::wired::{
     Check, Deed, Extra, FurniSource, Having, Holder, Lasting, Maker, Operand, Operation, Order,
     Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, UserSource, Variable,
 };
-use polaris_game::{Command, Entry, Held, ItemId, Keeper, Rights, WiredPass, WiredRules};
+use polaris_game::{
+    Command, Entry, Held, ItemId, Keeper, Rights, WiredCommand, WiredPass, WiredRules,
+};
 use polaris_runtime::Room as _;
 
 use super::super::stage::enter;
@@ -310,7 +312,7 @@ fn whoever_may_say_nothing_is_muted_until_then_but_for_those_with_rights() {
 fn boxes_go_by_the_clocks_of_the_place_the_room_is_in() {
     // It is eight in the morning there where nobody has moved the clocks.
     const EIGHT: i64 = 1_800_000_000_000;
-    let hour = |zone: &str, hour| {
+    let at_the_hour = |zone: &str, hour| {
         let rules = WiredRules {
             zone: TimeZone::get(zone).unwrap(),
             ..WiredRules::default()
@@ -319,9 +321,16 @@ fn boxes_go_by_the_clocks_of_the_place_the_room_is_in() {
         let stack = if_so(is(now, Order::Same, hour));
         let mut stage = Stage::by(rules, Vec::new(), &[&stack]);
         stage.room = stage.room.with_variables([], EIGHT);
-        is_so(&mut stage)
+        stage
     };
+    let hour = |zone: &str, hour| is_so(&mut at_the_hour(zone, hour));
     assert!(hour("UTC", 8));
     assert!(hour("Europe/Rome", 9));
     assert!(!hour("Europe/Rome", 8));
+
+    // Its owner may have them go by others from now on.
+    let mut stage = at_the_hour("UTC", 9);
+    let rome = TimeZone::get("Europe/Rome").unwrap();
+    stage.room.apply(WiredCommand::KeepTime(rome).into());
+    assert!(is_so(&mut stage));
 }

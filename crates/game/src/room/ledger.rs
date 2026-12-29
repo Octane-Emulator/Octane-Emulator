@@ -125,6 +125,8 @@ pub enum Entry {
     Played(Option<(ItemId, u32)>),
     /// Somebody has come to be in a team of a game, or is not any more.
     Plays(VisitId, bool),
+    /// Wired does nothing in the room for so many minutes, as it had too much to do.
+    WiredStopped(u32),
     /// A round of a game is over.
     Scored(Results),
     /// What is written on a board for the best scores has changed.

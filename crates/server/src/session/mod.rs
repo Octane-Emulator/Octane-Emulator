@@ -99,7 +99,7 @@ use crate::badge::{Badge, is_same};
 use crate::camera::Album;
 use crate::chat::Pace;
 use crate::effect::Closet;
-use crate::hotel::Handouts;
+use crate::hotel::{Handouts, Regulations};
 use crate::house::House;
 use crate::inventory::Inventory;
 use crate::market::Stall;
@@ -339,6 +339,13 @@ impl Place {
                 stay.protection = revised.chat.protection;
             }
             _ => {}
+        }
+    }
+
+    /// What holds for the boxes in a room they are at the door of is something else now.
+    pub(crate) fn hold_to(&mut self, rules: &Regulations) {
+        if let Self::AtDoor(at) | Self::AtOpening(at) = self {
+            rules.hold_in(&mut at.0);
         }
     }
 

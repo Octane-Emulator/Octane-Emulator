@@ -1,3 +1,4 @@
+use crate::chat::shorten;
 use crate::room::{GroupRank, Standing};
 
 /// Everybody, who may only ever look.
@@ -28,6 +29,16 @@ pub struct Masks {
     pub modify: i32,
 }
 
+/// How long the name of a place may be that boxes go by the clocks of, in the client's units.
+const LONGEST_PLACE: usize = 64;
+
+/// As much as there can be of such a name.
+#[must_use]
+pub fn place_of(typed: &str) -> &str {
+    let typed = typed.trim_matches(|letter: char| letter <= ' ');
+    shorten(typed, LONGEST_PLACE)
+}
+
 impl Masks {
     /// What they are where the owner has not said anything.
     #[must_use]
@@ -36,6 +47,34 @@ impl Masks {
         Self {
             inspect: who,
             modify: who,
+        }
+    }
+
+    /// The same with only those there are. Whoever runs a group is in it, so they may do what its members may.
+    #[must_use]
+    pub const fn settled(self) -> Self {
+        const LOOK: i32 = EVERYBODY | SET;
+        const SET: i32 = WITH_RIGHTS | GROUP_MEMBERS | GROUP_ADMINS;
+        const fn with_admins(mask: i32) -> i32 {
+            if mask & GROUP_MEMBERS == 0 {
+                mask
+            } else {
+                mask | GROUP_ADMINS
+            }
+        }
+        Self {
+            inspect: with_admins(self.inspect & LOOK),
+            modify: with_admins(self.modify & SET),
+        }
+    }
+
+    /// The same as somebody chooses them: whoever may set boxes may look into them.
+    #[must_use]
+    pub const fn chosen(self) -> Self {
+        let Self { inspect, modify } = self.settled();
+        Self {
+            inspect: inspect | modify,
+            modify,
         }
     }
 
@@ -85,6 +124,15 @@ mod tests {
         assert_eq!(access(1, 1, Standing::default()), (true, false));
         let owner = Masks::default().access(Standing::default(), true);
         assert!(owner.inspect && owner.modify);
+    }
+
+    #[test]
+    fn only_those_there_are_can_be_let_at_them() {
+        let masks = |inspect, modify| Masks { inspect, modify };
+        assert_eq!(masks(-1, -1).settled(), masks(15, 14));
+        assert_eq!(masks(4, 5).settled(), masks(12, 12));
+        assert_eq!(masks(1, 3).chosen(), masks(3, 2));
+        assert_eq!(masks(16, 0).chosen(), Masks::default());
     }
 
     #[test]

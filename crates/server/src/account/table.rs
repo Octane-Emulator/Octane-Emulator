@@ -291,6 +291,20 @@ pub(crate) fn block_alerts(
     )?)
 }
 
+/// Writes down how somebody likes the creator tools, and whether whispers from wired furniture are off.
+pub(crate) fn keep_menu(
+    conn: &mut Conn,
+    user: i32,
+    menu: &str,
+    are_whispers_off: bool,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET wired_menu_preferences = ?, wired_whisper_disabled = ? \
+         WHERE user_id = ?",
+        (menu, if are_whispers_off { "1" } else { "0" }, user),
+    )?)
+}
+
 /// Writes down whether somebody wants to hear nothing of what bots say.
 pub(crate) fn ignore_bots(conn: &mut Conn, user: i32, are_ignored: bool) -> Result<(), StoreError> {
     Ok(conn.exec_drop(

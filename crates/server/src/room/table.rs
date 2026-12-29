@@ -285,10 +285,11 @@ fn masks(row: &mut Columns) -> Result<Option<Masks>, StoreError> {
     let Some(inspect) = row.get("inspect_mask")? else {
         return Ok(None);
     };
-    Ok(Some(Masks {
+    let masks = Masks {
         inspect,
         modify: row.get("modify_mask")?,
-    }))
+    };
+    Ok(Some(masks.settled()))
 }
 
 fn model(row: &mut Columns) -> Result<Option<Model>, StoreError> {

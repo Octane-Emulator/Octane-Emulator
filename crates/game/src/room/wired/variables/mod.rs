@@ -46,8 +46,8 @@ use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
 
-/// How many variables one of them can have.
-const MOST_HELD: usize = 200;
+/// How many variables one of them can have, in a hotel that does not say.
+pub(super) const USUALLY_HELD: usize = 200;
 
 /// Something that can have a variable for longer than an occasion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -69,6 +69,19 @@ impl Keeper {
             Self::Somebody(_) => Holder::User,
             Self::Piece(_) => Holder::Furni,
             Self::Room => Holder::Room,
+        }
+    }
+
+    /// What sort of thing it is, as the creator tools have it, and the number people know it by.
+    pub(super) const fn sort(self) -> (&'static str, i32) {
+        match self {
+            Self::Somebody(number) if number > 0 => ("user", number),
+            Self::Somebody(number) => {
+                let own = number.saturating_neg().div_euclid(2);
+                (if number % 2 == 0 { "pet" } else { "bot" }, own)
+            }
+            Self::Piece(id) => ("furni", id.get()),
+            Self::Room => ("room", 0),
         }
     }
 

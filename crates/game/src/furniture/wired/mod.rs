@@ -26,6 +26,7 @@ mod hours;
 mod kind;
 mod letters;
 mod link;
+mod log;
 mod look;
 mod path;
 mod person;
@@ -67,6 +68,7 @@ pub(crate) mod packet;
 
 pub(crate) use letters::is_same;
 pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
+pub use log::{LogLevel, Note};
 pub use look::{Appearance, Audience as Onlookers, Glow, Look, LookFault, LookKind, Veil};
 pub(crate) use look::{hundredths_of_whole, time_for};
 pub use path::{Detour, Heading, Turn};

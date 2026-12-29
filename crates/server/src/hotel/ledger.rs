@@ -97,6 +97,7 @@ impl Hotel {
                     visit.plays = plays;
                 }
             }
+            Entry::WiredStopped(minutes) => self.wired_stopped(room, minutes),
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
             Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
@@ -285,6 +286,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::TouchedPole(_)
         | Entry::Departed(_)
         | Entry::Plays(..)
+        | Entry::WiredStopped(_)
         | Entry::Relinked(..)
         | Entry::Met(..) => {}
     }

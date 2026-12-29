@@ -23,6 +23,7 @@ mod club;
 mod commands;
 mod contracts;
 mod craft;
+mod creator;
 mod deals;
 mod door;
 mod estate;

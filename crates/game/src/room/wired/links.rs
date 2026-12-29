@@ -259,7 +259,7 @@ impl<C: Client> Room<C> {
         scene: &Scene,
         speaks: impl Fn(&Speaker) -> bool,
     ) -> Vec<ItemId> {
-        let mut links = self.furniture_for(own, scene);
+        let mut links = self.picked_at(own, scene);
         let arrangement = &self.ground.arrangement;
         if let Some(lies) = arrangement.floor_item(effect) {
             let beside = Stack::at(lies.position, arrangement, &self.wired);
@@ -371,13 +371,15 @@ impl<C: Client> Room<C> {
         };
         self.wired.errand = Some(shipment.errand);
         for (trigger, _) in self.triggers_for(cause) {
-            self.wired.meter.come_to(cycle);
+            self.wired.come_to_cycle();
             // One that has gone off before may have changed what this is set to.
             let setup = self.wired.setup(trigger).map(Arc::clone);
             let Some(waits) = setup.as_deref().and_then(stack::trigger) else {
                 continue;
             };
-            if waits.links().contains(link) && self.wired.meter.admits(Cause::Time, false) {
+            // It counts as time does.
+            let tick = Event::new(Cause::Time, None);
+            if waits.links().contains(link) && self.admits(&tick) {
                 self.see_to(|room| {
                     room.wired.news.open();
                     let event = room.arrival(waits, delivery, cause);
