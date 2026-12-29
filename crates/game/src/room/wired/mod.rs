@@ -55,6 +55,8 @@ mod directives;
 mod effects;
 mod environment;
 mod event;
+mod film_packet;
+mod filming;
 mod following;
 mod foreseeing;
 mod freezing;
@@ -64,6 +66,7 @@ mod gifts;
 mod gravity;
 mod happenings;
 mod keys;
+mod labels;
 mod links;
 mod look_packet;
 mod looks;
@@ -102,6 +105,7 @@ mod treating;
 mod triggers;
 mod tuning;
 mod variables;
+mod windows;
 mod wording;
 
 use std::cell::RefCell;
@@ -117,6 +121,7 @@ pub use command::WiredCommand;
 use environment::Environment;
 pub use event::Who;
 pub(super) use event::{Cause, Event};
+pub(super) use filming::View;
 use following::Follower;
 use gauges::Gauges;
 use gravity::Gravity;
@@ -154,6 +159,7 @@ pub use variables::{
     Upkeep, VariableEntry, WebCall, WebRoom, WebSort, WebVariable,
 };
 use variables::{Faces, Overviews, Strides, Values};
+use windows::Windows;
 use wording::Caught;
 
 use super::Room;
@@ -274,6 +280,8 @@ pub struct WiredPass {
     pub bounty: Bounty,
     /// Whether they only try the room out, and build nothing in it.
     pub is_testing: bool,
+    /// Whether they try the room out at all, which whoever may move furniture anywhere does while they build as ever.
+    pub tries_out: bool,
     /// Whether every room is as good as theirs, and so is every box in one.
     pub owns_all: bool,
 }
@@ -515,6 +523,10 @@ pub(super) struct Wired {
     day: i64,
     /// How all looks that looks otherwise than it is.
     looks: Looks,
+    /// The windows people have open.
+    windows: Windows,
+    /// The number of the last bubble on somebody's view.
+    last_bubble: i32,
     /// The dice that roll because boxes have thrown them, and the pulses they come to rest in.
     rolling: BTreeMap<ItemId, u64>,
     /// What people have done as they walk, which is told of when everybody has had their turn.
@@ -581,6 +593,8 @@ impl Wired {
             pursuits: BTreeSet::new(),
             day: 0,
             looks: Looks::default(),
+            windows: Windows::default(),
+            last_bubble: 0,
             rolling: BTreeMap::new(),
             acts: Vec::new(),
             environment: None,
@@ -684,6 +698,7 @@ impl Wired {
         self.frozen.remove(&visit);
         self.deafened.remove(&visit);
         self.looks.part_with(visit);
+        self.windows.part_with(visit);
         let who = Who::Visitor(visit);
         self.followers.retain(|follower| follower.who != who);
     }
@@ -698,6 +713,16 @@ impl Wired {
     /// Whether any waits for somebody to say something.
     pub(super) fn hears_lines(&self) -> bool {
         self.waits_for(Cause::Said) || self.waits_for(Cause::SaidName)
+    }
+
+    /// The number of the next bubble on somebody's view.
+    const fn next_bubble(&mut self) -> i32 {
+        self.last_bubble = if self.last_bubble >= i32::MAX - 1 {
+            1
+        } else {
+            self.last_bubble + 1
+        };
+        self.last_bubble
     }
 
     /// The number of the next time a stack goes off.

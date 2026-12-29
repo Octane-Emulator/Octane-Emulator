@@ -59,8 +59,9 @@ impl<C: Client> Room<C> {
         Environment {
             hears_clicks_on_people: self.wired.waits_for(Cause::Tapped) || self.has_menu(true),
             achievements,
+            inputs: self.awaited_inputs(),
+            has_windows: self.has_windows(),
             has_menus: self.has_menu(false),
-            ..Environment::default()
         }
     }
 

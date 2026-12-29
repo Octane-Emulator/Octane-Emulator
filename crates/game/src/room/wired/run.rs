@@ -275,7 +275,7 @@ impl<C: Client> Room<C> {
             let next = memory.and_then(|memory| memory.next_unseen(&ids));
             next.into_iter().collect()
         } else {
-            order::arrange(&mut effects);
+            order::arrange(&mut effects, &mut self.chance);
             return effects;
         };
         chosen

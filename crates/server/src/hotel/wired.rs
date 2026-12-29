@@ -5,7 +5,8 @@ use std::sync::Arc;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{Family, Form, WebKey};
+use polaris_game::furniture::window::Order;
+use polaris_game::furniture::wired::{Family, Form, Label, WebKey};
 use polaris_game::{Command, Face, ItemId, Understanding, WiredCommand, WiredRules};
 use polaris_net::ConnectionId;
 
@@ -62,6 +63,30 @@ impl Hotel {
             WiredRequest::Choose(of, button) => {
                 self.act(id, |visit| WiredCommand::Choose(visit, of, button).into());
             }
+            WiredRequest::AskWindow(item) => {
+                self.act(id, |visit| WiredCommand::AskWindow(visit, item).into());
+            }
+            WiredRequest::SetWindow(order) => self.set_window(id, order),
+            WiredRequest::AnswerWindow(item, number, name, value) => {
+                self.act(id, |visit| {
+                    WiredCommand::AnswerWindow(visit, item, number, name, value).into()
+                });
+            }
+            WiredRequest::ShutWindow(item) => {
+                self.act(id, |visit| WiredCommand::ShutWindow(visit, item).into());
+            }
+            WiredRequest::WriteLabel(label, text) => self.write_label(id, label, &text),
+            WiredRequest::SetLabel(label, looks, stays_open) => {
+                self.act(id, |visit| {
+                    WiredCommand::SetLabel(visit, label, looks, stays_open).into()
+                });
+            }
+            WiredRequest::ConcludeSpeech(room, speech) => {
+                self.act(id, |visit| {
+                    WiredCommand::ConcludeSpeech(visit, room, speech).into()
+                });
+            }
+            WiredRequest::SkipScene => self.act(id, |visit| WiredCommand::SkipScene(visit).into()),
             WiredRequest::ShowRules => self.show_wired_rules(id),
             WiredRequest::SetRules(masks, timezone) => {
                 self.set_wired_rules(id, masks, timezone.as_deref());
@@ -92,7 +117,8 @@ impl Hotel {
         }
     }
 
-    /// Somebody sends in a form for a box, or something that is none.
+    /// Somebody sends in a form for a box, or something that is none. It takes a while to see to the words on one, so that is
+    /// not done for those who may not set any: the room would have nothing to say to them.
     fn set_box(
         &self,
         id: ConnectionId,
@@ -101,7 +127,7 @@ impl Hotel {
         form: Option<Box<Form>>,
         now: Moment,
     ) {
-        let Some(guest) = self.guest(id) else {
+        let Some(guest) = self.guest(id).filter(|_| self.may_set_boxes(id)) else {
             return;
         };
         let form = form.map(|mut form| {
@@ -120,6 +146,29 @@ impl Hotel {
         self.act(id, |visit| {
             WiredCommand::SetBox(visit, item, family, form).into()
         });
+    }
+
+    /// Somebody sets the window of a piece. The room has to have it as they have sent it, to say what is wrong with it, and
+    /// without the words that nobody may be shown here. Nobody looks for those in what will not be kept, for that can be long.
+    fn set_window(&self, id: ConnectionId, order: Box<Order>) {
+        let clean = if self.may_set_boxes(id) {
+            order.worded(|line| self.editor.censor(line))
+        } else {
+            None
+        };
+        self.act(id, |visit| {
+            WiredCommand::SetWindow(visit, order, clean.map(Box::new)).into()
+        });
+    }
+
+    /// Somebody writes on a label. Only what there is room for is looked at, and only if they may write there.
+    fn write_label(&self, id: ConnectionId, label: ItemId, text: &str) {
+        if self.may_set_boxes(id) {
+            let text = self.editor.censor(&Label::typed(text));
+            self.act(id, |visit| {
+                WiredCommand::WriteLabel(visit, label, text).into()
+            });
+        }
     }
 
     /// Somebody's client says what it understands of what wired does, in every room they go to.

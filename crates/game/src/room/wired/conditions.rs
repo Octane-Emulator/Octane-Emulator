@@ -51,6 +51,10 @@ impl<C: Client> Room<C> {
             Check::Timing(timing) => self.is_time(timing) == wants,
             Check::Place(check) => self.is_so_of_furniture(check, scene, wants),
             Check::Person(check) => self.is_so_of_people(id, check, scene, wants),
+            Check::Filmed { users, quantifier } => {
+                self.are_guided(*users, *quantifier, scene, wants)
+            }
+            Check::Windows(check) => self.have_open(check, scene, wants),
             Check::Stock(stock) => self.is_stocked(stock, scene, wants),
             Check::Stored(stored) => self.is_stored(stored, scene) == wants,
             Check::Compares {

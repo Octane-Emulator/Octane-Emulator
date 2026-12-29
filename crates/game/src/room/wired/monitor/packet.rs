@@ -5,6 +5,9 @@ use jiff::tz::TimeZone;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Line, LogLevel, LogQuery, Monitor, Trouble};
+use crate::room::wired::chests::TOO_MANY_ASKED;
+use crate::room::wired::filming::{NOT_GUIDED, TOO_MANY};
+use crate::room::wired::media::NO_PACK;
 
 const TROUBLES: Header = Header::new(15);
 const PAGE: Header = Header::new(918);
@@ -35,12 +38,17 @@ const LISTED: [(i32, Trouble); 10] = [
     (8, Trouble::TooManyGauges),
 ];
 
-/// What only boxes run into that this hotel does not have yet, by number and name.
-const NOT_YET: [(i32, &str, LogLevel); 4] = [
-    (9, "GROUP_INVITATION_LIMIT", LogLevel::Warning),
-    (10, "CAMERA_NOT_CONTROLLED", LogLevel::Warning),
-    (11, "CINEMATIC_SPEECH_LIMIT", LogLevel::Warning),
-    (12, "TRAX_PACK_NOT_IN_ROOM", LogLevel::Error),
+/// What boxes run into that whoever has rights is told of, by number and name, and the key of what they are told.
+const FAILURES: [(i32, &str, LogLevel, &str); 4] = [
+    (
+        9,
+        "GROUP_INVITATION_LIMIT",
+        LogLevel::Warning,
+        TOO_MANY_ASKED,
+    ),
+    (10, "CAMERA_NOT_CONTROLLED", LogLevel::Warning, NOT_GUIDED),
+    (11, "CINEMATIC_SPEECH_LIMIT", LogLevel::Warning, TOO_MANY),
+    (12, "TRAX_PACK_NOT_IN_ROOM", LogLevel::Error, NO_PACK),
 ];
 
 /// Those that are not on a list of theirs.
@@ -63,6 +71,23 @@ fn signed(number: u32) -> i32 {
 
 fn write_long(packet: &mut PacketWriter, number: i64) {
     packet.write_raw(&number.to_be_bytes());
+}
+
+/// Something that can come up, how often it has, and how long ago that was the last time.
+fn write_trouble(
+    packet: &mut PacketWriter,
+    (id, name, level): (i32, &str, LogLevel),
+    seen: Option<(u32, i64)>,
+    now: i64,
+) -> Result<(), WriteError> {
+    let seen = seen.filter(|&(count, _)| count > 0);
+    packet.write_i32(id);
+    packet.write_string(name)?;
+    packet.write_string(level.name())?;
+    packet.write_i32(seen.map_or(0, |(count, _)| signed(count)));
+    let ago = seen.map_or(NEVER, |(_, last)| now.saturating_sub(last).max(0));
+    write_long(packet, ago);
+    Ok(())
 }
 
 impl Monitor {
@@ -91,41 +116,25 @@ impl Monitor {
     /// None that can happen: the names are short.
     pub fn troubles(&self, now: i64) -> Result<Packet, WriteError> {
         let mut packet = PacketWriter::with_capacity(TROUBLES, 640);
-        packet.write_i32(number(LISTED.len() + NOT_YET.len() + OWN.len()));
+        packet.write_i32(number(LISTED.len() + FAILURES.len() + OWN.len()));
+        let tally = |trouble: Trouble| self.tally(trouble).map(|tally| (tally.count, tally.last));
         for (id, trouble) in LISTED {
             // It is a warning, but not on this list.
             let (name, level) = match trouble {
                 Trouble::NotPlaced => ("PLACEMENT_FAILURE", LogLevel::Error),
                 other => (other.name(), other.level()),
             };
-            self.write_trouble(&mut packet, (id, name, level), Some(trouble), now)?;
+            write_trouble(&mut packet, (id, name, level), tally(trouble), now)?;
         }
-        for (id, name, level) in NOT_YET {
-            self.write_trouble(&mut packet, (id, name, level), None, now)?;
+        for (id, name, level, key) in FAILURES {
+            let failures = self.failures.get(key).copied();
+            write_trouble(&mut packet, (id, name, level), failures, now)?;
         }
         for (id, trouble) in OWN {
             let row = (id, trouble.name(), trouble.level());
-            self.write_trouble(&mut packet, row, Some(trouble), now)?;
+            write_trouble(&mut packet, row, tally(trouble), now)?;
         }
         Packet::seal(packet)
-    }
-
-    fn write_trouble(
-        &self,
-        packet: &mut PacketWriter,
-        (id, name, level): (i32, &str, LogLevel),
-        trouble: Option<Trouble>,
-        now: i64,
-    ) -> Result<(), WriteError> {
-        let tally = trouble.and_then(|trouble| self.tally(trouble));
-        let tally = tally.filter(|tally| tally.count > 0);
-        packet.write_i32(id);
-        packet.write_string(name)?;
-        packet.write_string(level.name())?;
-        packet.write_i32(tally.map_or(0, |tally| signed(tally.count)));
-        let ago = tally.map_or(NEVER, |tally| now.saturating_sub(tally.last).max(0));
-        write_long(packet, ago);
-        Ok(())
     }
 
     /// Everything there is to know of it, for the clients that ask for more than others do.

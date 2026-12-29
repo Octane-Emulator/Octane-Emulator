@@ -5,6 +5,7 @@ use super::bot::{ActKind, CastSource};
 use super::contract::ContractKind;
 use super::directive::DirectiveKind;
 use super::enrolling::EnrollingKind;
+use super::film::ShotKind;
 use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
 use super::happening::HappeningKind;
@@ -263,6 +264,13 @@ pub enum EffectKind {
     Style(StyleKind),
     /// People are told something, or have to say or do it.
     Direct(DirectiveKind),
+    /// The view of people is shown around, or something is shown on it.
+    Film(ShotKind),
+    /// Windows are opened for them, or closed.
+    Window {
+        /// Whether they are opened.
+        opens: bool,
+    },
 }
 
 /// What a condition looks at.
@@ -326,6 +334,10 @@ pub enum CheckKind {
     Place(PlaceCheckKind),
     /// Something about people.
     Person(PersonKind),
+    /// Whether wired shows their view around.
+    Filmed,
+    /// Whether they have windows open.
+    Windows,
 }
 
 /// What an extra changes.
@@ -399,6 +411,8 @@ pub enum ExtraKind {
     Button,
     /// It names what boxes of the room can get people further with.
     Achievements,
+    /// It is a note over a piece of furniture, and no box to clients.
+    Label,
 }
 
 /// What such a thing looks like.
@@ -535,6 +549,17 @@ const ANY_PEOPLE: &[Lot] = &[Lot {
     allowed: SOME_PEOPLE,
     usual: UserSource::Trigger.number(),
 }];
+
+/// The people whose view a box is about, and those it is about besides: up to three lots of them.
+const VIEWERS: &[Lot] = &[Lot {
+    allowed: SOME_PEOPLE,
+    usual: UserSource::Trigger.number(),
+}; 4];
+
+/// So many lots of them.
+const fn viewers(lots: usize) -> &'static [Lot] {
+    VIEWERS.split_at(lots).0
+}
 
 /// The people somebody is looked for among, and those who are looked for.
 const EITHER_PEOPLE: &[Lot] = &[
@@ -744,6 +769,18 @@ const PICKED: Lot = Lot {
 };
 
 const LINK_LOT: &[Lot] = &[PICKED];
+
+/// Whatever says something on somebody's view, and the furniture whose variable a number is.
+const SPEECH_LOTS: &[Lot] = &[
+    Lot {
+        allowed: ANY_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    SCANNED,
+];
+
+/// The furniture whose variables say how dark it gets and how large the spot is, and what that is on.
+const DARKNESS_LOTS: &[Lot] = &[MODELS, SCANNED, MODELS];
 
 /// The Links something goes through.
 const SENDING: Lot = Lot {
@@ -1019,6 +1056,9 @@ impl HappeningKind {
             Self::ClicksSomebody => Traits::of(24, IDLE_PICKS),
             Self::ChangesGroup => Traits::of(31, PICKS).starting_with(&[0]),
             Self::ChoosesButton => Traits::of(35, PICKS).starting_with(&[1]),
+            Self::SkipsScene => Traits::of(34, PICKS),
+            Self::AnswersWindow => Traits::of(33, PICKS).about(LINK_LOT),
+            Self::EndsWindow => Traits::of(32, PICKS).about(LINK_LOT),
         }
     }
 }
@@ -1122,9 +1162,42 @@ impl EffectKind {
             }
             Self::Look(LookKind::Veil) => Traits::of(61, PICKS),
             Self::Look(LookKind::Glow) => Traits::of(62, PICKS),
+            Self::Film(shot) => shot.traits(),
+            Self::Window { opens } => window_traits(opens),
             Self::Tune(TuningKind::Height) => Traits::of(53, PICKS),
             Self::Tune(TuningKind::Rollers) => Traits::of(1_088, 0),
             Self::Tune(TuningKind::Music) => Traits::of(1_093, 0),
+        }
+    }
+}
+
+/// The traits of a box that opens windows, or closes them.
+const fn window_traits(opens: bool) -> Traits {
+    Traits::of(if opens { 67 } else { 68 }, PICKS)
+        .about(LINK_LOT)
+        .and_people()
+        .starting_with(&[0])
+}
+
+impl ShotKind {
+    const fn traits(self) -> Traits {
+        let traits = match self {
+            Self::Take => Traits::of(76, PICKS).and(viewers(1)),
+            Self::GiveBack => Traits::of(70, PICKS).and(viewers(1)),
+            Self::Shake => Traits::of(71, PICKS).and(viewers(1)),
+            Self::Zoom => Traits::of(74, PICKS).and(viewers(1)),
+            Self::Tint => Traits::of(75, PICKS).and(viewers(1)),
+            Self::Move => Traits::of(72, PICKS).about(ONE_LOT).and(viewers(2)),
+            Self::Follow => Traits::of(73, PICKS).about(ONE_LOT).and(viewers(2)),
+            Self::Silence => Traits::of(86, PICKS).about(ONE_LOT).and(viewers(2)),
+            Self::Speak => Traits::of(80, PICKS).about(SPEECH_LOTS).and(viewers(3)),
+            Self::Darken => Traits::of(79, PICKS).about(DARKNESS_LOTS).and(viewers(4)),
+        };
+        let traits = traits.starting_with(self.usual());
+        if traits.furni.is_empty() {
+            traits
+        } else {
+            traits.and_walls()
         }
     }
 }
@@ -1395,6 +1468,10 @@ impl CheckKind {
             (Self::Timing(kind), _) => kind.traits().code,
             (Self::Place(kind), _) => kind.traits().code,
             (Self::Person(kind), is_negated) => kind.code(is_negated),
+            (Self::Windows, false) => 47,
+            (Self::Windows, true) => 50,
+            (Self::Filmed, false) => 48,
+            (Self::Filmed, true) => 51,
         }
     }
 
@@ -1459,6 +1536,17 @@ impl CheckKind {
             Self::Timing(kind) => kind.traits(),
             Self::Place(kind) => kind.traits(),
             Self::Person(kind) => kind.traits(is_negated),
+            Self::Filmed => Traits {
+                quantifier: 2,
+                ..Traits::of(code, PICKS).and_people()
+            },
+            Self::Windows => Traits {
+                quantifier: 2,
+                ..Traits::of(code, PICKS)
+                    .about(LINK_LOT)
+                    .and_people()
+                    .starting_with(&[0])
+            },
             Self::Survey => Traits {
                 quantifier: 3,
                 ..Traits::of(code, PICKS)
@@ -1549,6 +1637,7 @@ impl ExtraKind {
             Self::WebApi => Traits::of(2_002, 0),
             Self::Button => Traits::of(2_004, 0).starting_with(&menu::USUAL),
             Self::Achievements => Traits::of(2_001, 0),
+            Self::Label => Traits::of(3_000, 0),
         }
     }
 }
@@ -1586,6 +1675,9 @@ impl BoxKind {
     /// Old catalogues have other names for some of them.
     #[must_use]
     pub fn named(behaviour: &str) -> Option<Self> {
+        if behaviour == "wf_label" {
+            return Some(Self::Extra(ExtraKind::Label));
+        }
         let (family, name) = behaviour.strip_prefix("wf_")?.split_once('_')?;
         match family {
             "trg" => trigger_named(name).map(Self::Trigger),
@@ -1736,6 +1828,9 @@ fn happening_named(name: &str) -> Option<HappeningKind> {
         "click_user" | "click_bot" => HappeningKind::ClicksSomebody,
         "group_membership" => HappeningKind::ChangesGroup,
         "click_context_menu" => HappeningKind::ChoosesButton,
+        "cine_skip_camera" => HappeningKind::SkipsScene,
+        "ui_input" => HappeningKind::AnswersWindow,
+        "ui_closed" => HappeningKind::EndsWindow,
         _ => return None,
     })
 }
@@ -1865,7 +1960,29 @@ fn effect_of_an_area_named(name: &str) -> Option<EffectKind> {
         "mute_triggerer" => EffectKind::Direct(DirectiveKind::Mute),
         "set_speech_visibility" => EffectKind::Direct(DirectiveKind::Audience),
         "click_conf" => EffectKind::Direct(DirectiveKind::Clicks),
-        _ => return provider_named(name),
+        "open_ui" => EffectKind::Window { opens: true },
+        "close_ui" => EffectKind::Window { opens: false },
+        _ => {
+            let shot = name.strip_prefix("cine_").and_then(shot_named);
+            return shot.map(EffectKind::Film).or_else(|| provider_named(name));
+        }
+    })
+}
+
+/// What a box about the view of people does, by the rest of its name.
+fn shot_named(name: &str) -> Option<ShotKind> {
+    Some(match name {
+        "control_camera" => ShotKind::Take,
+        "stop_camera" => ShotKind::GiveBack,
+        "camera_shake" => ShotKind::Shake,
+        "move_camera" => ShotKind::Move,
+        "follow_object" => ShotKind::Follow,
+        "zoom_camera" => ShotKind::Zoom,
+        "camera_fx" => ShotKind::Tint,
+        "darkness" => ShotKind::Darken,
+        "speech" => ShotKind::Speak,
+        "close_speech" => ShotKind::Silence,
+        _ => return None,
     })
 }
 
@@ -1975,6 +2092,10 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "not_furni_opacity_is" => (CheckKind::Place(PlaceCheckKind::Seen), true),
         "trg_frn_adjacent_state" => (CheckKind::Place(PlaceCheckKind::Beside), false),
         "user_on_furni_with_state" => (CheckKind::Place(PlaceCheckKind::Under), false),
+        "cine_camera_controlled" => (CheckKind::Filmed, false),
+        "cine_no_camera_control" => (CheckKind::Filmed, true),
+        "ui_is_open" => (CheckKind::Windows, false),
+        "ui_not_open" => (CheckKind::Windows, true),
         _ => {
             let (kind, is_negated) = person_named(name)?;
             (CheckKind::Person(kind), is_negated)

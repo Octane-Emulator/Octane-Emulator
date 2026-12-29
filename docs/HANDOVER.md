@@ -78,7 +78,11 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-What came last are the triggers of wired that wait for what people do, clicks on people and the menus boxes put buttons into, and the boxes that
+What came last are the boxes of wired that show the view of people around as in a film, the windows that furniture has and boxes open, and
+labels (`film.rs`, `window.rs` and `label.rs` in `furniture/wired/`, `furniture/window/`, `filming.rs`, `windows.rs` and `labels.rs` in `room/wired/`, `variables/endings.rs`,
+and `furniture/window.rs` in `server`). Nobody has tried them in a real client.
+
+Before that the triggers of wired that wait for what people do, clicks on people and the menus boxes put buttons into, and the boxes that
 talk to people and for them (`happening.rs`, `menu.rs` and `directive.rs` in `furniture/wired/`, `happenings.rs`, `taps.rs`, `menu.rs`,
 `directives.rs` and `environment.rs` in `room/wired/`, `hotel/dictation.rs` in `server`).
 
@@ -182,8 +186,7 @@ loops over targets there must not hold on to anything of the room.
 What looks otherwise than it is belongs to the room alone (`room/wired/looks.rs`). Whatever tells a client of furniture or people it has
 not seen before has to call `describe_looks` after that, as coming in does. Something new that clients draw is one more `Layer`.
 
-`order.rs` has the rules for effects that wait for others beside them, but for those about scenes, whose boxes
-are not here yet, save for the one that has people walk to furniture.
+`order.rs` has the rules for effects that wait for others beside them. Those about the view of people have a place each and come after all others.
 
 Whatever takes something out of a chest does so in memory first, by `Chest::take`, `draw` or `take_coins`, and puts it back if the
 database refuses. Whatever puts something in tells the chest what to `expect`, and does so once the database has it. Both end in
@@ -205,7 +208,8 @@ waits for an answer to has to be let through in `Entry::without_doubles`, and a 
 furniture that has rows of its own in the database, or money behind it, belongs in `Doubling::can_be_of`.
 
 `Room::put_new` puts anything new on the floor, whoever has it do so. `Room::fail` tells whoever has rights that a box cannot do its part.
-`Visitor::is_guided` is for whatever shows somebody's view around: once that sets it, the box that has people walk to furniture does.
+What wired does with somebody's view is the `View` in their `Visitor`. A new command by which somebody uses furniture has to be in `hold_back` in
+`room/testing.rs`, or it works while they are shown around and may use nothing, and a new way to walk by oneself has to ask `View::may_walk`.
 
 What boxes get people further with is an `Entry` that the hotel sees to in `hotel/progress.rs`, and never something the room does.
 Whatever changes how far somebody is with quests or tasks has to call `Hotel::tell_headway`, or variables of those go by what was. If a box
@@ -214,7 +218,10 @@ that room told how far they are, for it has asked for something else, if for any
 Every `Entry::Pursued` has to be answered with a `Headway` that says so, for the room counts how many it still waits for.
 
 What clients are told of the wired in a room is `Environment` in `room/wired/environment.rs`, which is packet 347. They are told again
-whenever it is something else after a box has been set, put down or taken away. Boxes that open windows set its other fields there.
+whenever it is something else after a box or a window has been set, put down or taken away.
+
+`Entry::Gagged` tells the hotel that somebody may say nothing while they are shown around. Whatever people come to say by goes through `Room::is_silenced`, which
+knows it as well, and in the hotel by `is_gagged`.
 
 Anything new that has a bot say something goes through `speak_up`, or `utter_as_bot` for what wired has already heard. A bot
 that brings something or goes after somebody is a `Job` that plans the next look itself. Going after somebody ends when
@@ -306,7 +313,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. The rest of wired, as above.
+1. Copying the wired of a room in the creator tools.
 2. What is left of furniture waits for another subject: seeds for monster
    plants, and checking sold clothing for changing one's looks.
 3. The rest of RCON.

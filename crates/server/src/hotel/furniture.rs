@@ -278,6 +278,8 @@ impl Hotel {
             | Entry::Wired(..)
             | Entry::Tagged(..)
             | Entry::Muted(..)
+            | Entry::Gagged(..)
+            | Entry::WindowSet(..)
             | Entry::Commanded { .. }
             | Entry::Variable(_)
             | Entry::Lit(_)

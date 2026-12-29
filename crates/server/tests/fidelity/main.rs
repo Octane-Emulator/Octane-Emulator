@@ -50,6 +50,7 @@ mod quests;
 mod recycler;
 mod regime;
 mod rounds;
+mod scenes;
 mod screen;
 mod settings;
 mod sights;
@@ -61,6 +62,7 @@ mod tracks;
 mod trade;
 mod variables;
 mod web;
+mod windows;
 mod wired;
 
 use std::collections::HashMap;

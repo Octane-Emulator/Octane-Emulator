@@ -22,6 +22,8 @@
 //! `fx` is some furniture that gives people effects, with those for men and for women, those it hands out and its state;
 //! `allowed` and `blocked` have the effects that the hotel lets boxes have people wear and those it does not, and `rank` the
 //! rank of whoever sets the boxes from then on. `grants` says of a permission whether they hold it.
+//! `wired_scenes.txt` is for boxes that show the view of people around and for those about windows, and `window` is
+//! furniture with one of those, with its square and what it is set to.
 //! `whose` says who has the box from then on, `wired_panels.txt` is about boards beside variables and the box with keys for
 //! the web.
 //! `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
@@ -48,6 +50,7 @@ use polaris_server::account::{Account, Grant, Rank};
 use polaris_server::chat::Editor;
 use polaris_server::chest::size;
 use polaris_server::command::Vocabulary;
+use polaris_server::furniture::window;
 use polaris_server::knowledge::Texts;
 use polaris_server::wired::{form, stored};
 use polaris_server::{House, Settings, sample};
@@ -80,6 +83,7 @@ const TIMES: &str = include_str!("../golden/wired_times.txt");
 const PERSONS: &str = include_str!("../golden/wired_persons.txt");
 const DOINGS: &str = include_str!("../golden/wired_doings.txt");
 const LOGS: &str = include_str!("../golden/wired_logs.txt");
+const SCENES: &str = include_str!("../golden/wired_scenes.txt");
 
 /// Whoever has the box and whoever looks at it, unless the file says that somebody else has it.
 const OWNER: i32 = 2;
@@ -250,6 +254,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         growth: None,
         chest: None,
         scores: None,
+        window: None,
     }
 }
 
@@ -307,6 +312,23 @@ fn chests(golden: &'static str) -> impl Iterator<Item = FloorItem> {
             inside,
         )));
         let square = [x, y].map(|at| u16::try_from(at).unwrap());
+        floor_item(item, square.into(), 0.0, 0)
+    })
+}
+
+/// The windows in the room of a file: the number of each, its behaviour, its square and its text.
+fn windows(golden: &'static str) -> impl Iterator<Item = FloorItem> {
+    let windows = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("window "));
+    windows.map(|line| {
+        let words: Vec<&str> = line.splitn(5, ' ').collect();
+        let mut item = item(words[0].parse().unwrap(), 18, words[1], "0", Mount::Floor);
+        let Nature::Window(kind) = item.definition.kind.nature else {
+            panic!("this is no window: {line}");
+        };
+        item.window = Some(Arc::new(window::read(kind, words[4])));
+        let square = [words[2], words[3]].map(|at| at.parse().unwrap());
         floor_item(item, square.into(), 0.0, 0)
     })
 }
@@ -500,7 +522,10 @@ impl Bench {
         let house = House::new(&Settings::new(settings.into()));
         let lies = boxes(golden);
         let mut arrangement = arrangement(&lies);
-        for item in chests(golden).chain(dressers(golden)) {
+        for item in chests(golden)
+            .chain(dressers(golden))
+            .chain(windows(golden))
+        {
             arrangement.put(item);
         }
         let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
@@ -568,6 +593,10 @@ impl Bench {
             "contract",
             "act_init_transaction",
             "act_cancel_transaction",
+            "_cine_",
+            "_ui_",
+            "_open_ui",
+            "_close_ui",
         ];
         let remembers = remembers.iter().any(|name| self.behaviour.contains(name));
         let has_strays = remembers && theirs.contains("999");
@@ -663,11 +692,12 @@ impl Bench {
         let named = |name: &str| BoxKind::named(name).unwrap();
         let hears = Setup::fresh(named("wf_trg_says_something"));
         let sends = stored::read(named("wf_act_send_signal"), SENDER, &self.arrangement).unwrap();
-        // One that sends a message lies by itself, and so does one that hands people something.
+        // One that sends a message lies by itself, and so do those that hand people something or speak on their view.
         let is_alone = [
             "wf_act_send_message",
             "wf_act_give_effect",
             "wf_act_give_handitem",
+            "wf_act_cine_speech",
         ];
         let beside = (!is_alone.contains(&self.behaviour)).then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
@@ -903,7 +933,7 @@ impl Bench {
             assert!(ours.contains(&said), "{ours}");
             let ours = ours.replace(&said, &format!("{:08x}{code:08x}", 0));
             self.compare(line, &ours, theirs);
-        } else if ours.contains(EFFECTS) {
+        } else if ours.contains(EFFECTS) && !self.behaviour.contains("_cine_") {
             self.compare(line, &effects_in_order(ours), &effects_in_order(theirs));
         } else if is_in_no_order(self.behaviour)
             || has_recorded
@@ -984,6 +1014,13 @@ fn in_order(text: &str, is_a_set: bool) -> String {
             fields.remove(way);
         }
     }
+    // Neither is a variable that nobody has chosen, by either way of saying that.
+    let is_none = |value: &Value| {
+        value
+            .as_str()
+            .is_some_and(|name| ["", "n"].contains(&name.trim()))
+    };
+    fields.retain(|name, value| !(name.starts_with("variableId") && is_none(value)));
     fields.retain(|_, value| *value != Value::String(String::new()));
     Value::Object(fields).to_string()
 }
@@ -1261,7 +1298,7 @@ fn replay(golden: &'static str) {
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
             "#" | "lies" | "near" | "there" | "chest" | "article" | "guild" | "fx" | "allowed"
-            | "blocked" => {}
+            | "blocked" | "window" => {}
             "rank" => bench.rank = rest.parse().unwrap(),
             "grants" => {
                 let (permission, is_held) = rest.split_once(' ').unwrap();
@@ -1390,4 +1427,9 @@ fn a_box_that_switches_the_dimmer_is_shown_the_same() {
 #[test]
 fn boxes_that_provide_something_are_too() {
     replay(SUPPLIES);
+}
+
+#[test]
+fn boxes_that_show_views_around_and_windows_are_too() {
+    replay(SCENES);
 }

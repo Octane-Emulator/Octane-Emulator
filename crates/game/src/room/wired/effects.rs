@@ -154,6 +154,8 @@ impl<C: Client> Room<C> {
             Deed::Look(look) => self.change_looks(scene, look),
             Deed::Tune(tuning) => self.tune(scene, id, tuning),
             Deed::Style(style) => self.style(scene, style),
+            Deed::Film(film) => self.film(scene, film),
+            Deed::Window(deed) => self.open_or_close(deed, scene),
         }
         true
     }

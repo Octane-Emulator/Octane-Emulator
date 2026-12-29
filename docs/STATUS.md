@@ -7,19 +7,19 @@ What of the Polaris emulator is here, and what is not. The reference is its `dev
 ## In short
 
 The core is finished, and so is most of what happens in a room and of what is around the rooms: friends, money, the
-shop, trading, guilds and moderation. The rest of wired is still to be done. It is
+shop, trading, guilds and moderation. All wired boxes are here as well. It is
 a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 486 | 719 | 68% |
+| Requests of a client that are read | 494 | 719 | 69% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 310 | 330 | 94% |
+| Wired boxes | 330 | 330 | 100% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3077 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3134 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -64,10 +64,10 @@ There are 3077 tests. Those named `fidelity` hold the Rust to what the emulator'
 
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
-| 🟡 | Triggers | 42 | 45 |
-| 🟡 | Effects | 110 | 122 |
-| 🟡 | Conditions | 86 | 90 |
-| 🟡 | Extras | 52 | 53 |
+| ✅ | Triggers | 45 | 45 |
+| ✅ | Effects | 122 | 122 |
+| ✅ | Conditions | 90 | 90 |
+| ✅ | Extras | 53 | 53 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -99,19 +99,18 @@ day or once in a while. Boxes give people tags and have them wear effects.
 Triggers wait for people to dance, to sleep, to press a key, to say their name, to join a group and to click somebody, and boxes put
 buttons into the menus that open then. Boxes say who hears a line, talk to people in windows, have them say things and
 carry out commands, and keep them quiet.
+They take hold of what people see and show them around as in a film, with somebody speaking, effects and darkness. Furniture has windows with buttons, keys and
+questions, which boxes open and wait for an answer in, and labels say what something is there for.
 In the creator tools owners say who may look into boxes and set them, and see what wired has to do in their room, what goes wrong and what
 boxes write down for them. They can have the room opened again or put back to how it was, and try it out as a guest finds it.
 They look for variables there and change what people and things have, also of people who are away. Boards in the room rank whoever has
 the most of one, and programs read and change them over the web with keys out of a box, if the hotel lets them.
 
-Still to come, in this order:
-
-1. copying the setup of a room in the creator tools
-2. what is left of small boxes
+All boxes are here. Still to come: copying the setup of a room in the creator tools.
 
 ## What comes next
 
-1. The rest of wired, as above
+1. Copying the wired of a room, as above
 2. Habbicons and what else there is
 
 ## More

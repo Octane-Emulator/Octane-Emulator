@@ -10,6 +10,7 @@ use super::chest::{Payout, Stocktaking, Stored};
 use super::contract::{Contract, Dealing, Rescission};
 use super::directive::Directive;
 use super::enrolling::Enrolling;
+use super::film::Film;
 use super::flight::{Curve, Throw};
 use super::form::FormLimits;
 use super::game::{GameCheck, Play, Reading as ClockReading, Side};
@@ -18,6 +19,7 @@ use super::gift::{Gift, Raffle, Stock, Wealth};
 use super::happening::Happening;
 use super::hours::Timing;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::label::Label;
 use super::leaderboard::Leaderboard;
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::log::Note;
@@ -44,6 +46,7 @@ use super::variable::{
     Ranking, Subject, VariableWatch,
 };
 use super::web::WebKeys;
+use super::window::{WindowCheck, WindowDeed, windows_of};
 use super::wording::{Insert, Written};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
@@ -534,6 +537,10 @@ pub enum Deed {
     Style(Box<Style>),
     /// People are told something, or have to say or do it.
     Direct(Box<Directive>),
+    /// The view of people is shown around, or something is shown on it.
+    Film(Box<Film>),
+    /// Windows are opened for them, or closed.
+    Window(WindowDeed),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -921,6 +928,15 @@ pub enum Check {
     Place(PlaceCheck),
     /// Something is so of people, or they have not been let by before.
     Person(Box<PersonCheck>),
+    /// Wired shows the view of people around.
+    Filmed {
+        /// The people.
+        users: UserSource,
+        /// Whether that of all of them has to be.
+        quantifier: Quantifier,
+    },
+    /// People have windows open.
+    Windows(WindowCheck),
 }
 
 /// Whether something has to be so for all or for any.
@@ -1071,6 +1087,8 @@ pub enum Extra {
     Button(Box<Button>),
     /// Boxes of the room can get people further with these achievements, if the hotel lets them.
     Achievements(Vec<String>),
+    /// It is a note over a piece of furniture.
+    Label(Label),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1307,12 +1325,14 @@ impl Setup {
                 Check::Aged(age) => has(&age.what.furni),
                 Check::Survey(survey) => survey.items.contains(&id),
                 Check::Place(check) => check.items().contains(&id),
+                Check::Windows(check) => has(&check.picks),
                 Check::Before(_)
                 | Check::MovesFit
                 | Check::After(_)
                 | Check::Timing(_)
                 | Check::Crowd { .. }
                 | Check::Wealth { .. }
+                | Check::Filmed { .. }
                 | Check::People { .. } => false,
             },
             Self::Extra(extra) => match extra {
@@ -1397,12 +1417,14 @@ impl Setup {
                 }
                 Check::Survey(survey) => survey.items.retain(|item| *item != id),
                 Check::Place(check) => check.items_mut().retain(|item| *item != id),
+                Check::Windows(check) => drop_from(&mut check.picks),
                 Check::Before(_)
                 | Check::MovesFit
                 | Check::After(_)
                 | Check::Timing(_)
                 | Check::Crowd { .. }
                 | Check::Wealth { .. }
+                | Check::Filmed { .. }
                 | Check::People { .. } => {}
             },
             Self::Extra(extra) => match extra {
@@ -1690,6 +1712,8 @@ impl Deed {
             EffectKind::Tune(kind) => Self::Tune(Tuning::fresh(kind)),
             EffectKind::Style(kind) => Self::Style(Box::new(Style::fresh(kind))),
             EffectKind::Direct(kind) => Self::Direct(Box::new(Directive::fresh(kind))),
+            EffectKind::Film(kind) => Self::Film(Box::new(Film::fresh(kind))),
+            EffectKind::Window { opens } => Self::Window(WindowDeed::fresh(opens)),
             EffectKind::Gather => Self::gather_nothing(),
         }
     }
@@ -1771,6 +1795,8 @@ impl Deed {
             Self::Tune(tuning) => EffectKind::Tune(tuning.kind()),
             Self::Style(style) => EffectKind::Style(style.kind()),
             Self::Direct(directive) => EffectKind::Direct(directive.kind()),
+            Self::Film(film) => EffectKind::Film(film.shot.kind()),
+            Self::Window(deed) => EffectKind::Window { opens: deed.opens },
         }
     }
 
@@ -1843,6 +1869,8 @@ impl Deed {
             Self::Look(look) => look.needs_somebody(),
             Self::Style(style) => style.needs_somebody(),
             Self::Direct(directive) => matches!(directive.users(), UserSource::Trigger),
+            Self::Film(film) => film.needs_somebody(),
+            Self::Window(deed) => matches!(deed.users, UserSource::Trigger),
             _ => false,
         }
     }
@@ -1915,6 +1943,8 @@ impl Deed {
             Self::Treat(treat) => treat.picks().into_iter().any(has),
             Self::Approach(approach) => approach.picks().any(has),
             Self::Look(look) => look.furni.items.contains(&id),
+            Self::Film(film) => film.mentions(id),
+            Self::Window(deed) => deed.picks.items.contains(&id),
             Self::Tune(tuning) => {
                 let picks = tuning.picks();
                 picks.is_some_and(|picks| picks.items.contains(&id))
@@ -2017,6 +2047,8 @@ impl Deed {
             Self::Treat(treat) => treat.picks_mut().into_iter().for_each(drop_from),
             Self::Approach(approach) => approach.picks_mut().for_each(drop_from),
             Self::Look(look) => look.furni.items.retain(|item| *item != id),
+            Self::Film(film) => film.forget(id),
+            Self::Window(deed) => deed.picks.items.retain(|item| *item != id),
             Self::Tune(tuning) => {
                 if let Some(picks) = tuning.picks_mut() {
                     picks.items.retain(|item| *item != id);
@@ -2127,6 +2159,16 @@ impl Check {
             CheckKind::Timing(kind) => Self::Timing(Timing::fresh(kind)),
             CheckKind::Place(kind) => Self::Place(PlaceCheck::fresh(kind)),
             CheckKind::Person(kind) => Self::Person(Box::new(PersonCheck::fresh(kind))),
+            CheckKind::Filmed => Self::Filmed {
+                users: UserSource::Trigger,
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Windows => Self::Windows(WindowCheck {
+                picks: windows_of(Vec::new()),
+                users: UserSource::Trigger,
+                by_group: false,
+                quantifier: Quantifier::All,
+            }),
             CheckKind::Stands => Self::Stands {
                 picks,
                 users: UserSource::Trigger,
@@ -2184,6 +2226,8 @@ impl Check {
             Self::Timing(timing) => CheckKind::Timing(timing.kind()),
             Self::Place(check) => CheckKind::Place(check.kind()),
             Self::Person(check) => CheckKind::Person(check.kind()),
+            Self::Filmed { .. } => CheckKind::Filmed,
+            Self::Windows(_) => CheckKind::Windows,
             Self::Stands { .. } => CheckKind::Stands,
             Self::Occupied { .. } => CheckKind::Occupied,
             Self::Covered { .. } => CheckKind::Covered,
@@ -2277,6 +2321,7 @@ impl Extra {
             ExtraKind::WebApi => Self::WebApi(Box::default()),
             ExtraKind::Button => Self::Button(Box::default()),
             ExtraKind::Achievements => Self::Achievements(Vec::new()),
+            ExtraKind::Label => Self::Label(Label::default()),
         }
     }
 
@@ -2320,6 +2365,7 @@ impl Extra {
             Self::WebApi(_) => ExtraKind::WebApi,
             Self::Button(_) => ExtraKind::Button,
             Self::Achievements(_) => ExtraKind::Achievements,
+            Self::Label(_) => ExtraKind::Label,
         }
     }
 

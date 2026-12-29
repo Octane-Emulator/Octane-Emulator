@@ -5,8 +5,9 @@ use polaris_game::furniture::wired::{
 };
 use serde::{Deserialize, Serialize};
 
+use super::film::FilmText;
 use super::official::OfficialText;
-use super::{Source, Text};
+use super::{Source, Text, window};
 
 /// The text of one that waits for something in somebody's hand.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -54,6 +55,9 @@ impl Source<'_> {
             HappeningKind::BeginsDancing => Happening::BeginsDancing,
             HappeningKind::StopsDancing => Happening::StopsDancing,
             HappeningKind::RoomOpens => Happening::RoomOpens,
+            HappeningKind::SkipsScene => Happening::SkipsScene,
+            HappeningKind::EndsWindow => Happening::EndsWindow(self.ended_windows()),
+            HappeningKind::AnswersWindow => Happening::AnswersWindow(self.answers()),
             HappeningKind::TakesItem => {
                 let text: ItemText = self.own_fields().unwrap_or_default();
                 Happening::TakesItem(text.hand_item_id.max(0))
@@ -107,6 +111,10 @@ pub(super) fn write(setup: &Setup) -> Option<serde_json::Result<String>> {
         | Happening::BeginsDancing
         | Happening::StopsDancing
         | Happening::RoomOpens => Ok(String::new()),
+        Happening::SkipsScene => serde_json::to_string(&FilmText::plain()),
+        Happening::EndsWindow(_) | Happening::AnswersWindow(_) => {
+            return window::write_happening(happening);
+        }
         Happening::TakesItem(item) => serde_json::to_string(&ItemText {
             hand_item_id: *item,
         }),

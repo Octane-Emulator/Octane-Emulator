@@ -98,6 +98,12 @@ pub(in crate::room) enum Cause {
     ChangedGroup,
     /// Somebody has chosen a button in a menu.
     Chose,
+    /// Somebody has skipped it that their view is shown around.
+    Skipped,
+    /// Somebody has done something in a window.
+    Answered,
+    /// Somebody is done with one.
+    EndedWindow,
 }
 
 /// What else there is to know of some of these.
@@ -114,6 +120,8 @@ pub(in crate::room) enum Detail {
     },
     /// The group, and whether somebody is not in it any more.
     Group(i32, bool),
+    /// What somebody has done in a window, as triggers know it.
+    Input(Arc<str>),
 }
 
 impl Cause {
@@ -172,7 +180,11 @@ impl Cause {
             Self::SaidName => "USER_SAYS_USERNAME",
             Self::ClickedTile => "USER_CLICKS_TILE",
             Self::Tapped => "USER_CLICKS_USER",
-            Self::ChangedGroup | Self::Chose => "CUSTOM",
+            Self::ChangedGroup
+            | Self::Chose
+            | Self::Skipped
+            | Self::Answered
+            | Self::EndedWindow => "CUSTOM",
         }
     }
 }

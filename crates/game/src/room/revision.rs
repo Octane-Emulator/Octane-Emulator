@@ -45,8 +45,11 @@ impl<C: Client> Room<C> {
     /// Has somebody hold other rights. Everybody sees it, by what they carry.
     pub(super) fn entitle(&mut self, visit: VisitId, rights: Rights, wired: WiredPass) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
-            visitor.wired = wired;
+            let could_look = std::mem::replace(&mut visitor.wired, wired).may_look;
             visitor.entitle(rights);
+            if could_look != wired.may_look {
+                self.describe_labels(visit);
+            }
         }
     }
 

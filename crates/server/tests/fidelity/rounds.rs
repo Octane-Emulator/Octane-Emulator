@@ -238,6 +238,7 @@ fn piece(id: &str, definition: Arc<Definition>, place: [&str; 3], state: String)
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::North,

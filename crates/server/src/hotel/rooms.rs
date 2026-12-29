@@ -172,6 +172,8 @@ pub(super) struct Visit {
     since: i64,
     /// Whether they are in a team of a game there.
     pub(super) plays: bool,
+    /// Whether they may say nothing there now, as wired shows their view around.
+    pub(super) is_gagged: bool,
 }
 
 /// A room people are in, as far as the hotel has to know of it.
@@ -700,6 +702,7 @@ impl Hotel {
                 room: room.id,
                 since: came_at,
                 plays: false,
+                is_gagged: false,
             },
         );
         let place = room.id;

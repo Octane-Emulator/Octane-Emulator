@@ -26,7 +26,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The players a box is about.
-    fn players_for(&self, users: UserSource, scene: &Scene) -> Vec<VisitId> {
+    pub(super) fn players_for(&self, users: UserSource, scene: &Scene) -> Vec<VisitId> {
         let people = self.people_for(users, scene).into_iter();
         let players = people.filter_map(|who| match who {
             Who::Visitor(visit) => Some(visit),
@@ -35,7 +35,7 @@ impl<C: Client> Room<C> {
         players.collect()
     }
 
-    fn name_of_visitor(&self, visit: VisitId) -> String {
+    pub(super) fn name_of_visitor(&self, visit: VisitId) -> String {
         let visitor = self.visitor(visit);
         visitor.map_or_else(String::new, |visitor| visitor.profile.name.clone())
     }

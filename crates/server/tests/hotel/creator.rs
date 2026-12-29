@@ -260,7 +260,7 @@ async fn furniture_is_put_back_as_it_was_when_a_box_was_set() {
 }
 
 /// Says how somebody likes the creator tools.
-async fn like(client: &mut Client, tries_rooms: bool) {
+pub(crate) async fn like(client: &mut Client, tries_rooms: bool) {
     client
         .say(1226, |body| {
             body.write_bool(true);

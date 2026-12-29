@@ -38,14 +38,21 @@ const AUTHOR: &str = "configuredbyuserid";
 /// What goes before the number of the piece that a variable is kept by.
 const VARIABLES: [&str; 6] = ["custom:", "user:", "furni:", "room:", "ctx:", ""];
 
+/// What a field is called without the number that it has if it is the second of its sort.
+fn unnumbered(field: &str) -> &str {
+    field.trim_end_matches(|letter: char| letter.is_ascii_digit())
+}
+
 /// Whether a field of this name says which variables, rather than what they are called.
 fn names_variables(field: &str) -> bool {
+    let field = unnumbered(field);
     let ends = |ends: &[&str]| ends.iter().any(|end| field.ends_with(end));
     ends(&["token", "tokens"]) || (field.contains("variable") && ends(&["id", "ids", "variables"]))
 }
 
 /// Whether a field of this name has the numbers of furniture.
 fn names_pieces(field: &str) -> bool {
+    let field = unnumbered(field);
     (field.ends_with("id") || field.ends_with("ids"))
         && field != "typeid"
         && !OTHERS.iter().any(|other| field.contains(other))
@@ -177,6 +184,13 @@ mod tests {
     fn a_variable_is_kept_by_the_copy() {
         let data = r#"{"variableToken":"custom:12","variableIds":["user:5","x:5","5","007"],"variableName":"12","note":"custom:5"}"#;
         let other = r#"{"variableToken":"custom:112","variableIds":["user:105","x:5","105","007"],"variableName":"12","note":"custom:5"}"#;
+        assert_eq!(after(data).as_deref(), Some(other));
+    }
+
+    #[test]
+    fn what_was_picked_second_is_among_the_copies_as_well() {
+        let data = r#"{"itemIds2":[12],"intParams":[5],"variableId":"user:5","variableId2":"furni:12","keys":[5]}"#;
+        let other = r#"{"itemIds2":[112],"intParams":[5],"variableId":"user:105","variableId2":"furni:112","keys":[5]}"#;
         assert_eq!(after(data).as_deref(), Some(other));
     }
 

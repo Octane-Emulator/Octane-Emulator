@@ -55,8 +55,11 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.rules(rule)
     }
 
-    /// Whether somebody is not heard where they are.
+    /// Whether somebody is not heard where they are, or says nothing at all as wired shows their view around.
     pub(super) fn is_silenced(&self, speaker: &Visitor<C>, voice: Voice) -> bool {
+        if !speaker.view.may_talk() {
+            return true;
+        }
         let may_whisper =
             matches!(voice, Voice::Whisper(_)) && self.settings.chat.whispers_pass_silence;
         if speaker.presence.is_always_heard || may_whisper {
@@ -297,6 +300,7 @@ impl<C: Client> Room<C> {
                 newcomer.client.send(&packet);
             }
         }
+        self.describe_labels(newcomer.visit);
         // The hotel does not know until the first is in.
         if self.visitors.len() == 1 {
             if self.rules(Rule::KickWars) {

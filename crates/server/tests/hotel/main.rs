@@ -95,6 +95,7 @@ mod recycler;
 mod regime;
 mod renting;
 mod rooms;
+mod scenes;
 mod screens;
 mod settings;
 mod shop;

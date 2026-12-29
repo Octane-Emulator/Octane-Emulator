@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Advert, Bounty, Form, FormLimits, Leaderboard, Message, Mute, Notice, Payout, Quality, Setup,
-    Speech, StoredRows, Wardrobe, Zone,
+    Advert, Bounty, FilmSpeech, Form, FormLimits, Leaderboard, Message, Mute, Notice, Payout,
+    Quality, Setup, Speech, StoredRows, Wardrobe, Zone,
 };
 use polaris_game::{
     AlertLooks, Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights,
@@ -133,6 +133,7 @@ impl WiredCare {
                 Bounty::Nothing
             },
             is_testing: account.builds_nothing(),
+            tries_out: account.preferences.tries_rooms(),
             owns_all: account.rank.holds(OWNS_ANY_ROOM),
         }
     }
@@ -163,6 +164,11 @@ impl WiredCare {
         form.line = censor(shorten(line, self.line_length));
         form.board = Leaderboard::worded(&form.text, censor);
         form.advert = self.advert(&form.text, form.numbers.first().copied(), editor);
+        // Nor does anybody on the view of others. The room takes no more than this.
+        let lines = shorten(&form.text, FilmSpeech::LONGEST)
+            .split('\n')
+            .map(|line| editor.censor(line));
+        form.script = lines.collect::<Vec<String>>().join("\n");
         form.keyword = shorten(&form.text, keyword_length).to_owned();
         form.hush = censor(&Mute::typed(&form.text));
         // Everybody reads what is on a button, and so nobody writes there whatever they like.

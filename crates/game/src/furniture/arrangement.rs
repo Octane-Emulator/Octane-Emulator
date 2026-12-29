@@ -153,6 +153,13 @@ impl Arrangement {
         }
     }
 
+    /// Puts something else in the window of a piece.
+    pub(crate) fn set_window(&mut self, id: ItemId, window: Arc<super::window::Window>) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.window = Some(window);
+        }
+    }
+
     /// What is on a board for the best scores, if this is one.
     pub(crate) fn scores_mut(&mut self, id: ItemId) -> Option<&mut HighScores> {
         let scores = self.floor.get_mut(&id)?.item.scores.as_mut()?;

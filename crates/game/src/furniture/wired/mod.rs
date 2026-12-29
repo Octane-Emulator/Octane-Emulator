@@ -20,6 +20,7 @@ mod chest;
 mod directive;
 mod drawing;
 mod enrolling;
+mod film;
 mod flight;
 mod form;
 mod game;
@@ -28,6 +29,7 @@ mod gift;
 mod happening;
 mod hours;
 mod kind;
+mod label;
 mod leaderboard;
 mod letters;
 mod link;
@@ -54,6 +56,7 @@ mod treat;
 mod tuning;
 mod variable;
 mod web;
+mod window;
 mod wording;
 
 pub use approach::{Approach, ApproachFault, ApproachKind, Errand};
@@ -63,6 +66,10 @@ pub(crate) use catching::catch;
 pub use chest::{ChestFault, Earnings, Models, Payment, Payout, Stocktaking, Stored};
 pub use directive::{Clicks, Dictation, Directive, DirectiveKind, Hearers, Mute};
 pub use enrolling::{Enrolling, EnrollingKind, Enrolment, GuildFault, OwnGuild};
+pub use film::{
+    Darkness, Ending, Film, FilmFault, FilmParts, Focus, Guidance, Measure, Shot, ShotKind,
+    Speech as FilmSpeech, Tint,
+};
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use game::{
@@ -81,6 +88,7 @@ pub use hours::{DateRange, Days, Extent, Hours, Span, Ticked, Timing, TimingKind
 pub use kind::{
     BoxKind, CheckKind, EffectKind, ExtraKind, Family, GaugeKind, SelectorKind, TriggerKind,
 };
+pub use label::Label;
 pub(crate) mod packet;
 
 pub use leaderboard::{
@@ -135,6 +143,7 @@ pub use variable::{
 };
 pub(crate) use variable::{Part, PartId, Trimmings, remarks, setups_beside};
 pub use web::{WebKey, WebKeys};
+pub use window::{Answers, WindowCheck, WindowDeed, WindowFault, windows_of};
 pub(crate) use wording::{Draft, SAID, place};
 pub use wording::{Insert, InsertFault, Written};
 

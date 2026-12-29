@@ -4,22 +4,16 @@
 //! too often of late is for the hotel to know, so there it is looked first whom there is anything to ask, and then they are.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use polaris_game::furniture::wired::{Enrolling, Enrolment, Family, Form, OwnGuild};
 use polaris_game::{ItemId, VisitId, WiredCommand};
-use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, guilds};
 use crate::guild::Guild;
 use crate::guild::affairs::{self, Removed};
 use crate::guild::invitation::affairs as invitations;
 use crate::guild::invitation::{Invitation, Withdrawn, packet};
-use crate::shop::notice::notice;
 use crate::store::{Store, StoreError};
-
-/// How long a room is not told again that its wired asks people too often.
-const BETWEEN_WARNINGS: Duration = Duration::from_secs(20);
 
 /// Who wants to know which groups they can choose, for which box, and what they have sent in for it.
 type Asked = (VisitId, ItemId, Option<(Family, Box<Form>)>);
@@ -137,7 +131,7 @@ impl Hotel {
                     if self.throttle.allows_wired(room, user, now.instant) {
                         self.invite_by_wired(room, &guild, user, now);
                     } else {
-                        self.warn_of_asking(room, now);
+                        self.tell_room(room, WiredCommand::WarnOfInvitations.into());
                     }
                 }
             }
@@ -165,26 +159,5 @@ impl Hotel {
             let asked = invitations::invite_by_wired(store, (guild, room), user, since)?;
             Ok(asked.map(|asked| News::Asked(Box::new(asked))))
         });
-    }
-
-    /// Tells whoever has a room that its wired asks people too often, if they are there, and not again at once.
-    fn warn_of_asking(&mut self, room: i32, now: Moment) {
-        let warned = &mut self.gains.warned;
-        warned.retain(|_, at| now.instant.saturating_duration_since(*at) < BETWEEN_WARNINGS);
-        if warned.contains_key(&room) {
-            return;
-        }
-        warned.insert(room, now.instant);
-        let owner = self.open.get(&room).map(|open| open.record.owner_id);
-        let owner = owner.and_then(|owner| self.connections.get(&owner));
-        let is_there =
-            |id: &&ConnectionId| self.whereabouts(**id).is_some_and(|(at, _)| at == room);
-        if let Some(&id) = owner.filter(is_there) {
-            let details = [
-                ("image", "${image.library.url}album1584/WIRD0.png"),
-                ("message", "${room.error.wired.group_invitation_limit}"),
-            ];
-            self.tell(id, notice("wired.error", &details));
-        }
     }
 }

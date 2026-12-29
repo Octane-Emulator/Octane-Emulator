@@ -58,6 +58,10 @@ impl<C: Client> Room<C> {
         let nature = arrangement
             .floor_item(id)
             .map(|item| item.item.definition.kind.nature);
+        if matches!(nature, Some(Nature::Window(_))) {
+            // Clients have to know that there is something with a window.
+            self.wired.settings = self.wired.settings.wrapping_add(1);
+        }
         let Some(Nature::Wired(kind)) = nature else {
             return;
         };
@@ -74,16 +78,23 @@ impl<C: Client> Room<C> {
                 setup => setup,
             };
             self.wired.install(id, setup, is_fresh);
+            self.show_label(id);
         }
     }
 
     /// Takes note of something that has left the room, which may have been a box.
     pub(in crate::room) fn unwire(&mut self, id: ItemId) {
+        self.take_label_away(id);
+        self.take_windows_away(id);
         self.wired.forget(id);
     }
 
     /// Somebody uses a box. It lights up, and they are shown what it is set to if they may see that.
     pub(in crate::room) fn touch_box(&mut self, visit: VisitId, id: ItemId) {
+        // Clients open what is on a label by themselves.
+        if self.label_on(id).is_some() {
+            return;
+        }
         let is_shown = if self.is_about_a_guild(id) {
             let may_look = self.may_look_into_guild(visit, id);
             if may_look {

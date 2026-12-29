@@ -8,6 +8,7 @@ mod bot;
 mod chest;
 mod contract;
 mod directive;
+mod film;
 mod game;
 mod gauge;
 mod gift;
@@ -25,6 +26,7 @@ mod supply;
 mod table;
 mod treat;
 mod web;
+mod window;
 mod wording;
 
 use std::collections::BTreeSet;
@@ -37,6 +39,7 @@ pub(crate) use web::new_key;
 use super::bot::ActKind;
 use super::directive::DirectiveKind;
 use super::enrolling::OwnGuild;
+use super::film::ShotKind;
 use super::form::Fault;
 use super::game::Play;
 use super::happening::Happening;
@@ -424,6 +427,9 @@ fn appendix(
         Setup::Trigger(Trigger::Happens(Happening::ChoosesButton(_))) => {
             happening::buttons(packet, &around.buttons)?;
         }
+        Setup::Trigger(Trigger::Happens(Happening::AnswersWindow(answers))) => {
+            window::inputs(packet, answers, arrangement)?;
+        }
         _ if kind == BoxKind::Effect(EffectKind::Direct(DirectiveKind::Audience)) => {
             directive::speech(packet, around.is_spoken_to);
         }
@@ -527,6 +533,7 @@ fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Resu
                 | EffectKind::Cue(ActKind::Speak | ActKind::Address)
                 | EffectKind::Direct(DirectiveKind::Alert)
                 | EffectKind::Treat(TreatKind::Hold)
+                | EffectKind::Film(ShotKind::Speak)
                 // Nothing is written in this one, but it was made out of the one for messages.
                 | EffectKind::Style(StyleKind::Effect)
         )
@@ -750,6 +757,10 @@ impl Sheet {
             Deed::Tune(tuning) => Self::of_tuning(tuning),
             Deed::Style(style) => Self::of_style(style),
             Deed::Direct(directive) => Self::of_directive(directive),
+            Deed::Film(film) => Self::of_film(film),
+            Deed::Window(deed) => Self::with(&deed.picks)
+                .about(deed.users)
+                .and(&[deed.reaches_group.into()]),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Note(note) => Self::of_note(note),
             Deed::Teleport {
@@ -1047,6 +1058,13 @@ impl Sheet {
             Check::Timing(timing) => Self::of_timing(timing),
             Check::Place(check) => Self::of_place(check),
             Check::Person(check) => Self::of_person(check),
+            Check::Filmed { users, quantifier } => {
+                Self::default().about(*users).for_all(*quantifier)
+            }
+            Check::Windows(check) => Self::with(&check.picks)
+                .about(check.users)
+                .for_all(check.quantifier)
+                .and(&[check.by_group.into()]),
             Check::Stored(stored) => Self::of_stored(stored),
             Check::Has {
                 what, quantifier, ..
@@ -1315,6 +1333,8 @@ impl Sheet {
             Extra::Random { pick, skip } => {
                 Self::default().and(&[i32::from(*skip), i32::from(*pick)])
             }
+            // Clients do not know that a label is a box.
+            Extra::Unseen | Extra::InOrder | Extra::Still | Extra::Label(_) => Self::default(),
             Extra::Pace(time) => Self::default().and(&[i32::from(*time)]),
             Extra::Carry { by_square, users } => {
                 let users = users.number();

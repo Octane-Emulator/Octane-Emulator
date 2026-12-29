@@ -10,7 +10,7 @@ use crate::room::packet;
 use crate::room::visitor::Client;
 
 /// The key of what clients say when nothing in the room has the sounds that a box is to play.
-const NO_PACK: &str = "trax_pack_not_in_room";
+pub(super) const NO_PACK: &str = "trax_pack_not_in_room";
 
 impl<C: Client> Room<C> {
     /// Does what a box does that has the room heard or seen.

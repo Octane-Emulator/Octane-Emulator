@@ -28,6 +28,7 @@ mod facts;
 mod finding;
 mod games;
 mod gauges;
+mod labels;
 mod links;
 mod looks;
 mod menus;
@@ -40,6 +41,7 @@ mod provisions;
 mod pursuits;
 mod rankings;
 mod riders;
+mod scenes;
 mod signals;
 mod supplies;
 mod surroundings;
@@ -48,6 +50,7 @@ mod tools;
 mod tuning;
 mod variables;
 mod web;
+mod windows;
 mod wording;
 
 use super::stage::{Ear, Pages, arrival, at, enter, line, numbered, settle, tick};
@@ -99,6 +102,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         },
         position,
         rotation: Direction::North,
@@ -288,6 +292,7 @@ impl Stage {
             is_unkickable: false,
             bounty: Bounty::Nothing,
             is_testing: false,
+            tries_out: false,
             owns_all: false,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));

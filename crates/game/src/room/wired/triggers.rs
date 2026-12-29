@@ -107,6 +107,9 @@ impl Happening {
             Self::ClicksSomebody(_) => Cause::Tapped,
             Self::ChangesGroup(_) => Cause::ChangedGroup,
             Self::ChoosesButton(_) => Cause::Chose,
+            Self::SkipsScene => Cause::Skipped,
+            Self::AnswersWindow(_) => Cause::Answered,
+            Self::EndsWindow(_) => Cause::EndedWindow,
         }
     }
 }

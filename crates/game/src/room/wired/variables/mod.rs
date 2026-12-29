@@ -20,6 +20,7 @@ mod aliases;
 pub(super) mod changes;
 mod choosing;
 pub(super) mod commons;
+pub(super) mod endings;
 mod facts;
 pub(super) mod folds;
 mod known;

@@ -328,6 +328,12 @@ impl<'a> Terms<'a> {
         }
     }
 
+    /// Whether people can have a variable that a box makes, and its number can be changed.
+    pub(super) fn can_be_set_for_people(&self, variable: ItemId) -> bool {
+        let known = self.described(Holder::User, &Variable::Made(variable));
+        known.is_some_and(|known| known.has_number() && !known.is_fixed())
+    }
+
     /// Whether a box makes this variable for something of some sort, with a number, and it is not just worked out of
     /// one that a box makes, or stands for one.
     pub(super) fn makes(&self, of: Holder, variable: ItemId) -> bool {

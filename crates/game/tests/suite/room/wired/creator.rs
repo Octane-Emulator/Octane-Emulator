@@ -561,6 +561,7 @@ fn whoever_tries_a_room_out_builds_nothing_in_it() {
         .apply(Command::Move(owner, lamp, at(1, 1), Direction::East));
     stage.room.apply(Command::PickUp(owner, lamp));
     stage.room.apply(Command::Use(owner, lamp));
+    stage.room.apply(Command::UseAt(owner, lamp, 0));
     let entries = stage.pages.take_all();
     assert!(entries.is_empty(), "{entries:?}");
 

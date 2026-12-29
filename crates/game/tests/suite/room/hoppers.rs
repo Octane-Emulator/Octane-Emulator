@@ -56,6 +56,7 @@ fn hopper(kind: &str, id: ItemId, position: Position, states: i32) -> FloorItem 
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         },
         position,
         z: 0.0,

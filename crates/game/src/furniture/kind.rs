@@ -12,6 +12,7 @@ use super::Dial;
 use super::chest::Keeps;
 use super::details::{Details, Values};
 use super::totem::Totem;
+use super::window::WindowKind;
 use super::wired::BoxKind;
 
 /// Whether a piece of furniture can be walked on.
@@ -283,6 +284,8 @@ pub enum Nature {
     Link,
     /// A chest that coins or furniture is kept in.
     Chest(Keeps),
+    /// It has a window that wired opens for people.
+    Window(WindowKind),
     /// A piece of a totem.
     Totem(Totem),
     /// It opens and shuts by itself as long as nobody is in it.
@@ -673,6 +676,7 @@ impl Nature {
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
             "blackhole" => Self::BlackHole,
+            "wf_label" => Self::Wired(BoxKind::named(behaviour)),
             "wf_link" => Self::Link,
             "wf_storage_coins1" | "wf_storage_coins2" => Self::Chest(Keeps::Coins),
             "wf_storage_furni1" | "wf_storage_furni2" | "wf_storage_furni_starter" => {
@@ -696,7 +700,10 @@ impl Nature {
             "pet_tree" => Self::ForPets(PetFixture::Tree),
             "pet_trampoline" => Self::ForPets(PetFixture::Trampoline),
             "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => Self::PetStop,
-            _ => return Rule::of(behaviour).map(Self::Ruling),
+            behaviour => {
+                let window = WindowKind::named(behaviour).map(Self::Window);
+                return window.or_else(|| Rule::of(behaviour).map(Self::Ruling));
+            }
         })
     }
 }

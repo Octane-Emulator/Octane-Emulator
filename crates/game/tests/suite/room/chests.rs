@@ -82,6 +82,7 @@ pub(super) fn chest(
                 inside,
             ))),
             scores: None,
+            window: None,
         },
         position,
         rotation: Direction::North,
@@ -196,6 +197,7 @@ const NOTHING: WiredPass = WiredPass {
     is_unkickable: false,
     bounty: polaris_game::furniture::wired::Bounty::Nothing,
     is_testing: false,
+    tries_out: false,
     owns_all: false,
 };
 

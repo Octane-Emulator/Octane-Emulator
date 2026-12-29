@@ -3,11 +3,15 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::Kind;
+use polaris_game::furniture::window::{Body, Dialog, Window, WindowKind};
 use polaris_game::furniture::wired::{
     BoxKind, Check, Condition, Description, Holder, Layout, Once, PersonCheck, Setup, SharedId,
     StoredRows, Table,
 };
-use polaris_game::{Arrangement, Definition, Held, ItemId, Keeper, TableEntry, VariableEntry};
+use polaris_game::{
+    Arrangement, Definition, Held, Item, ItemId, Keeper, TableEntry, VariableEntry,
+};
+use polaris_server::furniture::window;
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::sample;
 use polaris_server::store::Store;
@@ -55,6 +59,42 @@ fn what_a_box_is_set_to_is_kept_until_it_is_taken_away() {
     });
     hotel.store.put_away(&taken).unwrap();
     assert_eq!([data(10), data(12)], ["", "kept"]);
+}
+
+#[test]
+fn what_is_in_a_window_goes_along_with_its_furniture() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO items_base (id, item_name, interaction_type) VALUES (1, 'w', 'wf_ui_warning');\n\
+         INSERT INTO items (id, user_id, room_id, item_id, wired_data) VALUES (10, 7, 1, 1, '');\n",
+    );
+    let kind = WindowKind::Warning;
+    let shown = Window {
+        title: "Così, ☃".to_owned(),
+        body: Body::Dialog(Dialog {
+            kind,
+            text: "\"x\"\n\\".repeat(300),
+            first: "<Sì>".to_owned(),
+            second: Some("No".to_owned()),
+        }),
+        ..Window::new(kind)
+    };
+    let id = ItemId::new(10);
+    hotel.store.wire(id, &window::write(&shown)).unwrap();
+    let item = Item {
+        definition: Arc::new(Definition {
+            kind: Kind::named("wf_ui_warning"),
+            ..(*sample::article(1).definition).clone()
+        }),
+        ..sample::item(10, 7)
+    };
+    let stored = hotel.store.furniture_in(1).unwrap();
+    assert_eq!(window::read(kind, &stored[0].setup), shown);
+    hotel.store.put_away(&item).unwrap();
+    let left = hotel.store.furniture_in(1).unwrap();
+    assert!(left.is_empty(), "{left:?}");
+    let held = hotel.store.furniture_of(7).unwrap();
+    assert_eq!(window::read(kind, &held[0].setup), shown);
 }
 
 #[test]
