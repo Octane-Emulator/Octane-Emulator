@@ -35,7 +35,9 @@ impl Make {
         match behaviour.as_str() {
             "trophy" => Self::Engraved,
             "badge_display" => Self::BadgeDisplay,
-            "teleport" | "teleporttile" | "arrow" | "wf_room_linker" => Self::Pair,
+            "teleport" | "teleporttile" | "club_teleporttile" | "arrow" | "wf_room_linker" => {
+                Self::Pair
+            }
             "hopper" => Self::Hopper,
             "guild_furni" | "guild_gate" => Self::Guild,
             "musicdisc" => Self::Disc,
@@ -149,5 +151,20 @@ mod tests {
             Make::BadgeDisplay
         );
         assert_eq!(Make::of("gate", "badge_display_gold"), Make::Plain);
+    }
+
+    #[test]
+    fn whatever_leads_to_one_of_its_own_comes_in_twos() {
+        for behaviour in [
+            "teleport",
+            "teleporttile",
+            "club_teleporttile",
+            "arrow",
+            "wf_room_linker",
+        ] {
+            assert_eq!(Make::of(behaviour, ""), Make::Pair, "{behaviour}");
+        }
+        assert_eq!(Make::of("hopper", ""), Make::Hopper);
+        assert_eq!(Make::of("club_hopper", ""), Make::Plain);
     }
 }

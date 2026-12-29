@@ -267,6 +267,25 @@ fn two_do_not_step_into_a_booth_at_once() {
 }
 
 #[test]
+fn a_double_of_a_teleporter_is_not_linked() {
+    let double = ItemId::new(ItemId::FIRST_DOUBLE);
+    let one = teleporter("teleport", (ONE, OTHER), at(2, 0), Direction::South);
+    let other = teleporter("teleport", (double, OTHER), at(4, 0), Direction::South);
+    let arrangement = Arrangement::new([one, other], [], false);
+    let (mut room, pages) = furnished(Settings::default(), arrangement);
+    let (owner, ear) = enter(&mut room, 1);
+    pages.take_all();
+    for (one, other) in [(ONE, double), (double, ONE)] {
+        ear.take();
+        room.apply(Command::Relink(owner, one, other));
+        assert_eq!(ear.take(), ["linked: false"]);
+    }
+    let written = pages.take_all();
+    let is_linked = |entry: &Entry| matches!(entry, Entry::Relinked(..));
+    assert!(!written.iter().any(is_linked), "{written:?}");
+}
+
+#[test]
 fn only_two_of_ones_own_that_nobody_is_in_are_linked() {
     let (mut room, pages) = pair("teleport", OTHER);
     let (owner, ear) = enter(&mut room, 1);
