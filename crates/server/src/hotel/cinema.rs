@@ -98,6 +98,7 @@ impl Hotel {
     }
 
     fn tell_people_in(&self, room: i32, packet: Result<Packet, WriteError>) {
+        self.show_viewers(room, &packet);
         match packet {
             Ok(packet) => {
                 for id in self.people_in(room) {

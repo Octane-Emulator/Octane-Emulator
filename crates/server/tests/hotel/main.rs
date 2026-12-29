@@ -89,6 +89,8 @@ mod letting;
 mod likeness;
 mod likeness_memory;
 mod links;
+mod livecam;
+mod livecam_memory;
 mod looks;
 mod looks_memory;
 mod market;

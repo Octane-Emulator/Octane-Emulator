@@ -39,6 +39,7 @@ impl Hotel {
             Order::Type { user, line } => self.type_for_site(user, &line, now),
             Order::Alert { user, text } => self.alert_for_site(user, &text),
             Order::AlertAll { text, link } => self.alert_everybody(&text, &link),
+            Order::Film(user) => self.hand_livecam_ticket(user, now),
             Order::AlertStaff(text) => self.alert_all_staff(&text),
             Order::Bubble(user, bubble) => self.show_bubble(user, bubble),
             Order::Popup { user, picture } => self.show_popup(user, &picture),

@@ -519,7 +519,15 @@ impl Hotel {
         guest.place = Place::AtOpening(at);
         let waiting = self.openings.entry(room).or_default();
         waiting.push(id);
-        if waiting.len() == 1 && !is_closing {
+        if waiting.len() == 1 && !is_closing && self.livecam.waits_for(room).is_none() {
+            self.look_inside(room, now);
+        }
+    }
+
+    /// Opens a room that nobody is in, for whoever watches from outside.
+    pub(super) fn open_for_film(&mut self, room: i32, now: Moment) {
+        // Somebody may be waiting for the same already.
+        if !self.openings.contains_key(&room) {
             self.look_inside(room, now);
         }
     }
@@ -587,6 +595,11 @@ impl Hotel {
             self.studio
                 .show(furniture.map(|item| &item.item.definition));
         }
+        if let Some(record) = self.livecam.waits_for(room).cloned()
+            && let Some(interior) = interior.take()
+        {
+            is_open = self.open_room(&record, *interior, now);
+        }
         for id in self.openings.remove(&room).unwrap_or_default() {
             let Some(session) = self.sessions.get_mut(&id) else {
                 continue;
@@ -615,6 +628,7 @@ impl Hotel {
         if !is_open {
             self.commons.give_up(room);
         }
+        self.has_opened_for_film(room, now);
     }
 
     /// Somebody goes into a room that is open.
@@ -839,6 +853,7 @@ impl Hotel {
         let Some(open) = self.open.remove(&room) else {
             return;
         };
+        self.livecam.has_closed(room);
         self.census.count_rooms(self.open.len());
         self.watch_no_longer(room, now);
         self.commons.empty(room, now);
@@ -850,6 +865,7 @@ impl Hotel {
             for id in self.openings.remove(&room).unwrap_or_default() {
                 self.turn_back(id, room);
             }
+            self.has_opened_for_film(room, now);
             return;
         }
         // Whoever has come to the door while it was closing.
@@ -861,7 +877,7 @@ impl Hotel {
                 )
             })
         });
-        if is_awaited {
+        if is_awaited || self.livecam.waits_for(room).is_some() {
             self.look_inside(room, now);
         } else {
             self.openings.remove(&room);

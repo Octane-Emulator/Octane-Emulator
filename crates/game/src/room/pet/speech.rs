@@ -96,6 +96,7 @@ impl<C: Client> Room<C> {
             for visitor in self.visitors.iter().filter(|v| !v.ears.ignores_pets) {
                 visitor.client.send(&packet);
             }
+            self.show_outside(&packet);
         }
     }
 }

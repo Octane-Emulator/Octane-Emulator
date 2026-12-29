@@ -44,6 +44,7 @@ use crate::guild::painter::PainterCare;
 use crate::habits::Habits;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::likeness::AlbumCare;
+use crate::livecam::LivecamCare;
 use crate::looks::LooksCare;
 use crate::market::{CollectibleCare, MarketCare};
 use crate::mention::MentionCare;
@@ -248,6 +249,8 @@ pub struct House {
     pub sundry: SundryCare,
     /// The calendar with doors.
     pub calendar: CalendarCare,
+    /// The livecam.
+    pub livecam: LivecamCare,
     /// What clients are told of how things are here when they come in.
     pub customs: Customs,
     /// How much furniture fits in a room.
@@ -418,6 +421,10 @@ fn estate(settings: &Settings) -> EstateCare {
 impl House {
     /// The rules these settings make.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what is set, with a line for each"
+    )]
     pub fn new(settings: &Settings) -> Self {
         Self {
             releases: settings.text("client.release.allowed", release::DEFAULT_ALLOWED),
@@ -463,6 +470,7 @@ impl House {
             translation: TranslationCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),
+            livecam: LivecamCare::read(settings),
             hides_treasure: settings.flag("hotel.treasurehunt.enabled", true),
             returning: ReturnCare::new(settings),
             habits: Habits::read(settings),

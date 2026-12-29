@@ -158,3 +158,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   the emulator reads against those in `example/config.ini` showed them.
 - **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
   linked in one order is gone through in another. Look at which map is read, not at which one is filled.
+- **"There is no such thing" has to be looked up as well.** These documents said that the emulator has no livecam. It has a whole one, that is only switched off; the list of its settings showed it. The same list showed a second table of settings,
+  `wired_emulator_settings`, that nobody had read.
+- **A class that nobody calls is not to be ported.** Some of the emulator's settings are read by code that has been replaced. See who uses it before writing any.
+- **A test has to wait for what a clerk writes down or looks up**, by asking for the very line it is after: `wait_for`, not the first line there is. A client that has just logged in has no belongings yet either. Two tests failed one time in ten for
+  that, and only when the machine was busy; `stress.sh`-like runs of one test, many at once, show it within a minute.

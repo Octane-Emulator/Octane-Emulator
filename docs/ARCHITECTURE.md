@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1592 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1605 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1083,7 +1083,7 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; and `stress*`, which is for
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; and `stress*`, which is for
 measuring. They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ### The same over HTTP
@@ -1095,7 +1095,7 @@ ask is `*`, a group (`economy:*`) or one order. The orders are those of RCON and
 | | The emulator | Here |
 |---|---|---|
 | `::1` in `cms.api.allowed`, as it is unless somebody says otherwise | is no address anybody has: Java writes it in full | is this machine |
-| `GET /api/cms/commands` | names `givewiredreward` and `livecamticket` too | names what the hotel does |
+| `GET /api/cms/commands` | names `givewiredreward` too | names what the hotel does |
 | Something else than a text for the name of an order | ends the connection | is no name |
 | A page in a browser that may read the hotel's answers (`ws.whitelist`) | may not read these | may, if it can sign |
 | What a key may do in a second (`rate_limit.*`), once it is changed | holds for who has not asked for ten minutes | holds at once |
@@ -1794,6 +1794,23 @@ wall that ends has only its first drawing; and `overlay` adds up.
 What clients are told, what the furniture says, who took it, what is done with what a client sends, and the small photo are held to the emulator's own classes. So are photos the hotel draws.
 
 Nobody has looked at a photo in a real client yet.
+
+### The livecam
+
+Whoever is on the hotel's website can watch a room without being in the hotel ([`livecam`](../crates/server/src/livecam/mod.rs), [`hotel/livecam.rs`](../crates/server/src/hotel/livecam.rs)). The website asks for a ticket with
+`livecamticket`, and a client that logs in with it is let in as nobody: it is told which room is on (10325), may go to that one, and is shown what a guest would see. All see the same room. `hotel.livecam.rotate.seconds` later it is the turn of the
+next one in the table `livecam_rooms` that anybody may go into. A room with a doorbell or a password is off within a second, and one that nobody is in is opened and kept open as long as it is watched. Everything else a viewer asks is ignored; whoever
+asks more than 300 things in a turn is cut off.
+
+What happens in the room goes to them as it does to everybody in it, but what is said is put into made-up words of about the same length, the same ones each time, and what is whispered or said in a tent is left out
+([`room/filming.rs`](../crates/game/src/room/filming.rs)). The room does it, so that the words themselves never leave it. Nobody in the room is told that it is watched.
+
+The words, the lines that are said with them and what is on are compared with the emulator's own in 1850 cases (`livecam.txt`). Whose turn it is, tickets and what a viewer is shown are checked by tests of our own only.
+
+| | The emulator | Here |
+|---|---|---|
+| A room that is looked up for it | holds up everybody who watches until it is loaded | is looked up aside. The one before stays on until then |
+| How long a made-up word is, for a word with marks that are no letters by themselves, as in Hindi | counts the letters | counts those marks as well |
 
 ## Looking after the hotel
 

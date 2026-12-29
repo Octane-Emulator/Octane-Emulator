@@ -59,6 +59,7 @@ mod lending;
 mod letters;
 mod letting;
 mod links;
+mod livecam;
 mod looks;
 mod market;
 mod member;
@@ -679,6 +680,8 @@ pub struct Hotel {
     treasure: crate::treasure::Map,
     /// Who may come back.
     returning: returning::Returning,
+    /// The livecam, and who watches it.
+    livecam: livecam::Livecam,
     sundry: sundry::Sundry,
     ceremonies: habits::Ceremonies,
     raids: raid::Raids,
@@ -758,6 +761,11 @@ fn after(wait: Duration) -> Instant {
     now.checked_add(wait).unwrap_or(now)
 }
 
+/// The navigator with the rooms the staff have picked where the settings want them.
+fn with_picks(directory: Directory, house: &House) -> Arc<Directory> {
+    Arc::new(directory.with_picks_under(house.navigator.staff_picks))
+}
+
 impl Hotel {
     /// Opens a hotel that knows this much and takes in what is sent to `inbox`.
     ///
@@ -791,11 +799,7 @@ impl Hotel {
             menu: knowledge.menu,
             manners: knowledge.manners,
             fauna: knowledge.fauna,
-            directory: Arc::new(
-                knowledge
-                    .directory
-                    .with_picks_under(house.navigator.staff_picks),
-            ),
+            directory: with_picks(knowledge.directory, &house),
             census: Arc::default(),
             talents: Talents::new(
                 &knowledge.talents,
@@ -839,6 +843,7 @@ impl Hotel {
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
             treasure: knowledge.hunts.into(),
             returning: returning::Returning::default(),
+            livecam: livecam::Livecam::default(),
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
@@ -898,6 +903,7 @@ impl Hotel {
                     self.count_time(Moment::now());
                     self.tend_returning(Moment::now());
                     self.hold_ceremonies(Moment::now());
+                    self.tend_livecam(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -945,6 +951,7 @@ impl Hotel {
             .chain(self.effects_at)
             .chain(self.owning.wakes_at())
             .chain(self.clubs_at)
+            .chain(self.livecam.wakes_at())
             .chain(self.events_at)
             .chain(self.day_ends_at)
             .chain(self.office.wakes_at(Moment::now()))
@@ -1087,7 +1094,9 @@ impl Hotel {
                 at,
             } => {
                 self.waits.note(at.elapsed());
-                if let Some(id) = self.returning.known_as(id) {
+                if let Some(id) = self.returning.known_as(id)
+                    && !self.has_viewer_ask(id, header, &body, now)
+                {
                     self.packet(id, header, &body, now);
                 }
             }

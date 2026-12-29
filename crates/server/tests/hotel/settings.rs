@@ -23,18 +23,18 @@ const FORWARD: u16 = 160;
 const IN_LINE: u16 = 2208;
 
 /// How somebody sets a room, as far as it differs from one test to the next.
-struct Wish {
-    room: i32,
-    name: &'static str,
-    access: i32,
-    password: &'static str,
-    max_users: i32,
-    category: i32,
-    tags: &'static [&'static str],
-    allows_pets: bool,
+pub(crate) struct Wish {
+    pub(crate) room: i32,
+    pub(crate) name: &'static str,
+    pub(crate) access: i32,
+    pub(crate) password: &'static str,
+    pub(crate) max_users: i32,
+    pub(crate) category: i32,
+    pub(crate) tags: &'static [&'static str],
+    pub(crate) allows_pets: bool,
 }
 
-const WISH: Wish = Wish {
+pub(crate) const WISH: Wish = Wish {
     room: 1,
     name: "A better place",
     access: 0,
@@ -45,7 +45,7 @@ const WISH: Wish = Wish {
     allows_pets: true,
 };
 
-async fn set(client: &mut Client, wish: Wish) {
+pub(crate) async fn set(client: &mut Client, wish: Wish) {
     client
         .say(1969, |body| {
             body.write_i32(wish.room);

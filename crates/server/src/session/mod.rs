@@ -126,7 +126,7 @@ pub use recycler::RecyclerRequest;
 pub use refit::RefitRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
-pub use request::{ENTRY_BURST, PONG, Request, Window};
+pub use request::{ENTRY_BURST, FIRST_FLOOR, LOAD_ROOM, PONG, ROOM_FLOOR, Request, Window};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use soundboard::SoundRequest;
@@ -181,6 +181,8 @@ pub(crate) enum Stage {
     Greeting,
     /// Its ticket is being looked at.
     Checking,
+    /// It watches the livecam, and is nobody.
+    Watching,
     /// Somebody is in.
     In(Box<Guest>),
     /// It is over, and only has to close.

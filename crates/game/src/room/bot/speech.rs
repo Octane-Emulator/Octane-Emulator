@@ -98,6 +98,7 @@ impl<C: Client> Room<C> {
         for visitor in self.visitors.iter().filter(|v| !v.ears.ignores_bots) {
             visitor.client.send(packet);
         }
+        self.show_outside(packet);
     }
 
     pub(super) fn resident(&self, bot: BotId) -> Option<&Resident> {

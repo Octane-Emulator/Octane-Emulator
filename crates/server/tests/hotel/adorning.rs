@@ -265,6 +265,6 @@ async fn clothes_from_furniture_are_kept() {
         worn.ends_with(".hd-99-1.ca-7-62") || worn == ".hd-99-1.ca-7-62",
         "{worn}"
     );
-    let kept = world.book(1).await;
-    assert!(kept.contains(&format!("1 wears {worn}")), "{kept:?}");
+    let kept = format!("1 wears {worn}");
+    world.wait_for(|tables| tables.book.contains(&kept)).await;
 }

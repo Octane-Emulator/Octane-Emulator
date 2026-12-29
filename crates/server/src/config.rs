@@ -433,6 +433,7 @@ mod tests {
             include_str!("mention/mod.rs"),
             include_str!("front/mod.rs"),
             include_str!("calendar/mod.rs"),
+            include_str!("livecam/mod.rs"),
             include_str!("sundry/mod.rs"),
             include_str!("composer/mod.rs"),
             include_str!("guide/mod.rs"),

@@ -75,6 +75,7 @@ pub mod knowledge;
 pub mod lending;
 pub mod likeness;
 pub mod link;
+pub mod livecam;
 pub mod looks;
 pub mod market;
 pub mod mention;

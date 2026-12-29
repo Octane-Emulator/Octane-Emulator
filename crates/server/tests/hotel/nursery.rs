@@ -19,6 +19,7 @@ const SEEDS: u16 = 1553;
 const PLACED: u16 = 1534;
 const REMOVED: u16 = 3253;
 const PRICE: u16 = 10309;
+const PETS: u16 = 3522;
 const RETIRED: u16 = 10311;
 
 fn now() -> i64 {
@@ -184,6 +185,9 @@ async fn a_pet_retires_for_what_that_costs() {
     })
     .await;
     let mut one = world.log_in(1).await;
+    // What pets they have is looked up after they are in.
+    ask(&mut one, 3095, &[]).await;
+    one.until(PETS).await;
     ask(&mut one, 10308, &[]).await;
     assert_eq!(number(&one.until(PRICE).await), 25);
     let verdict = |told: &[u8]| {

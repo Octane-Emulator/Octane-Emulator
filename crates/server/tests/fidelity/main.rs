@@ -41,6 +41,7 @@ mod insignia;
 mod inventory;
 mod lending;
 mod likeness;
+mod livecam;
 mod looks;
 mod market;
 mod moderation;
