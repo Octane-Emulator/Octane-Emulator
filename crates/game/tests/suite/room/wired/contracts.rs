@@ -13,8 +13,8 @@ use polaris_game::furniture::wired::{
     Sorts, Sought, Subject, Trigger, UserSource, Variable,
 };
 use polaris_game::{
-    ChestGift, Due, Entry, GiftReason, Invitation, ItemId, Ongoing, VisitId, Who, WiredCommand,
-    WiredRules,
+    ChestGift, Due, Entry, GiftReason, Invitation, ItemId, MonitorWish, Ongoing, VisitId, Who,
+    WiredCommand, WiredRules,
 };
 use polaris_runtime::Room as _;
 
@@ -187,6 +187,7 @@ fn the_hotel_is_told_what_somebody_is_to_deal_by() {
         (invitation.by, invitation.is_quiet),
         (Some(Who::Visitor(visit)), false)
     );
+    assert_eq!(invitation.dealer, ItemId::new(11));
     let proposal = &invitation.proposal;
     assert_eq!((*who, proposal.contract), (visit, ItemId::new(CONTRACT)));
     // Whosever they are, the one with the lowest number comes first.
@@ -275,7 +276,10 @@ fn whoever_gives_nothing_gets_all_of_it_or_nothing() {
     assert_eq!(*who, visit);
     let said = (&*gift.text, gift.is_shown, &*gift.about, gift.times);
     assert_eq!(said, ("well done", true, "20, x1", 1));
-    assert_eq!(gift.why, GiftReason::Contract(ItemId::new(CONTRACT)));
+    assert_eq!(
+        gift.why,
+        GiftReason::Contract(ItemId::new(CONTRACT), ItemId::new(11))
+    );
     let ids: Vec<i32> = gift
         .parts
         .iter()
@@ -629,6 +633,48 @@ fn triggers_hear_of_whoever_set_it_off_and_not_of_whoever_deals() {
     };
     by(contract(ContractKind::Payment, vec![coins(1)], Vec::new()));
     by(contract(ContractKind::Reward, Vec::new(), vec![coins(1)]));
+}
+
+#[test]
+fn the_monitor_says_why_nothing_has_come_of_a_deal() {
+    let price = says_what(contract(ContractKind::Payment, vec![coins(10)], Vec::new()));
+    let deals = deals(dealing(&[LAMP], &[CONTRACT]));
+    let mut stage = Stage::around(furniture(), &[&[says("deal"), deals], &[price]]);
+    let (owner, ear) = stage.enter_owner();
+    let told = |stage: &mut Stage| {
+        news(&ear);
+        let wish = MonitorWish::Everything { clears: false };
+        stage.room.apply(WiredCommand::Watch(owner, wish).into());
+        let told = news(&ear).concat();
+        let clear = WiredCommand::Watch(owner, MonitorWish::Clear);
+        stage.room.apply(clear.into());
+        let lines = told.split("; ").skip(1);
+        lines.map(str::to_owned).collect::<Vec<_>>()
+    };
+    // The room sees by itself that there is no chest.
+    let (visit, _) = guest(&mut stage);
+    stage.say(visit, "deal");
+    let no_chest = "TRANSACTION_FAILURE 11: Transaction failed: no usable chest (15)";
+    let first = told(&mut stage);
+    assert!(first.concat().contains(no_chest), "{first:?}");
+
+    // The hotel says what else there is, be the contract still here or not. What people do themselves is nobody's fault.
+    let gone = ItemId::new(999);
+    for (why, item) in [
+        (Refusal::CalledOff, ItemId::new(CONTRACT)),
+        (Refusal::TooLittle, ItemId::new(CONTRACT)),
+        (Refusal::OwnerMayNotTrade, ItemId::new(11)),
+        (Refusal::Full, gone),
+    ] {
+        let command = WiredCommand::NoteNoDeal(why, item);
+        stage.room.apply(command.into());
+    }
+    let then = told(&mut stage);
+    let [is_full, owner_may_not] = &then[..] else {
+        panic!("{then:?}");
+    };
+    assert!(owner_may_not.ends_with("11: Transaction failed: a chest owner may not trade (9)"));
+    assert!(is_full.ends_with("999: Transaction failed: the chests are full (11)"));
 }
 
 #[test]

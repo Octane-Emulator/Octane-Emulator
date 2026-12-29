@@ -22,6 +22,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
 
+- why nothing has come of a deal, in the monitor, also where the hotel turns it down (`NoteNoDeal`)
 - colours of what is on loan (`furniture/hues.rs` in `game`, `mix_colours` in `hotel/refit.rs`), and loans by the client's numbers in everything a client asks of wired (`know_boxes` in `room/lending.rs`)
 - chests that give back what they hold when they are thrown away or used up, and the question before a box that remembers something is picked up
 - credits from wired that wait in the window for earnings (`Payment` in `chest/`)
@@ -161,8 +162,8 @@ An effect that moves furniture by itself has to be in `foreseeing.rs` too, or th
 
 What somebody wants to build is refused in `room/testing.rs` while they try a room out. A new command that builds belongs in its list.
 
-An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those for
-lists are not here yet.
+An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`; numbers out of
+tables are put into words by `cells_in_words` in `tables/reading.rs`.
 
 A variable that a box makes is changed only through `room/wired/variables/changes.rs`, which writes it down, has the
 triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever

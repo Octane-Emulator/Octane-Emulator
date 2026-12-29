@@ -226,3 +226,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **"Not here yet" grows old.** Of a dozen such lines some had been done long ago, and others were small gaps that nobody had come back for. Go through them when a subject they wait for is finished.
 - **A piece on loan has two numbers, and an `ItemId` may hold only one of them.** What a box has picked is the hotel's number alone, so whether something is on loan is asked of the item that is found, not of the
   number it was found by. Packets write `shown()`, and whatever a client names goes through `know_items`.
+- **What triggers hear and what the monitor says are two things.** That a deal came to nothing was noted along with telling the triggers, so whatever they were not to hear of was missing from the monitor as well.
+- **The rooms of the wired tests take five boxes to a stack**, and leave out the rest without a word. A message that is never whispered may just be the sixth.

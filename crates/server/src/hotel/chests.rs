@@ -218,7 +218,7 @@ impl Outing {
             key,
             method: match giving.why {
                 GiftReason::Box(_) => BY_BOX,
-                GiftReason::Contract(_) => BY_CONTRACT,
+                GiftReason::Contract(..) => BY_CONTRACT,
             },
             about: giving.about.clone(),
         });
@@ -766,10 +766,11 @@ impl Hotel {
 
     /// Wired does not give somebody anything after all.
     fn gift_kept(&self, outing: &Outing, giving: &Giving, why: Refusal) {
-        if matches!(giving.why, GiftReason::Contract(_))
-            && let Some(&id) = self.connections.get(&outing.user)
-        {
-            self.tell(id, chest::refused(why));
+        if let GiftReason::Contract(_, dealer) = giving.why {
+            if let Some(&id) = self.connections.get(&outing.user) {
+                self.tell(id, chest::refused(why));
+            }
+            self.note_no_deal(outing.room, why, dealer);
         }
         self.gift_concluded(outing, giving, Outcome::Failed(why));
     }
@@ -779,7 +780,7 @@ impl Hotel {
         // There is an end to what a contract gives, and to how much of it is on its way, so triggers can hear of that.
         let is_heard = matches!(
             (giving.why, outcome),
-            (GiftReason::Contract(_), Outcome::Done(_))
+            (GiftReason::Contract(..), Outcome::Done(_))
         );
         if is_heard || !giving.is_quiet {
             self.conclude(outing.room, giving.by, giving.why.item(), outcome);
@@ -1195,7 +1196,11 @@ impl Hotel {
             return;
         };
         self.tell(id, packet::closed(why));
-        if let Some((visit, proposal)) = counter.deal().filter(|_| !is_quiet) {
+        let Some((visit, proposal)) = counter.deal() else {
+            return;
+        };
+        self.note_no_deal(counter.room, why, proposal.contract);
+        if !is_quiet {
             let outcome = Outcome::Failed(why);
             let who = Some(Who::Visitor(visit));
             self.conclude(counter.room, who, proposal.contract, outcome);

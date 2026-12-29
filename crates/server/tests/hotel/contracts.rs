@@ -17,6 +17,7 @@ const CONTENTS: u16 = 9349;
 const DRAFTED: u16 = 9352;
 const WHISPER: u16 = 2704;
 const EARNED: u16 = 1992;
+const TROUBLES: u16 = 15;
 
 /// Has wired deal with both chests, which tell nobody.
 const FOR_DEALS: &str = r#"{"wiredEnabled":true,"name":"box"}"#;
@@ -358,6 +359,18 @@ async fn owners_have_to_be_allowed_to_trade_where_a_hotel_says_so() {
     settle(&mut two).await;
     assert_eq!(number(&two.until(COUNTER_CLOSED).await), 9);
     world.keeps(coins_in, 300).await;
+
+    // Whoever builds here can read in the monitor why.
+    let mut one = world.log_in(1).await;
+    one.settle_in(1).await;
+    one.say(1132, |_| {}).await;
+    let troubles = one.until(TROUBLES).await;
+    let name = b"TRANSACTION_FAILURE";
+    let place = troubles.windows(name.len()).position(|part| part == name);
+    let rest = &troubles[place.unwrap() + name.len()..];
+    let mut rest = PacketReader::new(rest);
+    rest.read_string().unwrap();
+    assert_eq!(rest.read_i32().unwrap(), 1);
 }
 
 #[tokio::test]

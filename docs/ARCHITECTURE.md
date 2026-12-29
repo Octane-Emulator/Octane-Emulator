@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1465 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1467 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
@@ -3355,7 +3355,7 @@ and were told the same, but for the order within one packet, and this:
 | An effect of old that has people deal, for which chests and contracts were picked together | is sorted out once it goes off | is once it is read |
 | An effect of old that has somebody stop | is as any other once it is written down | tells triggers of it even if nobody was dealing, until it is set, but not in a stack that waits for what comes of deals |
 | What comes out of one chest for a deal, if it is of several sorts | is written down once for each, and its owner is told of each | is once for all of it |
-| A deal nobody begins, as an owner may not trade, with several people who were to | has triggers go off once | has them go off for each |
+| A deal nobody begins, as an owner may not trade, with several people who were to | has triggers go off once, and is once in the monitor | has them go off for each, and is in there for each |
 | A reward that the database or an owner who may not trade keeps back, or a deal that is called off, in a stack that waits for what comes of deals | has triggers go off again | does not, or it might never end |
 | What somebody gets out of chests while 32 such gifts are on their way to them | is one more | is nothing |
 | What somebody would get out of chests, on their counter | is all of it, however much | is no more than 1000 pieces, for a packet has an end |
@@ -3509,7 +3509,8 @@ not unless it says so. It has nothing to do with wired but for the window for it
 | `hotel.selfdonation.max.amount` | is good for any number | is good for 65,535 at most, for all of it is one transaction. Whoever may have more gets that many |
 | Which of several pieces with one drawing it is | is up to a hash map | is the one with the lowest number |
 
-Not here yet: names in messages for lists; and telling the owners of a room in a list of its own why nothing has come of a deal.
+A number out of a table is told in a message by the name its column gives it. Why nothing has come of a deal is in the monitor of the room, if the room or the hotel is to blame and not whoever
+deals, with the effect that had them deal, or with the contract once they were dealing. The hotel says so by `WiredCommand::NoteNoDeal`, apart from what triggers hear.
 
 ### What the creator tools do with variables
 

@@ -24,7 +24,7 @@ use crate::room::wired::Sway;
 const POSTER: &str = "poster";
 
 /// What the creator tools call it that people deal.
-const DEALING: &str = "init_transaction";
+pub(super) const DEALING: &str = "init_transaction";
 
 /// The number of credits among the currencies.
 const CREDITS: i32 = -1;
@@ -38,6 +38,8 @@ fn second_among(by: &Operand, second: &[ItemId]) -> Operand {
 
 /// What people are to deal by, once it is known.
 struct Terms<'a> {
+    /// The effect.
+    dealer: ItemId,
     /// The contract.
     id: ItemId,
     contract: &'a Contract,
@@ -85,11 +87,6 @@ impl<C: Client> Room<C> {
     /// The hotel says what has come of a deal.
     pub(in crate::room) fn conclude(&mut self, who: Option<Who>, item: ItemId, outcome: Outcome) {
         let who = who.filter(|&who| self.unit_of(who).is_some());
-        if let Outcome::Failed(why) = outcome
-            && self.contract(item).is_some()
-        {
-            self.note_no_deal(why, DEALING, item);
-        }
         self.hear_of_deal(who, item, outcome);
     }
 
@@ -139,6 +136,7 @@ impl<C: Client> Room<C> {
         };
         picked.extend(&contract.chests);
         let terms = Terms {
+            dealer: id,
             id: contract_id,
             contract: &contract,
             chests: self.chests_to_deal_with(id, &picked),
@@ -243,6 +241,7 @@ impl<C: Client> Room<C> {
             proposal,
             by: scene.event.who,
             is_quiet: scene.event.is_of_a_deal(),
+            dealer: terms.dealer,
         };
         let entry = Entry::Proposed(visit, Some(Box::new(invitation)));
         self.ledger.enter(entry);
@@ -287,7 +286,7 @@ impl<C: Client> Room<C> {
             },
             is_shown: is_reward && terms.contract.is_shown,
             about: format!("{}, x{times}", terms.id),
-            why: Reason::Contract(terms.id),
+            why: Reason::Contract(terms.id, terms.dealer),
             earned_by: if is_reward {
                 terms.contract.earnings
             } else {
