@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1402 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1403 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
@@ -2759,8 +2759,6 @@ rooms that are only made up on both sides. The document that describes the reque
 | A request over the web with signs in its address that make no sense | is refused before it is counted | is counted |
 | A room that cannot be opened for a program | is as if the key were wrong | is an error of the hotel's, and not held against whoever asks |
 | The settings for programs | are read with every request | are read when the hotel starts, but for how many boxes somebody can have |
-
-Not here yet: the colour of a piece, which cannot be read or set there until boxes can.
 
 ## Guild badges
 
