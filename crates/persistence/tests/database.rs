@@ -415,8 +415,12 @@ fn a_connection_can_be_encrypted_and_a_stranger_is_not_believed() {
     assert!(!is_encrypted(&with(Tls::Off)).unwrap());
     match is_encrypted(&with(Tls::Trust)) {
         Ok(is_encrypted) => assert!(is_encrypted),
-        // Some servers of tests have nothing to encrypt with.
-        Err(error) => assert!(error.to_string().contains("tls"), "{error}"),
+        // Some servers of tests have nothing to encrypt with, which is said in one of two ways.
+        Err(error) => {
+            let why = error.to_string();
+            let has_nothing = why.contains("tls") || why.contains("secure connection");
+            assert!(has_nothing, "{why}");
+        }
     }
     // It made its certificate itself.
     is_encrypted(&with(Tls::KnownIssuer)).unwrap_err();
