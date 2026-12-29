@@ -1,5 +1,5 @@
 [package]
-name = "polaris-net"
+name = "octane-net"
 description = "The connection layer: policy probe, packet rate limiting and keepalive."
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-polaris-protocol = { workspace = true }
+octane-protocol = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt", "sync", "time", "macros", "io-util"] }

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, with};
@@ -226,7 +226,7 @@ async fn a_kit_is_worn_in_the_room_and_only_what_is_somebodys_own_is_kept() {
     .await;
     let mut one = inside(&world, 1).await;
     let pick = |figure: &'static str| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_i32(6);
             body.write_string("M").unwrap();
             body.write_string(figure).unwrap();

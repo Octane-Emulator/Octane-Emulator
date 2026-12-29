@@ -1,11 +1,11 @@
 //! What people have on loan from the builders' club, in the database.
 
-use polaris_server::club::{Club, Joined, Joining, Plan, Sort};
-use polaris_server::lending::records::LoanRecords as _;
-use polaris_server::lending::{Allotment, Loan, Turn};
-use polaris_server::purse::Currency;
-use polaris_server::room::Access;
-use polaris_server::store::Store as _;
+use octane_server::club::{Club, Joined, Joining, Plan, Sort};
+use octane_server::lending::records::LoanRecords as _;
+use octane_server::lending::{Allotment, Loan, Turn};
+use octane_server::purse::Currency;
+use octane_server::room::Access;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

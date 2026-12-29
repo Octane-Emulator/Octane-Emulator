@@ -4,7 +4,7 @@ pub mod packet;
 pub mod records;
 pub(crate) mod table;
 
-use polaris_game::Pinned;
+use octane_game::Pinned;
 
 use crate::shop::NewBadge;
 

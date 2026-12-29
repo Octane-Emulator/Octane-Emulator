@@ -3,16 +3,16 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Bidding, Check, Condition, Deed, Extra, Family, Form, Holder, Insert, Lasting, Lent, Maker,
     Moments, Neighbour, Notice, Offer, Offered, Operand, Operation, Origins, Quantifier, Reference,
     Selector, Setup, SharedId, Sorts, Sought, Subject, Trigger, UserSource, Variable,
     VariableWatch, Words, Written,
 };
-use polaris_game::{
+use octane_game::{
     Command, Entry, Held, ItemId, Keeper, Loan, Needs, Settings, SharedNews, Told, WiredCommand,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::bots::{bot, standing};
 use super::super::stage::{Ear, at, enter};
@@ -170,7 +170,7 @@ fn asked(holder: Holder, of: SharedId, others: &[&[Setup]]) -> Stage {
 }
 
 /// What everybody is told when somebody says something, but for that.
-fn answer(stage: &mut Stage, visit: polaris_game::VisitId, ear: &Ear, text: &str) -> Vec<String> {
+fn answer(stage: &mut Stage, visit: octane_game::VisitId, ear: &Ear, text: &str) -> Vec<String> {
     ear.take();
     stage.say(visit, text);
     let mut heard = news(ear);
@@ -280,7 +280,7 @@ struct Town {
     letters: Vec<VecDeque<Command<Ear>>>,
     /// What the hotel is still to hear from each.
     notes: Vec<VecDeque<SharedNews>>,
-    ears: Vec<(polaris_game::VisitId, Ear)>,
+    ears: Vec<(octane_game::VisitId, Ear)>,
     written: BTreeMap<Keeper, i32>,
     seed: u64,
 }

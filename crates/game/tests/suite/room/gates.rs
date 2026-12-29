@@ -2,15 +2,15 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Crest, CrestLook, FloorItem, Kind, Limited, Mount, Owner, Service, packet,
 };
-use polaris_game::{
+use octane_game::{
     Arrangement, Command, Definition, Direction, Item, ItemId, Keys, Position, Rights, Room,
     Settings, VisitId, WiredPass,
 };
-use polaris_protocol::PacketReader;
-use polaris_runtime::Room as _;
+use octane_protocol::PacketReader;
+use octane_runtime::Room as _;
 
 use super::stage::{DOOR, Ear, arrival, at, enter, furnished, tick};
 
@@ -69,7 +69,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
                 states: 2,
                 kind: Kind::named(kind),
                 service,
-                drawing: polaris_game::furniture::Drawing::default(),
+                drawing: octane_game::furniture::Drawing::default(),
             }),
             owner: Owner {
                 id: 1,
@@ -80,7 +80,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
             limited: None,
             rented_for: -1,
             allows_underpass: false,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: None,
             crest: is_of_a_guild.then(|| crest("b1")),
             colour: None,
@@ -297,7 +297,7 @@ fn a_tile_for_the_club_takes_nobody_else() {
 /// What a client is told of the state of something: its form, and what follows.
 fn told(item: &FloorItem) -> (i32, Vec<String>) {
     let packet = packet::item_states(&[item]).unwrap();
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);

@@ -1,8 +1,8 @@
 //! Furniture that is rented, and what becomes of it when its time is over.
 
-use polaris_game::furniture::{FloorItem, WallItem, WallPlace};
-use polaris_game::{Arrangement, Command, Direction, Entry, Item, ItemId, Rights, Room, Settings};
-use polaris_runtime::Room as _;
+use octane_game::furniture::{FloorItem, WallItem, WallPlace};
+use octane_game::{Arrangement, Command, Direction, Entry, Item, ItemId, Rights, Room, Settings};
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, tick};

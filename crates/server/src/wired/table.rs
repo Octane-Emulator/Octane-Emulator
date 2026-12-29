@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, TxOpts, Value, params};
-use polaris_game::furniture::wired::{Holder, Rows, StoredRows};
-use polaris_game::{Face, Held, ItemId, Keeper, TableEntry, VariableEntry};
-use polaris_persistence::Prepared;
+use octane_game::furniture::wired::{Holder, Rows, StoredRows};
+use octane_game::{Face, Held, ItemId, Keeper, TableEntry, VariableEntry};
+use octane_persistence::Prepared;
 
 use super::{Masks, Remembered, RememberedTable};
 use crate::store::{Columns, StoreError};

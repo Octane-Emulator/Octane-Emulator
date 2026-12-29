@@ -3,15 +3,15 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use polaris_server::command::packet::forward;
-use polaris_server::room::line::{Aim, Hall, Lines};
-use polaris_server::room::packet;
+use octane_server::command::packet::forward;
+use octane_server::room::line::{Aim, Hall, Lines};
+use octane_server::room::packet;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_DOOR_GOLDEN")
+    let path = std::env::var("OCTANE_DOOR_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/door.txt").into());
     std::fs::read_to_string(path).unwrap()
 }
@@ -32,7 +32,7 @@ impl Day {
         }
     }
 
-    fn tell(&mut self, user: i32, packet: &polaris_protocol::Packet) {
+    fn tell(&mut self, user: i32, packet: &octane_protocol::Packet) {
         self.told.push(format!("{user}:{}", hex(packet)));
     }
 
@@ -57,7 +57,7 @@ impl Day {
                 if has_to_wait {
                     self.lines.join(room, user, Aim::Visit);
                     self.tell_line(room);
-                    self.tell(user, &polaris_game::room::packet::hotel_view().unwrap());
+                    self.tell(user, &octane_game::room::packet::hotel_view().unwrap());
                 }
                 has_to_wait.to_string()
             }

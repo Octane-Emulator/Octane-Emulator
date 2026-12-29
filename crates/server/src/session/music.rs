@@ -1,7 +1,7 @@
 //! What a client may ask about songs, and of the jukebox of a room.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::ItemId;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const FIND_SONG: Header = Header::new(3189);
 const DESCRIBE_SONGS: Header = Header::new(3082);

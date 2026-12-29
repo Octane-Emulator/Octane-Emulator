@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::adorning::Adorning;
 use super::altar::Craft;

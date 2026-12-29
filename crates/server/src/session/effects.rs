@@ -1,6 +1,6 @@
 //! What a client may ask about the effects somebody has.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const BEGIN: Header = Header::new(2959);
 const WEAR: Header = Header::new(1752);

@@ -2,9 +2,9 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_protocol::PacketReader;
-use polaris_server::calendar::{Campaign, FORCES, Reward, STAFF};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::calendar::{Campaign, FORCES, Reward, STAFF};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::*;

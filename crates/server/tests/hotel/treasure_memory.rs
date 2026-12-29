@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use polaris_server::pet::Fauna;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::shop::Receipt;
-use polaris_server::store::StoreError;
-use polaris_server::treasure::records::{Find, TreasureRecords};
-use polaris_server::treasure::{Hunts, Trail};
+use octane_server::pet::Fauna;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::shop::Receipt;
+use octane_server::store::StoreError;
+use octane_server::treasure::records::{Find, TreasureRecords};
+use octane_server::treasure::{Hunts, Trail};
 
 use crate::memory::Memory;
 

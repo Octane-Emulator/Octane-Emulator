@@ -2,9 +2,9 @@
 
 use std::sync::mpsc::Sender;
 
-use polaris_game::{Client, Departure, VisitId};
-use polaris_net::Outbound;
-use polaris_protocol::Packet;
+use octane_game::{Client, Departure, VisitId};
+use octane_net::Outbound;
+use octane_protocol::Packet;
 
 use crate::hotel::Message;
 

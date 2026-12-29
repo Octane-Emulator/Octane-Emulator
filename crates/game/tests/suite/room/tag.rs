@@ -1,9 +1,9 @@
 //! Tag, on grass, ice and roller skates.
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::{Command, ItemId, Rights};
+use octane_game::furniture::FloorItem;
+use octane_game::{Command, ItemId, Rights};
 
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::enter;
 use super::games::{hear, room_with, thing, walk};

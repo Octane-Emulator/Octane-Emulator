@@ -40,7 +40,7 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   what it was. Effects are ended that way, so that one is never ended twice.
 
 - **A setting whose name ends with something of its own is only described in `example/config.ini`.** One with a fixed name has a line
-  there. A test holds the two together: `cargo test -p polaris-server --lib` after any new setting.
+  there. A test holds the two together: `cargo test -p octane-server --lib` after any new setting.
 - **Append to `tests/database/schema.sql`, do not sort it.** A table with a foreign key has to come after the one it points to.
 
 ## Rooms

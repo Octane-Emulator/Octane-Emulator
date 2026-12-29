@@ -1,9 +1,9 @@
 //! The questions about forums, answered from memory.
 
-use polaris_server::guild::Guild;
-use polaris_server::guild::forum::records::ForumRecords;
-use polaris_server::guild::forum::{Condition, Last, Post, Reach, Reader, Thread, Totals};
-use polaris_server::store::StoreError;
+use octane_server::guild::Guild;
+use octane_server::guild::forum::records::ForumRecords;
+use octane_server::guild::forum::{Condition, Last, Post, Reach, Reader, Thread, Totals};
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 

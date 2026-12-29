@@ -3,10 +3,10 @@
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{Record, Spot};
-use polaris_game::{Held, ItemId, Keeper, VariableEntry};
-use polaris_server::sample;
-use polaris_server::store::{Change, Desk, Store};
+use octane_game::furniture::{Record, Spot};
+use octane_game::{Held, ItemId, Keeper, VariableEntry};
+use octane_server::sample;
+use octane_server::store::{Change, Desk, Store};
 
 use crate::memory::Memory;
 
@@ -17,7 +17,7 @@ fn lamp(id: i32, state: i32) -> Change {
     let record = Record {
         id: ItemId::new(id),
         owner: 1,
-        spot: Spot::Wall(polaris_game::furniture::WallPlace::stored(":w=1,1 l=1,1 l")),
+        spot: Spot::Wall(octane_game::furniture::WallPlace::stored(":w=1,1 l=1,1 l")),
         state: state.to_string(),
         allows_underpass: false,
     };

@@ -1,6 +1,6 @@
 //! What a client is told of what somebody has earned.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Category, Claimed, Entry, Reward, Status};
 

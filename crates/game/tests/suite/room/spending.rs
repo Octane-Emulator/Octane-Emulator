@@ -1,8 +1,8 @@
 //! Things that are gone once somebody has used them.
 
-use polaris_game::furniture::{FloorItem, ItemId};
-use polaris_game::{Arrangement, Command, Direction, End, Entry, Objection, Rights, Settings};
-use polaris_runtime::Room as _;
+use octane_game::furniture::{FloorItem, ItemId};
+use octane_game::{Arrangement, Command, Direction, End, Entry, Objection, Rights, Settings};
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Pages, at, furnished};

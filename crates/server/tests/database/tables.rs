@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use polaris_persistence::Migration;
+use octane_persistence::Migration;
 
 use super::fixture::Fixture;
 

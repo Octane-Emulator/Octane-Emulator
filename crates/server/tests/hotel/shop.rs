@@ -1,10 +1,10 @@
 //! Looking around in the shop.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::furniture::Article;
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, ShopCare, StoredEdition, StoredOffer, StoredPage};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::furniture::Article;
+use octane_server::sample;
+use octane_server::shop::{Assortment, ShopCare, StoredEdition, StoredOffer, StoredPage};
 
 use crate::memory::Tables;
 use crate::people::*;

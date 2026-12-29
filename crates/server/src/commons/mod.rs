@@ -6,8 +6,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{Held, Neighbour, Offer};
-use polaris_game::{Arrangement, Keeper, Loan, Needs};
+use octane_game::furniture::wired::{Held, Neighbour, Offer};
+use octane_game::{Arrangement, Keeper, Loan, Needs};
 
 use crate::furniture::{Catalogue, StoredItem};
 use crate::store::{Store, StoreError};

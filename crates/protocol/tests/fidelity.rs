@@ -12,7 +12,7 @@
     clippy::indexing_slicing
 )]
 
-use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
+use octane_protocol::{Header, PacketReader, PacketWriter, frame};
 
 const GOLDEN: &str = include_str!("golden/frames.txt");
 

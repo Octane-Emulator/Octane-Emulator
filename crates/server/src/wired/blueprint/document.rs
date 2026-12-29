@@ -6,7 +6,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use polaris_game::furniture::wired::{Blueprint, DrawnBox, DrawnPiece, Family, Form, Pick};
+use octane_game::furniture::wired::{Blueprint, DrawnBox, DrawnPiece, Family, Form, Pick};
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{Error, IgnoredAny, MapAccess, SeqAccess, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};

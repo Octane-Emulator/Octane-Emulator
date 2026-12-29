@@ -1,6 +1,6 @@
 //! What two who trade are told.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Obstacle, Side, Trade};
 use crate::furniture::packet::write_offered;

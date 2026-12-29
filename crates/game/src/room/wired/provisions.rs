@@ -1,6 +1,6 @@
 //! What boxes want that no room can see to by itself.
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::Advert;

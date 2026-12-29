@@ -2,18 +2,18 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Item, ItemId, Kind, Owner, Stage, packet as furniture};
-use polaris_game::{Direction, Position};
-use polaris_server::achievement::{Achievement, Level};
-use polaris_server::promise::{Candidate, Promise, packet};
-use polaris_server::purse::Currency;
-use polaris_server::sample;
+use octane_game::furniture::{FloorItem, Item, ItemId, Kind, Owner, Stage, packet as furniture};
+use octane_game::{Direction, Position};
+use octane_server::achievement::{Achievement, Level};
+use octane_server::promise::{Candidate, Promise, packet};
+use octane_server::purse::Currency;
+use octane_server::sample;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_PROMISES_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_PROMISES_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/promises.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

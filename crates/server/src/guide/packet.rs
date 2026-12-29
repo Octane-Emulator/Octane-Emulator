@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{News, Pending, Refusal, Resolution, Vote};
 

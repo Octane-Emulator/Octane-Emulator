@@ -8,12 +8,12 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{Blueprint, OwnGuild};
-use polaris_game::{
+use octane_game::furniture::Nature;
+use octane_game::furniture::wired::{Blueprint, OwnGuild};
+use octane_game::{
     Appraisal, Construction, ItemId, Material, Spare, Supplies, VisitId, WiredCommand,
 };
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

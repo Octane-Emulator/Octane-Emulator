@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use polaris_game::Goal;
+use octane_game::Goal;
 
 use super::{Level, Prize, Task};
 use crate::prize;

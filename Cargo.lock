@@ -1060,6 +1060,135 @@ dependencies = [
 ]
 
 [[package]]
+name = "octane-badge"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "octane-game"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "octane-protocol",
+ "octane-runtime",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
+name = "octane-net"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "httparse",
+ "octane-protocol",
+ "ring",
+ "rustls",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tracing",
+]
+
+[[package]]
+name = "octane-persistence"
+version = "0.1.0"
+dependencies = [
+ "mysql",
+ "sha2",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "octane-photo"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "gif",
+ "jpeg-encoder",
+ "octane-badge",
+ "png",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "octane-protocol"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "octane-runtime"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
+name = "octane-server"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bcrypt",
+ "flate2",
+ "futures-util",
+ "getrandom 0.4.4",
+ "gif",
+ "hmac 0.12.1",
+ "html5ever",
+ "jiff",
+ "lettre",
+ "mysql",
+ "nu-ansi-term",
+ "octane-badge",
+ "octane-game",
+ "octane-net",
+ "octane-persistence",
+ "octane-photo",
+ "octane-protocol",
+ "octane-runtime",
+ "octane-session",
+ "p256",
+ "png",
+ "regex",
+ "ring",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sysinfo",
+ "thiserror",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "tracing-subscriber",
+ "unicode-normalization",
+ "ureq",
+]
+
+[[package]]
+name = "octane-session"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1171,135 +1300,6 @@ dependencies = [
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
-]
-
-[[package]]
-name = "polaris-badge"
-version = "0.1.0"
-dependencies = [
- "thiserror",
-]
-
-[[package]]
-name = "polaris-game"
-version = "0.1.0"
-dependencies = [
- "jiff",
- "polaris-protocol",
- "polaris-runtime",
- "serde",
- "serde_json",
- "thiserror",
- "tracing",
-]
-
-[[package]]
-name = "polaris-net"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "futures-util",
- "httparse",
- "polaris-protocol",
- "ring",
- "rustls",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "tracing",
-]
-
-[[package]]
-name = "polaris-persistence"
-version = "0.1.0"
-dependencies = [
- "mysql",
- "sha2",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "polaris-photo"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "gif",
- "jpeg-encoder",
- "png",
- "polaris-badge",
- "serde",
- "serde_json",
- "thiserror",
- "tracing",
- "zune-jpeg",
-]
-
-[[package]]
-name = "polaris-protocol"
-version = "0.1.0"
-dependencies = [
- "thiserror",
-]
-
-[[package]]
-name = "polaris-runtime"
-version = "0.1.0"
-dependencies = [
- "thiserror",
- "tracing",
-]
-
-[[package]]
-name = "polaris-server"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "bcrypt",
- "flate2",
- "futures-util",
- "getrandom 0.4.4",
- "gif",
- "hmac 0.12.1",
- "html5ever",
- "jiff",
- "lettre",
- "mysql",
- "nu-ansi-term",
- "p256",
- "png",
- "polaris-badge",
- "polaris-game",
- "polaris-net",
- "polaris-persistence",
- "polaris-photo",
- "polaris-protocol",
- "polaris-runtime",
- "polaris-session",
- "regex",
- "ring",
- "roxmltree",
- "serde",
- "serde_json",
- "sha2",
- "sysinfo",
- "thiserror",
- "tokio",
- "tokio-tungstenite",
- "tracing",
- "tracing-subscriber",
- "unicode-normalization",
- "ureq",
-]
-
-[[package]]
-name = "polaris-session"
-version = "0.1.0"
-dependencies = [
- "thiserror",
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
 //! The hotel itself: how it is doing, what is said to those in it, and what it goes by.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::super::moderation::WATCH;
 use super::super::{Hotel, Moment};
@@ -109,7 +109,10 @@ impl Hotel {
             move |store| store.tallies(at),
             move |hotel, tallies, now| {
                 let (here, tallies, open_for) = hotel.figures(tallies, now);
-                hotel.tell(id, packet::overview(here, &tallies, open_for));
+                hotel.tell(
+                    id,
+                    packet::overview(here, &tallies, open_for, super::site::VERSION),
+                );
             },
         );
     }

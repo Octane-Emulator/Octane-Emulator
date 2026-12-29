@@ -1,6 +1,6 @@
 //! What clients ask of who has named them.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const LIST: Header = Header::new(4803);
 const READ: Header = Header::new(4804);

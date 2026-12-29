@@ -1,8 +1,8 @@
 //! Who may do what whatever their rank says, in the database.
 
-use polaris_server::account::Grant;
-use polaris_server::permission::Own;
-use polaris_server::permission::records::{OwnChange, PermissionRecords as _};
+use octane_server::account::Grant;
+use octane_server::permission::Own;
+use octane_server::permission::records::{OwnChange, PermissionRecords as _};
 
 use crate::fixture::Fixture;
 

@@ -3,7 +3,7 @@
 //! The layouts are the reference implementation's, checked byte for byte against what its own
 //! composers write.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::species::Young;
 use super::{FULL, Looks, MonsterPlant, Pet, PetId, TOP_LEVEL, chances, monster};

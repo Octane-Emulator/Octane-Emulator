@@ -1,7 +1,7 @@
 //! Badges in the table `users_badges`.
 
 use mysql::{PooledConn, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::BadgeRecords;
 use super::{Badge, is_code};

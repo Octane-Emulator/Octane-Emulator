@@ -1,9 +1,9 @@
 //! What is rented, in the database: kept for longer, kept for good, and gone.
 
-use polaris_game::ItemId;
-use polaris_server::furniture::rental::Extension;
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::store::Store;
+use octane_game::ItemId;
+use octane_server::furniture::rental::Extension;
+use octane_server::purse::{Booking, Currency};
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

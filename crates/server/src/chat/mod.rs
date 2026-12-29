@@ -1,6 +1,6 @@
 //! The hotel's side of chat: what may be said, and what is kept of it.
 //!
-//! Who hears a line is for [the room](polaris_game::room::chat) to say. Whether it is said at all is
+//! Who hears a line is for [the room](octane_game::room::chat) to say. Whether it is said at all is
 //! settled here, before the room hears of it: a client that sends a hundred lines at once has the
 //! hundredth refused as surely as if the room had been asked about each.
 //!
@@ -31,7 +31,7 @@ pub use pace::{FloodRules, OnFlood, Pace, Verdict};
 pub use record::{ChatRecord, Ignored};
 
 use crate::account::Account;
-use polaris_game::{Ears, Presence};
+use octane_game::{Ears, Presence};
 
 /// The hotel's rules for chat.
 #[derive(Debug, Clone, PartialEq, Eq)]

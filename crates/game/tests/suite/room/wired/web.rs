@@ -2,15 +2,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Deed, Extra, FurniSource, Holder, Lasting, Maker, Moments, Operand, Origins, Picks, Setup,
     Subject, Trigger, UserSource, Variable, VariableWatch, WebKey, WebKeys,
 };
-use polaris_game::{
+use octane_game::{
     Command, Entry, Held, ItemId, Keeper, Placement, VariableEntry, WebCall, WebRoom, WebSort,
     WebVariable, WiredCommand,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{at, enter, settle};
 use super::{OWNER, Stage, effect, news, piece, says, tells};
@@ -301,7 +301,7 @@ fn a_box_with_keys_is_only_put_down_once_and_in_a_room_of_ones_own() {
         item
     };
     let place = |item| {
-        let to = Placement::Floor(at(4, 2), polaris_game::Direction::North);
+        let to = Placement::Floor(at(4, 2), octane_game::Direction::North);
         Command::Place(owner, Box::new(item), to)
     };
     let mut theirs = laid(50);

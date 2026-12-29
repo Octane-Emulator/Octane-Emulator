@@ -1,19 +1,19 @@
 //! What somebody who buys something is told, held to the emulator's own packets.
 
-use polaris_game::room::pet::packet::NameFault;
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::badge::packet as badges;
-use polaris_server::furniture::coloured;
-use polaris_server::furniture::packet::things_are_new;
-use polaris_server::pet::{Breed, packet as pets};
-use polaris_server::shop::NewBadge;
-use polaris_server::shop::notice::{self, Draw, Setback};
+use octane_game::room::pet::packet::NameFault;
+use octane_protocol::{Packet, WriteError};
+use octane_server::badge::packet as badges;
+use octane_server::furniture::coloured;
+use octane_server::furniture::packet::things_are_new;
+use octane_server::pet::{Breed, packet as pets};
+use octane_server::shop::NewBadge;
+use octane_server::shop::notice::{self, Draw, Setback};
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_BUY_GOLDEN")
+    let path = std::env::var("OCTANE_BUY_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/buy.txt").into());
     std::fs::read_to_string(path).unwrap()
 }

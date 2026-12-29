@@ -17,7 +17,7 @@ use base64::Engine;
 use base64::alphabet::STANDARD;
 use base64::engine::general_purpose::GeneralPurpose;
 use base64::engine::{DecodePaddingMode, GeneralPurposeConfig};
-use polaris_net::{Answers, WebReply, WebRequest};
+use octane_net::{Answers, WebReply, WebRequest};
 
 pub(crate) use files::Asked;
 pub use files::Files;

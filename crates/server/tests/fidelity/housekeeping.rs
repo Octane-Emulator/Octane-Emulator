@@ -1,13 +1,13 @@
 //! What the staff's own window is told, as the emulator tells it.
 
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::account::{Grant, Rank};
-use polaris_server::housekeeping::{
+use octane_protocol::{Packet, WriteError};
+use octane_server::account::{Grant, Rank};
+use octane_server::housekeeping::{
     Bustle, Citizen, HIDES_MAIL, LogLine, Maintenance, Premises, Tallies, packet,
 };
-use polaris_server::moderation::records::Deed;
-use polaris_server::room::Access;
-use polaris_server::sample;
+use octane_server::moderation::records::Deed;
+use octane_server::room::Access;
+use octane_server::sample;
 
 const NOW: i64 = 1_790_000_000;
 const MAILS: [&str; 8] = [
@@ -157,13 +157,14 @@ fn ours(what: &str) -> Result<Packet, WriteError> {
             packet::result("user.mute", Err(why), "")
         }
         ("overview", _) => {
+            // What the emulator says it is. The hotel has a name of its own.
             let tallies = Tallies {
                 users: 40,
                 rooms: 30,
                 tickets: 5,
                 bans: 6,
             };
-            packet::overview((3, 2), &tallies, 700)
+            packet::overview((3, 2), &tallies, 700, "Polaris")
         }
         ("sheet", &[form]) => sheet(form),
         ("maintenance", &[is_on]) => {
@@ -183,7 +184,7 @@ fn ours(what: &str) -> Result<Packet, WriteError> {
 
 #[test]
 fn the_window_is_told_what_the_emulator_tells_it() {
-    let path = std::env::var("POLARIS_HOUSE_GOLDEN")
+    let path = std::env::var("OCTANE_HOUSE_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/house.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut compared = 0;

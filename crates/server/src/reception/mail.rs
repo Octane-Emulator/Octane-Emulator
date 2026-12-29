@@ -79,7 +79,7 @@ impl MailCare {
             privacy,
             password: Secret(settings.text("smtp.password", "")),
             from: settings.text("smtp.from_address", &user),
-            from_name: settings.text("smtp.from_name", "Polaris Hotel"),
+            from_name: settings.text("smtp.from_name", "Octane Hotel"),
             user,
         }
     }

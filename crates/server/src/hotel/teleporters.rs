@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::{Command, Gear, ItemId, Lead, VisitId};
+use octane_game::{Command, Gear, ItemId, Lead, VisitId};
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::rooms::{INVITED_FOR, Lookup};
@@ -242,7 +242,7 @@ impl Hotel {
             Err(error) => {
                 tracing::error!(%error, "two teleporters could not be linked");
                 if let Some((id, _)) = asker {
-                    self.tell(id, polaris_game::furniture::packet::relinked(false));
+                    self.tell(id, octane_game::furniture::packet::relinked(false));
                 }
                 return;
             }

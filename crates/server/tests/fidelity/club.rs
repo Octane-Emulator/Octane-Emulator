@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Definition;
-use polaris_server::account::Account;
-use polaris_server::chat::Bubbles;
-use polaris_server::club::packet::{self, Occasion};
-use polaris_server::club::payday::{Due, Payday};
-use polaris_server::club::{ClubCare, Membership, Plan, Plans, Sort, Spell};
-use polaris_server::furniture::{Article, Catalogue, Sort as ArticleSort};
-use polaris_server::sample;
-use polaris_server::shop::packet::Counter;
-use polaris_server::shop::{Assortment, Shop, ShopCare, StoredOffer, StoredPage};
-use polaris_server::voucher::packet as vouchers;
+use octane_game::furniture::Definition;
+use octane_server::account::Account;
+use octane_server::chat::Bubbles;
+use octane_server::club::packet::{self, Occasion};
+use octane_server::club::payday::{Due, Payday};
+use octane_server::club::{ClubCare, Membership, Plan, Plans, Sort, Spell};
+use octane_server::furniture::{Article, Catalogue, Sort as ArticleSort};
+use octane_server::sample;
+use octane_server::shop::packet::Counter;
+use octane_server::shop::{Assortment, Shop, ShopCare, StoredOffer, StoredPage};
+use octane_server::voucher::packet as vouchers;
 
 use super::hex;
 
@@ -21,7 +21,7 @@ const DAY: i64 = 86_400;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_CLUB_GOLDEN")
+    let path = std::env::var("OCTANE_CLUB_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/club.txt").into());
     std::fs::read_to_string(path).unwrap()
 }

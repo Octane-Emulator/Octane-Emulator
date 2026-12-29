@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Boon, BoonKind, Bounty, BoxKind, Deed, EffectKind, Enrolling, EnrollingKind, Enrolment, Extra,
     Family, Form, Gift, Holder, Maker, Operand, OwnGuild, Progress, ProgressKind, Setup, Subject,
     UserSource, Variable,
 };
-use polaris_game::{
+use octane_game::{
     Advancement, Command, Entry, Gain, ItemId, Rights, Sway, VisitId, WiredCommand, WiredPass,
     WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, enter};
 use super::{Stage, effect, news, piece, says};
@@ -111,7 +111,7 @@ fn how_much_can_be_what_a_variable_is() {
     });
     let raises = effect(Deed::Change {
         what: by(0).what,
-        operation: polaris_game::furniture::wired::Operation::Add,
+        operation: octane_game::furniture::wired::Operation::Add,
         by: number(2),
     });
     let mut stage = Stage::with(&[&[says("go"), track], &[says("more"), raises], &[points]]);
@@ -212,7 +212,7 @@ fn clients_know_what_people_can_get_further_with_here() {
 
     let mut enabler = piece(77, "wf_xtra_achievement_enabler", 1, super::at(1, 1), 0.0);
     enabler.item.id = ItemId::new(77);
-    let placement = polaris_game::Placement::Floor(super::at(1, 1), polaris_game::Direction::North);
+    let placement = octane_game::Placement::Floor(super::at(1, 1), octane_game::Direction::North);
     let item = Box::new(enabler.item);
     stage.room.apply(Command::Place(visit, item, placement));
     let heard = news(&ear);

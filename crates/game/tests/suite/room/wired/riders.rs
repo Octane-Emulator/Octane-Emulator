@@ -1,11 +1,11 @@
 //! Whoever goes along with furniture that wired moves, and what it goes through.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Deed, Extra, FurniSource, Lift, LiftWay, Physics, Reach, Rule, Setup, UserSource,
 };
-use polaris_game::room::pet::Lodging;
-use polaris_game::{Command, Position, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::room::pet::Lodging;
+use octane_game::{Command, Position, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::pets;
 use super::super::stage::{Ear, at, enter, settle, tick};

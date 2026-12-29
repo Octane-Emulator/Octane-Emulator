@@ -4,16 +4,16 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use jiff::civil::DateTime;
-use polaris_protocol::{Header, Packet};
-use polaris_server::front::records::{Ballot, FrontRecords as _};
-use polaris_server::front::{
+use octane_protocol::{Header, Packet};
+use octane_server::front::records::{Ballot, FrontRecords as _};
+use octane_server::front::{
     COMPETITION, Choices, FrontCare, PLACES, Scene, View, Winner, clocks, config, current, packet,
     seconds_until,
 };
-use polaris_server::goal::records::GoalRecords as _;
-use polaris_server::goal::{CROWD, CrowdState, Goal, GoalCare, Share, packet as goal_packet};
-use polaris_server::pet::Fauna;
-use polaris_server::session::{FrontRequest, Request};
+use octane_server::goal::records::GoalRecords as _;
+use octane_server::goal::{CROWD, CrowdState, Goal, GoalCare, Share, packet as goal_packet};
+use octane_server::pet::Fauna;
+use octane_server::session::{FrontRequest, Request};
 
 use super::Fixture;
 
@@ -22,7 +22,7 @@ fn hex(packet: &Packet) -> String {
         write!(text, "{byte:02x}").unwrap();
         text
     });
-    if hex.len() <= 300 || std::env::var("POLARIS_FRONT_WHOLE").is_ok() {
+    if hex.len() <= 300 || std::env::var("OCTANE_FRONT_WHOLE").is_ok() {
         return hex;
     }
     let digest = hex.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |digest, byte| {
@@ -306,7 +306,7 @@ impl<'a> Desk<'a> {
 #[test]
 fn the_front_is_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_FRONT_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_FRONT_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/front.txt").to_owned()
     });
     let golden = std::fs::read_to_string(path).unwrap();
@@ -338,8 +338,8 @@ fn the_front_is_as_in_the_emulator() {
 
 #[test]
 fn what_somebody_chooses_is_paid_once() {
-    use polaris_server::purse::{Booking, Currency};
-    use polaris_server::shop::Good;
+    use octane_server::purse::{Booking, Currency};
+    use octane_server::shop::Good;
 
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(

@@ -1,4 +1,4 @@
-//! The Polaris game runtime: who owns a room, and when it runs.
+//! The Octane game runtime: who owns a room, and when it runs.
 //!
 //! A hotel is a set of rooms that each advance on their own clock and that players act on from
 //! their own connections. The question that decides every later design is who may touch a room's

@@ -16,7 +16,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_net::{Proxies, WebReply, WebRequest};
+use octane_net::{Proxies, WebReply, WebRequest};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tokio::runtime::Handle;

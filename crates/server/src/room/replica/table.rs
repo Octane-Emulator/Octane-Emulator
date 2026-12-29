@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use mysql::{PooledConn, Transaction, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Kept, Replica, repointed};
 use crate::bundle::table::NOT_COPIED;

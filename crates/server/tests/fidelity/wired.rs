@@ -34,26 +34,26 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use polaris_game::furniture::chest::{Chest, Inside, Seeds};
-use polaris_game::furniture::wired::sheet::{self, Around, RankedHere};
-use polaris_game::furniture::wired::{
+use octane_game::furniture::chest::{Chest, Inside, Seeds};
+use octane_game::furniture::wired::sheet::{self, Around, RankedHere};
+use octane_game::furniture::wired::{
     Bounty, BoxKind, Check, Condition, Deed, Described, EffectKind, Extra, Fault, FormLimits,
     Holder, Holdings, Lastings, Maker, Neighbour, Offer, Offers, OwnGuild, PersonCheck, PlaceCheck,
     Setup, Tailor, Terms, Trigger, Wardrobe, WebKeys,
 };
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Arrangement, Articles, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
 };
-use polaris_game::{Definition, Direction, Item, ItemId, Position};
-use polaris_protocol::{Packet, PacketReader, WriteError};
-use polaris_server::account::{Account, Grant, Rank};
-use polaris_server::chat::Editor;
-use polaris_server::chest::size;
-use polaris_server::command::Vocabulary;
-use polaris_server::furniture::window;
-use polaris_server::knowledge::Texts;
-use polaris_server::wired::{form, stored};
-use polaris_server::{House, Settings, sample};
+use octane_game::{Definition, Direction, Item, ItemId, Position};
+use octane_protocol::{Packet, PacketReader, WriteError};
+use octane_server::account::{Account, Grant, Rank};
+use octane_server::chat::Editor;
+use octane_server::chest::size;
+use octane_server::command::Vocabulary;
+use octane_server::furniture::window;
+use octane_server::knowledge::Texts;
+use octane_server::wired::{form, stored};
+use octane_server::{House, Settings, sample};
 use serde_json::Value;
 
 const GOLDEN: &str = include_str!("../golden/wired.txt");
@@ -247,7 +247,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         limited: None,
         rented_for: -1,
         allows_underpass: false,
-        stage: polaris_game::furniture::Stage::default(),
+        stage: octane_game::furniture::Stage::default(),
         leads_to: None,
         crest: None,
         colour: None,

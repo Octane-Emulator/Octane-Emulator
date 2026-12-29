@@ -1,6 +1,6 @@
 //! What is given to somebody.
 
-use polaris_game::furniture::Gift;
+use octane_game::furniture::Gift;
 
 use crate::furniture::StoredItem;
 use crate::purse::Booked;

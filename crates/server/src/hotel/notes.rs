@@ -1,8 +1,8 @@
 //! The notes on the walls, and the commands somebody writes on one.
 
-use polaris_game::furniture::{Mount, Nature, Owner, WallPlace, note};
-use polaris_game::{Command, ItemId, VisitId, Writing};
-use polaris_net::ConnectionId;
+use octane_game::furniture::{Mount, Nature, Owner, WallPlace, note};
+use octane_game::{Command, ItemId, VisitId, Writing};
+use octane_net::ConnectionId;
 
 use super::{Hotel, Moment};
 use crate::chat::shorten;

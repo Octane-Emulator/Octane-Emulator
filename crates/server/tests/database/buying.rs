@@ -1,12 +1,12 @@
 //! What is bought, in the database.
 
-use polaris_game::furniture::{Crest, CrestLook, Gift, Limited};
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::shop::{
+use octane_game::furniture::{Crest, CrestLook, Gift, Limited};
+use octane_server::purse::{Booking, Currency};
+use octane_server::shop::{
     Bargain, Dealings, Effect, ForumWay, Good, GuildMark, Order, Outcome, Parcel, Receipt, Refusal,
     Way,
 };
-use polaris_server::store::Store;
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

@@ -2,9 +2,9 @@
 
 use std::fmt::Write as _;
 
-use polaris_protocol::Packet;
-use polaris_server::mention::records::{MentionRecords as _, Told};
-use polaris_server::mention::{
+use octane_protocol::Packet;
+use octane_server::mention::records::{MentionRecords as _, Told};
+use octane_server::mention::{
     Calling, Crowd, Hears, Mention, MentionCare, Present, choose, packet,
 };
 
@@ -169,7 +169,7 @@ fn say(hotel: &Fixture, scene: &Scene, row: &[&str]) -> (String, String) {
 #[test]
 fn people_are_named_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_MENTIONS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_MENTIONS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/mentions.txt").to_owned()
     });
     let golden = std::fs::read_to_string(path).unwrap();

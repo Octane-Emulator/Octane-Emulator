@@ -1,7 +1,7 @@
 //! What comes of habbicons.
 
-use polaris_game::{Command, Gesture, Goal, Rights};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Gesture, Goal, Rights};
+use octane_net::ConnectionId;
 
 use super::chat::NEVER_FLOODS;
 use super::entrance::key;

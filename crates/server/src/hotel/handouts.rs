@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry as Slot;
 use std::hash::{BuildHasher, RandomState};
 
-use polaris_game::furniture::wired::{Boon, Raffle};
-use polaris_game::{Command, ItemId, Pocket, Step, VisitId, WiredCommand};
+use octane_game::furniture::wired::{Boon, Raffle};
+use octane_game::{Command, ItemId, Pocket, Step, VisitId, WiredCommand};
 
 use super::badges::ask_for_badge;
 use super::entrance::key;

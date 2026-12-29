@@ -1,4 +1,4 @@
-//! `polaris`: a hotel over the database it is pointed at.
+//! `octane`: a hotel over the database it is pointed at.
 //!
 //! `config.ini` says where that is, and the database everything else. It is looked for in the folder the
 //! program is started from, beside the program, and in the three folders above that. `example/config.ini` is
@@ -6,11 +6,11 @@
 //!
 //! | Variable | Means | Without it |
 //! |---|---|---|
-//! | `POLARIS_CONFIG` | the file to read | `config.ini`, if there is one |
-//! | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | where the database is | `db.hostname` and `db.port`, or `127.0.0.1` and `3306` |
-//! | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | who to be there | `db.username` and `db.password`, or `polaris` and nothing |
-//! | `POLARIS_DB_NAME` | which one it is | `db.database`, or `polaris` |
-//! | `POLARIS_BIND` | the address to listen on | `ws.host` and `ws.port` in the settings |
+//! | `OCTANE_CONFIG` | the file to read | `config.ini`, if there is one |
+//! | `OCTANE_DB_HOST`, `OCTANE_DB_PORT` | where the database is | `db.hostname` and `db.port`, or `127.0.0.1` and `3306` |
+//! | `OCTANE_DB_USER`, `OCTANE_DB_PASSWORD` | who to be there | `db.username` and `db.password`, or `polaris` and nothing |
+//! | `OCTANE_DB_NAME` | which one it is | `db.database`, or `polaris` |
+//! | `OCTANE_BIND` | the address to listen on | `ws.host` and `ws.port` in the settings |
 //! | `RUST_LOG` | what to report | `info` |
 //!
 //! Before it opens it brings the database up to date. What it is started with can say something else:

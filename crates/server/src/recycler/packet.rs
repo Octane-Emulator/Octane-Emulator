@@ -1,6 +1,6 @@
 //! What clients are told of the recycler.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Prizes, RecyclerCare};
 use crate::furniture::Catalogue;

@@ -1,11 +1,11 @@
 //! What names are dressed up with, held to the emulator's own classes.
 
-use polaris_server::chat::{Word, WordFilter};
-use polaris_server::finery::rules::{
+use octane_server::chat::{Word, WordFilter};
+use octane_server::finery::rules::{
     Buyer, Cost, Refusal, Wish, fold, from_shop, given, icon_costs, made_up,
 };
-use polaris_server::finery::{Finery, IconOffer, NickIcon, Offers, Prefix, order, packet};
-use polaris_server::purse::{Currency, Purse};
+use octane_server::finery::{Finery, IconOffer, NickIcon, Offers, Prefix, order, packet};
+use octane_server::purse::{Currency, Purse};
 
 fn text(written: &str) -> String {
     let digits = written.strip_prefix('.').unwrap();
@@ -169,7 +169,7 @@ fn somebody(row: &[&str]) -> (Finery, Buyer) {
 
 #[test]
 fn names_are_dressed_up_as_the_emulator_dresses_them() {
-    let path = std::env::var("POLARIS_FINERY_GOLDEN")
+    let path = std::env::var("OCTANE_FINERY_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/finery.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut held = 0;

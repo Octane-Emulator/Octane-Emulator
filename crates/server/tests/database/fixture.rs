@@ -5,8 +5,8 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
-use polaris_persistence::{Database, DatabaseConfig};
-use polaris_server::store::MySqlStore;
+use octane_persistence::{Database, DatabaseConfig};
+use octane_server::store::MySqlStore;
 
 /// The tables as the emulator's migrations leave them.
 pub(crate) const SCHEMA: &str = include_str!("schema.sql");
@@ -41,7 +41,7 @@ type Kept = Mutex<Option<mysql::Conn>>;
 impl Fixture {
     /// Whether the tests go over the tables of a hotel that has been running for years.
     pub(crate) fn is_old() -> bool {
-        std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old")
+        std::env::var("OCTANE_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old")
     }
 
     /// One with the emulator's tables, and nothing in them.
@@ -58,20 +58,20 @@ impl Fixture {
     /// One without tables. `None` when there is no server to test against, which CI does not accept.
     pub(crate) fn empty() -> Option<Self> {
         let var = |name| std::env::var(name).ok();
-        let Some(host) = var("POLARIS_TEST_DB_HOST") else {
+        let Some(host) = var("OCTANE_TEST_DB_HOST") else {
             assert!(
-                var("POLARIS_TEST_DB_REQUIRED").is_none(),
-                "a database is required, and POLARIS_TEST_DB_HOST names none"
+                var("OCTANE_TEST_DB_REQUIRED").is_none(),
+                "a database is required, and OCTANE_TEST_DB_HOST names none"
             );
             return None;
         };
         let server = DatabaseConfig {
             host,
-            port: var("POLARIS_TEST_DB_PORT")
+            port: var("OCTANE_TEST_DB_PORT")
                 .and_then(|port| port.parse().ok())
                 .unwrap_or(3306),
-            user: var("POLARIS_TEST_DB_USER").unwrap_or_else(|| "root".to_owned()),
-            password: var("POLARIS_TEST_DB_PASSWORD").unwrap_or_default(),
+            user: var("OCTANE_TEST_DB_USER").unwrap_or_else(|| "root".to_owned()),
+            password: var("OCTANE_TEST_DB_PASSWORD").unwrap_or_default(),
             ..DatabaseConfig::default()
         };
 
@@ -79,7 +79,7 @@ impl Fixture {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.subsec_nanos());
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("polaris_it_hotel_{unique}_{number}");
+        let name = format!("octane_it_hotel_{unique}_{number}");
         let mut admin = Database::migration_conn(&server).expect("the test server is reachable");
         admin
             .query_drop(format!(

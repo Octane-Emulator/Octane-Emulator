@@ -21,7 +21,7 @@ use crate::plan::Applied;
 use crate::version::Version;
 
 /// The table this crate records its work in.
-pub const TABLE: &str = "polaris_schema_history";
+pub const TABLE: &str = "octane_schema_history";
 
 /// The table Flyway recorded the reference implementation's work in.
 pub const FLYWAY_TABLE: &str = "flyway_schema_history";

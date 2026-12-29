@@ -1,9 +1,9 @@
 //! What people see who are in no room, and what everybody works for, over a connection.
 
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::front::{News, Slot, Winner};
-use polaris_server::goal::{Goal, Share, Won};
-use polaris_server::sample;
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::front::{News, Slot, Winner};
+use octane_server::goal::{Goal, Share, Won};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::*;

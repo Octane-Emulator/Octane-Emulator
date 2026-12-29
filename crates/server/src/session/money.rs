@@ -1,7 +1,7 @@
 //! What a client may ask about money.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::ItemId;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const PURSE: Header = Header::new(273);
 const EXCHANGE: Header = Header::new(3115);

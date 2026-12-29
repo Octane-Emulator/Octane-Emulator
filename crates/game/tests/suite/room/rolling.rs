@@ -3,15 +3,15 @@
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::floor::height;
-use polaris_game::furniture::placing::Limits;
-use polaris_game::furniture::{FloorItem, Item, ItemId, Spot};
-use polaris_game::{
+use octane_game::floor::height;
+use octane_game::furniture::placing::Limits;
+use octane_game::furniture::{FloorItem, Item, ItemId, Spot};
+use octane_game::{
     Arrangement, Client, Command, Departure, Direction, Entry, Layout, Order, Placement, Position,
     Rights, RollerRules, Room, Settings, VisitId,
 };
-use polaris_protocol::Packet;
-use polaris_runtime::{Room as _, RoomId, Tick};
+use octane_protocol::Packet;
+use octane_runtime::{Room as _, RoomId, Tick};
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, arrival, at, furnished, tick};
@@ -358,7 +358,7 @@ fn turn(scene: &str) -> String {
 
 #[test]
 fn rollers_take_along_what_the_emulator_has_them_take_along() {
-    let path = std::env::var("POLARIS_ROLLERS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_ROLLERS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/rollers.txt").into()
     });
     let golden = std::fs::read_to_string(path).unwrap();

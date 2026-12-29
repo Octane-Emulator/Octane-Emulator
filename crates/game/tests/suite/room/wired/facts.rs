@@ -4,17 +4,17 @@
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Check, Deed, Extra, FurniSource, Having, Holder, Lasting, Maker, Moments, Operand, Operation,
     Order, Origins, Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, Trigger,
     UserSource, Variable, VariableWatch, Wardrobe,
 };
-use polaris_game::furniture::{FloorItem, Hues};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Hues};
+use octane_game::{
     Command, Entry, Gear, Gesture, Held, ItemId, Keeper, Position, Rights, Settings, VisitId,
     WiredCommand, WiredPass, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, enter};
 use super::{
@@ -403,10 +403,10 @@ fn a_variable_has_people_wear_what_boxes_offer_and_takes_only_that_off() {
     // It can only be put on them, and is no number to reckon with.
     assert_eq!(worn(&mut stage, visit, "more", &ear), nothing);
     // What they put on themselves is not of a box, and is left to them.
-    let own = Command::Order(visit, polaris_game::Order::Wear(4));
+    let own = Command::Order(visit, octane_game::Order::Wear(4));
     stage.room.apply(own);
     assert_eq!(worn(&mut stage, visit, "so?", &ear), ["0 whispers yes"]);
-    let own = Command::Order(visit, polaris_game::Order::Wear(9));
+    let own = Command::Order(visit, octane_game::Order::Wear(9));
     stage.room.apply(own);
     assert_eq!(worn(&mut stage, visit, "so?", &ear), nothing);
     assert_eq!(worn(&mut stage, visit, "off", &ear), nothing);

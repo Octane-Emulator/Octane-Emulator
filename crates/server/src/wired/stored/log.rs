@@ -1,6 +1,6 @@
 //! What a box that writes something down is written down as.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Deed, Effect, EffectKind, LogLevel, Note, Setup, UserSource,
 };
 use serde::{Deserialize, Serialize};

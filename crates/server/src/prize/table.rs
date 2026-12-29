@@ -1,7 +1,7 @@
 //! Giving somebody what they have earned.
 
 use mysql::{PooledConn, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::owed::{MOST_TRIES, Owed, OwedRecords};
 use super::{Present, Reward};

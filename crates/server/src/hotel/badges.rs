@@ -1,6 +1,6 @@
 //! The badges people have, and those they wear.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

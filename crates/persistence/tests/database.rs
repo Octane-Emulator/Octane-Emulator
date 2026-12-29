@@ -1,6 +1,6 @@
 //! The migration runner against a real MariaDB.
 //!
-//! These need a server, and are skipped when `POLARIS_TEST_DB_HOST` is unset so a checkout without
+//! These need a server, and are skipped when `OCTANE_TEST_DB_HOST` is unset so a checkout without
 //! one still passes `cargo test`. CI provides one: see the `database` job in
 //! `.github/workflows/ci.yml`. A test that is skipped everywhere proves nothing, so if these ever
 //! stop running in CI they should be treated as failing.
@@ -20,26 +20,26 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use mysql::TxOpts;
 use mysql::prelude::Queryable;
-use polaris_persistence::database::{Database, DatabaseConfig, Isolation, PoolSizes, Tls};
-use polaris_persistence::history::History;
-use polaris_persistence::plan::OutOfOrder;
-use polaris_persistence::{MigrateError, Migration, Slowness, migrate};
+use octane_persistence::database::{Database, DatabaseConfig, Isolation, PoolSizes, Tls};
+use octane_persistence::history::History;
+use octane_persistence::plan::OutOfOrder;
+use octane_persistence::{MigrateError, Migration, Slowness, migrate};
 
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// Where the test server is, or `None` when there is not one.
 fn server() -> Option<DatabaseConfig> {
-    let host = std::env::var("POLARIS_TEST_DB_HOST").ok()?;
+    let host = std::env::var("OCTANE_TEST_DB_HOST").ok()?;
 
     Some(DatabaseConfig {
         host,
-        port: std::env::var("POLARIS_TEST_DB_PORT")
+        port: std::env::var("OCTANE_TEST_DB_PORT")
             .ok()
             .and_then(|port| port.parse().ok())
             .unwrap_or(3306),
-        user: std::env::var("POLARIS_TEST_DB_USER").unwrap_or_else(|_| "root".to_owned()),
-        password: std::env::var("POLARIS_TEST_DB_PASSWORD").unwrap_or_default(),
+        user: std::env::var("OCTANE_TEST_DB_USER").unwrap_or_else(|_| "root".to_owned()),
+        password: std::env::var("OCTANE_TEST_DB_PASSWORD").unwrap_or_default(),
         database: String::new(),
         ..DatabaseConfig::default()
     })
@@ -60,7 +60,7 @@ impl Fixture {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.subsec_nanos());
         let name = format!(
-            "polaris_it_{unique}_{}",
+            "octane_it_{unique}_{}",
             NEXT.fetch_add(1, Ordering::Relaxed)
         );
 
@@ -103,7 +103,7 @@ fn run(
     fixture: &Fixture,
     scripts: &HashMap<String, String>,
     out_of_order: OutOfOrder,
-) -> Result<polaris_persistence::Report, MigrateError> {
+) -> Result<octane_persistence::Report, MigrateError> {
     let migrations: Vec<Migration> = scripts
         .iter()
         .map(|(name, sql)| Migration::new(name, sql).expect("a valid migration"))
@@ -132,7 +132,7 @@ fn scripts(pairs: &[(&str, &str)]) -> HashMap<String, String> {
 /// Skips the test when there is no server, unless something says there should be one.
 ///
 /// A test that is skipped reports as passing, which is how a suite ends up proving nothing at all.
-/// CI sets `POLARIS_TEST_DB_REQUIRED`, so a CI that loses its database fails here rather than going
+/// CI sets `OCTANE_TEST_DB_REQUIRED`, so a CI that loses its database fails here rather than going
 /// quietly green.
 macro_rules! fixture {
     () => {
@@ -140,10 +140,10 @@ macro_rules! fixture {
             Some(fixture) => fixture,
             None => {
                 assert!(
-                    std::env::var_os("POLARIS_TEST_DB_REQUIRED").is_none(),
-                    "a database was required but POLARIS_TEST_DB_HOST is not set"
+                    std::env::var_os("OCTANE_TEST_DB_REQUIRED").is_none(),
+                    "a database was required but OCTANE_TEST_DB_HOST is not set"
                 );
-                eprintln!("skipped: POLARIS_TEST_DB_HOST is not set");
+                eprintln!("skipped: OCTANE_TEST_DB_HOST is not set");
                 return;
             }
         }
@@ -298,7 +298,7 @@ fn a_flyway_history_is_adopted_rather_than_rerun() {
     assert!(tables.iter().any(|name| name == "new_work"), "{tables:?}");
 
     let adopted: Vec<(u64, Option<u64>)> = conn
-        .query("SELECT version, checksum FROM polaris_schema_history ORDER BY version")
+        .query("SELECT version, checksum FROM octane_schema_history ORDER BY version")
         .expect("read our history");
     assert_eq!(
         adopted.first().map(|(_, checksum)| *checksum),
@@ -327,7 +327,7 @@ fn a_migration_edited_after_it_ran_is_caught_on_the_next_startup() {
     assert!(
         matches!(
             error,
-            MigrateError::Plan(polaris_persistence::PlanError::Changed { .. })
+            MigrateError::Plan(octane_persistence::PlanError::Changed { .. })
         ),
         "{error:?}"
     );
@@ -392,7 +392,7 @@ fn the_migration_connection_takes_a_whole_file() {
 }
 
 /// Whether what goes over a connection is encrypted, as the server says.
-fn is_encrypted(config: &DatabaseConfig) -> Result<bool, polaris_persistence::DatabaseError> {
+fn is_encrypted(config: &DatabaseConfig) -> Result<bool, octane_persistence::DatabaseError> {
     let database = Database::connect(config)?;
     let (_, cipher): (String, String) = database
         .conn()?

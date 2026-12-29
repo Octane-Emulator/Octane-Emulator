@@ -1,16 +1,16 @@
 //! Boxes that show the view of people around, and what those may not do meanwhile.
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::wired::{
     Approach, Check, Condition, Deed, Directive, Film, FilmParts, FurniSource, Happening, Held,
     Holder, Lasting, Maker, Message, Quantifier, Selector, Setup, Shot, ShotKind, Sorts, Sought,
     Trigger, UserSource, Variable,
 };
-use polaris_game::{
+use octane_game::{
     Command, Entry, Handling, ItemId, Keeper, MonitorWish, Rights, Sway, VariableEntry, VisitId,
     WiredCommand, WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle, tick};
 use super::facts::{fact, has};

@@ -1,6 +1,6 @@
 //! What a client may ask at the door of a room, on either side of it.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::room::line::Aim;
 

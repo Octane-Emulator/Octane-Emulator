@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::{Engraving, Kind};
-use polaris_protocol::PacketReader;
-use polaris_server::promise::Promise;
-use polaris_server::sample;
+use octane_game::furniture::{Engraving, Kind};
+use octane_protocol::PacketReader;
+use octane_server::promise::Promise;
+use octane_server::sample;
 
 use crate::achievements::{achievement, did};
 use crate::memory::Tables;

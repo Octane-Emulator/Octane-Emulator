@@ -1,7 +1,7 @@
 //! Rooms made after others, in the database.
 
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::room::replica::{Kept, Replica};
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::room::replica::{Kept, Replica};
 
 use crate::fixture::Fixture;
 

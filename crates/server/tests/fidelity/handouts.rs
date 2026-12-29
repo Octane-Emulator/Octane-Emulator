@@ -10,16 +10,16 @@
 //! - `won`: whether they win something, which prize that is, how many have won something then, and how much more they have:
 //!   credits, duckets, diamonds, currency 103, respect, furniture and badges; and then what they are told.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{BoxKind, Deed, Effect, Raffle, Setup};
-use polaris_protocol::Packet;
-use polaris_server::achievement::Worn;
-use polaris_server::achievement::packet::worn;
-use polaris_server::badge::{is_same, packet as badges};
-use polaris_server::handout::{BadLuck, Claim, Draw, Stake, Winnings, packet};
-use polaris_server::insignia::{self, Insignia};
-use polaris_server::shop::NewBadge;
-use polaris_server::wired::stored;
+use octane_game::ItemId;
+use octane_game::furniture::wired::{BoxKind, Deed, Effect, Raffle, Setup};
+use octane_protocol::Packet;
+use octane_server::achievement::Worn;
+use octane_server::achievement::packet::worn;
+use octane_server::badge::{is_same, packet as badges};
+use octane_server::handout::{BadLuck, Claim, Draw, Stake, Winnings, packet};
+use octane_server::insignia::{self, Insignia};
+use octane_server::shop::NewBadge;
+use octane_server::wired::stored;
 
 use super::hex;
 

@@ -1,7 +1,7 @@
 //! Talents in the database.
 
 use mysql::{PooledConn, Row, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Climb, Rewards, StoredLevel, Track};
 use crate::club::table::{join_within, membership};

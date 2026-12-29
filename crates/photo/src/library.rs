@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use polaris_badge::Pixel;
+use octane_badge::Pixel;
 use serde_json::{Map, Value};
 
 use crate::bundle::{self, BundleError};

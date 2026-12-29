@@ -1,6 +1,6 @@
 //! What people who are new are told.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Mistake, Starter, StarterGift};
 use crate::reception::records::Template;

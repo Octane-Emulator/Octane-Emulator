@@ -1,13 +1,13 @@
 //! Furniture that shows what people put there: colours, clothes, settings and vows.
 
-use polaris_game::furniture::placing::Limits;
-use polaris_game::furniture::{FloorItem, Item, ItemId};
-use polaris_game::{
+use octane_game::furniture::placing::Limits;
+use octane_game::furniture::{FloorItem, Item, ItemId};
+use octane_game::{
     Adorning, Arrangement, Command, Direction, Entry, Goal, Objection, Order, Position, Rights,
     Room, Settings, VisitId, WiredCommand,
 };
 
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, settle, tick};

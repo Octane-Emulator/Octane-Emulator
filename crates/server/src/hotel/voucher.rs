@@ -1,6 +1,6 @@
 //! Handing in codes that stand for something.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

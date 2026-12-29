@@ -9,7 +9,7 @@ pub(crate) mod table;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::Engraving;
+use octane_game::furniture::Engraving;
 
 use crate::achievement::{Achievement, Achievements, Progress};
 use crate::date::DateFormat;

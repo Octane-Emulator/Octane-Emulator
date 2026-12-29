@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 
 use super::built_in::{self, BuiltIn};
 use super::described::Origin;

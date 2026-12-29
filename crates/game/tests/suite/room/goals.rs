@@ -1,10 +1,10 @@
 //! What people do in a room that a quest may ask for.
 
-use polaris_game::furniture::{FloorItem, WallPlace};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, WallPlace};
+use octane_game::{
     Arrangement, Command, Direction, Goal, ItemId, Placement, Rights, Room, Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished};
@@ -78,7 +78,7 @@ fn something_on_a_wall_counts_when_it_ends_up_elsewhere() {
     let (visit, _) = enter(&mut room, 1, Rights::Given);
     let poster = ItemId::new(30);
     let mut thing = item("default", poster, "0");
-    std::sync::Arc::make_mut(&mut thing.definition).mount = polaris_game::furniture::Mount::Wall;
+    std::sync::Arc::make_mut(&mut thing.definition).mount = octane_game::furniture::Mount::Wall;
     let place = |x| WallPlace::parse(&format!(":w={x},0 l=4,20 l")).unwrap();
     let put = Placement::Wall(place(1));
     room.apply(Command::Place(visit, Box::new(thing), put));

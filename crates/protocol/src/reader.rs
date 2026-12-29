@@ -11,7 +11,7 @@
 //! wants the old behaviour asks for it in writing.
 //!
 //! ```
-//! # use polaris_protocol::PacketReader;
+//! # use octane_protocol::PacketReader;
 //! let mut reader = PacketReader::new(&[]);
 //! assert!(reader.read_i32().is_err());               // strict, the default
 //! assert_eq!(reader.read_i32().unwrap_or_default(), 0); // the reference implementation's answer

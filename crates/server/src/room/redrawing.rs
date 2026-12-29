@@ -1,7 +1,7 @@
 //! A new floor plan for a room, in the database.
 
 use mysql::{TxOpts, params};
-use polaris_game::Redrawing;
+use octane_game::Redrawing;
 
 use crate::store::{MySqlStore, StoreError};
 

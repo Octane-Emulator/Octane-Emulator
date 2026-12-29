@@ -1,12 +1,12 @@
 //! What a client is told of the bots somebody has, and what it may have one say.
 
-use polaris_game::furniture::Owner;
-use polaris_game::room::bot::Patter;
-use polaris_game::room::profile::Gender;
-use polaris_game::{Bot, BotId};
-use polaris_server::bot::{PatterLimits, packet, read_patter};
-use polaris_server::chat::without_markup;
-use polaris_server::sample;
+use octane_game::furniture::Owner;
+use octane_game::room::bot::Patter;
+use octane_game::room::profile::Gender;
+use octane_game::{Bot, BotId};
+use octane_server::bot::{PatterLimits, packet, read_patter};
+use octane_server::chat::without_markup;
+use octane_server::sample;
 
 use crate::{Fields, lines_of};
 

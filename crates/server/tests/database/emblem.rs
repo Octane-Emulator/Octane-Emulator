@@ -1,9 +1,9 @@
 //! Badges that people have drawn, and who has the most of all, in the database.
 
-use polaris_server::emblem::records::{Drawn, EmblemRecords as _};
-use polaris_server::emblem::{Emblem, Terms};
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::standing::records::StandingRecords as _;
+use octane_server::emblem::records::{Drawn, EmblemRecords as _};
+use octane_server::emblem::{Emblem, Terms};
+use octane_server::purse::{Booking, Currency};
+use octane_server::standing::records::StandingRecords as _;
 
 use super::Fixture;
 

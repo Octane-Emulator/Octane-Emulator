@@ -1,7 +1,7 @@
 //! What becomes of pets.
 
-use polaris_game::room::pet::packet::inventory;
-use polaris_game::{Answer, Command, Question};
+use octane_game::room::pet::packet::inventory;
+use octane_game::{Answer, Command, Question};
 
 use super::emptying::Emptying;
 use super::{Hotel, Outcome, Typist, key};

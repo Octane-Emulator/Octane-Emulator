@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::window::Order;
-use polaris_game::furniture::wired::contract::Draft;
-use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{
+use octane_game::furniture::window::Order;
+use octane_game::furniture::wired::contract::Draft;
+use octane_game::furniture::wired::{Family, Form};
+use octane_game::{
     BoardWish, ItemId, LinkWish, LogQuery, MenuOf, MonitorWish, Telling, ToolWish, Understanding,
 };
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use super::{link, wired_tools};
 use crate::account::Menu;

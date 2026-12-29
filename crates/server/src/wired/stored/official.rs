@@ -1,6 +1,6 @@
 //! The one form in which many boxes of the newer sort are written down. It has a place for whatever any of them could have.
 
-use polaris_game::furniture::wired::{FurniSource, UserSource};
+use octane_game::furniture::wired::{FurniSource, UserSource};
 use serde::{Deserialize, Serialize};
 
 use super::link::those_there;

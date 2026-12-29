@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use mysql::{PooledConn, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Made, Making, Recipes, StoredRecipe};
 use crate::furniture::table::one;

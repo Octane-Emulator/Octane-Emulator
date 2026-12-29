@@ -1,8 +1,8 @@
 //! Taking photos, and what people do with them.
 
-use polaris_game::furniture::Nature;
-use polaris_game::{Goal, Step};
-use polaris_net::ConnectionId;
+use octane_game::furniture::Nature;
+use octane_game::{Goal, Step};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
@@ -561,7 +561,7 @@ impl Hotel {
 }
 
 /// Somebody has too little of this.
-fn short_of(currency: Currency) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+fn short_of(currency: Currency) -> Result<octane_protocol::Packet, octane_protocol::WriteError> {
     if currency == Currency::CREDITS {
         notice::too_poor(true, false, 0)
     } else {

@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, with};

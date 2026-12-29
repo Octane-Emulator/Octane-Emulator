@@ -1,7 +1,7 @@
 //! What boards beside variables are written down as, and the box that lets programs at the variables of a room.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     BoxKind, Extra, ExtraKind, Leaderboard, Setup, WebKey, WebKeys,
 };
 use serde::{Deserialize, Serialize};

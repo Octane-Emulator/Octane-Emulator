@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Kind;
-use polaris_server::House;
-use polaris_server::house::TalkManner;
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_server::House;
+use octane_server::house::TalkManner;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{TALK, WHISPER, careful, grant, line, rooms, say, talk, told, with};

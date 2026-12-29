@@ -1,10 +1,10 @@
 //! What changes for the people in a room once its owner has set it otherwise.
 
-use polaris_game::room::Revision;
-use polaris_game::{
+use octane_game::room::Revision;
+use octane_game::{
     Command, Departure, IdleRules, Layout, Rights, Room, Rules, Settings, Voice, WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, arrival, at, bare, enter, line, room_with, settle, tick};
 

@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Address, Bookmark, Captions, Deed, Description, Extra, Family, Form, FormLimits, Holder,
     Insert, Lasting, Layout, Lent, Maker, Neighbour, Offer, Offered, Operand, Operation, Reference,
     Selector, Setup, SharedId, Sorts, Sought, StoredRows, Subject, Table, TableLimits, Upkeep,
     UserSource, Variable, Written,
 };
-use polaris_game::{
+use octane_game::{
     Command, Entry, ItemId, Keeper, Loan, Settings, SharedNews, Told, VariableEntry, VisitId,
     WiredCommand, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, enter};
 use super::{

@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::house::{House, Settings};
-use polaris_server::market::MarketCare;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::house::{House, Settings};
+use octane_server::market::MarketCare;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
 use serde_json::json;
 
 use crate::memory::Tables;

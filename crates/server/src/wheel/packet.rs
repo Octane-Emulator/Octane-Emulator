@@ -1,6 +1,6 @@
 //! What clients are told of the wheel of fortune.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Balance, Slice, WheelCare, Winner};
 use crate::furniture::Catalogue;

@@ -1,7 +1,7 @@
 //! What people promise to achieve, in the database.
 
-use polaris_server::promise::{Look, Promise, Seen};
-use polaris_server::store::Store as _;
+use octane_server::promise::{Look, Promise, Seen};
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 

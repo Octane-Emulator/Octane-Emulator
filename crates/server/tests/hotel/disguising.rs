@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use polaris_game::room::pet::Species;
-use polaris_game::room::profile::Gender;
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Rank, Ranks};
-use polaris_server::clothing::Cloth;
-use polaris_server::sample;
+use octane_game::room::pet::Species;
+use octane_game::room::profile::Gender;
+use octane_protocol::PacketReader;
+use octane_server::account::{Rank, Ranks};
+use octane_server::clothing::Cloth;
+use octane_server::sample;
 use tokio::time::sleep;
 
 use crate::memory::Tables;

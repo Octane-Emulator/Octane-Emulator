@@ -1,6 +1,6 @@
 //! Having a line translated, over a connection.
 
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 

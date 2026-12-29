@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use polaris_runtime::{
+use octane_runtime::{
     CatchUp, MAX_WORKERS, Next, Room, RoomId, ShardConfig, ShardConfigError, ShardPool, Tick,
 };
 

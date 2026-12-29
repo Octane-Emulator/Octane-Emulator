@@ -1,10 +1,10 @@
 //! Sees how much a hotel can carry: a crowd that walks and talks, a room full of wired, and many full rooms at once.
 //!
 //! ```bash
-//! cargo run --release -p polaris-game --example load -- crowd 1500
-//! cargo run --release -p polaris-game --example load -- wired 7000
-//! cargo run --release -p polaris-game --example load -- wired 7000 free
-//! cargo run --release -p polaris-game --example load -- hotel 50 100
+//! cargo run --release -p octane-game --example load -- crowd 1500
+//! cargo run --release -p octane-game --example load -- wired 7000
+//! cargo run --release -p octane-game --example load -- wired 7000 free
+//! cargo run --release -p octane-game --example load -- hotel 50 100
 //! ```
 //!
 //! There is no network and no database in it. What is sent is counted and thrown away, so it says how long the rooms take
@@ -23,21 +23,21 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Beat, Deed, Delay, Effect, FurniSource, Picks, Setup, Trigger,
 };
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Definition, Drawing, FloorItem, Item, Kind, Mount, Nature, Owner, Service, Stage,
 };
-use polaris_game::room::pet::Words;
-use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
-use polaris_game::{
+use octane_game::room::pet::Words;
+use octane_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
+use octane_game::{
     Arrangement, Arrival, Census, Client, Command, Departure, Direction, Ears, Emotion, Entry,
     Headway, ItemId, Keys, Layout, Ledger, Line, MonitorRules, Pace, Position, Presence, Profile,
     Rights, Room, Settings, Understanding, VisitId, Voice, WiredPass, WiredRules,
 };
-use polaris_protocol::Packet;
-use polaris_runtime::{Room as _, RoomId, ShardConfig, ShardPool, Tick};
+use octane_protocol::Packet;
+use octane_runtime::{Room as _, RoomId, ShardConfig, ShardPool, Tick};
 
 /// How many squares a room is wide and long.
 const SIDE: u16 = 64;

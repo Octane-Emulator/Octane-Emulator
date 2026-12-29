@@ -7,11 +7,11 @@ use std::sync::{Arc, OnceLock};
 use std::thread::Builder;
 use std::time::Duration;
 
-use polaris_net::{
+use octane_net::{
     Answers, Certificate, KeepaliveConfig, Origins, Ping, Proxies, Sealing, ServerConfig, Traffic,
     Web, serve,
 };
-use polaris_protocol::WriteError;
+use octane_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 

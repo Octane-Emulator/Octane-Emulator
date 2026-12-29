@@ -3,8 +3,8 @@
 use std::fmt::Write as _;
 
 use mysql::{Params, PooledConn, Row, Transaction, TxOpts, Value};
-use polaris_game::furniture::Limited;
-use polaris_persistence::Prepared;
+use octane_game::furniture::Limited;
+use octane_persistence::Prepared;
 
 use super::{
     CollectibleErrand, CollectibleUpshot, DEAREST, Day, Errand, HISTORY, Lot, MarketCare, Offer,

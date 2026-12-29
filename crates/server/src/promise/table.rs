@@ -2,7 +2,7 @@
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Kept, Look, Promise, Seen};
 use crate::store::{Columns, StoreError};

@@ -34,7 +34,7 @@ for i in "${!pids[@]}"; do
     fi
 done
 
-if [ -z "${POLARIS_TEST_DB_HOST:-}" ]; then
+if [ -z "${OCTANE_TEST_DB_HOST:-}" ]; then
     echo "note    the database tests were skipped; test-db.sh runs them"
 fi
 exit "$failed"

@@ -1,4 +1,4 @@
-use polaris_game::Emotion;
+use octane_game::Emotion;
 
 use super::{Bubble, Bubbles, Etiquette, Judgement, Word, WordFilter};
 use crate::account::Account;

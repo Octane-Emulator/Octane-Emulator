@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use polaris_game::room::packet::hotel_view;
-use polaris_server::command::packet::kicked;
-use polaris_server::raid::{
+use octane_game::room::packet::hotel_view;
+use octane_server::command::packet::kicked;
+use octane_server::raid::{
     Fate, Guard, Look, RaidCare, Saved, Upshot, Visitor, Watch, Wish, packet,
 };
-use polaris_server::room::packet::{Refusal, refused};
+use octane_server::room::packet::{Refusal, refused};
 
 use super::hex;
 
@@ -146,7 +146,7 @@ impl Scene {
     }
 }
 
-fn ended(summary: polaris_server::raid::Summary) -> String {
+fn ended(summary: octane_server::raid::Summary) -> String {
     format!(
         "end:{}:{}:{}:{}",
         summary.ended, summary.participants, summary.shown_out, summary.kept_out
@@ -205,7 +205,7 @@ fn valid(row: &[&str]) -> bool {
 
 #[test]
 fn raiders_are_kept_out_as_the_emulator_keeps_them_out() {
-    let path = std::env::var("POLARIS_RAIDS_GOLDEN")
+    let path = std::env::var("OCTANE_RAIDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/raids.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     assert_eq!(

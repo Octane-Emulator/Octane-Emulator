@@ -1,6 +1,6 @@
 //! Who has rights in rooms, and who is banned from them.
 
-use polaris_server::store::Store;
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

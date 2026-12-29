@@ -1,8 +1,8 @@
 //! Coming in and going out.
 
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
-use polaris_session::{LoginAttempt, Policy, admit};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
+use octane_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment, returning};
 use crate::account::{Account, Ban, packet as account_packet};

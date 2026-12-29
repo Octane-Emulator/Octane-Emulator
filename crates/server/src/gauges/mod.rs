@@ -8,7 +8,7 @@ pub mod report;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
-use polaris_runtime::Pulse;
+use octane_runtime::Pulse;
 
 use crate::store::Errands;
 

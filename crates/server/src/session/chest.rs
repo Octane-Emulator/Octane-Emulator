@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::chest::{Access, Alerts, Lock, Plan, Preview, Watch};
-use polaris_game::{ChestWish, ItemId, Wanted};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::furniture::chest::{Access, Alerts, Lock, Plan, Preview, Watch};
+use octane_game::{ChestWish, ItemId, Wanted};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::chest::counter::MOST_OFFERED;
 

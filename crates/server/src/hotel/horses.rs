@@ -1,8 +1,8 @@
 //! What people do with horses.
 
-use polaris_game::room::pet::Grooming;
-use polaris_game::{Command, ItemId, PetId, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::room::pet::Grooming;
+use octane_game::{Command, ItemId, PetId, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

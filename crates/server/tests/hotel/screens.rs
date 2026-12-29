@@ -2,12 +2,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::reception::care::Secret;
-use polaris_server::sample;
-use polaris_server::video::{VideoError, YouTube};
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::reception::care::Secret;
+use octane_server::sample;
+use octane_server::video::{VideoError, YouTube};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;

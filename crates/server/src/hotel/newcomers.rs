@@ -1,6 +1,6 @@
 //! People who are new: the tour, the gift after it, what they begin with, and where their mail goes.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

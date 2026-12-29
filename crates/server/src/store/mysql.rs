@@ -4,15 +4,15 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use ::mysql::{PooledConn, TxOpts};
-use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::{SharedId, WebKeys};
-use polaris_game::furniture::{Lights, Record};
-use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
-use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::room::profile::Gender;
-use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
-use polaris_persistence::{Database, PoolUse, Prepared};
-use polaris_session::Ticket;
+use octane_game::furniture::highscore::Marking;
+use octane_game::furniture::wired::{SharedId, WebKeys};
+use octane_game::furniture::{Lights, Record};
+use octane_game::room::bot::{Bot, BotId, Lodger, Serve};
+use octane_game::room::pet::{Lodging, Pet, PetId};
+use octane_game::room::profile::Gender;
+use octane_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
+use octane_persistence::{Database, PoolUse, Prepared};
+use octane_session::Ticket;
 
 use super::{Caller, Change, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};

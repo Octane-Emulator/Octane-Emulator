@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::Nature;
-use polaris_net::ConnectionId;
+use octane_game::furniture::Nature;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::moderation::{News, Sight, WATCH, level};

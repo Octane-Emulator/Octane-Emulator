@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::furniture::Place;
-use polaris_server::sample;
-use polaris_server::shop::Good;
-use polaris_server::sundry::{Look, SundryCare};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::furniture::Place;
+use octane_server::sample;
+use octane_server::shop::Good;
+use octane_server::sundry::{Look, SundryCare};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -125,7 +125,7 @@ async fn whoever_knows_everything_is_given_a_badge() {
     let mut client = world.log_in(1).await;
     let key = [1, 1, 1, 1, 1, 0, 1, 1, 2, 2, 0, 0, 0];
     for is_right in [false, true] {
-        let ask = |body: &mut polaris_protocol::PacketWriter| {
+        let ask = |body: &mut octane_protocol::PacketWriter| {
             body.write_string("SafetyQuiz1").unwrap();
         };
         client.say(1296, ask).await;
@@ -188,7 +188,7 @@ async fn whoever_tries_the_hotel_out_gives_themselves_things() {
     .await;
     let sprite = sample::article(4).definition.sprite;
     let ask = |count: i32| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_bool(false);
             body.write_i32(sprite);
             body.write_string("").unwrap();

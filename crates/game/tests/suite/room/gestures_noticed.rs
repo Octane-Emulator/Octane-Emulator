@@ -1,11 +1,11 @@
 //! What people do by the buttons of their clients, and who sees it.
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::{
+use octane_game::furniture::FloorItem;
+use octane_game::{
     Arrangement, Command, Direction, Entry, Gesture, Goal, ItemId, Keys, Order, Room, Settings,
     VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::item;
 use super::stage::{Ear, Pages, arrival, at, furnished, settle, tick};
@@ -120,7 +120,7 @@ fn a_new_round_has_everybody_vote_again() {
     };
     let ear = Ear::default();
     let mut owner = arrival(1, 1, &ear);
-    owner.rights = polaris_game::Rights::Owner;
+    owner.rights = octane_game::Rights::Owner;
     room.apply(Command::Enter(Box::new(owner)));
     let (voter, owner) = (VisitId::new(2), VisitId::new(1));
     let mut state_after = |command| {

@@ -9,19 +9,19 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::placing::Limits as FurnitureLimits;
+use octane_game::furniture::wired::{
     AdvertLimits, FormLimits, GiftLimits, Lastings, TableLimits, Wardrobe,
 };
-use polaris_game::room::bot::Serving;
-use polaris_game::room::pet::Temper;
-use polaris_game::{
+use octane_game::room::bot::Serving;
+use octane_game::room::pet::Temper;
+use octane_game::{
     AlertLooks, BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, LookLimits,
     MonitorRules, MusicRules, PlantRules, Tells, mystery_colour,
 };
-use polaris_net::{Origins, Proxies, RateLimitConfig};
-use polaris_photo::{Limits as SceneLimits, Places};
-use polaris_session::{Limits, release};
+use octane_net::{Origins, Proxies, RateLimitConfig};
+use octane_photo::{Limits as SceneLimits, Places};
+use octane_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
 use crate::calendar::CalendarCare;
@@ -1552,8 +1552,8 @@ fn shop(settings: &Settings) -> ShopCare {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::MonitorRules;
-    use polaris_game::room::pet::Temper;
+    use octane_game::MonitorRules;
+    use octane_game::room::pet::Temper;
 
     use super::{House, Settings};
     use crate::chat::OnFlood;

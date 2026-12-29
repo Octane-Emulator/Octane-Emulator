@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::{Command, Rights, Step};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Rights, Step};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::rooms::Lookup;

@@ -22,7 +22,7 @@ use std::time::Instant;
 
 use mysql::Conn;
 use mysql::prelude::Queryable;
-use polaris_persistence::{Database, DatabaseConfig, DatabaseError, Version};
+use octane_persistence::{Database, DatabaseConfig, DatabaseError, Version};
 
 pub use self::backup::{Backup, BackupError};
 use self::evidence::Findings;
@@ -31,7 +31,7 @@ use self::schema::{Schema, State};
 use self::scripts::{Script, Work};
 
 /// What nobody else may do at the same time.
-const LOCK: &str = "polaris_upgrade";
+const LOCK: &str = "octane_upgrade";
 /// How many seconds somebody else is waited for.
 const PATIENCE: u32 = 10;
 
@@ -333,7 +333,7 @@ pub fn status(access: &DatabaseConfig) -> Result<String, UpgradeError> {
     match schema.state(&mut conn)? {
         State::Unknown(missing) => {
             tell("Schema state: UNKNOWN");
-            tell("Compatible: no; Polaris will not modify this database.");
+            tell("Compatible: no; Octane will not modify this database.");
             tell(&format!("It lacks: {}", missing.join(", ")));
         }
         State::Empty => {

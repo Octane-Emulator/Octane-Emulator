@@ -1,6 +1,6 @@
 //! What clients are told of somebody.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Bond, Portrait, ProfileCare, Seen, level};
 use crate::date::DateFormat;

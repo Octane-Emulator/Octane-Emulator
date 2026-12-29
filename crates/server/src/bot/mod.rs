@@ -1,7 +1,7 @@
 //! The hotel's side of its bots: whose they are, what may be made of them, and how they are kept in
 //! the database.
 //!
-//! What a bot does is [the room's](polaris_game::room::bot), for as long as the room is open. Like a
+//! What a bot does is [the room's](octane_game::room::bot), for as long as the room is open. Like a
 //! piece of furniture, a bot is always in exactly one place: in a room, or with its owner.
 
 pub mod packet;
@@ -10,7 +10,7 @@ mod manners;
 mod patter;
 pub(crate) mod table;
 
-use polaris_game::room::bot::Serving;
+use octane_game::room::bot::Serving;
 
 use crate::date::DateFormat;
 pub use manners::manners;

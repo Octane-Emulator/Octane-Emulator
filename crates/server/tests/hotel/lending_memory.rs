@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::club::Membership;
-use polaris_server::furniture::StoredItem;
-use polaris_server::lending::records::LoanRecords;
-use polaris_server::lending::{Allotment, Builder, Front, Loan, Looked};
-use polaris_server::room::Access;
-use polaris_server::sample;
-use polaris_server::store::StoreError;
+use octane_server::club::Membership;
+use octane_server::furniture::StoredItem;
+use octane_server::lending::records::LoanRecords;
+use octane_server::lending::{Allotment, Builder, Front, Loan, Looked};
+use octane_server::room::Access;
+use octane_server::sample;
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 

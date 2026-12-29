@@ -1,8 +1,8 @@
 //! Names, as they are kept without a database.
 
-use polaris_server::naming::records::NamingRecords;
-use polaris_server::purse::{Booked, Booking, Currency, Verdict};
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::naming::records::NamingRecords;
+use octane_server::purse::{Booked, Booking, Currency, Verdict};
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::Memory;
 

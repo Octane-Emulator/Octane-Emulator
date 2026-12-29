@@ -1,6 +1,6 @@
 //! The badges people have, and those they wear.
 
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 
 use crate::people::*;
 use crate::world::{Client, World};

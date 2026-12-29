@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::command::packet::alert;
 use crate::date::DateFormat;

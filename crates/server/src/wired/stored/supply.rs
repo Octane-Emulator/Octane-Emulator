@@ -1,10 +1,10 @@
 //! What boxes are written down as that put furniture in a room, take it out or have people get it.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Deed, DoubleHeight, Doubling, EffectKind, Endowing, FurniSource, Holder, Making,
     Model, Operand, Picks, Setup, Subject, Supply, SupplyKind, UserSource, Variable,
 };
-use polaris_game::{Direction, ItemId};
+use octane_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
 
 use super::link::those_there;

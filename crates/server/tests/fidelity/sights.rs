@@ -17,20 +17,20 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::wired::{BoxKind, Setup, Wardrobe};
-use polaris_game::furniture::{FloorItem, Kind, Mount, Nature, Owner, Service, Stage as Condition};
-use polaris_game::room::bot::{Bot, Lodger};
-use polaris_game::room::pet::{Lodging, Pet, Words};
-use polaris_game::room::profile::{Gender, GroupRole, Profile};
-use polaris_game::{
+use octane_game::furniture::wired::{BoxKind, Setup, Wardrobe};
+use octane_game::furniture::{FloorItem, Kind, Mount, Nature, Owner, Service, Stage as Condition};
+use octane_game::room::bot::{Bot, Lodger};
+use octane_game::room::pet::{Lodging, Pet, Words};
+use octane_game::room::profile::{Gender, GroupRole, Profile};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Gear,
     Gesture, Item, ItemId, Keys, Layout, Ledger, Order, Pace, Pocket, Position, Presence, Rights,
     Room, Settings, Understanding, VisitId, WiredPass, WiredRules,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId};
-use polaris_server::sample;
-use polaris_server::wired::stored;
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId};
+use octane_server::sample;
+use octane_server::wired::stored;
 
 const SIGHTS: &str = include_str!("../golden/wired_sights.txt");
 
@@ -56,7 +56,7 @@ struct Ear(Heard);
 
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
-        let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        let (frame, _) = octane_protocol::frame::decode(packet.frame())
             .unwrap()
             .unwrap();
         let mut body = PacketReader::new(frame.body);
@@ -207,7 +207,7 @@ impl Person {
             wired: WiredPass::default(),
             pocket: Arc::new(Pocket::new(5, 5)),
             understands: Understanding::default(),
-            headway: polaris_game::Headway::default(),
+            headway: octane_game::Headway::default(),
             muted_until: 0,
             silenced_until: 0,
             effect: 0,

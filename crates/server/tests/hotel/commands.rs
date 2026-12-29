@@ -2,12 +2,12 @@
 
 use std::collections::HashMap;
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Grant, Rank, Ranks};
-use polaris_server::chat::{Bubble, Word};
-use polaris_server::room::{Access, Standing};
-use polaris_server::sample;
+use octane_game::room::profile::Gender;
+use octane_protocol::PacketReader;
+use octane_server::account::{Grant, Rank, Ranks};
+use octane_server::chat::{Bubble, Word};
+use octane_server::room::{Access, Standing};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -543,7 +543,10 @@ async fn somebody_asks_what_there_is_to_know() {
 
     talk(&mut one, ":about").await;
     let about = text(&mut one, ALERT).await;
-    assert!(about.starts_with("[NITRO_INFO_V1]\r<b>Polaris "), "{about}");
+    assert!(
+        about.starts_with("[NITRO_INFO_V1]\r<b>Octane-Emulator "),
+        "{about}"
+    );
     assert!(
         about.contains("- Online Users: 3\r- Active Rooms: 1\r"),
         "{about}"

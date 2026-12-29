@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use polaris_game::PetId;
-use polaris_game::room::pet::{Attire, Horse, Looks, Saddle};
-use polaris_protocol::PacketReader;
-use polaris_server::sample;
+use octane_game::PetId;
+use octane_game::room::pet::{Attire, Horse, Looks, Saddle};
+use octane_protocol::PacketReader;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::rooms;

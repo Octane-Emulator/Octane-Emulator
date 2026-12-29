@@ -2,10 +2,10 @@
 
 use std::fmt::Write as _;
 
-use polaris_protocol::Packet;
-use polaris_server::pet::Fauna;
-use polaris_server::sundry::records::{Claim, SundryRecords as _};
-use polaris_server::sundry::{Discord, Outcome, choose, packet};
+use octane_protocol::Packet;
+use octane_server::pet::Fauna;
+use octane_server::sundry::records::{Claim, SundryRecords as _};
+use octane_server::sundry::{Discord, Outcome, choose, packet};
 
 use super::Fixture;
 
@@ -75,7 +75,7 @@ fn small_things_are_kept_as_the_emulator_keeps_them() {
     let Some(hotel) = Fixture::new() else {
         return;
     };
-    let path = std::env::var("POLARIS_SUNDRY_GOLDEN")
+    let path = std::env::var("OCTANE_SUNDRY_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/sundry.txt".to_owned());
     let golden = std::fs::read_to_string(path).unwrap();
     hotel.run(
@@ -85,7 +85,7 @@ fn small_things_are_kept_as_the_emulator_keeps_them() {
          INSERT INTO pet_actions (pet_type, pet_name, offspring_type, happy_actions, tired_actions, random_actions) \
          VALUES (0, 'Dog', -1, '', '', ''), (12, 'Dragon', -1, '', '', ''), (37, 'Drake', -1, '', '', '');",
     );
-    let fauna = polaris_server::store::Store::fauna(&hotel.store).unwrap();
+    let fauna = octane_server::store::Store::fauna(&hotel.store).unwrap();
     let mut seen = 0;
     for (number, line) in golden.lines().enumerate().skip(1) {
         let row: Vec<&str> = line.split('\t').collect();

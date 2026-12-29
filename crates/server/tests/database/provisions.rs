@@ -1,11 +1,11 @@
 //! Furniture that boxes make and take, videos, hidden boxes and what a room is advertised with.
 
-use polaris_game::ItemId;
-use polaris_server::cinema::records::CinemaRecords;
-use polaris_server::event::RoomEvent;
-use polaris_server::event::records::EventRecords;
-use polaris_server::furniture::StoredItem;
-use polaris_server::store::Store as _;
+use octane_game::ItemId;
+use octane_server::cinema::records::CinemaRecords;
+use octane_server::event::RoomEvent;
+use octane_server::event::records::EventRecords;
+use octane_server::furniture::StoredItem;
+use octane_server::store::Store as _;
 
 use super::NOW;
 use super::fixture::Fixture;

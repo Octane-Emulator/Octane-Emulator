@@ -1,6 +1,6 @@
 //! Looking into and changing what somebody may do, whatever their rank says, by typing it.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::Typist;
 use crate::account::{Grant, Rank};

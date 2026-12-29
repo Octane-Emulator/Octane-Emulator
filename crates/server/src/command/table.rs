@@ -1,7 +1,7 @@
 //! What people have typed.
 
 use mysql::PooledConn;
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::Entry;
 use crate::store::StoreError;

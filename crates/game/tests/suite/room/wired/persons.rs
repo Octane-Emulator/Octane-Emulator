@@ -1,19 +1,19 @@
 //! What conditions ask about people, whom they let by only so often, and what boxes have people wear.
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Action, Area, Check, Comparison, Costume, Deed, Extra, Family, Form, FurniSource, Keyword,
     Once, PersonCheck, Picks, Quality, Quantifier, Range, Selector, Setup, Sorts, Sought, Style,
     Tally, Trigger, UserSource,
 };
-use polaris_game::room::bot::{BotEntry, Lesson};
-use polaris_game::room::pet::{Grooming, Lodging};
-use polaris_game::room::profile::Gender;
-use polaris_game::{
+use octane_game::room::bot::{BotEntry, Lesson};
+use octane_game::room::pet::{Grooming, Lodging};
+use octane_game::room::profile::Gender;
+use octane_game::{
     BotId, Command, Direction, Entry, Gear, Gesture, ItemId, Licence, Order, Placement, Settings,
     VisitId, WiredCommand, WiredRules,
 };
-use polaris_runtime::{Next, Room as _, Tick};
+use octane_runtime::{Next, Room as _, Tick};
 
 use super::super::bots::{bot, standing};
 use super::super::riding::{HORSE, horse};
@@ -440,7 +440,7 @@ fn a_bot_is_never_let_by() {
 fn nobody_is_never_let_by() {
     let first = lets_by(Once::First(Vec::new()));
     let time = Setup::Trigger(Trigger::Every(
-        polaris_game::furniture::wired::Beat::Normal,
+        octane_game::furniture::wired::Beat::Normal,
         500,
     ));
     let mut stage = Stage::with(&[&[time, first, toggles(&[LAMP])]]);

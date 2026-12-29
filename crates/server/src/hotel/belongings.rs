@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::{Bot, Item, Pet};
-use polaris_net::ConnectionId;
+use octane_game::{Bot, Item, Pet};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::renting::let_rents_run;

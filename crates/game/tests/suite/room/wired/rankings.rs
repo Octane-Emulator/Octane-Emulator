@@ -1,11 +1,11 @@
 //! Boards beside variables, which say who has the most of them.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Captions, Deed, Extra, Holder, Lasting, Leaderboard, Maker, Operand, Setup, Subject,
     UserSource, Variable,
 };
-use polaris_game::{BoardWish, Command, Entry, Face, Held, ItemId, Keeper, VisitId, WiredCommand};
-use polaris_runtime::Room as _;
+use octane_game::{BoardWish, Command, Entry, Face, Held, ItemId, Keeper, VisitId, WiredCommand};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle};
 use super::{LAMP, Stage, effect, news, picked, says};

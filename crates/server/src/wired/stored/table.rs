@@ -1,8 +1,8 @@
 //! What boxes are written down as that do something with tables. How that is written is the same as on their forms, and so
 //! it is the room's to say.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{Bookmark, Check, Deed, Extra, Setup, Survey, Upkeep};
+use octane_game::ItemId;
+use octane_game::furniture::wired::{Bookmark, Check, Deed, Extra, Setup, Survey, Upkeep};
 
 use super::Source;
 

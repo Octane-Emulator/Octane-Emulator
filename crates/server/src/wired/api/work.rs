@@ -8,8 +8,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
-use polaris_game::furniture::wired::Holder;
-use polaris_game::{Held, WebRoom, WebSort, WebVariable};
+use octane_game::furniture::wired::Holder;
+use octane_game::{Held, WebRoom, WebSort, WebVariable};
 use serde::Serialize;
 
 use super::Request;

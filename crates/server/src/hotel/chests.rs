@@ -5,16 +5,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::chest::{
+use octane_game::furniture::chest::{
     self, Alert, Chest, Entry as Line, Keeps, Refusal, Settled, Stowed, Watch, sum_up,
 };
-use polaris_game::furniture::wired::Earnings;
-use polaris_game::furniture::wired::contract::{Outcome, Totals};
-use polaris_game::{
+use octane_game::furniture::wired::Earnings;
+use octane_game::furniture::wired::contract::{Outcome, Totals};
+use octane_game::{
     ChestCall, ChestCommand, ChestDeed, ChestGift, ChestInsight, ChestQuestion, ChestShare,
     ChestWish, Coming, Command, GiftReason, Item, ItemId, Moved, Ongoing, VisitId, Wanted, Who,
 };
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::contracts::{Deal, Kept, Settling, Vouched};
 use super::entrance::key;

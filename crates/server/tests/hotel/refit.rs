@@ -4,8 +4,8 @@ use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -25,7 +25,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("polaris-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("octane-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("FurnitureData.json"), FILE).unwrap();
@@ -64,7 +64,7 @@ async fn ask(client: &mut Client, header: u16, piece: i32) {
 }
 
 async fn edit(client: &mut Client, piece: i32, draft: &str) {
-    let write = |body: &mut polaris_protocol::PacketWriter| {
+    let write = |body: &mut octane_protocol::PacketWriter| {
         body.write_i32(piece);
         body.write_string(draft).unwrap();
     };
@@ -155,7 +155,7 @@ async fn a_piece_is_found_by_what_clients_call_it() {
     let folder = Folder::new("refit-find");
     let world = hotel(&folder.file()).await;
     let mut staff = world.log_in(1).await;
-    let write = |body: &mut polaris_protocol::PacketWriter| {
+    let write = |body: &mut octane_protocol::PacketWriter| {
         body.write_string("second").unwrap();
         body.write_string("").unwrap();
         body.write_i32(1);
@@ -195,7 +195,7 @@ async fn the_hotel_goes_by_what_the_database_says_from_then_on() {
     )
     .await;
     let mut staff = world.log_in(1).await;
-    let write = |body: &mut polaris_protocol::PacketWriter| {
+    let write = |body: &mut octane_protocol::PacketWriter| {
         body.write_i32(3);
         body.write_string(r#"{"width":2}"#).unwrap();
     };

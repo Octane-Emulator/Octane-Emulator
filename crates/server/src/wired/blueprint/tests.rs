@@ -1,5 +1,5 @@
-use polaris_game::furniture::wired::{Blueprint, DrawnBox, DrawnPiece, Form, Pick};
-use polaris_game::{Appraisal, Construction, Fate, Finding, ItemId};
+use octane_game::furniture::wired::{Blueprint, DrawnBox, DrawnPiece, Form, Pick};
+use octane_game::{Appraisal, Construction, Fate, Finding, ItemId};
 use serde_json::Value;
 
 use super::{MARK, Status, read, refusal, report, write};

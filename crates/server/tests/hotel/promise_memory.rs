@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::promise::{Look, Promise, Seen};
+use octane_server::promise::{Look, Promise, Seen};
 
 /// The promises there are, by the numbers of the statues.
 #[derive(Debug, Default)]

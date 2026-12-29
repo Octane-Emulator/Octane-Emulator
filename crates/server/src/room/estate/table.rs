@@ -1,7 +1,7 @@
 //! Making rooms and being rid of them, and which ones people like.
 
 use mysql::{PooledConn, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{NewRoom, Plan};
 use crate::store::{Columns, StoreError};

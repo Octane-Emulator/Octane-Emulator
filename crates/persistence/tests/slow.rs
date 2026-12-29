@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use polaris_persistence::slow::{bare, fingerprint};
+use octane_persistence::slow::{bare, fingerprint};
 
 fn text(hex: &str) -> String {
     let digits = hex.as_bytes().chunks(2);
@@ -12,7 +12,7 @@ fn text(hex: &str) -> String {
 
 #[test]
 fn as_much_is_left_of_a_statement_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_SLOW_GOLDEN")
+    let path = std::env::var("OCTANE_SLOW_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/slow.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut compared = 0;

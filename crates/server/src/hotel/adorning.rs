@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::room::profile::Introduction;
-use polaris_game::{Adorning, Command, ItemId, Objection, Outfit, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::room::profile::Introduction;
+use octane_game::{Adorning, Command, ItemId, Objection, Outfit, VisitId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::furniture::OWNS_ANY_ROOM;

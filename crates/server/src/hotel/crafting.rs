@@ -5,8 +5,8 @@
 
 use std::collections::HashSet;
 
-use polaris_game::{Command, Craft, Item, ItemId, Step, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Craft, Item, ItemId, Step, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Moment};

@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Item, ItemId, Parcel};
-use polaris_game::room::pet::packet::NameFault;
-use polaris_game::room::pet::{PetEntry, PetRules};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Item, ItemId, Parcel};
+use octane_game::room::pet::packet::NameFault;
+use octane_game::room::pet::{PetEntry, PetRules};
+use octane_game::{
     Arrangement, Command, Direction, End, Entry, Licence, Naming, Rights, Room, Settings, Unpacked,
     VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::pets::pet;

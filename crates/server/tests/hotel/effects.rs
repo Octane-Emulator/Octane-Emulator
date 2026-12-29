@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Kind;
-use polaris_server::effect::Owned;
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_server::effect::Owned;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{rooms, with};

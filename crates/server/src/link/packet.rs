@@ -1,7 +1,7 @@
 //! What the window for a Link is told.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::ItemId;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Answer, Code, NetworkView, Operation};
 

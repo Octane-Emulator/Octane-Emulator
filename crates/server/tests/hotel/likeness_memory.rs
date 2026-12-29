@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use polaris_server::likeness::Kind;
-use polaris_server::likeness::records::{Likeness, LikenessRecords, Shown};
-use polaris_server::store::StoreError;
+use octane_server::likeness::Kind;
+use octane_server::likeness::records::{Likeness, LikenessRecords, Shown};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

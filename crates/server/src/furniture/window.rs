@@ -3,7 +3,7 @@
 //! It is where wired boxes have what they are set to, but goes along with the furniture wherever it is taken. The text does
 //! not say what sort of window it is, for the furniture does.
 
-use polaris_game::furniture::window::{
+use octane_game::furniture::window::{
     Body, Choice, Dialog, Keyboard, MOST_READ, Question, Window, WindowKind,
 };
 use serde::{Deserialize, Serialize};
@@ -135,7 +135,7 @@ pub fn write(window: &Window) -> String {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::furniture::window::{Body, Window, WindowKind};
+    use octane_game::furniture::window::{Body, Window, WindowKind};
 
     use super::{read, write};
 

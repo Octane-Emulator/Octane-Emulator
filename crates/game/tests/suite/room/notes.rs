@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::placing::Limits;
-use polaris_game::furniture::{
+use octane_game::furniture::placing::Limits;
+use octane_game::furniture::{
     Definition, Drawing, Kind, Mount, Owner, Service, Stage, WallItem, WallPlace,
 };
-use polaris_game::{
+use octane_game::{
     Arrangement, Command, Entry, Item, ItemId, Rights, Room, Settings, VisitId, Writing,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, Pages, arrival, furnished};
 

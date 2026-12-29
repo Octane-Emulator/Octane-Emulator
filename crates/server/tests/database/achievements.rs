@@ -1,8 +1,8 @@
 //! What there is to achieve, how far people are, and what they get for it.
 
-use polaris_server::achievement::{Achievement, Achievements, Due, Step, Worn};
-use polaris_server::purse::Currency;
-use polaris_server::store::Store as _;
+use octane_server::achievement::{Achievement, Achievements, Due, Step, Worn};
+use octane_server::purse::Currency;
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 

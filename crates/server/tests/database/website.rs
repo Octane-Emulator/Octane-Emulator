@@ -1,6 +1,6 @@
 //! What a website may ask, in the database.
 
-use polaris_server::website::records::WebsiteRecords as _;
+use octane_server::website::records::WebsiteRecords as _;
 
 use super::Fixture;
 

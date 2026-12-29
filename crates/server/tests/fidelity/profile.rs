@@ -1,19 +1,19 @@
 //! What is said of people in the window about them, and how they like their client, held to the emulator's own classes.
 
-use polaris_game::room::profile::{Backdrop, NameStyle};
-use polaris_protocol::Header;
-use polaris_server::account::Preferences;
-use polaris_server::account::packet::preferences;
-use polaris_server::guild::badge::{Part as GuildPart, PartKind, Parts};
-use polaris_server::guild::forum::Rules;
-use polaris_server::guild::{Guild, Openness};
-use polaris_server::profile::packet::{Viewer, bonds, portrait};
-use polaris_server::profile::{
+use octane_game::room::profile::{Backdrop, NameStyle};
+use octane_protocol::Header;
+use octane_server::account::Preferences;
+use octane_server::account::packet::preferences;
+use octane_server::guild::badge::{Part as GuildPart, PartKind, Parts};
+use octane_server::guild::forum::Rules;
+use octane_server::guild::{Guild, Openness};
+use octane_server::profile::packet::{Viewer, bonds, portrait};
+use octane_server::profile::{
     Bond, Chooser, Flourish, Gallery, Part, Portrait, ProfileCare, Reserve, Seen, Setting, settle,
     stood,
 };
-use polaris_server::sample;
-use polaris_server::session::{ProfileRequest, Request, WiredRequest};
+use octane_server::sample;
+use octane_server::session::{ProfileRequest, Request, WiredRequest};
 
 const NOW: i64 = 1_790_000_000;
 
@@ -212,7 +212,7 @@ fn picked(row: &[&str], gallery: &Gallery) -> [i32; 10] {
 #[test]
 fn people_are_told_of_as_the_emulator_does() {
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/portraits.txt");
-    let golden = std::env::var("POLARIS_PORTRAITS_GOLDEN").unwrap_or_else(|_| golden.to_owned());
+    let golden = std::env::var("OCTANE_PORTRAITS_GOLDEN").unwrap_or_else(|_| golden.to_owned());
     let golden = std::fs::read_to_string(golden).unwrap();
     let mut there_is = Gallery::default();
     let mut account = sample::account(1);

@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_runtime::{CatchUp, advance};
+use octane_runtime::{CatchUp, advance};
 
 const PERIOD: Duration = Duration::from_millis(500);
 

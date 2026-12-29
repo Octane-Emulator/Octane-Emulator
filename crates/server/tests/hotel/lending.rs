@@ -1,14 +1,14 @@
 //! What people have on loan from the builders' club, and what becomes of their rooms for it.
 
-use polaris_game::furniture::Mount;
-use polaris_protocol::PacketReader;
-use polaris_server::club::Membership;
-use polaris_server::guild::{Guild, Tie};
-use polaris_server::lending::Allotment;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::room::Access;
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, StoredOffer, StoredPage};
+use octane_game::furniture::Mount;
+use octane_protocol::PacketReader;
+use octane_server::club::Membership;
+use octane_server::guild::{Guild, Tie};
+use octane_server::lending::Allotment;
+use octane_server::purse::{Currency, Purse};
+use octane_server::room::Access;
+use octane_server::sample;
+use octane_server::shop::{Assortment, StoredOffer, StoredPage};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -208,7 +208,7 @@ fn chairs(tables: &mut Tables) {
 
 #[tokio::test]
 async fn what_is_on_loan_gets_another_colour_and_is_written_down_as_that() {
-    let folder = std::env::temp_dir().join(format!("polaris-hues-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("octane-hues-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let file = folder.join("FurnitureData.json");
     let known = r##"{"roomitemtypes":{"furnitype":[
@@ -349,7 +349,7 @@ async fn whoever_runs_a_group_borrows_for_its_head() {
 
 #[tokio::test]
 async fn time_in_the_club_and_more_room_are_for_sale() {
-    use polaris_server::club::{Plan, Sort};
+    use octane_server::club::{Plan, Sort};
     let mut house = World::house();
     house.shop.pause = 0;
     let world = World::open(house, |tables| {

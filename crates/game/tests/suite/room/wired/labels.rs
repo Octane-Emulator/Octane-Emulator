@@ -1,8 +1,8 @@
 //! What is written on furniture that is there to be read.
 
-use polaris_game::furniture::wired::{Extra, Label, Setup};
-use polaris_game::{Command, Entry, ItemId, Rights, Sway, VisitId, WiredCommand, WiredPass};
-use polaris_runtime::Room as _;
+use octane_game::furniture::wired::{Extra, Label, Setup};
+use octane_game::{Command, Entry, ItemId, Rights, Sway, VisitId, WiredCommand, WiredPass};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, enter};
 use super::{Stage, news, says};

@@ -3,11 +3,11 @@
 //! `tests/golden/pets.txt` was written by the emulator's own classes. Its first lines say what each
 //! field is.
 
-use polaris_game::furniture::Owner;
-use polaris_game::room::pet::packet::{self, NameFault, PetRefusal};
-use polaris_game::room::pet::{Horse, Looks, Needs, Saddle, Species, Teaching, Words};
-use polaris_game::{Direction, Pet, PetId, Position, Unit};
-use polaris_protocol::Packet;
+use octane_game::furniture::Owner;
+use octane_game::room::pet::packet::{self, NameFault, PetRefusal};
+use octane_game::room::pet::{Horse, Looks, Needs, Saddle, Species, Teaching, Words};
+use octane_game::{Direction, Pet, PetId, Position, Unit};
+use octane_protocol::Packet;
 
 const GOLDEN: &str = include_str!("../../golden/pets.txt");
 

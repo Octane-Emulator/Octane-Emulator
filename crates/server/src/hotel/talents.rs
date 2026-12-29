@@ -3,8 +3,8 @@
 //! At which level somebody is stands in the database. The hotel asks it to put them at another only from the one it knows
 //! of, so nobody gets the same reward twice.
 
-use polaris_game::ItemId;
-use polaris_net::ConnectionId;
+use octane_game::ItemId;
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, achievements};

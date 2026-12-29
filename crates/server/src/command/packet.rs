@@ -1,6 +1,6 @@
 //! What a client is told by those who run the hotel.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const SPECIAL_EFFECT: Header = Header::new(2163);
 const FORWARD: Header = Header::new(160);

@@ -1,6 +1,6 @@
 //! Which poll people are asked in a room, and asking everybody in it something.
 
-use polaris_game::{Answer, Command, Question};
+use octane_game::{Answer, Command, Question};
 
 use super::Typist;
 use crate::command::{Typed, Verb};

@@ -2,19 +2,19 @@
 
 use std::collections::HashMap;
 
-use polaris_game::furniture::{FloorItem, Kind, Limited, Mount, Stage, packet as room};
-use polaris_game::{Direction, Item, Position};
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::furniture::{Article, Catalogue, Category, packet};
-use polaris_server::purse::Currency;
-use polaris_server::sample;
-use polaris_server::shop::notice;
+use octane_game::furniture::{FloorItem, Kind, Limited, Mount, Stage, packet as room};
+use octane_game::{Direction, Item, Position};
+use octane_protocol::{Packet, WriteError};
+use octane_server::furniture::{Article, Catalogue, Category, packet};
+use octane_server::purse::Currency;
+use octane_server::sample;
+use octane_server::shop::notice;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_GIFTS_GOLDEN")
+    let path = std::env::var("OCTANE_GIFTS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/gifts.txt").into());
     std::fs::read_to_string(path).unwrap()
 }

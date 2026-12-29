@@ -22,9 +22,9 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Conduct, Drawing, FloorItem, Kind, Mount, Owner, Shown, packet};
-use polaris_game::{Definition, Direction, Item, ItemId, Position};
-use polaris_protocol::PacketReader;
+use octane_game::furniture::{Conduct, Drawing, FloorItem, Kind, Mount, Owner, Shown, packet};
+use octane_game::{Definition, Direction, Item, ItemId, Position};
+use octane_protocol::PacketReader;
 
 const GOLDEN: &str = include_str!("../../golden/furniture_kinds.txt");
 const WIRED: &str = include_str!("../../golden/furniture_wired.txt");
@@ -50,7 +50,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             is_invisible: false,
             states,
             kind,
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             drawing: Drawing::default(),
         }),
         owner: Owner {
@@ -62,7 +62,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
-        stage: polaris_game::furniture::Stage::default(),
+        stage: octane_game::furniture::Stage::default(),
         leads_to: None,
         crest: None,
         colour: None,
@@ -83,7 +83,7 @@ fn told(item: Item) -> (String, i32, String) {
         z: 0.0,
     })
     .unwrap();
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);

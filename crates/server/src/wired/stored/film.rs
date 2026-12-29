@@ -1,6 +1,6 @@
 //! What boxes are written down as that show the view of people around, or ask whether that is so.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Check, CheckKind, Condition, Deed, EffectKind, Film, FilmParts, FurniSource, Setup,
     Shot, ShotKind, UserSource, Variable,
 };

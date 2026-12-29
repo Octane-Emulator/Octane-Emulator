@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
-use polaris_game::furniture::Mount;
+use octane_game::furniture::Mount;
 
 use super::jsonc::{self, Unreadable, is_supported};
 use super::tree::{Fields, Tree};

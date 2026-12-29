@@ -5,7 +5,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::Arc;
 
-use polaris_game::{Bot, BotId, Item, ItemId, Pet, PetId, Pocket, VisitId};
+use octane_game::{Bot, BotId, Item, ItemId, Pet, PetId, Pocket, VisitId};
 
 /// Something that is in one place at a time: in a room, or with whom it belongs to.
 pub(crate) trait Belonging: Clone {
@@ -342,7 +342,7 @@ impl<T: Belonging> Inventory<T> {
 mod tests {
     use std::sync::Arc;
 
-    use polaris_game::{Item, ItemId, VisitId};
+    use octane_game::{Item, ItemId, VisitId};
 
     use super::Inventory;
     use crate::sample;

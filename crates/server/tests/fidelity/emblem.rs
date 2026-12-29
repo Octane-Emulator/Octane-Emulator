@@ -5,10 +5,10 @@ use std::fmt::Write as _;
 use std::fs;
 use std::sync::Arc;
 
-use polaris_server::emblem::page::picture;
-use polaris_server::emblem::{description, drawing, is_drawn, name};
-use polaris_server::standing::records::{Collector, Worthy};
-use polaris_server::standing::{Person, Standing, board, offset, page, rarity};
+use octane_server::emblem::page::picture;
+use octane_server::emblem::{description, drawing, is_drawn, name};
+use octane_server::standing::records::{Collector, Worthy};
+use octane_server::standing::{Person, Standing, board, offset, page, rarity};
 use serde_json::{Value, json};
 
 fn text<'a>(line: &'a Value, name: &str) -> &'a str {
@@ -28,7 +28,7 @@ fn bytes(written: &str) -> Vec<u8> {
 
 /// A picture as it can be seen once it is a GIF.
 fn seen(gif: &[u8]) -> String {
-    let picture = polaris_photo::Picture::read(gif, |_, _| true).unwrap();
+    let picture = octane_photo::Picture::read(gif, |_, _| true).unwrap();
     let mut all = String::new();
     for [red, green, blue, opacity] in picture.points {
         if opacity == 0 {
@@ -91,7 +91,7 @@ fn check_boards(line: &Value) {
 
 #[test]
 fn badges_are_drawn_and_counted_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_EMBLEMS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_EMBLEMS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/emblems.txt").to_owned()
     });
     let mut seen = 0;

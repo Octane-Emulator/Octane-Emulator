@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-use polaris_persistence::Version;
+use octane_persistence::Version;
 use regex::Regex;
 
 use super::schema::Schema;

@@ -1,8 +1,8 @@
 //! What a client is told about the furniture somebody has.
 
-use polaris_game::furniture::{Gift, Mount, packet as furniture};
-use polaris_game::{Item, ItemId};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::furniture::{Gift, Mount, packet as furniture};
+use octane_game::{Item, ItemId};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Article, Catalogue, Category};
 use crate::purse::Currency;

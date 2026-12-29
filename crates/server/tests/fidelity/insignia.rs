@@ -1,9 +1,9 @@
 //! Which badges somebody wears once they have chosen, held to the emulator's own handler.
 
-use polaris_protocol::Header;
-use polaris_server::achievement::packet::worn;
-use polaris_server::insignia::{Insignia, packet, wear};
-use polaris_server::session::{InsigniaRequest, Request};
+use octane_protocol::Header;
+use octane_server::achievement::packet::worn;
+use octane_server::insignia::{Insignia, packet, wear};
+use octane_server::session::{InsigniaRequest, Request};
 
 fn bytes(digits: &str) -> Vec<u8> {
     let pairs = (0..digits.len()).step_by(2);
@@ -27,7 +27,7 @@ fn badges(written: &str) -> Vec<Insignia> {
 
 #[test]
 fn badges_are_worn_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_BADGES_GOLDEN")
+    let path = std::env::var("OCTANE_BADGES_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/badges.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut own = Vec::new();

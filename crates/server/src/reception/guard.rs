@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Instant;
 
-use polaris_net::WebRequest;
+use octane_net::WebRequest;
 
 use super::limiter::Limiter;
 use super::records::Holder;

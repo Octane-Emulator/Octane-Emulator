@@ -2,16 +2,16 @@
 
 use std::collections::HashMap;
 
-use polaris_server::front::config::{counted, kept};
-use polaris_server::front::records::{Ballot, FrontRecords};
-use polaris_server::front::{Choices, Countdown, Front, News, Scene, Slot, View, Winner};
-use polaris_server::goal::records::GoalRecords;
-use polaris_server::goal::{Goal, Share, Won};
-use polaris_server::pet::Fauna;
-use polaris_server::purse::Verdict;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::shop::{Good, Receipt};
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::front::config::{counted, kept};
+use octane_server::front::records::{Ballot, FrontRecords};
+use octane_server::front::{Choices, Countdown, Front, News, Scene, Slot, View, Winner};
+use octane_server::goal::records::GoalRecords;
+use octane_server::goal::{Goal, Share, Won};
+use octane_server::pet::Fauna;
+use octane_server::purse::Verdict;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::shop::{Good, Receipt};
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::Memory;
 

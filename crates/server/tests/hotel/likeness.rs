@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_server::House;
-use polaris_server::profile::{Gallery, Part, Reserve};
+use octane_server::House;
+use octane_server::profile::{Gallery, Part, Reserve};
 use serde_json::json;
 
 use crate::camera::Folder;

@@ -36,7 +36,7 @@ use std::collections::BTreeSet;
 pub(crate) use drawn::form;
 pub(crate) use leaderboard::rankable;
 pub use leaderboard::{Ranked, RankedHere};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 pub(crate) use web::new_key;
 
 use super::bot::ActKind;

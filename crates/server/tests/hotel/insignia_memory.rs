@@ -3,10 +3,10 @@
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
-use polaris_server::achievement::Worn;
-use polaris_server::insignia::records::InsigniaRecords;
-use polaris_server::insignia::{Insignia, Outcome, wear};
-use polaris_server::store::StoreError;
+use octane_server::achievement::Worn;
+use octane_server::insignia::records::InsigniaRecords;
+use octane_server::insignia::{Insignia, Outcome, wear};
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 

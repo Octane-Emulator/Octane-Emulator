@@ -12,12 +12,12 @@
 //! - `heard`: the number of a room, and that of a sound that a box has it hear;
 //! - `gone`: by whom furniture was taken away, 0 being nobody in particular and -1 a box, and which that was.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::packet as furniture_packet;
-use polaris_game::room::packet as game_packet;
-use polaris_server::cinema::{Showing, packet};
-use polaris_server::event::{RoomEvent, packet as event_packet};
-use polaris_server::sample;
+use octane_game::ItemId;
+use octane_game::furniture::packet as furniture_packet;
+use octane_game::room::packet as game_packet;
+use octane_server::cinema::{Showing, packet};
+use octane_server::event::{RoomEvent, packet as event_packet};
+use octane_server::sample;
 
 use super::{Fields, lines_of};
 

@@ -1,7 +1,7 @@
 //! Who has rights in rooms, and who is banned from them.
 
 use mysql::{PooledConn, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::packet::Named;
 use crate::store::StoreError;

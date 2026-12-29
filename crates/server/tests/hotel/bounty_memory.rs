@@ -1,16 +1,16 @@
 //! What a website's gifts ask, without a database.
 
-use polaris_server::achievement::Achievement;
-use polaris_server::club::{Club, Membership};
-use polaris_server::effect::Owned;
-use polaris_server::furniture::StoredItem;
-use polaris_server::guild::Tie;
-use polaris_server::pet::Fauna;
-use polaris_server::purse::Currency;
-use polaris_server::rcon::bounty::{BountyRecords, Entry, Lent};
-use polaris_server::room::replica::{Kept, Replica};
-use polaris_server::shop::{Good, NewBadge, Order, Outcome, Parcel, Receipt, Way};
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::achievement::Achievement;
+use octane_server::club::{Club, Membership};
+use octane_server::effect::Owned;
+use octane_server::furniture::StoredItem;
+use octane_server::guild::Tie;
+use octane_server::pet::Fauna;
+use octane_server::purse::Currency;
+use octane_server::rcon::bounty::{BountyRecords, Entry, Lent};
+use octane_server::room::replica::{Kept, Replica};
+use octane_server::shop::{Good, NewBadge, Order, Outcome, Parcel, Receipt, Way};
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::Memory;
 

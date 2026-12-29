@@ -2,13 +2,13 @@
 
 use std::fmt::Write;
 
-use polaris_game::room::Licence;
+use octane_game::room::Licence;
 use std::sync::Arc;
 
-use polaris_game::room::bot::{Account, BotEntry, BotRules, Briefing, Lesson, Phrases};
-use polaris_game::room::packet::{BotRefusal, bot_refused};
-use polaris_game::{BotId, Command, Position, Rights, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::room::bot::{Account, BotEntry, BotRules, Briefing, Lesson, Phrases};
+use octane_game::room::packet::{BotRefusal, bot_refused};
+use octane_game::{BotId, Command, Position, Rights, VisitId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment};

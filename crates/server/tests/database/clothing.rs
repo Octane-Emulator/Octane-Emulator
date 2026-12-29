@@ -1,7 +1,7 @@
 //! Clothing that is sold as furniture.
 
-use polaris_server::clothing::Cloth;
-use polaris_server::store::Store as _;
+use octane_server::clothing::Cloth;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

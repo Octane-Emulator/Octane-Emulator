@@ -1,6 +1,6 @@
 //! What somebody sends in to have a window set, and whether it will do.
 
-use polaris_protocol::{PacketReader, ReadError};
+use octane_protocol::{PacketReader, ReadError};
 
 use super::{Body, Choice, Dialog, Keyboard, MOST_READ, Question, Window, WindowKind, name_of_key};
 use crate::furniture::ItemId;

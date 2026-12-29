@@ -2,8 +2,8 @@
 
 use std::fmt::Write as _;
 
-use polaris_server::soundboard::{PadDraft, PadRefusal, Soundboard, packet};
-use polaris_server::store::Store as _;
+use octane_server::soundboard::{PadDraft, PadRefusal, Soundboard, packet};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 
@@ -82,7 +82,7 @@ fn answer(hotel: &Fixture, line: &[&str]) -> String {
 #[test]
 fn pads_are_kept_as_the_emulator_keeps_them() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_SOUNDS_GOLDEN")
+    let path = std::env::var("OCTANE_SOUNDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/sounds.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut compared = 0;

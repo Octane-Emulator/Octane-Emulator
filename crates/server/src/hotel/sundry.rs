@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Item, Nature};
-use polaris_game::room::Command;
-use polaris_game::room::pet::packet as pet_packet;
-use polaris_net::ConnectionId;
+use octane_game::furniture::{Item, Nature};
+use octane_game::room::Command;
+use octane_game::room::pet::packet as pet_packet;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

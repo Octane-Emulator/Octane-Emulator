@@ -6,12 +6,12 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_server::club::Club;
-use polaris_server::house::Settings;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::rcon::order::{Respects, Update};
-use polaris_server::rcon::records::RconRecords as _;
-use polaris_server::{Doors, House, Window, run};
+use octane_server::club::Club;
+use octane_server::house::Settings;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::rcon::order::{Respects, Update};
+use octane_server::rcon::records::RconRecords as _;
+use octane_server::{Doors, House, Window, run};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -232,7 +232,7 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_website_is_answered_as_the_emulator_answers_it() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = golden("POLARIS_RCON_GOLDEN", "rcon.txt");
+    let golden = golden("OCTANE_RCON_GOLDEN", "rcon.txt");
     hotel.run("INSERT INTO emulator_texts (`key`, `value`) VALUES ('unbanned', 'Lifted')");
     let count = play(&hotel, &golden).await;
     assert!(count > 1800, "{count}");
@@ -241,7 +241,7 @@ async fn a_website_is_answered_as_the_emulator_answers_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_website_gives_people_what_the_emulator_gives_them() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = golden("POLARIS_RCON_GIFTS_GOLDEN", "rcon_gifts.txt");
+    let golden = golden("OCTANE_RCON_GIFTS_GOLDEN", "rcon_gifts.txt");
     for text in [
         "error.cmd_badge.already_owns",
         "error.cmd_badge.already_owned",
@@ -259,7 +259,7 @@ async fn a_website_gives_people_what_the_emulator_gives_them() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_website_gives_people_things_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = golden("POLARIS_RCON_THINGS_GOLDEN", "rcon_things.txt");
+    let golden = golden("OCTANE_RCON_THINGS_GOLDEN", "rcon_things.txt");
     for text in [
         "error.cmd_gift.not_a_number",
         "error.cmd_gift.not_found",
@@ -278,7 +278,7 @@ async fn a_website_gives_people_things_as_the_emulator_does() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_website_gives_people_rooms_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = golden("POLARIS_RCON_HOMES_GOLDEN", "rcon_homes.txt");
+    let golden = golden("OCTANE_RCON_HOMES_GOLDEN", "rcon_homes.txt");
     let count = play(&hotel, &golden).await;
     assert!(count > 400, "{count}");
 }
@@ -287,7 +287,7 @@ async fn a_website_gives_people_rooms_as_the_emulator_does() {
 #[ignore = "rcon_desk.txt has to be uploaded as it is since campaigns can be read again"]
 async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = golden("POLARIS_RCON_DESK_GOLDEN", "rcon_desk.txt");
+    let golden = golden("OCTANE_RCON_DESK_GOLDEN", "rcon_desk.txt");
     let count = play(&hotel, &golden).await;
     assert!(count > 1500, "{count}");
 }
@@ -295,7 +295,7 @@ async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_website_has_events_in_rooms_as_with_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = golden("POLARIS_RCON_EVENTS_GOLDEN", "rcon_events.txt");
+    let golden = golden("OCTANE_RCON_EVENTS_GOLDEN", "rcon_events.txt");
     let count = play(&hotel, &golden).await;
     assert!(count > 650, "{count}");
 }

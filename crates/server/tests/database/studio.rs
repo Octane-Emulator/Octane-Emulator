@@ -1,7 +1,7 @@
 //! Changing the shop, in a real database.
 
-use polaris_server::studio::records::StudioRecords as _;
-use polaris_server::studio::{Actor, Answer, Envelope, Job, Patch, Query, Side, Task};
+use octane_server::studio::records::StudioRecords as _;
+use octane_server::studio::{Actor, Answer, Envelope, Job, Patch, Query, Side, Task};
 
 use super::Fixture;
 

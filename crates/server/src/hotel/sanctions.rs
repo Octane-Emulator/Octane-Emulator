@@ -1,6 +1,6 @@
 //! What is done to people who do not behave.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::moderation::{News, SUPPORT, level};
@@ -95,7 +95,7 @@ impl Hotel {
         }
         if self.whereabouts(whom).is_some() {
             self.step_out(whom);
-            self.tell(whom, polaris_game::room::packet::hotel_view());
+            self.tell(whom, octane_game::room::packet::hotel_view());
         }
         self.tell(whom, packet::message(&order.text));
         self.enter(&by, order, "KICK", now);

@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::friend::Friend;
-use polaris_server::guild::invitation::{Invitation, Openness as MayAsk, Search, affairs, packet};
-use polaris_server::guild::{Guild, Openness, Tie};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::friend::Friend;
+use octane_server::guild::invitation::{Invitation, Openness as MayAsk, Search, affairs, packet};
+use octane_server::guild::{Guild, Openness, Tie};
+use octane_server::sample;
 
 use crate::guilds::{ask, enter, house, info, tie, with_guild};
 use crate::memory::{Memory, Tables};
@@ -327,7 +327,7 @@ fn listed(tables: &mut Tables) {
 
 #[test]
 fn groups_are_listed_as_by_the_emulator() {
-    let path = std::env::var("POLARIS_GUILDS_GOLDEN")
+    let path = std::env::var("OCTANE_GUILDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/guilds.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let store = Memory::default();

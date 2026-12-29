@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const LOOK: Header = Header::new(9308);
 const COLLECT: Header = Header::new(9309);

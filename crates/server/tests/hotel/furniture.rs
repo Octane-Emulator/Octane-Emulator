@@ -7,13 +7,13 @@ use std::time::Duration;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
-use polaris_game::Direction;
-use polaris_game::furniture::{Kind, Lights, Mount};
-use polaris_protocol::PacketReader;
-use polaris_server::furniture::StoredItem;
-use polaris_server::furniture::drawing::Drawings;
-use polaris_server::room::Access;
-use polaris_server::{House, sample};
+use octane_game::Direction;
+use octane_game::furniture::{Kind, Lights, Mount};
+use octane_protocol::PacketReader;
+use octane_server::furniture::StoredItem;
+use octane_server::furniture::drawing::Drawings;
+use octane_server::room::Access;
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::world::{Client, World, number};

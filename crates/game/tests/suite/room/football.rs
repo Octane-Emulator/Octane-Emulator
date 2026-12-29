@@ -1,12 +1,12 @@
 //! Football: balls, goals, boards and the gate of a team.
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::{
+use octane_game::furniture::FloorItem;
+use octane_game::{
     Adorning, Arrangement, Command, Entry, ItemId, Objection, Rights, Room, Settings, VisitId,
     Voice,
 };
 
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::enter;
 use super::games::{cycle, hear, room_with, thing, walk};
@@ -80,7 +80,7 @@ fn only_whoever_is_beside_a_ball_tackles_it() {
 fn a_ball_in_a_goal_counts_for_the_team_and_its_kicker_waves() {
     let mut goal = thing("football_goal_red", GOAL, at(3, 1), "");
     // It opens to where the ball comes from.
-    goal.rotation = polaris_game::Direction::West;
+    goal.rotation = octane_game::Direction::West;
     let board = thing("football_counter_red", BOARD, at(4, 2), "0");
     let other = thing("football_counter_blue", ItemId::new(10), at(4, 0), "");
     let (mut room, one, ear) = with_ball(vec![goal, board, other]);

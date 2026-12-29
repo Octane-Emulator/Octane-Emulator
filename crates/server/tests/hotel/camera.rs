@@ -7,16 +7,16 @@ use std::time::Duration;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
-use polaris_game::furniture::{Kind, Mount};
-use polaris_photo::{Limits, Places, seal};
-use polaris_protocol::PacketReader;
-use polaris_server::camera::Mode;
-use polaris_server::camera::darkroom::DarkroomCare;
-use polaris_server::camera::fetch::FetchCare;
-use polaris_server::camera::picture::Picture;
-use polaris_server::house::House;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
+use octane_game::furniture::{Kind, Mount};
+use octane_photo::{Limits, Places, seal};
+use octane_protocol::PacketReader;
+use octane_server::camera::Mode;
+use octane_server::camera::darkroom::DarkroomCare;
+use octane_server::camera::fetch::FetchCare;
+use octane_server::camera::picture::Picture;
+use octane_server::house::House;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, with};
@@ -39,7 +39,7 @@ pub(crate) struct Folder(pub(crate) PathBuf);
 
 impl Folder {
     pub(crate) fn new(name: &str) -> Self {
-        let name = format!("polaris-camera-{name}-{}", std::process::id());
+        let name = format!("octane-camera-{name}-{}", std::process::id());
         Self(std::env::temp_dir().join(name))
     }
 

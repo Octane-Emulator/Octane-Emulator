@@ -1,16 +1,16 @@
 //! What boxes have people do, wear, hear and see, and where they have furniture go.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Advert, Approach, Broadcast, Deed, Errand, FurniSource, Holder, Jingle, Media, Message, Picks,
     SendOff, Setup, SoundPack, Treat, UserSource,
 };
-use polaris_game::furniture::{FloorItem, Kind};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Kind};
+use octane_game::{
     Command, Disc, Dispatch, Entrance, Entry, Exit, ItemId, Jukebox, OtherRoom, Outfit, Provision,
     Rights, VisitId, WiredCommand, WiredRules,
 };
-use polaris_protocol::{Header, Packet, PacketWriter};
-use polaris_runtime::Room as _;
+use octane_protocol::{Header, Packet, PacketWriter};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle, tick};
 use super::facts::fact;
@@ -106,7 +106,7 @@ fn whoever_is_dressed_by_boxes_has_their_own_look_back_when_they_leave() {
 fn whoever_chooses_a_look_themselves_keeps_that() {
     let (mut stage, visit, ear) = hall(Vec::new(), &[dresses("hd-180-2")], &[]);
     say(&mut stage, visit, "go", &ear);
-    let gender = polaris_game::room::profile::Gender::Female;
+    let gender = octane_game::room::profile::Gender::Female;
     let own = Command::Appear(visit, "hd-180-9".to_owned(), gender);
     stage.room.apply(own);
     stage.pages.take_all();
@@ -206,7 +206,7 @@ fn whoever_goes_glows_until_they_are_gone() {
 #[test]
 fn whoever_goes_to_a_teleporter_in_the_same_room_stands_where_it_does() {
     let mut door = named(5, "door", "teleport", "0", 3);
-    door.rotation = polaris_game::Direction::South;
+    door.rotation = octane_game::Direction::South;
     let (mut stage, visit, ear) = hall(vec![door], &[], &[]);
     ear.take();
     let exit = Exit::Here(ItemId::new(5));
@@ -219,7 +219,7 @@ fn whoever_goes_to_a_teleporter_in_the_same_room_stands_where_it_does() {
 fn whoever_was_sent_comes_in_glowing_and_as_they_were_sent() {
     let comes = |sent: Entrance| {
         let mut door = named(5, "door", "teleport", "0", 3);
-        door.rotation = polaris_game::Direction::South;
+        door.rotation = octane_game::Direction::South;
         let mut stage = Stage::around(vec![door], &[]);
         let ear = Ear::default();
         let mut coming = arrival(2, 2, &ear);

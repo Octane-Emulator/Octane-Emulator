@@ -3,12 +3,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_game::room::pet::{LIVES_FOR, Looks, MonsterPlant, Species};
-use polaris_game::{Pet, PetId};
-use polaris_protocol::PacketReader;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::{House, sample};
+use octane_game::furniture::Kind;
+use octane_game::room::pet::{LIVES_FOR, Looks, MonsterPlant, Species};
+use octane_game::{Pet, PetId};
+use octane_protocol::PacketReader;
+use octane_server::purse::{Currency, Purse};
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::people::*;

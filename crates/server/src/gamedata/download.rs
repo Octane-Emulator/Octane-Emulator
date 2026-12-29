@@ -48,7 +48,7 @@ struct Tries {
 pub struct Downloads(Arc<Mutex<Tries>>);
 
 fn folder() -> PathBuf {
-    std::env::temp_dir().join("polaris-furnidata")
+    std::env::temp_dir().join("octane-furnidata")
 }
 
 fn place_of(address: &str) -> PathBuf {
@@ -157,7 +157,7 @@ pub(crate) fn get(
     let mut said = agent
         .get(address)
         .header("Accept", "application/json")
-        .header("User-Agent", "Polaris-FurniEditor")
+        .header("User-Agent", "Octane-FurniEditor")
         .call()?;
     if said.status() != 200 {
         return Err(ureq::Error::StatusCode(said.status().as_u16()));

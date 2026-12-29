@@ -6,7 +6,7 @@
 //! is a person; how many steps it takes at most; how much work it was to find the way; and the squares it goes to. A
 //! square of the floor is a digit for how high it is, or, if the piece cannot be on it, the letter in the same place.
 
-use polaris_game::furniture::wired::{Destination, Route, Terrain};
+use octane_game::furniture::wired::{Destination, Route, Terrain};
 
 const GOLDEN: &str = include_str!("../../golden/furniture_ways.txt");
 

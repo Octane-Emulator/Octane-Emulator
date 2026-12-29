@@ -4,7 +4,7 @@
 //! so is whom it is for: an order is always for one person, and what is for the whole room is sent as
 //! an order for each.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::chat::Line;
 use super::curios::cycles_of;

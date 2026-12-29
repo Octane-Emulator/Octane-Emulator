@@ -11,7 +11,7 @@ use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency};
 use crate::shop::{Receipt, till};
 use crate::store::{Columns, MySqlStore, StoreError};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 fn steps_left<C: Queryable>(
     conn: &mut Prepared<C>,

@@ -13,11 +13,11 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use polaris_game::furniture::wired::{Holder, WebKey, WebKeys};
-use polaris_game::{Held, ItemId, WebCall, WebRoom, WebSort, WebVariable};
-use polaris_net::WebRequest;
-use polaris_server::Settings;
-use polaris_server::wired::api::{Api, ApiCare, Rooms};
+use octane_game::furniture::wired::{Holder, WebKey, WebKeys};
+use octane_game::{Held, ItemId, WebCall, WebRoom, WebSort, WebVariable};
+use octane_net::WebRequest;
+use octane_server::Settings;
+use octane_server::wired::api::{Api, ApiCare, Rooms};
 
 const GOLDEN: &str = include_str!("../golden/wired_web.txt");
 

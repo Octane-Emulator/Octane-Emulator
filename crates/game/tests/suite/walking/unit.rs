@@ -1,6 +1,6 @@
 //! Somebody walking about a room.
 
-use polaris_game::{
+use octane_game::{
     Arrangement, Direction, FurnishedFloor, Layout, Occupied, Pace, Position, Rules, Search,
     Status, Unit,
 };

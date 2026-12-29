@@ -3,12 +3,12 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use polaris_server::emblem::records::{Drawn, EmblemRecords};
-use polaris_server::emblem::{Emblem, Terms};
-use polaris_server::purse::{Booking, Verdict};
-use polaris_server::standing::records::{Collector, StandingRecords, Worthy};
-use polaris_server::standing::{Person, RARITIES, rarity};
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::emblem::records::{Drawn, EmblemRecords};
+use octane_server::emblem::{Emblem, Terms};
+use octane_server::purse::{Booking, Verdict};
+use octane_server::standing::records::{Collector, StandingRecords, Worthy};
+use octane_server::standing::{Person, RARITIES, rarity};
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::{Memory, Tables};
 

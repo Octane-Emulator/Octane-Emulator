@@ -2,11 +2,11 @@
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, params};
-use polaris_game::floor::{Direction, Position};
-use polaris_game::furniture::Owner;
-use polaris_game::room::bot::{Bot, BotId, Lodger, Patter, Serve, Trade};
-use polaris_game::room::profile::Gender;
-use polaris_persistence::Prepared;
+use octane_game::floor::{Direction, Position};
+use octane_game::furniture::Owner;
+use octane_game::room::bot::{Bot, BotId, Lodger, Patter, Serve, Trade};
+use octane_game::room::profile::Gender;
+use octane_persistence::Prepared;
 
 use crate::store::{Columns, StoreError};
 

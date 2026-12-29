@@ -1,6 +1,6 @@
 //! What boxes are written down as that give people something of the hotel's, or that ask what they have.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Boon, BoonKind, BoxKind, Check, CheckKind, Deed, EffectKind, Fund, FurniSource, Gift, Picks,
     Prize, Quantifier, Raffle, Setup, Stock, UserSource, Wealth,
 };

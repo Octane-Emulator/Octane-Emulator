@@ -1,17 +1,17 @@
 //! Why somebody may do something, held to what the emulator says of it.
 
-use polaris_server::account::{Grant, Rank};
-use polaris_server::permission::{Deed, Own, duration, end, explained, line, until};
+use octane_server::account::{Grant, Rank};
+use octane_server::permission::{Deed, Own, duration, end, explained, line, until};
 
 const UTC: &str = "UTC";
 
 fn grant(value: &str) -> Grant {
-    polaris_server::permission::grant(value).unwrap()
+    octane_server::permission::grant(value).unwrap()
 }
 
 #[test]
 fn permissions_are_told_of_as_the_emulator_does() {
-    let path = std::env::var("POLARIS_PERMS_GOLDEN")
+    let path = std::env::var("OCTANE_PERMS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/perms.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let number = |text: &str| -> i64 { text.parse().unwrap() };

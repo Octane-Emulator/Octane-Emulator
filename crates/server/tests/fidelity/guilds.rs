@@ -1,16 +1,16 @@
 //! What is told of groups, held to the emulator's own packets.
 
-use polaris_game::room::packet::{favourite_group, group_badges};
-use polaris_game::room::profile::Group;
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::guild::badge::{Part, PartKind, Parts, code, pieces};
-use polaris_server::guild::forum::Rules;
-use polaris_server::guild::invitation::packet::{self as invitation, Deed, Report};
-use polaris_server::guild::invitation::{
+use octane_game::room::packet::{favourite_group, group_badges};
+use octane_game::room::profile::Group;
+use octane_protocol::{Packet, WriteError};
+use octane_server::guild::badge::{Part, PartKind, Parts, code, pieces};
+use octane_server::guild::forum::Rules;
+use octane_server::guild::invitation::packet::{self as invitation, Deed, Report};
+use octane_server::guild::invitation::{
     Extra, Found, Invitation, Invited, Openness as MayAsk, Outcome, Row, Search, Withdrawn,
 };
-use polaris_server::guild::packet::{self, Missed, Refusal, Unjoined, View};
-use polaris_server::guild::{Candidate, Guild, Leaf, Member, Openness, Tie};
+use octane_server::guild::packet::{self, Missed, Refusal, Unjoined, View};
+use octane_server::guild::{Candidate, Guild, Leaf, Member, Openness, Tie};
 
 use super::hex;
 
@@ -37,7 +37,7 @@ const TIMEZONE: &str = "Europe/Amsterdam";
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_GUILDS_GOLDEN")
+    let path = std::env::var("OCTANE_GUILDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/guilds.txt").into());
     std::fs::read_to_string(path).unwrap()
 }
@@ -152,7 +152,7 @@ fn badges(ids: &[i32]) -> Result<Packet, WriteError> {
         })
         .collect();
     let mut groups: Vec<&Group> = groups.iter().collect();
-    polaris_game::room::packet::as_in_a_map(&mut groups);
+    octane_game::room::packet::as_in_a_map(&mut groups);
     group_badges(&groups)
 }
 

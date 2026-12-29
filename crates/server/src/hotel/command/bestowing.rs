@@ -2,8 +2,8 @@
 
 use std::hash::{BuildHasher as _, RandomState};
 
-use polaris_game::furniture::Gift as Card;
-use polaris_net::ConnectionId;
+use octane_game::furniture::Gift as Card;
+use octane_net::ConnectionId;
 
 use super::{Outcome, Typist, number};
 use crate::account::Rank;

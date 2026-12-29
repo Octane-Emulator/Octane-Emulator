@@ -1,7 +1,7 @@
 //! Rooms that are sold, in the database.
 
 use mysql::{PooledConn, Transaction, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{ForSale, PAGE, Sale, Sold, written};
 use crate::shop::till::{Price, award, id_of, take};

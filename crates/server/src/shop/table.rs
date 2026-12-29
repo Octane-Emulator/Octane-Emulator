@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{
     Assortment, Deal, Dealings, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage,

@@ -1,8 +1,8 @@
 //! What boxes are written down as that give people something out of chests, or that go by what is in them.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::chest::Keeps;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::chest::Keeps;
+use octane_game::furniture::wired::{
     BoxKind, Check, CheckKind, Deed, EffectKind, Extra, ExtraKind, FurniSource, Holder, Models,
     Operand, Payment, Payout, Picks, Quantifier, Setup, Stocktaking, Stored, Subject, Variable,
     Wealth,

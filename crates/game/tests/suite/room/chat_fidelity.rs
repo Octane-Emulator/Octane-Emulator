@@ -3,11 +3,11 @@
 //! `tests/golden/chat.txt` was written by the emulator's own chat classes. Its first lines say what
 //! each field is.
 
-use polaris_game::room::packet::{self, Ignoring};
-use polaris_game::room::profile::NameStyle;
-use polaris_game::{Command, Direction, Ears, Emotion, Line, Position, Unit, Voice};
-use polaris_protocol::Packet;
-use polaris_runtime::Room as _;
+use octane_game::room::packet::{self, Ignoring};
+use octane_game::room::profile::NameStyle;
+use octane_game::{Command, Direction, Ears, Emotion, Line, Position, Unit, Voice};
+use octane_protocol::Packet;
+use octane_runtime::Room as _;
 
 use super::stage::{enter, line, room};
 

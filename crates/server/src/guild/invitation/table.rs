@@ -1,7 +1,7 @@
 //! Invitations in the database.
 
 use mysql::{PooledConn, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::super::{Leaf, PER_PAGE, Tie};
 use super::records::InvitationRecords;

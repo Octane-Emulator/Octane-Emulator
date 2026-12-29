@@ -1,6 +1,6 @@
 //! What a client asks of the builders' club.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::lending::packet::Aim;
 

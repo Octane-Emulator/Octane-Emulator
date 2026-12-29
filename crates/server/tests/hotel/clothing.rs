@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use polaris_server::clothing::Cloth;
-use polaris_server::sample;
+use octane_server::clothing::Cloth;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::with;

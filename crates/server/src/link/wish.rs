@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use polaris_game::{ItemId, LinkWish};
+use octane_game::{ItemId, LinkWish};
 
 use super::{Endpoint, Network, Networks};
 use crate::store::{Store, StoreError};

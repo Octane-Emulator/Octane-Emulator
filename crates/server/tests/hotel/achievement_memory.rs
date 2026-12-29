@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::achievement::{Achievement, Badge, Due, Level, Progress, Step, Worn};
-use polaris_server::talent::StoredLevel;
+use octane_server::achievement::{Achievement, Badge, Due, Level, Progress, Step, Worn};
+use octane_server::talent::StoredLevel;
 
 /// What there is to achieve, and who has.
 #[derive(Debug, Default)]

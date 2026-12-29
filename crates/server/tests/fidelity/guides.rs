@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::guide::packet::{Receipt, may_not_report, news, reported, room_of};
-use polaris_server::guide::{
+use octane_server::guide::packet::{Receipt, may_not_report, news, reported, room_of};
+use octane_server::guide::{
     Effect, GuideCare, Guides, News, Past, Request, Suspect, TooSoon, Vote, Who, packet,
 };
-use polaris_server::moderation::Line;
-use polaris_server::moderation::packet::{call_taken, may_report};
+use octane_server::moderation::Line;
+use octane_server::moderation::packet::{call_taken, may_report};
 
 use super::hex;
 
@@ -251,7 +251,7 @@ fn remembered(past: &Past) -> String {
 
 #[test]
 fn guides_and_guardians_do_what_the_emulator_has_them_do() {
-    let path = std::env::var("POLARIS_GUIDES_GOLDEN")
+    let path = std::env::var("OCTANE_GUIDES_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/guides.txt".to_owned());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut scene = None;

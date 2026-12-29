@@ -2,16 +2,16 @@
 
 use std::fmt::Write as _;
 
-use polaris_game::furniture::ItemId;
-use polaris_protocol::{Header, Packet, PacketWriter};
-use polaris_server::badge;
-use polaris_server::furniture::Catalogue;
-use polaris_server::furniture::packet::{BADGE, items_are_new, out_of_date, things_are_new};
-use polaris_server::purse::{Booking, Currency, MoneyCare, Purse, packet as money};
-use polaris_server::session::{Request, WheelRequest};
-use polaris_server::shop::{Receipt, notice};
-use polaris_server::store::Store as _;
-use polaris_server::wheel::{
+use octane_game::furniture::ItemId;
+use octane_protocol::{Header, Packet, PacketWriter};
+use octane_server::badge;
+use octane_server::furniture::Catalogue;
+use octane_server::furniture::packet::{BADGE, items_are_new, out_of_date, things_are_new};
+use octane_server::purse::{Booking, Currency, MoneyCare, Purse, packet as money};
+use octane_server::session::{Request, WheelRequest};
+use octane_server::shop::{Receipt, notice};
+use octane_server::store::Store as _;
+use octane_server::wheel::{
     Balance, GIVER, Gift, Slice, Spin, Wheel, WheelCare, Winner, day, packet,
 };
 
@@ -308,7 +308,7 @@ fn request(what: &str, parts: &str) -> WheelRequest {
 #[test]
 fn the_wheel_gives_what_it_gives_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_WHEEL_GOLDEN")
+    let path = std::env::var("OCTANE_WHEEL_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/wheel.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut stage = Stage {

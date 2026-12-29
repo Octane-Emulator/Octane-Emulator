@@ -1,13 +1,13 @@
 //! What comes of setting a room, held to what the emulator's own handlers answer.
 
-use polaris_protocol::{Header, Packet, WriteError};
-use polaris_server::navigator::{Category, Directory};
-use polaris_server::room::estate::packet as estate;
-use polaris_server::room::packet::thickness;
-use polaris_server::room::settings::{Bylaws, Fault, SettingsForm, packet};
-use polaris_server::room::{Access, Chat, Idling, Moderation, RoomGroup, RoomRecord};
-use polaris_server::sample;
-use polaris_server::session::{EstateRequest, Request};
+use octane_protocol::{Header, Packet, WriteError};
+use octane_server::navigator::{Category, Directory};
+use octane_server::room::estate::packet as estate;
+use octane_server::room::packet::thickness;
+use octane_server::room::settings::{Bylaws, Fault, SettingsForm, packet};
+use octane_server::room::{Access, Chat, Idling, Moderation, RoomGroup, RoomRecord};
+use octane_server::sample;
+use octane_server::session::{EstateRequest, Request};
 use serde_json::Value;
 
 use super::hex;

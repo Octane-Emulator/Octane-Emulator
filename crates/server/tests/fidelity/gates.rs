@@ -3,16 +3,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Crest, CrestLook, FloorItem, Limited, Service, packet};
-use polaris_game::room::packet::gate_is_for_the_club;
-use polaris_game::{Direction, Item, Position};
-use polaris_server::sample;
+use octane_game::furniture::{Crest, CrestLook, FloorItem, Limited, Service, packet};
+use octane_game::room::packet::gate_is_for_the_club;
+use octane_game::{Direction, Item, Position};
+use octane_server::sample;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_GATES_GOLDEN")
+    let path = std::env::var("OCTANE_GATES_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/gates.txt").into());
     std::fs::read_to_string(path).unwrap()
 }

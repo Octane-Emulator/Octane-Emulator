@@ -1,8 +1,8 @@
 //! The scores of games in the hotel's own database.
 
 use mysql::PooledConn;
-use polaris_game::Results;
-use polaris_persistence::Prepared;
+use octane_game::Results;
+use octane_persistence::Prepared;
 
 use crate::store::StoreError;
 

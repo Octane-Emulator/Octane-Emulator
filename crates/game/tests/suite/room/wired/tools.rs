@@ -1,14 +1,14 @@
 //! What people do with variables in the creator tools, and what they are told there.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Deed, FurniSource, Holder, Lasting, Maker, Moments, Operand, Origins, Picks, Setup, Subject,
     Trigger, UserSource, Variable, VariableWatch,
 };
-use polaris_game::{
+use octane_game::{
     ByHand, Change, Command, Entry, Face, Held, HolderQuery, ItemId, Keeper, PieceWish, SetNumber,
     ToolWish, Upkeep, VariableEntry, VisitId, WiredCommand, WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle};
 use super::super::{bots, pets};
@@ -351,9 +351,9 @@ fn a_variable_is_only_taken_from_everybody_by_whoever_has_its_box() {
     let mut guest = arrival(5, 5, &ear);
     guest.wired = WiredPass {
         may_look: true,
-        may_set: polaris_game::Sway::Everything,
+        may_set: octane_game::Sway::Everything,
         is_unkickable: false,
-        bounty: polaris_game::furniture::wired::Bounty::Nothing,
+        bounty: octane_game::furniture::wired::Bounty::Nothing,
         is_testing: false,
         tries_out: false,
         owns_all: false,

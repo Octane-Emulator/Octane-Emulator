@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Aim, Check, Deed, Holder, Layout, Maker, Moments, Operand, Operation, Order, Origins, Pursuit,
     Quantifier, Setup, Subject, Trigger, Upkeep, UserSource, Variable, VariableWatch,
 };
-use polaris_game::{
+use octane_game::{
     Assignment, Command, Entry, Exercise, Headway, Held, ItemId, Keeper, OpenTo, PursuitDeed,
     QuestHeadway, Settings, Syllabus, TaskHeadway, VariableEntry, VisitId, WiredCommand,
     WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, tick};
 use super::{Stage, effect, news, owner, says, tells, wants};

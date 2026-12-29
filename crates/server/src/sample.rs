@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Drawing, Kind, Mount, Owner};
-use polaris_game::room::bot::{Bot, BotId, Patter, Trade};
-use polaris_game::room::pet::{Looks, Needs, Pet, PetId, Species};
-use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
-use polaris_game::{Definition, Item, ItemId};
+use octane_game::furniture::{Drawing, Kind, Mount, Owner};
+use octane_game::room::bot::{Bot, BotId, Patter, Trade};
+use octane_game::room::pet::{Looks, Needs, Pet, PetId, Species};
+use octane_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
+use octane_game::{Definition, Item, ItemId};
 
 use crate::account::{Account, Allowance, Preferences, Rank, Respect};
 use crate::achievement::Progress;
@@ -182,7 +182,7 @@ pub fn article(id: i32) -> Article {
             is_invisible: false,
             states: 2,
             kind: Kind::named("default"),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             drawing: Drawing::default(),
         }),
         title: format!("Box {id}"),
@@ -219,7 +219,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
-        stage: polaris_game::furniture::Stage::default(),
+        stage: octane_game::furniture::Stage::default(),
         leads_to: None,
         crest: None,
         colour: None,

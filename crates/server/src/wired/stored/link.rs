@@ -1,8 +1,8 @@
 //! What boxes are written down as that send something through Links, or have something come out of them.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::Nature;
+use octane_game::furniture::wired::{
     BoxKind, Deed, EffectKind, Extra, ExtraKind, Frame, FurniSource, Holder, Intake, Letter, Picks,
     Row, Setup, Speaker, Subject, Taken, Trigger, TriggerKind, Variable, Worth,
 };

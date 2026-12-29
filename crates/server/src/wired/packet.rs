@@ -1,6 +1,6 @@
 //! What the creator tools are told of a room by the hotel.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::blueprint::Status;
 use super::{Access, Masks};

@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::shop::StoredOffer;
-use polaris_server::store::StoreError;
-use polaris_server::studio::records::StudioRecords;
-use polaris_server::studio::{
+use octane_server::shop::StoredOffer;
+use octane_server::store::StoreError;
+use octane_server::studio::records::StudioRecords;
+use octane_server::studio::{
     Actor, Books, Change, Done, Edition, Group, Job, OfferRecord, PageRecord, Past, Problem, Reach,
     References, Side, Sort, State, carry_out,
 };

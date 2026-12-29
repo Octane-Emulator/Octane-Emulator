@@ -1,9 +1,9 @@
 //! Beginning a trade, what is put on the table, and seeing it through.
 
-use polaris_game::furniture::Nature;
-use polaris_game::{Command, Encounter, ItemId, Rights};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::furniture::Nature;
+use octane_game::{Command, Encounter, ItemId, Rights};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::ledger::MOVABLES;
 use super::promises::handed_on;
@@ -379,7 +379,7 @@ impl Hotel {
         for offer in &side.offers {
             guest.furniture.remove(offer.item.id);
         }
-        let owner = polaris_game::furniture::Owner {
+        let owner = octane_game::furniture::Owner {
             id: guest.account.id,
             name: guest.account.name.as_str().into(),
         };

@@ -1,16 +1,16 @@
 //! What clients are told of talents, held to what the emulator's own classes answered.
 
-use polaris_server::achievement::{Achievement, Achievements, Level, Progress};
-use polaris_server::furniture::Catalogue;
-use polaris_server::purse::Currency;
-use polaris_server::sample;
-use polaris_server::talent::{StoredLevel, Talents, Track, packet};
+use octane_server::achievement::{Achievement, Achievements, Level, Progress};
+use octane_server::furniture::Catalogue;
+use octane_server::purse::Currency;
+use octane_server::sample;
+use octane_server::talent::{StoredLevel, Talents, Track, packet};
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_TALENTS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_TALENTS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/talents.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

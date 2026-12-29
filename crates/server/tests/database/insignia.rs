@@ -1,8 +1,8 @@
 //! Badges in the database.
 
-use polaris_server::insignia::records::InsigniaRecords as _;
+use octane_server::insignia::records::InsigniaRecords as _;
 
-use polaris_server::store::Store as _;
+use octane_server::store::Store as _;
 
 use crate::fixture::Fixture;
 
@@ -50,7 +50,7 @@ fn only_what_is_in_no_room_is_done_away_with() {
         "INSERT INTO items_base (id, sprite_id, item_name, public_name) VALUES (1, 1, 'chair', 'Chair');\n \
          INSERT INTO items (id, user_id, room_id, item_id) VALUES (5, 1, 0, 1), (6, 1, 3, 1), (7, 1, 0, 1);",
     );
-    let items = [5, 6].map(polaris_game::ItemId::new);
+    let items = [5, 6].map(octane_game::ItemId::new);
     hotel.store.delete_furniture(&items).unwrap();
     let left = "SELECT GROUP_CONCAT(id ORDER BY id) FROM items";
     assert_eq!(hotel.ask(left), "6,7");

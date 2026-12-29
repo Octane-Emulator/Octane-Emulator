@@ -1,8 +1,8 @@
 //! Names that somebody would like, held to the emulator's own classes.
 
-use polaris_game::room::packet::renamed as seen_as;
-use polaris_server::naming::packet::{checked, offer, renamed, sold};
-use polaris_server::naming::{NamingCare, Sale, Verdict, is_written_well, measure};
+use octane_game::room::packet::renamed as seen_as;
+use octane_server::naming::packet::{checked, offer, renamed, sold};
+use octane_server::naming::{NamingCare, Sale, Verdict, is_written_well, measure};
 
 fn number(written: &str) -> i32 {
     written.parse().unwrap()
@@ -28,7 +28,7 @@ fn judged(name: &str) -> Verdict {
 #[test]
 fn names_are_judged_as_the_emulator_does() {
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/namings.txt");
-    let golden = std::env::var("POLARIS_NAMINGS_GOLDEN").unwrap_or_else(|_| golden.to_owned());
+    let golden = std::env::var("OCTANE_NAMINGS_GOLDEN").unwrap_or_else(|_| golden.to_owned());
     let golden = std::fs::read_to_string(golden).unwrap();
     let price = |written: &str| Some(number(written)).filter(|price| *price >= 0);
     let mut held = 0;

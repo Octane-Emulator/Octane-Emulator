@@ -1,7 +1,7 @@
 //! What somebody who changes the shop is told.
 
 use jiff::Timestamp;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Answer, Document, Fault, Group, OfferRecord, PageRecord, Saved};
 

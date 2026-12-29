@@ -3,7 +3,7 @@
 //! A packet is put together once and shared by everybody it goes to. The layouts are the reference
 //! implementation's, checked byte for byte against what its own composers write.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::{Bot, BotId, Trade};
 use super::chat::{Line, Voice};

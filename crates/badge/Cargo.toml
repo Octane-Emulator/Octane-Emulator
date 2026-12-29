@@ -1,5 +1,5 @@
 [package]
-name = "polaris-badge"
+name = "octane-badge"
 description = "Guild badges: what their codes mean, and the pictures they stand for."
 version.workspace = true
 edition.workspace = true

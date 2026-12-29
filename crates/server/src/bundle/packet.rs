@@ -1,6 +1,6 @@
 //! What somebody is told who has bought a room.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use crate::shop::notice::notice;
 

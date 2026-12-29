@@ -13,7 +13,7 @@ mod worth;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::Pocket;
+use octane_game::Pocket;
 
 pub use care::{MoneyCare, Payout, Source};
 pub use worth::{Worth, whole};

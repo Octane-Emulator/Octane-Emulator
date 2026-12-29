@@ -1,12 +1,12 @@
 //! The tasks of the day, and what people have done of them.
 
-use polaris_game::{Goal, OpenTo};
-use polaris_server::furniture::Catalogue;
-use polaris_server::pet::Fauna;
-use polaris_server::prize::{Present, Reward};
-use polaris_server::purse::Currency;
-use polaris_server::store::Store as _;
-use polaris_server::task::{Effort, Status, name_of_reward};
+use octane_game::{Goal, OpenTo};
+use octane_server::furniture::Catalogue;
+use octane_server::pet::Fauna;
+use octane_server::prize::{Present, Reward};
+use octane_server::purse::Currency;
+use octane_server::store::Store as _;
+use octane_server::task::{Effort, Status, name_of_reward};
 
 use super::fixture::Fixture;
 

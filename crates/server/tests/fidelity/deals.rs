@@ -2,9 +2,9 @@
 
 use std::collections::HashMap;
 
-use polaris_server::command::packet::notes;
-use polaris_server::shop::deal::{deal, no_deal};
-use polaris_server::shop::{Deal, Dealings};
+use octane_server::command::packet::notes;
+use octane_server::shop::deal::{deal, no_deal};
+use octane_server::shop::{Deal, Dealings};
 
 use super::hex;
 
@@ -12,7 +12,7 @@ const NOW: i64 = 1_790_000_000;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_DEALS_GOLDEN")
+    let path = std::env::var("OCTANE_DEALS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/deals.txt").into());
     std::fs::read_to_string(path).unwrap()
 }

@@ -1,14 +1,14 @@
 //! Triggers that wait for what people do, or what is done with them, and what boxes tell people and have them do.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Action, Clicks, Deed, Dictation, Directive, GroupChange, Happening, Hearers, Holder, Keyword,
     Matching, Message, Mute, Selector, Setup, Sought, Trigger, UserSource,
 };
-use polaris_game::{
+use octane_game::{
     AlertLooks, Arrival, Away, ChatRules, Command, Direction, Entry, Gesture, Handling, IdleRules,
     ItemId, Order, Rights, Settings, VisitId, Voice, WiredCommand, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, line, settle, tick};
 use super::facts::{becomes, fact};

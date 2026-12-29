@@ -1,7 +1,7 @@
 //! Effects people have from furniture.
 
-use polaris_server::effect::{Gift, Given};
-use polaris_server::store::Store as _;
+use octane_server::effect::{Gift, Given};
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 

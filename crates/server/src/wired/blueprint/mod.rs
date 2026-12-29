@@ -18,7 +18,7 @@ use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STAN
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
-use polaris_game::furniture::wired::Blueprint;
+use octane_game::furniture::wired::Blueprint;
 
 use document::Document;
 

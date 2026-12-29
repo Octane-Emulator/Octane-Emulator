@@ -2,9 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_persistence::migration::{self, NameError};
-use polaris_persistence::version::VersionError;
-use polaris_persistence::{Migration, Version};
+use octane_persistence::migration::{self, NameError};
+use octane_persistence::version::VersionError;
+use octane_persistence::{Migration, Version};
 
 /// File names taken from the reference implementation's migration directory, so the parser is held
 /// to names that really exist rather than to ones invented to suit it.
@@ -47,7 +47,7 @@ fn a_migration_keeps_its_version_description_and_fingerprint() {
     assert_eq!(one.file_name(), "V20261224160000__room_text_lengths.sql");
     assert_eq!(
         one.checksum(),
-        polaris_persistence::checksum::of("SELECT 1;")
+        octane_persistence::checksum::of("SELECT 1;")
     );
 }
 

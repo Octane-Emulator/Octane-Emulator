@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::Rank;
-use polaris_server::soundboard::{FolderCare, Pressers, Sound};
-use polaris_server::{House, sample};
+use octane_protocol::PacketReader;
+use octane_server::account::Rank;
+use octane_server::soundboard::{FolderCare, Pressers, Sound};
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, talk, together, told, with};
@@ -61,7 +61,7 @@ fn board(tables: &mut Tables) {
         id: 1,
         ..sample::account(1).rank
     };
-    tables.ranks = polaris_server::account::Ranks::new([rank], std::collections::HashMap::new());
+    tables.ranks = octane_server::account::Ranks::new([rank], std::collections::HashMap::new());
 }
 
 async fn ask(client: &mut Client, header: u16, numbers: &[i32]) {
@@ -283,7 +283,7 @@ async fn pads_are_looked_after_by_those_who_may() {
 
 /// A folder with these files in it.
 fn folder(name: &str, files: &[&str]) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("polaris-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("octane-{name}-{}", std::process::id()));
     drop(std::fs::remove_dir_all(&folder));
     std::fs::create_dir_all(&folder).unwrap();
     for file in files {

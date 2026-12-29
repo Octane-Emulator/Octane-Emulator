@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use polaris_protocol::{Packet, PacketReader, PacketWriter, WriteError};
+use octane_protocol::{Packet, PacketReader, PacketWriter, WriteError};
 
 use super::packet::{self, SHOUT, TALK, WHISPER};
 use super::pet::packet as pet_packet;

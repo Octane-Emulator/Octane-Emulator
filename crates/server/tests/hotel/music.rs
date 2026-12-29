@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::ItemId;
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::furniture::Category;
-use polaris_server::music::{Pause, Song};
-use polaris_server::sample;
+use octane_game::ItemId;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::furniture::Category;
+use octane_server::music::{Pause, Song};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::world::{BETWEEN_QUESTIONS, Client, World, number};

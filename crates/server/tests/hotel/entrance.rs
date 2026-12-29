@@ -1,9 +1,9 @@
 //! Coming in and going out.
 
-use polaris_server::account::Ban;
-use polaris_server::housekeeping::Maintenance;
-use polaris_server::{House, RunError, sample};
-use polaris_session::Limits;
+use octane_server::account::Ban;
+use octane_server::housekeeping::Maintenance;
+use octane_server::{House, RunError, sample};
+use octane_session::Limits;
 
 use crate::world::{World, number};
 

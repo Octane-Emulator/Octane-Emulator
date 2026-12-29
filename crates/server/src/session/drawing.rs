@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::Redrawing;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::Redrawing;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const SAVE: Header = Header::new(875);
 const SQUARES: Header = Header::new(1687);

@@ -2,12 +2,12 @@
 
 use std::fmt::Write as _;
 
-use polaris_protocol::Packet;
-use polaris_server::habbicon::records::HabbiconRecords as _;
-use polaris_server::habbicon::{Change, Deed, Refusal, packet};
-use polaris_server::pet::Fauna;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::shop::Good;
+use octane_protocol::Packet;
+use octane_server::habbicon::records::HabbiconRecords as _;
+use octane_server::habbicon::{Change, Deed, Refusal, packet};
+use octane_server::pet::Fauna;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::shop::Good;
 
 use super::Fixture;
 
@@ -31,7 +31,7 @@ fn told(change: &Change) -> String {
     told.join(";")
 }
 
-fn unseen(album: &polaris_server::habbicon::Album) -> String {
+fn unseen(album: &octane_server::habbicon::Album) -> String {
     packet::unseen(album).map_or_else(|| "-".to_owned(), |packet| hex(&packet.unwrap()))
 }
 
@@ -112,7 +112,7 @@ fn act(hotel: &Fixture, act: &str, id: i32, at: i64) -> String {
 #[test]
 fn habbicons_are_had_as_the_emulator_has_them() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_HABBICONS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_HABBICONS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/habbicons.txt").to_owned()
     });
     let golden = std::fs::read_to_string(path).unwrap();

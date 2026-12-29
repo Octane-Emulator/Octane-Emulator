@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The database tests, as the second job of .github/workflows/ci.yml runs them. Uses the server that
-# POLARIS_TEST_DB_HOST names, or else starts a MariaDB in Docker and removes it afterwards.
+# OCTANE_TEST_DB_HOST names, or else starts a MariaDB in Docker and removes it afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-if [ -z "${POLARIS_TEST_DB_HOST:-}" ]; then
-    container=$(docker run --rm -d -e MARIADB_ROOT_PASSWORD=polaris -p 127.0.0.1::3306 mariadb:11 --max-connections=500)
+if [ -z "${OCTANE_TEST_DB_HOST:-}" ]; then
+    container=$(docker run --rm -d -e MARIADB_ROOT_PASSWORD=octane -p 127.0.0.1::3306 mariadb:11 --max-connections=500)
     trap 'docker stop "$container" >/dev/null' EXIT
 
     ready=
@@ -22,26 +22,26 @@ if [ -z "${POLARIS_TEST_DB_HOST:-}" ]; then
     fi
 
     address=$(docker port "$container" 3306/tcp | head -n 1)
-    export POLARIS_TEST_DB_HOST=127.0.0.1
-    export POLARIS_TEST_DB_PORT=${address##*:}
-    export POLARIS_TEST_DB_USER=root
-    export POLARIS_TEST_DB_PASSWORD=polaris
+    export OCTANE_TEST_DB_HOST=127.0.0.1
+    export OCTANE_TEST_DB_PORT=${address##*:}
+    export OCTANE_TEST_DB_USER=root
+    export OCTANE_TEST_DB_PASSWORD=octane
 fi
 
 # Makes a missing server a failure rather than a pass.
-export POLARIS_TEST_DB_REQUIRED=1
-cargo test -p polaris-persistence -p polaris-server --test database --no-run
+export OCTANE_TEST_DB_REQUIRED=1
+cargo test -p octane-persistence -p octane-server --test database --no-run
 
 # The hotel's tests run twice at once: over the tables as the emulator's migrations leave them, and over
 # those of a hotel that has been running for years, Old_setup/export.sql.
 logs=$(mktemp -d)
 pids=()
 names=("migrations" "the hotel" "an old hotel")
-cargo test -p polaris-persistence --test database "$@" >"$logs/0" 2>&1 &
+cargo test -p octane-persistence --test database "$@" >"$logs/0" 2>&1 &
 pids+=("$!")
-cargo test -p polaris-server --test database "$@" >"$logs/1" 2>&1 &
+cargo test -p octane-server --test database "$@" >"$logs/1" 2>&1 &
 pids+=("$!")
-POLARIS_TEST_DB_SCHEMA=old cargo test -p polaris-server --test database "$@" >"$logs/2" 2>&1 &
+OCTANE_TEST_DB_SCHEMA=old cargo test -p octane-server --test database "$@" >"$logs/2" 2>&1 &
 pids+=("$!")
 
 failed=0

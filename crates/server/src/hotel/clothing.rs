@@ -1,9 +1,9 @@
 //! Clothing that comes as furniture, and goes into wardrobes.
 
-use polaris_game::furniture::Item;
-use polaris_game::{Command, VisitId};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::furniture::Item;
+use octane_game::{Command, VisitId};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message};
@@ -20,7 +20,7 @@ pub struct Redeeming {
     /// The room with what it was in.
     pub room: i32,
     /// What that was.
-    pub item: polaris_game::ItemId,
+    pub item: octane_game::ItemId,
 }
 
 impl Hotel {

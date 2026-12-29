@@ -3,12 +3,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_server::furniture::Article;
-use polaris_server::house::House;
-use polaris_server::rcon::RconCare;
-use polaris_server::sample;
-use polaris_server::stress::StressLimits;
+use octane_game::furniture::Kind;
+use octane_server::furniture::Article;
+use octane_server::house::House;
+use octane_server::rcon::RconCare;
+use octane_server::sample;
+use octane_server::stress::StressLimits;
 use serde_json::{Value, json};
 
 use crate::memory::Tables;

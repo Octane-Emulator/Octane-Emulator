@@ -1,6 +1,6 @@
 ---
 name: port-feature
-description: Step-by-step way to port a feature or packet of the Java Polaris emulator to polaris-rs, from reading the Java to golden tests and docs. Use when asked to add, port or finish hotel behaviour such as a packet, command, wired box, or anything listed as "Not here yet".
+description: Step-by-step way to port a feature or packet of the Java Polaris emulator to Octane-Emulator, from reading the Java to golden tests and docs. Use when asked to add, port or finish hotel behaviour such as a packet, command, wired box, or anything listed as "Not here yet".
 ---
 
 # Port a feature

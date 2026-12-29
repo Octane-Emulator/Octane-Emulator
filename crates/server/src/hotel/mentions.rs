@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use polaris_game::{Command, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, VisitId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

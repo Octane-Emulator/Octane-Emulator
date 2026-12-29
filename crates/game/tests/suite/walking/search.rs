@@ -2,8 +2,8 @@
 
 use crate::shipped;
 
-use polaris_game::floor::tile::TileState;
-use polaris_game::{
+use octane_game::floor::tile::TileState;
+use octane_game::{
     Arrangement, Direction, Ending, FurnishedFloor, Layout, Occupied, Position, Rules, Search,
 };
 

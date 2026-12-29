@@ -16,8 +16,8 @@ pub use wish::{Answer, Code, Granted, ListedLink, NetworkView, Operation, Wisher
 
 use std::collections::BTreeSet;
 
-use polaris_game::furniture::Nature;
-use polaris_game::{Arrangement, ItemId};
+use octane_game::furniture::Nature;
+use octane_game::{Arrangement, ItemId};
 
 /// Something may come out of this many Links for each that it goes through.
 const MOST_RECEIVERS: usize = 50;
@@ -120,7 +120,7 @@ impl Networks {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::ItemId;
+    use octane_game::ItemId;
 
     use super::{Endpoint, Network, Networks};
 

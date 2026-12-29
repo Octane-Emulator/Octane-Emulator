@@ -1,7 +1,7 @@
 //! The books: what everybody has, and every change to it.
 
 use mysql::{PooledConn, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Booked, Booking, Currency, Name, Purse, Verdict};
 use crate::store::StoreError;

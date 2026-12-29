@@ -1,6 +1,6 @@
 //! What clients are told of the boards of a room.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{NONE, Panel, Row};
 use crate::furniture::wired::{Head, Holder, Leaderboard, Variable, order_number};

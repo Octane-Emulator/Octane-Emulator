@@ -1,9 +1,9 @@
 //! What people are told, shown and made to say because a website asks for it.
 
-use polaris_game::room::Order as Deed;
-use polaris_game::{Command, Emotion, Line, Voice};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::room::Order as Deed;
+use octane_game::{Command, Emotion, Line, Voice};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::super::{Hotel, Moment};
 use crate::command::Typed;

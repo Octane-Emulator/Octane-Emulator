@@ -2,7 +2,7 @@
 //!
 //! Neither packet may ever be written down anywhere: there are keys in them.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Sheet;
 use crate::furniture::ItemId;

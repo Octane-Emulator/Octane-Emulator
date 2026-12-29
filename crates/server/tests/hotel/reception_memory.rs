@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use polaris_server::reception::care::{Secret, Welcome};
-use polaris_server::reception::records::{
+use octane_server::reception::care::{Secret, Welcome};
+use octane_server::reception::records::{
     Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
     Renaming, Reset, Story, Template, Trait,
 };
-use polaris_server::sample;
-use polaris_server::store::StoreError;
+use octane_server::sample;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

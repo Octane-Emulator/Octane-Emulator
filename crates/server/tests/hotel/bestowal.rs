@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Gift;
-use polaris_game::room::pet::Species;
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::collectible::{CollectorCare, Product};
-use polaris_server::furniture::{Article, Make, Sort};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, StoredOffer, StoredPage, Wrapping};
+use octane_game::furniture::Gift;
+use octane_game::room::pet::Species;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::collectible::{CollectorCare, Product};
+use octane_server::furniture::{Article, Make, Sort};
+use octane_server::sample;
+use octane_server::shop::{Assortment, StoredOffer, StoredPage, Wrapping};
 use serde_json::json;
 
 use crate::memory::Tables;

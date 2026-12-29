@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::friend::FriendCare;
-use polaris_server::habbicon::{Collection, Found, Icon, Price, Standing};
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::shop::StoredOffer;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::friend::FriendCare;
+use octane_server::habbicon::{Collection, Found, Icon, Price, Standing};
+use octane_server::purse::{Currency, Purse};
+use octane_server::shop::StoredOffer;
 
 use crate::memory::Tables;
 use crate::people::*;

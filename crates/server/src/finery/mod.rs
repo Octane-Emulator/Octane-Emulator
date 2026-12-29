@@ -7,7 +7,7 @@ mod table;
 
 use std::collections::BTreeMap;
 
-use polaris_game::room::profile::NameStyle;
+use octane_game::room::profile::NameStyle;
 
 /// The order everything stands in unless somebody has another.
 pub const USUAL_ORDER: &str = "icon-prefix-name";

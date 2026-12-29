@@ -5,11 +5,11 @@
 
 use std::convert::Infallible;
 
-use polaris_server::navigator::{
+use octane_server::navigator::{
     Browser, Category, Directory, Event, EventCategory, Lifted, ListMode, ListedGroup, Listing,
     NavigatorCare, Personal, PublicCategory, Saved, Shelf, Shown, Window, browse, packet,
 };
-use polaris_server::room::Access;
+use octane_server::room::Access;
 use serde_json::Value;
 
 use super::hex;

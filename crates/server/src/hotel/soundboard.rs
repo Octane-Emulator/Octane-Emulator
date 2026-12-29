@@ -1,7 +1,7 @@
 //! Pressing pads of the soundboard, and looking after them. See [`soundboard`](crate::soundboard).
 
-use polaris_game::{Command, Rights};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Rights};
+use octane_net::ConnectionId;
 
 use super::command::Typist;
 use super::entrance::key;

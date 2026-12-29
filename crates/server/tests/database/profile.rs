@@ -1,10 +1,10 @@
 //! What is known of people, in the database.
 
-use polaris_game::room::profile::Backdrop;
-use polaris_server::account::{Preferences, Privacy, Volumes};
-use polaris_server::friend::Whom;
-use polaris_server::profile::records::ProfileRecords as _;
-use polaris_server::profile::{Chooser, Flourish, Part, Setting, stood};
+use octane_game::room::profile::Backdrop;
+use octane_server::account::{Preferences, Privacy, Volumes};
+use octane_server::friend::Whom;
+use octane_server::profile::records::ProfileRecords as _;
+use octane_server::profile::{Chooser, Flourish, Part, Setting, stood};
 
 use crate::fixture::Fixture;
 

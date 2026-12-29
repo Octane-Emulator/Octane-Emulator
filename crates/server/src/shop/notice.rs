@@ -1,6 +1,6 @@
 //! What a client is told of what somebody buys, or cannot.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Offer;
 use super::packet::{Counter, write_offer};

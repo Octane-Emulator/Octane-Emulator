@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::{Crest, CrestLook, Kind};
-use polaris_protocol::PacketReader;
-use polaris_server::club::{ClubCare, Membership};
-use polaris_server::furniture::{Place, StoredItem};
-use polaris_server::{House, sample};
+use octane_game::furniture::{Crest, CrestLook, Kind};
+use octane_protocol::PacketReader;
+use octane_server::club::{ClubCare, Membership};
+use octane_server::furniture::{Place, StoredItem};
+use octane_server::{House, sample};
 
 use crate::guilds::{ask, house, with_guild};
 use crate::memory::Tables;

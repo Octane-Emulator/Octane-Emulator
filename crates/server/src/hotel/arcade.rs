@@ -1,6 +1,6 @@
 //! Games that are played elsewhere. See [`arcade`](crate::arcade).
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::Hotel;
 use crate::arcade::packet;

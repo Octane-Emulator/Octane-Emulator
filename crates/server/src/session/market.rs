@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::market::{DEAREST, Order, Search, Source};
 
@@ -268,7 +268,7 @@ impl MarketRequest {
 
 #[cfg(test)]
 mod tests {
-    use polaris_protocol::{PacketReader, PacketWriter, ReadError};
+    use octane_protocol::{PacketReader, PacketWriter, ReadError};
 
     use super::{MarketRequest, SEARCH};
     use crate::market::{Order, Search, Source};

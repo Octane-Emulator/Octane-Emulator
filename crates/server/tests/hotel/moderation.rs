@@ -3,14 +3,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::{Kind as Sort, Mount};
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::house::House;
-use polaris_server::moderation::records::Sanction;
-use polaris_server::moderation::{
+use octane_game::furniture::{Kind as Sort, Mount};
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::house::House;
+use octane_server::moderation::records::Sanction;
+use octane_server::moderation::{
     Appeal, Condition, Handling, Heading, Kind, Line, Manual, Preset, Step, Ticket, Topic,
 };
-use polaris_server::sample;
+use octane_server::sample;
 
 use crate::guilds::{ask, enter, house};
 use crate::memory::Tables;
@@ -395,10 +395,10 @@ async fn a_word_that_is_to_be_reported_is() {
     house.watch.reports_forgery = false;
     let world = World::open(house, |tables| {
         watched(tables);
-        tables.words.push(polaris_server::chat::Word {
+        tables.words.push(octane_server::chat::Word {
             text: "scam".to_owned(),
             is_reported: true,
-            ..polaris_server::chat::Word::default()
+            ..octane_server::chat::Word::default()
         });
     })
     .await;

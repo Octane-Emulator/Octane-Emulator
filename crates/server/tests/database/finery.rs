@@ -1,9 +1,9 @@
 //! What names are dressed up with, in the database.
 
-use polaris_server::finery::records::{Adornment, FineryRecords as _, Wearing};
-use polaris_server::finery::{Prefix, USUAL_ORDER};
-use polaris_server::insignia::records::InsigniaRecords as _;
-use polaris_server::purse::Currency;
+use octane_server::finery::records::{Adornment, FineryRecords as _, Wearing};
+use octane_server::finery::{Prefix, USUAL_ORDER};
+use octane_server::insignia::records::InsigniaRecords as _;
+use octane_server::purse::Currency;
 
 use crate::fixture::Fixture;
 

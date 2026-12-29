@@ -13,7 +13,7 @@ pub(crate) mod table;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-pub use polaris_game::Step;
+pub use octane_game::Step;
 
 use crate::purse::{Booked, Currency};
 

@@ -3,12 +3,12 @@
 use std::iter::zip;
 use std::time::Instant;
 
-use polaris_game::Rights;
-use polaris_server::account::{Account, Grant};
-use polaris_server::chat::{
+use octane_game::Rights;
+use octane_server::account::{Account, Grant};
+use octane_server::chat::{
     Bubble, ChatRecord, Editor, Etiquette, FloodRules, OnFlood, Pace, Verdict, Word, packet, plain,
 };
-use polaris_server::{House, sample};
+use octane_server::{House, sample};
 
 use crate::{Fields, lines_of};
 

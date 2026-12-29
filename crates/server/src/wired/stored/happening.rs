@@ -1,6 +1,6 @@
 //! What triggers are written down as that wait for what people do, or what is done with them.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, ButtonChoice, GroupChange, Happening, HappeningKind, Setup, Tap, Trigger, TriggerKind,
 };
 use serde::{Deserialize, Serialize};
@@ -146,8 +146,8 @@ pub(super) fn write(setup: &Setup) -> Option<serde_json::Result<String>> {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::Arrangement;
-    use polaris_game::furniture::wired::{
+    use octane_game::Arrangement;
+    use octane_game::furniture::wired::{
         BoxKind, GroupChange, Happening, HappeningKind, Setup, Trigger, TriggerKind,
     };
 

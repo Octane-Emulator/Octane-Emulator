@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::furniture::Article;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::recycler::{Prize, RecyclerCare};
-use polaris_server::sample;
-use polaris_server::shop::ShopCare;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::furniture::Article;
+use octane_server::purse::{Currency, Purse};
+use octane_server::recycler::{Prize, RecyclerCare};
+use octane_server::sample;
+use octane_server::shop::ShopCare;
 
 use crate::memory::Tables;
 use crate::people::{rooms, with};

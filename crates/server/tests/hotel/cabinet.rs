@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use polaris_game::room::profile::Gender;
-use polaris_server::collectible::{
+use octane_game::room::profile::Gender;
+use octane_server::collectible::{
     Collection, Collector, Due, Gains, Handover, LevelReward, Lot, Outfit, Product, Relic,
     StampOffer, Token, Way, WornOutfit, draw,
 };
-use polaris_server::purse::{Booked, Booking, Verdict};
-use polaris_server::sample;
+use octane_server::purse::{Booked, Booking, Verdict};
+use octane_server::sample;
 
 use crate::memory::Tables;
 

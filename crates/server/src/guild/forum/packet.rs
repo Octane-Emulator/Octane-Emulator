@@ -1,6 +1,6 @@
 //! What a client is told about forums. `now` is in seconds since 1970, as clients are told how long ago something was.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::super::Guild;
 use super::{Last, Post, Reach, Reader, Thread, Totals};

@@ -1,10 +1,10 @@
 //! The builders' club: putting down what it lends, and seeing to who is in it.
 
-use polaris_game::furniture::packet as room_packet;
-use polaris_game::furniture::placing::Refusal;
-use polaris_game::furniture::{Mount, WallPlace};
-use polaris_game::{Command, Direction, ItemId, Placement, Position, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::furniture::packet as room_packet;
+use octane_game::furniture::placing::Refusal;
+use octane_game::furniture::{Mount, WallPlace};
+use octane_game::{Command, Direction, ItemId, Placement, Position, VisitId};
+use octane_net::ConnectionId;
 
 use super::finery::objection;
 use super::ledger::MOVABLES;

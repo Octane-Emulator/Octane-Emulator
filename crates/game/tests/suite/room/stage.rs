@@ -4,16 +4,16 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::room::bot::BotEntry;
-use polaris_game::room::pet::{PetEntry, Words};
-use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
-use polaris_game::{
+use octane_game::room::bot::BotEntry;
+use octane_game::room::pet::{PetEntry, Words};
+use octane_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Goal, ItemId, Keys,
     Layout, Ledger, Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Step,
     Understanding, VisitId, Voice, WiredPass,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Next, Room as _, RoomId, Tick};
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Next, Room as _, RoomId, Tick};
 
 mod tools;
 
@@ -173,7 +173,7 @@ fn of_adornments(header: u16, body: &mut PacketReader<'_>) -> String {
 
 /// What a client is told of what rules the room, and whether it is that nothing does.
 fn of_rules(packet: &Packet) -> Option<(String, bool)> {
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);
@@ -343,7 +343,7 @@ fn of_windows(header: u16, body: &mut PacketReader<'_>) -> String {
 
 /// What is told of windows, of labels and of what is done with somebody's view, if it is any of that.
 fn of_scenes(packet: &Packet) -> Option<String> {
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);
@@ -430,7 +430,7 @@ fn to_be_lost(body: &mut PacketReader<'_>) -> String {
 
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);
@@ -888,7 +888,7 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             format!("box {id} asks for a name{which}")
         }
         9348 => format!("contract {} is to be set", body.read_i32().unwrap()),
-        // The question, or its number and the votes, are compared with the emulator's in `polaris-server`.
+        // The question, or its number and the votes, are compared with the emulator's in `octane-server`.
         2665 => format!("asked{}", body.read_string().unwrap()),
         2589 => format!("vote of {}", body.read_i32().unwrap()),
         1066 => "votes are counted".to_owned(),
@@ -1134,7 +1134,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         wired: WiredPass::default(),
         understands: Understanding::default(),
         pocket: Arc::default(),
-        headway: polaris_game::Headway::default(),
+        headway: octane_game::Headway::default(),
         muted_until: 0,
         silenced_until: 0,
         effect: 0,

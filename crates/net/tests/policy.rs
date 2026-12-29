@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_net::{CROSS_DOMAIN_POLICY, FirstByte, classify};
+use octane_net::{CROSS_DOMAIN_POLICY, FirstByte, classify};
 
 #[test]
 fn an_angle_bracket_is_a_policy_request() {

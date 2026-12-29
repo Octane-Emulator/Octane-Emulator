@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use polaris_server::newcomer::records::NewcomerRecords;
-use polaris_server::newcomer::{StarterGift, Tour};
-use polaris_server::store::StoreError;
+use octane_server::newcomer::records::NewcomerRecords;
+use octane_server::newcomer::{StarterGift, Tour};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

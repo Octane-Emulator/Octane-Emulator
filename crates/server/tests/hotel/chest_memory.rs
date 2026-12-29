@@ -2,16 +2,16 @@
 
 use std::time::Duration;
 
-use polaris_game::ItemId;
-use polaris_server::chest::ledger::{Details, Line, Overview, Query, put_together};
-use polaris_server::chest::records::ChestRecords;
-use polaris_server::chest::{
+use octane_game::ItemId;
+use octane_server::chest::ledger::{Details, Line, Overview, Query, put_together};
+use octane_server::chest::records::ChestRecords;
+use octane_server::chest::{
     Emptied, Emptying, Enlarging, Filling, Notice, Page, Payment, Settlement, StoredChest,
     StoredPiece,
 };
-use polaris_server::purse::Verdict;
-use polaris_server::sample;
-use polaris_server::store::StoreError;
+use octane_server::purse::Verdict;
+use octane_server::sample;
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 

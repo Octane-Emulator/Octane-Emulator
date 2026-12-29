@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use polaris_server::upgrade::{self, Backup, UpgradeError, Upgraded};
+use octane_server::upgrade::{self, Backup, UpgradeError, Upgraded};
 
 use crate::fixture::{Fixture, OLD_SCHEMA, SCHEMA};
 

@@ -2,13 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use polaris_server::club::Joined;
-use polaris_server::earnings::records::{Claim, EarningsRecords, Harvest, Mark};
-use polaris_server::earnings::{Category, Steps};
-use polaris_server::pet::Fauna;
-use polaris_server::purse::{Booked, Booking, Currency, Verdict};
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::club::Joined;
+use octane_server::earnings::records::{Claim, EarningsRecords, Harvest, Mark};
+use octane_server::earnings::{Category, Steps};
+use octane_server::pet::Fauna;
+use octane_server::purse::{Booked, Booking, Currency, Verdict};
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::Memory;
 

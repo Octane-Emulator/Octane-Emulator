@@ -1,7 +1,7 @@
 //! What web pages have the database asked before anybody is in.
 
-use polaris_server::reception::care::{ReceptionCare, Secret, Welcome};
-use polaris_server::reception::records::{
+use octane_server::reception::care::{ReceptionCare, Secret, Welcome};
+use octane_server::reception::records::{
     Admission, Barred, Family, NewPassword, Newcomer, Objection, ReceptionRecords, Renaming, Reset,
     Trait,
 };

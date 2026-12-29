@@ -1,12 +1,12 @@
 //! People clicking people, and what boxes make of it.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Being, Check, Deed, Happening, Message, Quantifier, Setup, Tap, Trigger, UserSource,
 };
-use polaris_game::{
+use octane_game::{
     Command, Direction, ItemId, Licence, Order, Placement, Position, Telling, VisitId, WiredCommand,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::riding::horse;
 use super::super::stage::{Ear, at, enter, settle, tick};

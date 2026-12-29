@@ -1,8 +1,8 @@
 //! Pets that come and go, as the database keeps them.
 
 use mysql::TxOpts;
-use polaris_game::room::pet::{Litter, Lodging};
-use polaris_game::{Pet, PetId};
+use octane_game::room::pet::{Litter, Lodging};
+use octane_game::{Pet, PetId};
 
 use super::records::{Farewell, NurseryRecords, Planting, Yield};
 use super::{Fauna, table};

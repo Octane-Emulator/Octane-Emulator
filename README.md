@@ -1,4 +1,4 @@
-# polaris-rs
+# Octane-Emulator
 
 A rewrite of the [Polaris](https://github.com/duckietm/Polaris-Emulator) hotel emulator in Rust,
 built from the core outwards.
@@ -19,15 +19,15 @@ hotel with a different engine underneath.
 
 | Crate | What it does | State |
 |---|---|---|
-| [`polaris-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
-| [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 20 tests |
-| [`polaris-net`](crates/net) | WebSocket transport, web requests, policy probe, rate limiting, keepalive | Complete — 70 tests, 27 against real sockets; TLS not yet |
-| [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
-| [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 1474 tests, held to the emulator's own classes |
-| [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java |
-| [`polaris-photo`](crates/photo) | Photos: what a client says there is to see, and the picture of it | Complete — 17 tests, point for point what the Java draws |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1934 tests, 896 over real connections and 348 against a real MariaDB in CI |
+| [`octane-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
+| [`octane-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 20 tests |
+| [`octane-net`](crates/net) | WebSocket transport, web requests, policy probe, rate limiting, keepalive | Complete — 70 tests, 27 against real sockets; TLS not yet |
+| [`octane-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
+| [`octane-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
+| [`octane-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 1474 tests, held to the emulator's own classes |
+| [`octane-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java |
+| [`octane-photo`](crates/photo) | Photos: what a client says there is to see, and the picture of it | Complete — 17 tests, point for point what the Java draws |
+| [`octane-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1935 tests, 896 over real connections and 348 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -50,8 +50,8 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-Tests that need a database are skipped without one. `POLARIS_TEST_DB_HOST` names it, with
-`POLARIS_TEST_DB_PORT`, `POLARIS_TEST_DB_USER` and `POLARIS_TEST_DB_PASSWORD`; each test makes a
+Tests that need a database are skipped without one. `OCTANE_TEST_DB_HOST` names it, with
+`OCTANE_TEST_DB_PORT`, `OCTANE_TEST_DB_USER` and `OCTANE_TEST_DB_PASSWORD`; each test makes a
 database of its own there and drops it.
 
 All three run in CI and all three must pass. The lint set is deliberately strict — no `unsafe`, no
@@ -81,7 +81,7 @@ To see first what would be done, without changing anything:
 cargo run --release -- --migrations=validate
 ```
 
-Or double-click `target/release/polaris.exe`. Its window takes a few commands, `help` among them, and stays open
+Or double-click `target/release/octane.exe`. Its window takes a few commands, `help` among them, and stays open
 when something is wrong. [`example/`](example/README.md) says what each setting is and which goes first. The emulator's own
 `config.ini` works as well. Do not run it over a database the Java emulator is
 running on: on starting it marks everybody as offline.

@@ -1,15 +1,15 @@
 //! Stacks that send things through Links, and those that something comes out of a Link for.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Captions, Deed, Extra, Family, Form, FormLimits, Frame, Holder, Intake, Lasting, Letter,
     Listening, Maker, Message, Operand, Parcel, Pointer, Row, Selector, Setup, Signal, Sorts,
     Sought, Speaker, Subject, Taken, Trigger, UserSource, Variable, Worth,
 };
-use polaris_game::{
+use octane_game::{
     Command, Delivery, Entry, ItemId, LinkRules, LinkStanding, LinkWish, Rights, Settings,
     Shipment, VisitId, WiredCommand, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, tick};
 use super::{

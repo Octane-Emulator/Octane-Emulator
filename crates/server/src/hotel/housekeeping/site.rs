@@ -17,7 +17,7 @@ use crate::session::HousekeepingRequest;
 
 const NO_TICKET: &str = "housekeeping.error.ticket_not_found";
 /// The software the hotel says it runs on.
-const VERSION: &str = "Polaris";
+pub(super) const VERSION: &str = "Octane";
 
 #[derive(Serialize)]
 struct Closing<'a> {

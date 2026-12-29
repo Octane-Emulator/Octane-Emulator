@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::{Sway, packet};
 use crate::furniture::ItemId;

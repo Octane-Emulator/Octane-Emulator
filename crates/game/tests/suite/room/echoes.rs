@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::{
+use octane_game::furniture::FloorItem;
+use octane_game::{
     Arrangement, Command, Direction, Echoes, Item, ItemId, Line, Position, Rights, Room, Settings,
     Talker, VisitId, Voice, room,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, line, settle, tick};
@@ -110,9 +110,9 @@ fn whoever_may_reads_what_is_said_in_a_tent() {
     let (inside, _) = enter(&mut room, 1, Rights::None);
     let (staff, ear) = enter(&mut room, 2, Rights::None);
     settle(&mut room, inside, at(4, 1));
-    let ears = polaris_game::Ears {
+    let ears = octane_game::Ears {
         hears_tents: true,
-        ..polaris_game::Ears::default()
+        ..octane_game::Ears::default()
     };
     room.apply(Command::Hear(staff, Box::new(ears)));
     ear.take();
@@ -179,7 +179,7 @@ fn a_parrot_that_is_taken_away_while_it_talks_is_silent() {
     pages.take_all();
     room.apply(Command::PickUp(visit, THING));
     let entries = pages.take_all();
-    let [polaris_game::Entry::PickedUp(_, taken)] = entries.as_slice() else {
+    let [octane_game::Entry::PickedUp(_, taken)] = entries.as_slice() else {
         panic!("{entries:?}")
     };
     assert_eq!(taken.state, "0");

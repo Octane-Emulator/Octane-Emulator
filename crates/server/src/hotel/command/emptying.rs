@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use polaris_game::{Item, ItemId};
-use polaris_net::ConnectionId;
+use octane_game::{Item, ItemId};
+use octane_net::ConnectionId;
 
 use super::{Hotel, Outcome, Typist};
 use crate::command::Typed;

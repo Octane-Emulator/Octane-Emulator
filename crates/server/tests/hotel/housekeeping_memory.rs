@@ -1,13 +1,13 @@
 //! The questions of the staff's own window, answered from memory.
 
-use polaris_server::club::Membership;
-use polaris_server::housekeeping::records::{
+use octane_server::club::Membership;
+use octane_server::housekeeping::records::{
     HousekeepingRecords, Permission, Permissions, RankChange,
 };
-use polaris_server::housekeeping::{Citizen, LogLine, Sheet, Tallies};
-use polaris_server::shop::NewBadge;
-use polaris_server::store::StoreError;
-use polaris_server::wired::api::Enough;
+use octane_server::housekeeping::{Citizen, LogLine, Sheet, Tallies};
+use octane_server::shop::NewBadge;
+use octane_server::store::StoreError;
+use octane_server::wired::api::Enough;
 
 use crate::memory::{Memory, Tables};
 

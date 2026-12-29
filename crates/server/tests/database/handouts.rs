@@ -1,16 +1,16 @@
 //! Badges, and what people win out of boxes.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{Prize, Raffle};
-use polaris_server::badge::records::BadgeRecords;
-use polaris_server::handout::records::PrizeRecords;
-use polaris_server::handout::{BadLuck, Draw, Drawn, Winnings};
-use polaris_server::insignia::records::InsigniaRecords;
-use polaris_server::pet::Fauna;
-use polaris_server::purse::Currency;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::shop::{Order, Way};
-use polaris_server::store::{Caller, Login, Store};
+use octane_game::ItemId;
+use octane_game::furniture::wired::{Prize, Raffle};
+use octane_server::badge::records::BadgeRecords;
+use octane_server::handout::records::PrizeRecords;
+use octane_server::handout::{BadLuck, Draw, Drawn, Winnings};
+use octane_server::insignia::records::InsigniaRecords;
+use octane_server::pet::Fauna;
+use octane_server::purse::Currency;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::shop::{Order, Way};
+use octane_server::store::{Caller, Login, Store};
 
 use super::NOW;
 use super::fixture::Fixture;
@@ -42,7 +42,7 @@ fn badges_are_kept_worn_and_taken() {
         hotel.run(&format!(
             "UPDATE users SET auth_ticket = 'a-ticket', `rank` = {rank} WHERE id = {user};\n"
         ));
-        let ticket = polaris_session::ticket::validate("a-ticket").unwrap();
+        let ticket = octane_session::ticket::validate("a-ticket").unwrap();
         let caller = Caller {
             address: "127.0.0.1".parse().unwrap(),
             machine: String::new(),

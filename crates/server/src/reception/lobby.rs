@@ -3,7 +3,7 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use polaris_net::{WebReply, WebRequest};
+use octane_net::{WebReply, WebRequest};
 use serde::Serialize;
 
 use super::records::{Story, Template};

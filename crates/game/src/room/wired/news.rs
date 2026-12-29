@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::moves::{Manner, Move, Slide};
 use super::{Wired, packet as wired_packet, selection};

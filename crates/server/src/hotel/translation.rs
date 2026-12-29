@@ -1,6 +1,6 @@
 //! Having a line translated. See [`translation`](crate::translation).
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::Hotel;
 use super::housekeeping::later;

@@ -1,12 +1,12 @@
 //! Boxes with a pet in them and seeds, held to what the emulator's own classes answered.
 
-use polaris_game::furniture::{ItemId, Parcel, packet, rarity, seeded};
-use polaris_game::room::pet::packet::{NameFault, parcel, parcel_named};
+use octane_game::furniture::{ItemId, Parcel, packet, rarity, seeded};
+use octane_game::room::pet::packet::{NameFault, parcel, parcel_named};
 
 use super::details_fidelity::{hex, item};
 
 fn golden() -> String {
-    let path = std::env::var("POLARIS_PARCELS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_PARCELS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/parcels.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

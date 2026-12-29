@@ -1,7 +1,7 @@
 //! What boxes are written down as that have a variable go by another name.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{Echo, Holder, Maker, Pointer, Setup};
+use octane_game::ItemId;
+use octane_game::furniture::wired::{Echo, Holder, Maker, Pointer, Setup};
 use serde::{Deserialize, Serialize};
 
 use super::Source;

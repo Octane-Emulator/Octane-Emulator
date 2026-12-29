@@ -1,9 +1,9 @@
 //! Who rents a space in a room.
 
-use polaris_game::Lease;
-use polaris_server::furniture::letting::{Hindrance, Tenancy};
-use polaris_server::purse::Booking;
-use polaris_server::store::Store as _;
+use octane_game::Lease;
+use octane_server::furniture::letting::{Hindrance, Tenancy};
+use octane_server::purse::Booking;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

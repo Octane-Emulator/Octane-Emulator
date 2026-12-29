@@ -1,9 +1,9 @@
 //! What builders have on loan, held to what the emulator makes of it.
 
-use polaris_protocol::Packet;
-use polaris_server::lending::packet::{self, Aim, Standing};
-use polaris_server::lending::{Allotment, Front, Turn};
-use polaris_server::room::Access;
+use octane_protocol::Packet;
+use octane_server::lending::packet::{self, Aim, Standing};
+use octane_server::lending::{Allotment, Front, Turn};
+use octane_server::room::Access;
 
 fn hex(packet: &Packet) -> String {
     use std::fmt::Write as _;
@@ -26,7 +26,7 @@ fn access(name: &str) -> Access {
 
 #[test]
 fn builders_are_told_what_the_emulator_tells_them() {
-    let path = std::env::var("POLARIS_LENDING_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_LENDING_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/lending.txt").into()
     });
     let golden = std::fs::read_to_string(path).unwrap();

@@ -1,7 +1,7 @@
 //! Having badges and wearing them, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Rank, Ranks};
+use octane_protocol::PacketReader;
+use octane_server::account::{Rank, Ranks};
 
 use crate::memory::Tables;
 use crate::people::*;

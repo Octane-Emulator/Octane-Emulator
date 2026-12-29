@@ -1,7 +1,7 @@
 //! Floor plans that people draw for their rooms.
 
-use polaris_game::{Command, Hindrance, Layout, Redrawing, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Hindrance, Layout, Redrawing, VisitId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

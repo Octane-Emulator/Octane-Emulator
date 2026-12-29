@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::room::bot::{Manners, Serve};
+use octane_game::room::bot::{Manners, Serve};
 
 use crate::account::Ranks;
 use crate::achievement::Achievements;

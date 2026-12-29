@@ -1,7 +1,7 @@
 //! What effects are written down as that change how furniture and people look, and those that adjust something about the
 //! room.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Appearance, BoxKind, Deed, EffectKind, FurniSource, Glow, Look, LookKind, Onlookers, Picks,
     Setup, Tuning, TuningKind, UserSource, Veil,
 };

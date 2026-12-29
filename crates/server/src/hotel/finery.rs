@@ -1,9 +1,9 @@
 //! What people dress up their names with.
 
-use polaris_game::Command;
-use polaris_game::room::profile::Introduction;
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::Command;
+use octane_game::room::profile::Introduction;
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::Hotel;
 use super::entrance::key;

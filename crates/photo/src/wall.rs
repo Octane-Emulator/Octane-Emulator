@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use polaris_badge::Pixel;
+use octane_badge::Pixel;
 
 use crate::area::{Area, Corner};
 use crate::ink::Ink;

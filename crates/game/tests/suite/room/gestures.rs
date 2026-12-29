@@ -3,13 +3,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, ItemId};
-use polaris_game::room::packet::{self, Unworthy};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, ItemId};
+use octane_game::room::packet::{self, Unworthy};
+use octane_game::{
     Arrangement, Client as _, Command, Direction, Entry, Gear, Gesture, Rights, Room, Settings,
     Stage, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, settle, tick};

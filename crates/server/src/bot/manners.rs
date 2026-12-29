@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use polaris_game::room::bot::Manners;
+use octane_game::room::bot::Manners;
 
 /// How many words he has an answer to at most.
 const REPLIES: usize = 256;

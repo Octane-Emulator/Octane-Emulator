@@ -9,12 +9,14 @@ use std::process::{Command, Output, Stdio};
 
 /// Starts it with this file, and nothing of whoever runs the tests.
 fn start(file: &str) -> Output {
-    let mut program = Command::new(env!("CARGO_BIN_EXE_polaris"));
+    let mut program = Command::new(env!("CARGO_BIN_EXE_octane"));
     for name in ["HOST", "PORT", "USER", "PASSWORD", "NAME"] {
+        program.env_remove(format!("OCTANE_DB_{name}"));
         program.env_remove(format!("POLARIS_DB_{name}"));
     }
     program
-        .env("POLARIS_CONFIG", file)
+        .env("OCTANE_CONFIG", file)
+        .env_remove("OCTANE_BIND")
         .env_remove("POLARIS_BIND")
         .env_remove("RUST_LOG")
         .stdin(Stdio::null())

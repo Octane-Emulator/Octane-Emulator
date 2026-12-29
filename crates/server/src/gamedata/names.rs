@@ -122,7 +122,7 @@ pub fn without_odd_signs(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::furniture::Mount;
+    use octane_game::furniture::Mount;
 
     use super::*;
 

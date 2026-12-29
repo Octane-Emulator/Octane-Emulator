@@ -3,7 +3,7 @@
 //! All of it is kept in the state of the piece, in a way of its own for each sort. `write()` is how a client is
 //! told of it.
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 
 use super::definition::Definition;
 use super::kind::Shown;

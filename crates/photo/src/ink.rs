@@ -1,6 +1,6 @@
 //! How something is laid over what is there already.
 
-use polaris_badge::{Pixel, over, share};
+use octane_badge::{Pixel, over, share};
 
 use crate::number::byte;
 
@@ -126,7 +126,7 @@ impl Ink {
                 _ => self.lay([whole(red), whole(green), whole(blue), alpha], below),
             };
         }
-        polaris_badge::over_shares(
+        octane_badge::over_shares(
             [red, green, blue].map(|colour| share(self.opacity, share(alpha, colour))),
             share(self.opacity, alpha),
             below,

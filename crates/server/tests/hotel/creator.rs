@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_game::{Definition, MonitorRules};
-use polaris_protocol::PacketReader;
-use polaris_server::sample;
-use polaris_server::wired::Masks;
+use octane_game::furniture::Kind;
+use octane_game::{Definition, MonitorRules};
+use octane_protocol::PacketReader;
+use octane_server::sample;
+use octane_server::wired::Masks;
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -292,7 +292,7 @@ async fn whoever_tries_their_room_out_builds_nothing_until_they_stop() {
     );
 
     let put_elsewhere = |x: i32| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             for number in [LAMP, x, 1, 0] {
                 body.write_i32(number);
             }

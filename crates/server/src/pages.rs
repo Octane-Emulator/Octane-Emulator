@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use polaris_net::{Answers, WebReply, WebRequest};
+use octane_net::{Answers, WebReply, WebRequest};
 use serde::Serialize;
 
 /// Whoever answers some of what is asked.

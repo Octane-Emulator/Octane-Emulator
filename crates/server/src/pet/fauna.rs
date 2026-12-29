@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use polaris_game::room::pet::Species;
+use octane_game::room::pet::Species;
 
 /// Every kind of animal the hotel knows something of.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

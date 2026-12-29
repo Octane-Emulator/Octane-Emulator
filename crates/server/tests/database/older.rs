@@ -2,11 +2,11 @@
 
 use std::fmt::Write as _;
 
-use polaris_protocol::{Header, Packet, PacketWriter};
-use polaris_server::navigator::older::{Around, Older, list, meant, owner_in};
-use polaris_server::navigator::{Directory, Seeker, is_same, packet};
-use polaris_server::session::{NavigatorRequest, Request};
-use polaris_server::store::Store as _;
+use octane_protocol::{Header, Packet, PacketWriter};
+use octane_server::navigator::older::{Around, Older, list, meant, owner_in};
+use octane_server::navigator::{Directory, Seeker, is_same, packet};
+use octane_server::session::{NavigatorRequest, Request};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 
@@ -19,7 +19,7 @@ fn hex(packet: &Packet) -> String {
         write!(text, "{byte:02x}").unwrap();
         text
     });
-    if hex.len() <= 300 || std::env::var("POLARIS_OLDER_WHOLE").is_ok() {
+    if hex.len() <= 300 || std::env::var("OCTANE_OLDER_WHOLE").is_ok() {
         return hex;
     }
     let digest = hex.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |digest, byte| {
@@ -116,7 +116,7 @@ impl Desk {
 #[test]
 fn older_clients_are_shown_what_the_emulator_shows() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_OLDER_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_OLDER_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/older.txt").to_owned()
     });
     let golden = std::fs::read_to_string(path).unwrap();

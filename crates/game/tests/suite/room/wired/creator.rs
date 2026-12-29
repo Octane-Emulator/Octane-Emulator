@@ -4,15 +4,15 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Aspects, Beat, Check, Deed, FurniSource, Heading, LogLevel, Looks, Note, Picks, Quantifier,
     Setup, Snapshot, Trigger, Turn, UserSource, Watch,
 };
-use polaris_game::{
+use octane_game::{
     About, Command, Direction, Entry, Item, ItemId, LogQuery, Monitor, MonitorRules, MonitorWish,
     Placement, Rights, Settings, Sway, Trouble, VisitId, WiredCommand, WiredPass, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle, tick};
 use super::{
@@ -58,7 +58,7 @@ fn with_rules(monitor: MonitorRules, stack: &[Setup]) -> Stage {
 
 #[test]
 fn boxes_write_down_a_line_for_whoever_builds_with_them() {
-    let nobody_there = Setup::Condition(polaris_game::furniture::wired::Condition {
+    let nobody_there = Setup::Condition(octane_game::furniture::wired::Condition {
         is_negated: true,
         check: Check::Occupied {
             picks: picked(&[CARPET]),
@@ -103,11 +103,11 @@ fn boxes_write_down_a_line_for_whoever_builds_with_them() {
 
 #[test]
 fn only_so_many_are_named() {
-    let everybody = polaris_game::furniture::wired::Selector {
+    let everybody = octane_game::furniture::wired::Selector {
         narrows: false,
         inverts: false,
-        seeks: polaris_game::furniture::wired::Sought::Sorts(
-            polaris_game::furniture::wired::Sorts::of(1),
+        seeks: octane_game::furniture::wired::Sought::Sorts(
+            octane_game::furniture::wired::Sorts::of(1),
         ),
     };
     let mut stage = Stage::with(&[&[
@@ -580,8 +580,8 @@ fn whoever_tries_a_room_out_builds_nothing_in_it() {
 
 #[test]
 fn what_is_picked_and_is_not_there_is_told() {
-    let nothing = Setup::Effect(polaris_game::furniture::wired::Effect {
-        delay: polaris_game::furniture::wired::Delay::of(0).unwrap(),
+    let nothing = Setup::Effect(octane_game::furniture::wired::Effect {
+        delay: octane_game::furniture::wired::Delay::of(0).unwrap(),
         deed: Deed::Toggle {
             picks: Picks {
                 source: FurniSource::Selector,

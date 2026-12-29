@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, Service, Shuffle};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Kind, Mount, Owner, Service, Shuffle};
+use octane_game::{
     Arrangement, Command, Definition, Direction, Entry, Goal, Handling, Item, ItemId, Objection,
     Position, Rights, Room, Settings, VisitId, WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, Pages, at, enter, furnished, settle, tick};
 
@@ -37,7 +37,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
                 states,
                 kind: Kind::named(kind),
                 service,
-                drawing: polaris_game::furniture::Drawing::default(),
+                drawing: octane_game::furniture::Drawing::default(),
             }),
             owner: Owner {
                 id: 9,
@@ -48,7 +48,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
             limited: None,
             rented_for: -1,
             allows_underpass: false,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: None,
             crest: None,
             colour: None,
@@ -281,7 +281,7 @@ fn some_furniture_only_works_for_those_in_costume() {
     give_rights(&mut room, visit, &ear);
     room.apply(Command::Use(visit, THING));
     assert_eq!(saved(&pages), [""; 0]);
-    room.apply(Command::Order(visit, polaris_game::Order::Wear(12)));
+    room.apply(Command::Order(visit, octane_game::Order::Wear(12)));
     for _ in 0..4 {
         room.apply(Command::Use(visit, THING));
     }

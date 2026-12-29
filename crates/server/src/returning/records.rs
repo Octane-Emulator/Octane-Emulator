@@ -1,6 +1,6 @@
 //! What is asked of the database about people who come back.
 
-use polaris_session::Ticket;
+use octane_session::Ticket;
 
 use super::Mark;
 use crate::store::{Caller, Login, StoreError};

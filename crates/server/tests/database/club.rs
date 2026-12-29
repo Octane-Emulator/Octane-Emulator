@@ -1,12 +1,12 @@
 //! The club and codes, in the database.
 
-use polaris_server::club::payday::Payday;
-use polaris_server::club::{Bill, Choice, Club, Joined, Joining, Limits, Sort};
-use polaris_server::lending::Allotment;
-use polaris_server::purse::Currency;
-use polaris_server::shop::{Good, Order, Way};
-use polaris_server::store::Store;
-use polaris_server::voucher::{Redeemed, Redemption, Validity};
+use octane_server::club::payday::Payday;
+use octane_server::club::{Bill, Choice, Club, Joined, Joining, Limits, Sort};
+use octane_server::lending::Allotment;
+use octane_server::purse::Currency;
+use octane_server::shop::{Good, Order, Way};
+use octane_server::store::Store;
+use octane_server::voucher::{Redeemed, Redemption, Validity};
 
 use crate::fixture::Fixture;
 

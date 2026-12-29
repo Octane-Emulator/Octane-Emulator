@@ -1,13 +1,13 @@
 //! What a client is told of where somebody's pets are and how one is, and what one may be called.
 
-use polaris_game::room::pet::packet::NameFault;
-use polaris_game::room::pet::{Condition, Needs};
-use polaris_game::{Pet, PetId};
-use polaris_server::command::PetInfo;
-use polaris_server::command::packet::Window;
-use polaris_server::knowledge::Texts;
-use polaris_server::pet::{Whereabouts, packet};
-use polaris_server::{House, sample};
+use octane_game::room::pet::packet::NameFault;
+use octane_game::room::pet::{Condition, Needs};
+use octane_game::{Pet, PetId};
+use octane_server::command::PetInfo;
+use octane_server::command::packet::Window;
+use octane_server::knowledge::Texts;
+use octane_server::pet::{Whereabouts, packet};
+use octane_server::{House, sample};
 
 use crate::{Fields, lines_of};
 

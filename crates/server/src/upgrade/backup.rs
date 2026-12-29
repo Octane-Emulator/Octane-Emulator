@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use polaris_persistence::{DatabaseConfig, Version};
+use octane_persistence::{DatabaseConfig, Version};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -23,7 +23,7 @@ const GLANCE: Duration = Duration::from_millis(50);
 const COMPLAINT: usize = 16 * 1024;
 
 /// What the names of all copies begin and end with.
-const BEGINS: &str = "polaris-";
+const BEGINS: &str = "octane-";
 const ENDS: &str = ".sql.gz";
 
 /// How copies are made.
@@ -353,7 +353,7 @@ mod with_a_program {
 
     impl Desk {
         fn new(name: &str) -> Self {
-            let own = format!("polaris-backup-{}-{name}", std::process::id());
+            let own = format!("octane-backup-{}-{name}", std::process::id());
             let folder = std::env::temp_dir().join(own);
             fs::create_dir_all(&folder).unwrap();
             Self(folder)

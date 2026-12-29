@@ -1,6 +1,6 @@
 //! What boxes are written down as that have people wear an effect, or that give them a tag.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Costume, Deed, EffectKind, FurniSource, Outfit, PersonCheck, Picks, Setup, Style,
     StyleKind, UserSource,
 };

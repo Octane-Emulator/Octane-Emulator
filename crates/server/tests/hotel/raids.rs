@@ -1,8 +1,8 @@
 //! Raids on a room, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::raid::{Guard, RaidCare, Trigger};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::raid::{Guard, RaidCare, Trigger};
 
 use crate::memory::Tables;
 use crate::people::*;

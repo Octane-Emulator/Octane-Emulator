@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_session::release::{self, DEFAULT_ALLOWED, MAX_LENGTH};
+use octane_session::release::{self, DEFAULT_ALLOWED, MAX_LENGTH};
 
 #[test]
 fn a_hotel_that_configured_nothing_serves_the_default_release() {

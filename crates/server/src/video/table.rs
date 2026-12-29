@@ -1,7 +1,7 @@
 //! Which playlists there are for which screens, in the table `youtube_playlists`.
 
 use mysql::PooledConn;
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use crate::store::StoreError;
 

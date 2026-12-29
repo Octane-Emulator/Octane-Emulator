@@ -1,7 +1,7 @@
 //! What the staff's own window reads and writes.
 
-use polaris_server::housekeeping::Sheet;
-use polaris_server::housekeeping::records::{HousekeepingRecords, RankChange, RankTerm};
+use octane_server::housekeeping::Sheet;
+use octane_server::housekeeping::records::{HousekeepingRecords, RankChange, RankTerm};
 
 use crate::fixture::Fixture;
 

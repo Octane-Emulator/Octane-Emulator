@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::with;

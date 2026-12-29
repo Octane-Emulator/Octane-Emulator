@@ -1,6 +1,6 @@
 //! What clients are told in the creator tools and of boards beside variables, in words.
 
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 
 /// The packets that are read here.
 pub(super) const HEADERS: [u16; 11] =

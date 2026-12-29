@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use polaris_game::furniture::Record;
-use polaris_game::{ItemId, Keeper, VariableEntry};
+use octane_game::furniture::Record;
+use octane_game::{ItemId, Keeper, VariableEntry};
 
 /// Something in a room that is another way than it was. Whatever is noted of the same thing before it is of no use any more.
 #[derive(Debug, Clone, PartialEq)]

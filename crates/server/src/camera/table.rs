@@ -1,7 +1,7 @@
 //! Photos, in the database.
 
 use mysql::{PooledConn, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Exposure, Purchase};
 use crate::furniture;

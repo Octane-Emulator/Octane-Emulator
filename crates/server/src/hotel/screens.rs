@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::thread::Builder;
 
-use polaris_game::{Command, ItemId, Playlist, Playlists, ScreenOrder};
+use octane_game::{Command, ItemId, Playlist, Playlists, ScreenOrder};
 
 use super::command::Typist;
 use super::ledger::MOVABLES;

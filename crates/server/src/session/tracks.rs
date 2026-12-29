@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use polaris_game::Goal;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::Goal;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::prize::Reward;
 use crate::track::edit::{Edit, Form, LEVELS_READ, MOST_TEXTS};

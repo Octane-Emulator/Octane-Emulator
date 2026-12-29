@@ -1,14 +1,14 @@
 //! Groups, and who is what to them.
 
-use polaris_server::guild::affairs;
-use polaris_server::guild::badge::PartKind;
-use polaris_server::guild::forum::records::ForumRecords;
-use polaris_server::guild::forum::{Condition, Reader, Rules, Totals};
-use polaris_server::guild::invitation::affairs as invitations;
-use polaris_server::guild::invitation::records::InvitationRecords;
-use polaris_server::guild::invitation::{Invitation, Openness as MayAsk, Search};
-use polaris_server::guild::records::GuildRecords;
-use polaris_server::guild::{Actor, Charter, Founded, Leaf, Openness, Tie};
+use octane_server::guild::affairs;
+use octane_server::guild::badge::PartKind;
+use octane_server::guild::forum::records::ForumRecords;
+use octane_server::guild::forum::{Condition, Reader, Rules, Totals};
+use octane_server::guild::invitation::affairs as invitations;
+use octane_server::guild::invitation::records::InvitationRecords;
+use octane_server::guild::invitation::{Invitation, Openness as MayAsk, Search};
+use octane_server::guild::records::GuildRecords;
+use octane_server::guild::{Actor, Charter, Founded, Leaf, Openness, Tie};
 
 use crate::fixture::Fixture;
 

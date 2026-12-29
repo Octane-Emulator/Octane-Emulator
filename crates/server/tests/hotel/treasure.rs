@@ -1,9 +1,9 @@
 //! Looking for treasure, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::purse::Currency;
-use polaris_server::sample;
-use polaris_server::treasure::{Hunt, Hunts};
+use octane_protocol::PacketReader;
+use octane_server::purse::Currency;
+use octane_server::sample;
+use octane_server::treasure::{Hunt, Hunts};
 
 use crate::memory::Tables;
 use crate::people::{rooms, with};

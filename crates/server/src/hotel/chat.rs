@@ -1,8 +1,8 @@
 //! What people say, and whom they do not want to hear.
 
-use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Echoes, Emotion, Goal, Line, Rights, Talker, Voice, WiredCommand};
-use polaris_net::ConnectionId;
+use octane_game::room::packet::{Ignoring, ignoring};
+use octane_game::{Command, Echoes, Emotion, Goal, Line, Rights, Talker, Voice, WiredCommand};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

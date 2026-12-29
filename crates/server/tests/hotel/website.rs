@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_server::House;
+use octane_server::House;
 use ring::hmac;
 use serde_json::json;
 
@@ -14,7 +14,7 @@ const CREDITS: u16 = 3475;
 fn house(settings: &[(&str, &str)]) -> House {
     let settings = [&[("cms.api.enabled", "1")], settings].concat();
     House {
-        website: polaris_server::website::WebsiteCare::new(&crate::reception::settings(&settings)),
+        website: octane_server::website::WebsiteCare::new(&crate::reception::settings(&settings)),
         ..house_with(&[])
     }
 }

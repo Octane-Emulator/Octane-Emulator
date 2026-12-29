@@ -1,7 +1,7 @@
 //! What extras are written down as that have something written into messages, take what is said apart, or say
 //! more about a variable.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Address, Calendar, Captions, Catcher, Extra, ExtraKind, Holder, Insert, Ladder, Levels,
     Occasion, OneCell, Picks, Rise, Subject, Variable, Written,
 };

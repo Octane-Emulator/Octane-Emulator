@@ -8,9 +8,9 @@
 
 use crate::shipped;
 
-use polaris_game::floor::direction::Direction;
-use polaris_game::floor::layout::{LayoutError, MAX_SIDE};
-use polaris_game::{Layout, Position, TileState};
+use octane_game::floor::direction::Direction;
+use octane_game::floor::layout::{LayoutError, MAX_SIDE};
+use octane_game::{Layout, Position, TileState};
 
 fn parse(model: shipped::Model) -> Layout {
     let (name, door_x, door_y, door_direction, heightmap) = model;

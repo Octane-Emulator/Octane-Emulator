@@ -1,8 +1,8 @@
 //! What a client is told about where somebody's pets are. What it is told about pets themselves is
-//! [the game's](polaris_game::room::pet::packet), wherever they are.
+//! [the game's](octane_game::room::pet::packet), wherever they are.
 
-use polaris_game::room::pet::packet::NameFault;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::room::pet::packet::NameFault;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Breed, Whereabouts};
 

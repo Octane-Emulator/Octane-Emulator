@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const ACCEPT: Header = Header::new(137);
 const MEET_PEOPLE: Header = Header::new(516);

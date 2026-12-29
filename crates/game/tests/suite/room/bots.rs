@@ -1,16 +1,16 @@
 //! Bots in a room, as the clients of the people there see them.
 
-use polaris_game::Licence;
-use polaris_game::furniture::Owner;
-use polaris_game::room::bot::{
+use octane_game::Licence;
+use octane_game::furniture::Owner;
+use octane_game::room::bot::{
     Account, BotEntry, BotRules, Briefing, Lesson, Lodger, Patter, Phrases, Serve, Serving, Trade,
 };
-use polaris_game::room::profile::Gender;
-use polaris_game::{
+use octane_game::room::profile::Gender;
+use octane_game::{
     Answer, Bot, BotId, BotRule, Command, Direction, Ears, Order, Position, Question, Rights, Room,
     Settings, VisitId, Voice,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, Pages, arrival, at, enter, line, room_with_ledger, settle, tick};
 
@@ -426,12 +426,12 @@ fn everybody_looks_at_a_bot_that_speaks() {
 /// Strolls for a while, and gives back every square the bot was on.
 fn strolls(settings: Settings, bot: Bot) -> Vec<String> {
     let layout = vec!["0000000000000000"; 16].join("\r");
-    let layout = polaris_game::Layout::parse(&layout, 0, 1, 2).unwrap();
+    let layout = octane_game::Layout::parse(&layout, 0, 1, 2).unwrap();
     let mut room = Room::new(
-        polaris_runtime::RoomId::new(1),
+        octane_runtime::RoomId::new(1),
         layout,
         settings,
-        polaris_game::Arrangement::default(),
+        octane_game::Arrangement::default(),
         Pages::default(),
     )
     .with_bots([standing(bot, at(8, 8))]);

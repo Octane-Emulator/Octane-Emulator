@@ -2,9 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_session::handshake::{LoginAttempt, Policy, Refusal, admit};
-use polaris_session::release::DEFAULT_ALLOWED;
-use polaris_session::ticket::TicketError;
+use octane_session::handshake::{LoginAttempt, Policy, Refusal, admit};
+use octane_session::release::DEFAULT_ALLOWED;
+use octane_session::ticket::TicketError;
 
 fn attempt(ticket: &str) -> LoginAttempt<'_> {
     LoginAttempt {

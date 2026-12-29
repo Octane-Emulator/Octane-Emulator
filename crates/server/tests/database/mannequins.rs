@@ -1,6 +1,6 @@
 //! What people wear, in the database.
 
-use polaris_server::store::Store;
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

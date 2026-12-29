@@ -1,7 +1,7 @@
 //! Effects in the table `users_effects`.
 
 use mysql::{PooledConn, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::Owned;
 use crate::store::StoreError;

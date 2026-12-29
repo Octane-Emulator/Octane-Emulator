@@ -1,10 +1,10 @@
 //! Setting a room, with people in it.
 
-use polaris_game::room::pet::Lodging;
-use polaris_game::{Direction, PetId, Position};
-use polaris_protocol::PacketReader;
-use polaris_server::room::{Access, GroupRank, RoomGroup, RoomRecord, Standing};
-use polaris_server::{House, Settings, sample};
+use octane_game::room::pet::Lodging;
+use octane_game::{Direction, PetId, Position};
+use octane_protocol::PacketReader;
+use octane_server::room::{Access, GroupRank, RoomGroup, RoomRecord, Standing};
+use octane_server::{House, Settings, sample};
 
 use crate::estate::some_rooms;
 use crate::memory::Tables;

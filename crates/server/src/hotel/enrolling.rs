@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{Enrolling, Enrolment, Family, Form, OwnGuild};
-use polaris_game::{ItemId, VisitId, WiredCommand};
+use octane_game::furniture::wired::{Enrolling, Enrolment, Family, Form, OwnGuild};
+use octane_game::{ItemId, VisitId, WiredCommand};
 
 use super::{Hotel, Moment, guilds};
 use crate::guild::Guild;

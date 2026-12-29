@@ -4,12 +4,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::Definition;
-use polaris_game::furniture::Kind;
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::chest::{ChestCare, StoredChest, StoredPiece};
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::{House, Settings, sample};
+use octane_game::Definition;
+use octane_game::furniture::Kind;
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::chest::{ChestCare, StoredChest, StoredPiece};
+use octane_server::purse::{Currency, Purse};
+use octane_server::{House, Settings, sample};
 
 use crate::memory::Tables;
 use crate::people::*;

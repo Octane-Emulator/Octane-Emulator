@@ -1,6 +1,6 @@
 //! What grows from the seed of a monster plant.
 
-use polaris_game::room::pet::{BODIES, HUES, LIVES_FOR, MonsterPlant};
+use octane_game::room::pet::{BODIES, HUES, LIVES_FOR, MonsterPlant};
 
 /// How finely luck is cut that is weighed.
 const PARTS: i32 = 1_000_000;

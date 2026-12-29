@@ -14,8 +14,8 @@ pub(crate) mod table;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
-use polaris_game::Pad;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::Pad;
+use octane_protocol::{Packet, WriteError};
 
 pub use address::is_address;
 pub use folder::{Added, FolderCare, Report, SyncError, name_for, sync, title_for};

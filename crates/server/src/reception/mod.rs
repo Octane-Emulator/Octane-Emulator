@@ -38,9 +38,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, SyncSender, sync_channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_game::WebCall;
-use polaris_net::{Answers, Origins, WebReply, WebRequest};
-use polaris_session::Ticket;
+use octane_game::WebCall;
+use octane_net::{Answers, Origins, WebReply, WebRequest};
+use octane_session::Ticket;
 
 use crate::command::Statistics;
 use crate::gauges::Figures;

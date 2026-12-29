@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::Rights;
-use polaris_net::ConnectionId;
+use octane_game::Rights;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment};

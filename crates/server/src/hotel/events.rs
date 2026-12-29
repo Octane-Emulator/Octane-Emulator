@@ -2,9 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::wired::Advert;
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::furniture::wired::Advert;
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::ledger::MOVABLES;
 use super::rooms::Lookup;

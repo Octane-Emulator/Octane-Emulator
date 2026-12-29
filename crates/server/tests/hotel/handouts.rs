@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use polaris_game::Definition;
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::purse::Purse;
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, StoredOffer, StoredPage};
-use polaris_server::wired::Masks;
+use octane_game::Definition;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::purse::Purse;
+use octane_server::sample;
+use octane_server::shop::{Assortment, StoredOffer, StoredPage};
+use octane_server::wired::Masks;
 
 use crate::achievements::count;
 use crate::memory::Tables;
@@ -54,7 +54,7 @@ pub(crate) fn lay(tables: &mut Tables, id: i32, behaviour: &str, setup: String, 
     let mut article = sample::article(id);
     article.definition = Arc::new(Definition {
         kind: Kind::named(behaviour),
-        service: polaris_game::furniture::Service::default(),
+        service: octane_game::furniture::Service::default(),
         height: 0.5,
         allows_walking: true,
         ..(*article.definition).clone()

@@ -2,8 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_net::stream::{Packets, Received};
-use polaris_protocol::{Header, frame};
+use octane_net::stream::{Packets, Received};
+use octane_protocol::{Header, frame};
 
 /// Encodes one packet the way a client would send it.
 fn framed(header: u16, body: &[u8]) -> Vec<u8> {

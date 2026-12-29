@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use polaris_game::room::packet;
-use polaris_game::{Arrival, Command, IdleRules, Layout, Rights, Room, Rules, Settings, VisitId};
-use polaris_runtime::{Next, Room as _, RoomId, ShardConfig, ShardPool, Tick};
+use octane_game::room::packet;
+use octane_game::{Arrival, Command, IdleRules, Layout, Rights, Room, Rules, Settings, VisitId};
+use octane_runtime::{Next, Room as _, RoomId, ShardConfig, ShardPool, Tick};
 
 use super::stage::{DOOR, Ear, arrival, at, bare, enter, room, room_with, settle, tick};
 

@@ -2,7 +2,7 @@
 //!
 //! What is missing at the end of what it sends is nothing: 0, no, or an empty text.
 
-use polaris_protocol::{Header, PacketReader};
+use octane_protocol::{Header, PacketReader};
 
 use crate::shop::Mode;
 use crate::soundboard::folder::is_blank;

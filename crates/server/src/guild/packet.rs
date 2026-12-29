@@ -1,6 +1,6 @@
 //! What a client is told about groups.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::badge::{self, PartKind, Parts};
 use super::invitation::Invited;

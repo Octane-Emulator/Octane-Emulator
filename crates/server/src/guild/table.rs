@@ -2,7 +2,7 @@
 
 use mysql::prelude::Queryable;
 use mysql::{Params, PooledConn, Transaction, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::badge::{Part, PartKind};
 use super::forum::{Reach, Rules};

@@ -1,6 +1,6 @@
 //! The forms of boxes that are about more than their own room, or about all of it.
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 use serde::Serialize;
 
 use super::{Sheet, length};

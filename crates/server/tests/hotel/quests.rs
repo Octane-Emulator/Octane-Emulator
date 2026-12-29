@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use polaris_game::{Goal, OpenTo};
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::club::Membership;
-use polaris_server::friend::FriendCare;
-use polaris_server::purse::Currency;
-use polaris_server::quest::{Pursuit, Quest};
+use octane_game::{Goal, OpenTo};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::club::Membership;
+use octane_server::friend::FriendCare;
+use octane_server::purse::Currency;
+use octane_server::quest::{Pursuit, Quest};
 
 use crate::buying::{buy, quick, shop};
 use crate::estate::{some_rooms, wish};

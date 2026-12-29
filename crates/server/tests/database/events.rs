@@ -1,9 +1,9 @@
 //! Events in rooms, in the database.
 
-use polaris_server::event::records::EventRecords as _;
-use polaris_server::event::{Hosted, Hosting, LASTS};
-use polaris_server::purse::Currency;
-use polaris_server::store::Store as _;
+use octane_server::event::records::EventRecords as _;
+use octane_server::event::{Hosted, Hosting, LASTS};
+use octane_server::purse::Currency;
+use octane_server::store::Store as _;
 
 use crate::fixture::Fixture;
 

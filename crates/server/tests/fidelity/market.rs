@@ -1,12 +1,12 @@
 //! What is told of the marketplace, and what it reckons, held to what the emulator's own classes answered. What they
 //! found in a database is looked up in one as well, by the database tests.
 
-use polaris_protocol::Packet;
-use polaris_server::market::packet::{self, Bought, MaySell, Offered, Posted};
-use polaris_server::market::{
+use octane_protocol::Packet;
+use octane_server::market::packet::{self, Bought, MaySell, Offered, Posted};
+use octane_server::market::{
     CollectibleCare, CollectibleUpshot, MarketCare, is_price, with_commission,
 };
-use polaris_server::purse::Currency;
+use octane_server::purse::Currency;
 
 use super::hex;
 
@@ -116,7 +116,7 @@ fn answer(what: &str) -> String {
 
 #[test]
 fn the_marketplace_says_and_reckons_what_the_emulator_does() {
-    let path = std::env::var("POLARIS_MARKET_GOLDEN")
+    let path = std::env::var("OCTANE_MARKET_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/market.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut count = 0;

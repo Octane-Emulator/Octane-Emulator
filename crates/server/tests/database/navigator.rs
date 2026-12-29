@@ -2,11 +2,11 @@
 
 use std::collections::HashMap;
 
-use polaris_server::navigator::{
+use octane_server::navigator::{
     Field, ListMode, Listing, Personal, Search, Seeker, Shelf, Shown, Window,
 };
-use polaris_server::room::Access;
-use polaris_server::store::{Caller, Login, Store};
+use octane_server::room::Access;
+use octane_server::store::{Caller, Login, Store};
 
 use crate::fixture::Fixture;
 
@@ -53,7 +53,7 @@ fn count(hotel: &Fixture, rows: &str) -> String {
 }
 
 fn navigator_of(hotel: &Fixture, ticket: &str) -> Personal {
-    let ticket = polaris_session::ticket::validate(ticket).unwrap();
+    let ticket = octane_session::ticket::validate(ticket).unwrap();
     let caller = Caller {
         address: "203.0.113.7".parse().unwrap(),
         machine: String::new(),

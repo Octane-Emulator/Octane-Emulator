@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Aspects, Beat, Bounty, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
     FurniSource, Holder, Keyword, Lasting, Looks, Maker, Matching, Message, Picks, Quantifier,
     Setup, Snapshot, Tally, Trigger, UserSource, Watch,
 };
-use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, WallPlace};
-use polaris_game::{
+use octane_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, WallPlace};
+use octane_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
     Rights, Room, Settings, Sway, VisitId, Voice, WiredCommand, WiredPass, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 mod aliases;
 mod boards;
@@ -89,7 +89,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 is_invisible: false,
                 states,
                 kind: Kind::named(kind),
-                service: polaris_game::furniture::Service::default(),
+                service: octane_game::furniture::Service::default(),
                 drawing: Drawing::default(),
             }),
             owner: owner(),
@@ -98,7 +98,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             limited: None,
             rented_for: -1,
             allows_underpass: false,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: None,
             crest: None,
             colour: None,
@@ -269,7 +269,7 @@ impl Stage {
                 let mut laid = piece(id, behaviour(setup), 1, position, z);
                 // What a box is by its name does not matter here, but for what it is set to.
                 let mut definition = (*laid.item.definition).clone();
-                definition.kind.nature = polaris_game::furniture::Nature::Wired(Some(setup.kind()));
+                definition.kind.nature = octane_game::furniture::Nature::Wired(Some(setup.kind()));
                 laid.item.definition = Arc::new(definition);
                 floor.push(laid);
                 setups.push((ItemId::new(id), setup.clone()));
@@ -711,9 +711,9 @@ fn messages_say_who_and_how_many() {
         settle(&mut stage.room, VisitId::new(3), at(1, 2));
         enter(&mut stage.room, 4)
     };
-    let ears = polaris_game::Ears {
+    let ears = octane_game::Ears {
         ignores_wired: true,
-        ..polaris_game::Ears::default()
+        ..octane_game::Ears::default()
     };
     stage.room.apply(Command::Hear(deaf, Box::new(ears)));
     for ear in [&ear, &other, &nothing] {
@@ -985,9 +985,9 @@ fn only_a_message_next_to_what_hears_can_quote() {
         &[effect(tells("alone"))],
     ]);
     let (owner, ear) = stage.enter_owner();
-    let ears = polaris_game::Ears {
+    let ears = octane_game::Ears {
         ignores_wired: true,
-        ..polaris_game::Ears::default()
+        ..octane_game::Ears::default()
     };
     let mut open = |id| {
         stage

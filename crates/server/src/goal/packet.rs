@@ -1,6 +1,6 @@
 //! What clients are told of what everybody works for together.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{CrowdState, Goal, Share, Won};
 

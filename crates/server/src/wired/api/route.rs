@@ -1,7 +1,7 @@
 //! What there is to be asked, and by which path.
 
-use polaris_game::WebSort;
-use polaris_game::furniture::wired::Holder;
+use octane_game::WebSort;
+use octane_game::furniture::wired::Holder;
 
 use super::json::whole;
 use super::refusal::Refusal;

@@ -1,8 +1,8 @@
 //! What somebody buys: what is in it, what it costs, and what comes of it.
 
-use polaris_game::furniture::Limited;
-use polaris_game::room::profile::Gender;
-use polaris_game::{Bot, Pet};
+use octane_game::furniture::Limited;
+use octane_game::room::profile::Gender;
+use octane_game::{Bot, Pet};
 
 use super::Offer;
 use super::order;

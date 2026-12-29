@@ -1,10 +1,10 @@
 //! What names are dressed up with, as it is kept without a database.
 
-use polaris_server::finery::records::{Adornment, FineryRecords, Wearing};
-use polaris_server::finery::rules::Cost;
-use polaris_server::finery::{Finery, NickIcon, Offers, Prefix};
-use polaris_server::purse::{Booked, Booking, Verdict};
-use polaris_server::store::StoreError;
+use octane_server::finery::records::{Adornment, FineryRecords, Wearing};
+use octane_server::finery::rules::Cost;
+use octane_server::finery::{Finery, NickIcon, Offers, Prefix};
+use octane_server::purse::{Booked, Booking, Verdict};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

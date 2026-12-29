@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::packet as room_packet;
-use polaris_game::furniture::placing::Refusal;
-use polaris_game::furniture::{Mount, Nature, Record};
-use polaris_game::{
+use octane_game::furniture::packet as room_packet;
+use octane_game::furniture::placing::Refusal;
+use octane_game::furniture::{Mount, Nature, Record};
+use octane_game::{
     Adorning, Command, Dimming, End, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool,
     VisitId,
 };
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::renting::let_rents_run;
 use super::{Hotel, Moment};

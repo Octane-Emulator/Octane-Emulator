@@ -248,7 +248,7 @@ impl<C: Client> Room<C> {
     }
 
     /// What is not to be seen, if anything is on that hides it.
-    pub(super) fn unseen(&self) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+    pub(super) fn unseen(&self) -> Result<octane_protocol::Packet, octane_protocol::WriteError> {
         let is_on = self.rules(Rule::Unseen);
         let items = self.ground.arrangement.floor_items();
         let hidden = items.filter(|item| is_on && item.item.definition.is_invisible);
@@ -260,7 +260,7 @@ impl<C: Client> Room<C> {
     fn rules_for(
         &self,
         visitor: &Visitor<C>,
-    ) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+    ) -> Result<octane_protocol::Packet, octane_protocol::WriteError> {
         room_packet::ruling(&room_packet::Ruling {
             ties_hands: self.rules(Rule::HandItems),
             hides_people: self.rules(Rule::Chooser),
@@ -321,7 +321,7 @@ impl<C: Client> Room<C> {
 fn hidden_area(
     item: &Item,
     is_there: bool,
-) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+) -> Result<octane_protocol::Packet, octane_protocol::WriteError> {
     let settings = Values::HiddenArea.read(&item.state);
     let number = |name| settings.number(name);
     room_packet::hidden_area(&room_packet::HiddenArea {

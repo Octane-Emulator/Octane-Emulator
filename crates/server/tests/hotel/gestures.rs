@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::respect::Allowance;
+use octane_protocol::PacketReader;
+use octane_server::purse::{Currency, Purse};
+use octane_server::respect::Allowance;
 
 use crate::memory::Tables;
 use crate::people::{now, rooms, together, with};

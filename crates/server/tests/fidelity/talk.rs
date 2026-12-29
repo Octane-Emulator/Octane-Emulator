@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use polaris_protocol::PacketReader;
-use polaris_server::cinema::packet::{may_show, showing, watchers};
-use polaris_server::cinema::{Cinema, Showing};
-use polaris_server::translation::packet::{languages, translated};
-use polaris_server::translation::{Translation, TranslationCare, Translator};
+use octane_protocol::PacketReader;
+use octane_server::cinema::packet::{may_show, showing, watchers};
+use octane_server::cinema::{Cinema, Showing};
+use octane_server::translation::packet::{languages, translated};
+use octane_server::translation::{Translation, TranslationCare, Translator};
 
 use super::hex;
 
@@ -142,7 +142,7 @@ fn attend(room: &mut (Cinema, bool), row: &[&str]) -> Vec<String> {
 
 #[test]
 fn translations_and_videos_are_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_TALK_GOLDEN")
+    let path = std::env::var("OCTANE_TALK_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/talk.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let google = Google::open();

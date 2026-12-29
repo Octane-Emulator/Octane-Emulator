@@ -11,7 +11,7 @@ pub(crate) mod table;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::{Exercise, Goal, Headway, OpenTo, TaskHeadway};
+use octane_game::{Exercise, Goal, Headway, OpenTo, TaskHeadway};
 
 use crate::date::DateFormat;
 use crate::prize::Reward;

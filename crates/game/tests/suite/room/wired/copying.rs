@@ -3,17 +3,17 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::chest::{Chest, Inside, Keeps, Seeds, Size};
-use polaris_game::furniture::wired::{
+use octane_game::furniture::chest::{Chest, Inside, Keeps, Seeds, Size};
+use octane_game::furniture::wired::{
     Blueprint, Bounty, Deed, DrawnBox, DrawnPiece, Extra, Form, Holder, Lasting, Maker, OwnGuild,
     Pick, Setup, Trigger,
 };
-use polaris_game::furniture::{FloorItem, Item, Kind, Owner};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Item, Kind, Owner};
+use octane_game::{
     Appraisal, Command, Construction, Entry, Fate, ItemId, Material, Position, Rights, Room,
     Supplies, Sway, VisitId, WiredCommand, WiredPass, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, Pages, arrival, at, enter};
 use super::{Stage, effect, owner, piece, says, toggle, toggles};
@@ -60,7 +60,7 @@ impl Site {
     fn open(
         floor: Vec<FloorItem>,
         setups: Vec<(i32, Setup)>,
-        change: impl FnOnce(&mut polaris_game::Arrival<Ear>),
+        change: impl FnOnce(&mut octane_game::Arrival<Ear>),
     ) -> Self {
         let stage = Stage::by(WiredRules::default(), floor, &[]);
         let setups = setups

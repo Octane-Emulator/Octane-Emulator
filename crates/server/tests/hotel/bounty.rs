@@ -1,12 +1,12 @@
 //! What a website has given to people who are in the hotel, and to those who are not.
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Rank, Ranks};
-use polaris_server::achievement::Achievement;
-use polaris_server::chat::Bubble;
-use polaris_server::clothing::Cloth;
-use polaris_server::sample;
-use polaris_server::track::Track;
+use octane_protocol::PacketReader;
+use octane_server::account::{Rank, Ranks};
+use octane_server::achievement::Achievement;
+use octane_server::chat::Bubble;
+use octane_server::clothing::Cloth;
+use octane_server::sample;
+use octane_server::track::Track;
 use serde_json::json;
 
 use crate::achievements::achievement;

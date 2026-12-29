@@ -1,8 +1,8 @@
 //! Giving furniture for a box, and opening that.
 
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::recycler::{Exchange, Opened, Prize};
-use polaris_server::store::Store as _;
+use octane_server::purse::{Booking, Currency};
+use octane_server::recycler::{Exchange, Opened, Prize};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

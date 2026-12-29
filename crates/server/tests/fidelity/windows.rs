@@ -15,19 +15,19 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::window::{Order, WindowKind, is_input};
-use polaris_game::furniture::wired::{BoxKind, Setup};
-use polaris_game::furniture::{FloorItem, Kind, Mount, Nature};
-use polaris_game::{
+use octane_game::furniture::window::{Order, WindowKind, is_input};
+use octane_game::furniture::wired::{BoxKind, Setup};
+use octane_game::furniture::{FloorItem, Kind, Mount, Nature};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
     ItemId, Keys, Layout, Ledger, Pace, Pocket, Position, Presence, Rights, Room, Settings, Sway,
     Understanding, VisitId, WiredCommand, WiredPass,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId};
-use polaris_server::furniture::window;
-use polaris_server::sample;
-use polaris_server::wired::stored;
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId};
+use octane_server::furniture::window;
+use octane_server::sample;
+use octane_server::wired::stored;
 use serde_json::Value;
 
 const WINDOWS: &str = include_str!("../golden/windows.txt");
@@ -121,11 +121,11 @@ impl Stage {
             by: None,
             sent: None,
             visit: ME,
-            profile: sample::account(2).profile(polaris_game::room::profile::GroupRole::None),
+            profile: sample::account(2).profile(octane_game::room::profile::GroupRole::None),
             rights: Rights::Owner,
             presence: Presence::default(),
             ears: Ears::default(),
-            words: polaris_game::room::pet::Words::default(),
+            words: octane_game::room::pet::Words::default(),
             keys: Keys::default(),
             wired: WiredPass {
                 may_look: true,
@@ -134,7 +134,7 @@ impl Stage {
             },
             pocket: Arc::new(Pocket::new(5, 5)),
             understands: Understanding::default(),
-            headway: polaris_game::Headway::default(),
+            headway: octane_game::Headway::default(),
             muted_until: 0,
             silenced_until: 0,
             effect: 0,

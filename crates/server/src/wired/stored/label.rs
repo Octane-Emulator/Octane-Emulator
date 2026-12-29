@@ -1,6 +1,6 @@
 //! What a label is written down as.
 
-use polaris_game::furniture::wired::{BoxKind, Extra, ExtraKind, Label, Setup};
+use octane_game::furniture::wired::{BoxKind, Extra, ExtraKind, Label, Setup};
 use serde::{Deserialize, Serialize};
 
 use super::Source;

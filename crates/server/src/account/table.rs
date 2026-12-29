@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row};
-use polaris_game::room::profile::{Gender, Group, NameStyle};
-use polaris_persistence::Prepared;
-use polaris_session::Ticket;
+use octane_game::room::profile::{Gender, Group, NameStyle};
+use octane_persistence::Prepared;
+use octane_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::achievement::{Progress, table as achievements};

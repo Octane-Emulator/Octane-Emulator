@@ -10,7 +10,7 @@ pub(crate) mod table;
 use crate::purse::{Booked, Currency};
 use crate::room::{RoomRecord, Standing};
 use crate::shop::NewBadge;
-use polaris_game::Rights;
+use octane_game::Rights;
 
 /// How long an event is on for what it costs, in seconds.
 pub const LASTS: i64 = 7200;
@@ -165,7 +165,7 @@ mod tests {
     use super::{changed, may_change, may_host};
     use crate::room::Standing;
     use crate::sample;
-    use polaris_game::Rights;
+    use octane_game::Rights;
 
     #[test]
     fn what_was_there_before_may_be_longer_than_what_is_written() {

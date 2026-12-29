@@ -1,9 +1,9 @@
 //! Making rooms and being rid of them, and which ones people like.
 
-use polaris_server::account::Account;
-use polaris_server::room::Access;
-use polaris_server::room::estate::{NewRoom, Plan, Wish};
-use polaris_server::store::{Caller, Login, Store};
+use octane_server::account::Account;
+use octane_server::room::Access;
+use octane_server::room::estate::{NewRoom, Plan, Wish};
+use octane_server::store::{Caller, Login, Store};
 
 use crate::fixture::Fixture;
 
@@ -49,7 +49,7 @@ fn count(hotel: &Fixture, rows: &str) -> String {
 }
 
 fn account_of(hotel: &Fixture, ticket: &str) -> Account {
-    let ticket = polaris_session::ticket::validate(ticket).unwrap();
+    let ticket = octane_session::ticket::validate(ticket).unwrap();
     let caller = Caller {
         address: "203.0.113.7".parse().unwrap(),
         machine: String::new(),

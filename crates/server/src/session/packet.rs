@@ -2,7 +2,7 @@
 
 use crate::house::Customs;
 use crate::mention::Words;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::account::Ban;
 

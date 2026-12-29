@@ -1,6 +1,6 @@
 //! What staff are told who change furniture.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Dossier, Piece};
 use crate::gamedata::Lookup;

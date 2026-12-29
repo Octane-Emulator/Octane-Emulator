@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{fmt, fs, io};
 
 use base64::Engine;
-use polaris_net::{WebReply, WebRequest};
+use octane_net::{WebReply, WebRequest};
 use serde::Serialize;
 
 use super::drawing::{self, Fault, LARGEST, SIDE};
@@ -516,7 +516,7 @@ fn file(terms: &Terms, code: &str) -> Option<PathBuf> {
     is_one.then(|| Path::new(&terms.folder).join(format!("{code}.gif")))
 }
 
-fn put_down(terms: &Terms, code: &str, picture: &polaris_photo::Picture) -> Result<(), Refusal> {
+fn put_down(terms: &Terms, code: &str, picture: &octane_photo::Picture) -> Result<(), Refusal> {
     let Some(file) = file(terms, code) else {
         let error = "Custom badge storage path is not configured.";
         return Err(Refusal::known(400, "not_configured", error));

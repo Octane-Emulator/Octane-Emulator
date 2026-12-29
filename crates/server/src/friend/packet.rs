@@ -1,7 +1,7 @@
 //! What a client is told about friends.
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::room::profile::Gender;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Asker, Friend, Heading, Obstacle, Person, count};
 

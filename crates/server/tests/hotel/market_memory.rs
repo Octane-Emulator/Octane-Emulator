@@ -2,12 +2,12 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use polaris_game::furniture::Mount;
-use polaris_server::market::{
+use octane_game::furniture::Mount;
+use octane_server::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, Offer, Posting, PrivateOffer, Recall, Sale,
     Search, Source, State, Stats, Upshot, WINDOW, Ware, with_commission,
 };
-use polaris_server::purse::{Booked, Booking, Currency, Verdict};
+use octane_server::purse::{Booked, Booking, Currency, Verdict};
 
 use crate::memory::Tables;
 

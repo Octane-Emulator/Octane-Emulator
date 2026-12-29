@@ -1,7 +1,7 @@
 //! One square of floor.
 
-use polaris_game::floor::height;
-use polaris_game::floor::tile::{Position, Tells, Tile, TileState};
+use octane_game::floor::height;
+use octane_game::floor::tile::{Position, Tells, Tile, TileState};
 
 fn open(model_height: u8) -> Tile {
     Tile::new(Position::new(1, 1), model_height, TileState::Open)

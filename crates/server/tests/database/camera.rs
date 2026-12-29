@@ -1,8 +1,8 @@
 //! Photos: buying them, publishing them, and entering them into the competition.
 
-use polaris_server::camera::{Exposure, Purchase};
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::store::Store as _;
+use octane_server::camera::{Exposure, Purchase};
+use octane_server::purse::{Booking, Currency};
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 use super::tasks::PEOPLE;

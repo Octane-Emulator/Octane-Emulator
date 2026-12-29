@@ -1,6 +1,6 @@
 //! What is on the forms of triggers that wait for what people do, or what is done with them.
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 
 use super::{Sheet, length};
 use crate::furniture::ItemId;

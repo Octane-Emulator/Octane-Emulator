@@ -1,7 +1,7 @@
 //! Pads in the table `soundboard_sounds`, and what is done to them in `logs_soundboard`.
 
 use mysql::{PooledConn, Row, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 use serde::Serialize;
 
 use super::{MOST, PadDraft, PadRefusal, PadVerdict, Pressers, SAME_PAUSE, Sound};

@@ -3,7 +3,7 @@
 //! `tests/golden/heights.txt` was written by the emulator's own `StackHeightCode`, so what is
 //! compared here is this port against that class, not against a reading of it.
 
-use polaris_game::floor::height;
+use octane_game::floor::height;
 
 const GOLDEN: &str = include_str!("../../golden/heights.txt");
 

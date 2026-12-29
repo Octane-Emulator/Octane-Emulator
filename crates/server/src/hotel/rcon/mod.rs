@@ -8,7 +8,7 @@ mod rooms;
 mod telling;
 mod things;
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

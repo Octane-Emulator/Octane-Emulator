@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::overview::number_of;
 use super::packet;

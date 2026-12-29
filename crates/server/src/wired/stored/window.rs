@@ -1,7 +1,7 @@
 //! What boxes are written down as that are about the windows of a room.
 
-use polaris_game::furniture::window::is_input;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::window::is_input;
+use octane_game::furniture::wired::{
     Answers, BoxKind, Check, CheckKind, Condition, Deed, EffectKind, Happening, Picks, Setup,
     Trigger, UserSource, WindowCheck, WindowDeed, windows_of,
 };

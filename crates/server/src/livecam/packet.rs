@@ -1,6 +1,6 @@
 //! What whoever watches the livecam is told of it.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const ON_AIR: Header = Header::new(10325);
 

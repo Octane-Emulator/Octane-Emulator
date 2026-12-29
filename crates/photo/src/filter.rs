@@ -1,6 +1,6 @@
 //! What is done to a whole photo in the end.
 
-use polaris_badge::Pixel;
+use octane_badge::Pixel;
 
 use crate::ink::Ink;
 use crate::number::{byte, single, whole};

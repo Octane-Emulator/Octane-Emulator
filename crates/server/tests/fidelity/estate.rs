@@ -1,10 +1,10 @@
 //! What comes of wishing for a room, held to what the emulator's own handlers answer.
 
-use polaris_protocol::Packet;
-use polaris_server::account::{Account, Grant, packet::home};
-use polaris_server::navigator::{Category, Directory};
-use polaris_server::room::estate::{EstateCare, Fault, Plan, Wish, packet};
-use polaris_server::sample;
+use octane_protocol::Packet;
+use octane_server::account::{Account, Grant, packet::home};
+use octane_server::navigator::{Category, Directory};
+use octane_server::room::estate::{EstateCare, Fault, Plan, Wish, packet};
+use octane_server::sample;
 use serde_json::Value;
 
 use super::hex;

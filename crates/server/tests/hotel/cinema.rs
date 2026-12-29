@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 
 use crate::people::rooms;
 use crate::world::{Client, World, number};

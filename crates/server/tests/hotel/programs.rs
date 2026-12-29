@@ -3,10 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_game::{Definition, Held, ItemId, Keeper};
-use polaris_protocol::PacketReader;
-use polaris_server::{House, sample};
+use octane_game::furniture::Kind;
+use octane_game::{Definition, Held, ItemId, Keeper};
+use octane_protocol::PacketReader;
+use octane_server::{House, sample};
 use serde_json::json;
 
 use crate::memory::Tables;

@@ -9,7 +9,7 @@
 //!
 //! This accumulator makes that explicit: payloads go in, whole packets come out.
 
-use polaris_protocol::{Header, frame};
+use octane_protocol::{Header, frame};
 
 /// One packet, lifted out of the stream.
 #[derive(Debug, Clone, PartialEq, Eq)]

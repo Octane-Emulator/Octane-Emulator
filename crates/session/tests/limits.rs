@@ -5,7 +5,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, Instant};
 
-use polaris_session::{ConnectionLimits, Limits, Visitor};
+use octane_session::{ConnectionLimits, Limits, Visitor};
 
 fn visitor(last: u8) -> Visitor {
     Visitor::of(IpAddr::V4(Ipv4Addr::new(203, 0, 113, last)))

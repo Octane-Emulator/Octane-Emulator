@@ -1,6 +1,6 @@
 //! What somebody's client is told of their money.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Currency, MoneyCare, Purse};
 

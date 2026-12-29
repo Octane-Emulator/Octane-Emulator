@@ -1,6 +1,6 @@
 //! What boxes are written down as that are buttons in menus.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Button, Extra, ExtraKind, Setup, UserSource, Variable,
 };
 use serde::{Deserialize, Serialize};

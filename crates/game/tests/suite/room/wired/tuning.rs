@@ -3,12 +3,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
-    Deed, Extra, Family, Form, FurniSource, Picks, Setup, Tuning,
-};
-use polaris_game::furniture::{FloorItem, Spot};
-use polaris_game::{Disc, Entry, ItemId, Jukebox, RollerRules, Settings, WiredCommand};
-use polaris_runtime::Room as _;
+use octane_game::furniture::wired::{Deed, Extra, Family, Form, FurniSource, Picks, Setup, Tuning};
+use octane_game::furniture::{FloorItem, Spot};
+use octane_game::{Disc, Entry, ItemId, Jukebox, RollerRules, Settings, WiredCommand};
+use octane_runtime::Room as _;
 
 use super::super::stage::{at, enter};
 use super::{CARPET, FURNITURE, LAMP, Stage, after, effect, news, owner, picked, piece, says};
@@ -202,7 +200,7 @@ fn furniture_comes_down_past_what_takes_nothing_on_top() {
 #[test]
 fn rollers_go_by_what_a_box_says_and_the_hotel_hears_of_it_once() {
     let mut roller = piece(LAMP, "roller", 1, at(1, 0), 0.0);
-    roller.rotation = polaris_game::Direction::East;
+    roller.rotation = octane_game::Direction::East;
     let crate_on_it = piece(CARPET, "default", 1, at(1, 0), 0.1);
     let sets = |pace| effect(Deed::Tune(Tuning::pace(pace)));
     let settings = Settings {

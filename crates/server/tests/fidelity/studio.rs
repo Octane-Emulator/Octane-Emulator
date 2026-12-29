@@ -1,6 +1,6 @@
 //! What is left of what somebody types as the text of a page in the shop, held to the emulator's own answers.
 
-use polaris_server::studio::html::clean;
+use octane_server::studio::html::clean;
 
 fn text(written: &str) -> String {
     let digits = written.strip_prefix('.').unwrap();
@@ -11,7 +11,7 @@ fn text(written: &str) -> String {
 
 #[test]
 fn a_page_keeps_of_its_text_what_it_keeps_in_the_emulator() {
-    let path = std::env::var("POLARIS_HTML_GOLDEN")
+    let path = std::env::var("OCTANE_HTML_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/html.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut compared = 0;

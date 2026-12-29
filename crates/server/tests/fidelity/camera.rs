@@ -1,11 +1,11 @@
 //! Photos: what clients are told of them, what the furniture says of them and who took them, held to what the emulator's
 //! own classes answered.
 
-use polaris_server::camera::packet::{self, Published};
-use polaris_server::camera::picture::Picture;
-use polaris_server::camera::{Mode, Payload, Refused, described, photographer};
-use polaris_server::house::House;
-use polaris_server::purse::Currency;
+use octane_server::camera::packet::{self, Published};
+use octane_server::camera::picture::Picture;
+use octane_server::camera::{Mode, Payload, Refused, described, photographer};
+use octane_server::house::House;
+use octane_server::purse::Currency;
 
 use super::hex;
 
@@ -142,7 +142,7 @@ fn answer(what: &str) -> String {
 
 #[test]
 fn photos_are_as_the_emulator_has_them() {
-    let path = std::env::var("POLARIS_CAMERA_GOLDEN")
+    let path = std::env::var("OCTANE_CAMERA_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/camera.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut count = 0;

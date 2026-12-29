@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use polaris_game::Goal;
-use polaris_net::ConnectionId;
+use octane_game::Goal;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment};

@@ -24,7 +24,7 @@ written twice. Without copies, `db.migrations.backup.enabled=0`.
    cargo run --release
    ```
 
-Or double-click the program, `target/release/polaris.exe`, once it has been built. It finds `config.ini` in the
+Or double-click the program, `target/release/octane.exe`, once it has been built. It finds `config.ini` in the
 folder it is started from, beside itself, or up to three folders above that.
 
 Its window takes commands: `status`, `stop` and `help`. When something is wrong it says what, and stays open until
@@ -42,13 +42,15 @@ before has most of its settings in that table, so change them there.
 
 | Variable | Instead of |
 |---|---|
-| `POLARIS_CONFIG` | looking for `config.ini` |
-| `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | `db.hostname`, `db.port` |
-| `POLARIS_DB_NAME` | `db.database` |
-| `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | `db.username`, `db.password` |
-| `POLARIS_DB_SSL_MODE`, `POLARIS_DB_PARAMS` | `db.ssl.mode`, `db.params` |
-| `POLARIS_BIND`, as in `0.0.0.0:2096` | `ws.host` and `ws.port`, those in the table too |
+| `OCTANE_CONFIG` | looking for `config.ini` |
+| `OCTANE_DB_HOST`, `OCTANE_DB_PORT` | `db.hostname`, `db.port` |
+| `OCTANE_DB_NAME` | `db.database` |
+| `OCTANE_DB_USER`, `OCTANE_DB_PASSWORD` | `db.username`, `db.password` |
+| `OCTANE_DB_SSL_MODE`, `OCTANE_DB_PARAMS` | `db.ssl.mode`, `db.params` |
+| `OCTANE_BIND`, as in `0.0.0.0:2096` | `ws.host` and `ws.port`, those in the table too |
 | `RUST_LOG`, as in `debug` | how much is reported, which is `info` |
+
+The names these had before, with `POLARIS_` in front, still work.
 
 ## When it does not start
 

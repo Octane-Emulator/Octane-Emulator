@@ -2,19 +2,19 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::chest::{Chest, Inside, Keeps, Lid, Order as Turn};
-use polaris_game::furniture::wired::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::chest::{Chest, Inside, Keeps, Lid, Order as Turn};
+use octane_game::furniture::wired::{
     Aspects, Check, Deed, Earnings, Extra, Family, Form, FurniSource, Holder, Looks, Models,
     Operand, Order, Payment, Payout, Picks, Quantifier,
     Quantifier::{All, Any},
     Selector, Setup, Snapshot, Sorts, Sought, Stocktaking, Stored, Subject, Trigger, UserSource,
     Variable,
 };
-use polaris_game::{
+use octane_game::{
     ChestCommand, ChestGift, ChestWish, Command, Entry, ItemId, Moved, VisitId, WiredCommand,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::chests::{chest, pieces, with_coins, with_pieces};
 use super::super::stage::{Ear, at, enter, tick};

@@ -1,7 +1,7 @@
 //! What is known of somebody, in the database.
 
 use mysql::{Row, params};
-use polaris_game::room::profile::Backdrop;
+use octane_game::room::profile::Backdrop;
 
 use super::records::ProfileRecords;
 use super::{Bond, Flourish, Gallery, Part, Portrait, Reserve, Setting, stood};

@@ -1,11 +1,11 @@
 //! What everybody in a room sees of what somebody has achieved.
 
-use polaris_game::room::Order;
-use polaris_game::room::profile::Introduction;
-use polaris_game::{Command, Emotion, Line, Rights, Voice};
-use polaris_protocol::{Header, Packet, PacketWriter};
+use octane_game::room::Order;
+use octane_game::room::profile::Introduction;
+use octane_game::{Command, Emotion, Line, Rights, Voice};
+use octane_protocol::{Header, Packet, PacketWriter};
 
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::enter;
 use super::games::room_with;

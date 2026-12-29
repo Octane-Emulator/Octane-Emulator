@@ -2,8 +2,8 @@
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, TxOpts, params};
-use polaris_game::ItemId;
-use polaris_persistence::Prepared;
+use octane_game::ItemId;
+use octane_persistence::Prepared;
 
 use super::{Endpoint, Network, Networks};
 use crate::store::{Columns, StoreError};

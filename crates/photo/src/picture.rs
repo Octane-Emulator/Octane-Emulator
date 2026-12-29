@@ -1,7 +1,7 @@
 //! Pictures, and what is done with a whole one.
 
 use jpeg_encoder::{ColorType, Encoder, EncodingError, SamplingFactor};
-use polaris_badge::{Pixel, share};
+use octane_badge::{Pixel, share};
 
 use crate::area::Area;
 use crate::ink::Ink;

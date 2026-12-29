@@ -2,8 +2,8 @@
 //!
 //! These have so many fields of their own that each has a text of its own as well.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     Address, Age, Cells, ChangeCells, Check, CompareCells, Deed, Description, Extra, FurniSource,
     Having, Holder, Layout, Maker, Moments, Operand, Operation, Order, Origins, Picks, Quantifier,
     Rank, Ranking, Selector, Setup, Sought, Subject, TableWatch, Trigger, Unit, UserSource,

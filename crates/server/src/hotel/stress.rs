@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Kind, Mount, Nature};
-use polaris_game::{Command, furniture::wired::BoxKind};
-use polaris_game::{Definition, Fitting, LoadCommand, LoadTally, Scenario, Stress};
+use octane_game::furniture::{Kind, Mount, Nature};
+use octane_game::{Command, furniture::wired::BoxKind};
+use octane_game::{Definition, Fitting, LoadCommand, LoadTally, Scenario, Stress};
 
 use super::entrance::key;
 use super::{Hotel, Moment};

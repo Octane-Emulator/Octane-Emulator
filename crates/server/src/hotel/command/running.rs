@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::{BotRule, Command, Rights};
-use polaris_net::ConnectionId;
+use octane_game::{BotRule, Command, Rights};
+use octane_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;

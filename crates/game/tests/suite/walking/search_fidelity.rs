@@ -4,7 +4,7 @@
 //! `GridSearch` found across them: walls, seats, steps, people standing about,
 //! squares the walker may override, and every combination of the room's settings.
 
-use polaris_game::{Ending, Grid, Position, Rules, Search, Tile, TileState};
+use octane_game::{Ending, Grid, Position, Rules, Search, Tile, TileState};
 
 const GOLDEN: &str = include_str!("../../golden/paths.txt");
 

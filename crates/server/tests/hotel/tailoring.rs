@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::club::ClubCare;
-use polaris_server::club::Membership;
-use polaris_server::looks::pattern::Pattern;
-use polaris_server::looks::{Fitting, LooksCare, Tailor};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::club::ClubCare;
+use octane_server::club::Membership;
+use octane_server::looks::pattern::Pattern;
+use octane_server::looks::{Fitting, LooksCare, Tailor};
 
 use crate::adorning::{furnished, inside, use_it};
 use crate::looks::{keep, wear};

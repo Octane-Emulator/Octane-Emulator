@@ -1,12 +1,12 @@
 //! Calendars, as they are kept without a database.
 
-use polaris_server::calendar::records::{CalendarRecords, Found, Opening};
-use polaris_server::calendar::{Campaign, Opened};
-use polaris_server::club::Joined;
-use polaris_server::pet::Fauna;
-use polaris_server::purse::Verdict;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::calendar::records::{CalendarRecords, Found, Opening};
+use octane_server::calendar::{Campaign, Opened};
+use octane_server::club::Joined;
+use octane_server::pet::Fauna;
+use octane_server::purse::Verdict;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::Memory;
 

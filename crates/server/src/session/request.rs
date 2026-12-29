@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::WallPlace;
-use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, PromiseWish};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::furniture::WallPlace;
+use octane_game::{BotId, Direction, ItemId, PetId, Placement, Position, PromiseWish};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
 use super::arcade::ArcadeRequest;
@@ -124,7 +124,7 @@ const MOVE_BOT: Header = Header::new(9498);
 pub const PONG: Header = Header::new(2596);
 
 /// What a client sends all at once when it goes to a room, right after everything it sends on
-/// logging in. See [`GlobalLimit::Exempt`](polaris_net::GlobalLimit::Exempt).
+/// logging in. See [`GlobalLimit::Exempt`](octane_net::GlobalLimit::Exempt).
 pub const ENTRY_BURST: [Header; 4] = [LOAD_ROOM, FIRST_FLOOR, ROOM_FLOOR, ROOM_DATA];
 
 /// How many things may be picked up at once.
@@ -799,9 +799,9 @@ fn use_of(body: &mut PacketReader<'_>) -> Result<Request, ReadError> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use polaris_game::furniture::WallPlace;
-    use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
-    use polaris_protocol::{Header, PacketWriter, frame};
+    use octane_game::furniture::WallPlace;
+    use octane_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
+    use octane_protocol::{Header, PacketWriter, frame};
 
     use super::{NOWHERE, PetRequest, Request, WiredRequest};
     use crate::chat::{Said, Tone};

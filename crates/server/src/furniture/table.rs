@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Transaction, TxOpts, params};
-use polaris_game::furniture::highscore::Marks;
-use polaris_game::furniture::{
+use octane_game::furniture::highscore::Marks;
+use octane_game::furniture::{
     Cracks, Crest, CrestLook, Dial, Drawing, Kind, Lights, Limited, Membership, Mount, Nature,
     Parcel, Record, Service, Shuffle, Spot, Worth,
 };
-use polaris_game::{Definition, Item, ItemId, Lease};
-use polaris_persistence::Prepared;
+use octane_game::{Definition, Item, ItemId, Lease};
+use octane_persistence::Prepared;
 
 use super::catalogue::is_for_pets;
 use super::letting::{Hindrance, Let, Tenancy};
@@ -827,7 +827,7 @@ pub(crate) fn light(conn: &mut Conn, room: i32, lights: &Lights) -> Result<(), S
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::furniture::Limited;
+    use octane_game::furniture::Limited;
 
     use super::{heights_of, is_out_of_sight, limited_of};
 

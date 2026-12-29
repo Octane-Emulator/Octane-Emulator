@@ -3,11 +3,11 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::event::RoomEvent;
-use polaris_server::furniture::StoredItem;
-use polaris_server::room::Access;
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::event::RoomEvent;
+use octane_server::furniture::StoredItem;
+use octane_server::room::Access;
+use octane_server::sample;
 
 use crate::handouts::{boxes, lay};
 use crate::memory::Tables;

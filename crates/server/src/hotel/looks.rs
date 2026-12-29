@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use polaris_game::room::packet::looks;
-use polaris_game::room::profile::{Gender, GroupRole, Introduction};
-use polaris_game::{Command, Goal, Step};
-use polaris_net::ConnectionId;
+use octane_game::room::packet::looks;
+use octane_game::room::profile::{Gender, GroupRole, Introduction};
+use octane_game::{Command, Goal, Step};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

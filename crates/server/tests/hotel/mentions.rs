@@ -1,6 +1,6 @@
 //! Naming people in what is said, over a connection.
 
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 
 use crate::people::*;
 use crate::world::{Client, World, number};

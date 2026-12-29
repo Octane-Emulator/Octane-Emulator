@@ -1,6 +1,6 @@
 //! People who are not what they are: out of sight, an animal to everybody, or led by somebody else.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::chat::Line;
 use super::ledger::Entry;

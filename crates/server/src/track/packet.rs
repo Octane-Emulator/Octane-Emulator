@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use polaris_game::Goal;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::Goal;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::edit::{Outcome, REWARDS};
 use super::{Claim, Journey, Level, Prize, Track, Tracks, Upgrade, nearest};

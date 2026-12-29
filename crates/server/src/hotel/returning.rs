@@ -6,10 +6,10 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use polaris_game::{Command, Order};
+use octane_game::{Command, Order};
 
-use polaris_net::ConnectionId;
-use polaris_session::Ticket;
+use octane_net::ConnectionId;
+use octane_session::Ticket;
 
 use super::entrance::key;
 use super::moderation::WATCH;

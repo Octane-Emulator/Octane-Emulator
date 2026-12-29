@@ -1,8 +1,8 @@
 //! Frank, who serves, answers and shows people out.
 
-use polaris_game::room::bot::{BotEntry, Lesson, Manners, Trade};
-use polaris_game::{Bot, BotId, Command, Position, Room, Settings};
-use polaris_runtime::Room as _;
+use octane_game::room::bot::{BotEntry, Lesson, Manners, Trade};
+use octane_game::{Bot, BotId, Command, Position, Room, Settings};
+use octane_runtime::Room as _;
 
 use super::bots::{bot, enter_owner, of_unit, room_of, say, settings, standing, ticks};
 use super::stage::{Ear, at, enter, settle};

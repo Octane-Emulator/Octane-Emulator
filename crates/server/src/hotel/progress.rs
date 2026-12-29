@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::{
+use octane_game::{
     Advancement, Entry, Gain, Headway, PursuitDeed, Step, Syllabus, VisitId, WiredCommand,
 };
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::rooms::Visit;

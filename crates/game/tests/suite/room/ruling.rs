@@ -2,14 +2,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{FloorItem, Item, ItemId, Owner};
-use polaris_game::room::packet::{self, Ruling};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Item, ItemId, Owner};
+use octane_game::room::packet::{self, Ruling};
+use octane_game::{
     Adorning, Arrangement, Arrival, Client, Command, Departure, Direction, Entry, Layout, Order,
     Placement, Position, Rights, Room, Settings, VisitId, Voice,
 };
-use polaris_protocol::Packet;
-use polaris_runtime::{Room as _, RoomId};
+use octane_protocol::Packet;
+use octane_runtime::{Room as _, RoomId};
 
 use super::building::{enter, item};
 use super::stage::{DOOR, Ear, Pages, arrival, at, furnished, line, settle, tick};
@@ -382,7 +382,7 @@ fn heard(items: Vec<Item>, sort: u16) -> [Option<String>; 2] {
 
 #[test]
 fn what_rules_a_room_is_told_as_the_emulator_tells_it() {
-    let path = std::env::var("POLARIS_RULING_GOLDEN")
+    let path = std::env::var("OCTANE_RULING_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/ruling.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let (id, other) = (ItemId::new(1), ItemId::new(77));

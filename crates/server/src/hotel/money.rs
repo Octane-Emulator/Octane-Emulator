@@ -6,10 +6,10 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
-use polaris_game::furniture::Nature;
+use octane_game::furniture::Nature;
 
-use polaris_game::{Command, Item, ItemId, Purpose};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Item, ItemId, Purpose};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

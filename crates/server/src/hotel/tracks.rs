@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::Goal;
-use polaris_net::ConnectionId;
+use octane_game::Goal;
+use octane_net::ConnectionId;
 
 use super::command::Typist;
 use super::entrance::key;

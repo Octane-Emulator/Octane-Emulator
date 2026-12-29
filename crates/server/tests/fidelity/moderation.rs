@@ -1,15 +1,15 @@
 //! What moderators are told, and those who call for them, as the emulator tells it.
 
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::account::{Grant, Rank};
-use polaris_server::command::packet::alert;
-use polaris_server::moderation::packet::{self, Clock, Scene, Verdict};
-use polaris_server::moderation::records::Sanction;
-use polaris_server::moderation::{
+use octane_protocol::{Packet, WriteError};
+use octane_server::account::{Grant, Rank};
+use octane_server::command::packet::alert;
+use octane_server::moderation::packet::{self, Clock, Scene, Verdict};
+use octane_server::moderation::records::Sanction;
+use octane_server::moderation::{
     Condition, Dossier, Drawer, Handbook, Handling, Heading, Kind, Line, Manual, Measure, Outcome,
     Preset, Record, Step, Ticket, Topic, Visit,
 };
-use polaris_server::sample;
+use octane_server::sample;
 
 const NOW: i64 = 1_790_000_000;
 const CLOCK: Clock<'_> = Clock {
@@ -351,7 +351,7 @@ fn ours(book: &Handbook, what: &str) -> Result<Packet, WriteError> {
 
 #[test]
 fn moderators_are_told_what_the_emulator_tells_them() {
-    let path = std::env::var("POLARIS_WATCH_GOLDEN")
+    let path = std::env::var("OCTANE_WATCH_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/watch.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let book = book();

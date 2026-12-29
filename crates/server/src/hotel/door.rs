@@ -5,9 +5,9 @@
 
 use std::time::Duration;
 
-use polaris_game::Rights;
-use polaris_game::room::packet::hotel_view;
-use polaris_net::ConnectionId;
+use octane_game::Rights;
+use octane_game::room::packet::hotel_view;
+use octane_net::ConnectionId;
 
 use super::rooms::{INVITED_FOR, Lookup};
 use super::{Hotel, Moment};

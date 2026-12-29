@@ -1,8 +1,8 @@
 //! Watching videos together in a room. See [`cinema`](crate::cinema).
 
-use polaris_game::Rights;
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::Rights;
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::Hotel;
 use super::entrance::key;

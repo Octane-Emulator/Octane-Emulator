@@ -1,21 +1,22 @@
-# polaris-rs
+# Octane-Emulator
 
-A Rust rewrite of the Polaris (Java) hotel emulator. The existing client and the existing database are
+A Rust rewrite of the Polaris (Java) hotel emulator, called polaris-rs before. "Polaris" is always the Java one, and stays where the client
+or the database goes by it: the names of games, the migrations and their history. The existing client and the existing database are
 fixed points: same bytes on the wire, same schema. "The emulator" in these docs is always the Java one.
 
 ## Commands
 
 ```bash
-cargo test -p polaris-game pets          # one crate, tests whose name contains "pets"
+cargo test -p octane-game pets          # one crate, tests whose name contains "pets"
 cargo test --all-targets                 # everything that needs no database (about a minute cold)
 cargo clippy --all-targets -- -D warnings
 cargo fmt
 .claude/skills/check/check.sh            # everything CI's first job runs; use before a push
-cargo run --release -p polaris-game --example load -- wired 7000 free   # what rooms carry; see "Without a hotel"
+cargo run --release -p octane-game --example load -- wired 7000 free   # what rooms carry; see "Without a hotel"
 .claude/skills/check/test-db.sh          # the database tests, against a throwaway MariaDB in Docker
 ```
 
-Without `POLARIS_TEST_DB_HOST` the database tests **return early and report as passed**. After touching
+Without `OCTANE_TEST_DB_HOST` the database tests **return early and report as passed**. After touching
 SQL, a `table.rs`, or `database/`, a green `cargo test` proves nothing: run `test-db.sh`.
 
 Running the hotel itself needs an existing hotel's database; see README. Never point it at one the Java

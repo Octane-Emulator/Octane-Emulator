@@ -10,7 +10,7 @@ mod duration;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use polaris_game::{Playlist, Playlists, Video};
+use octane_game::{Playlist, Playlists, Video};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use thiserror::Error;

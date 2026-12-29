@@ -1,6 +1,6 @@
 //! What a client is told of the games.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const GAMES: Header = Header::new(222);
 const NO_GAME: Header = Header::new(444);

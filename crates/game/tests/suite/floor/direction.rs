@@ -1,6 +1,6 @@
 //! The eight directions.
 
-use polaris_game::Direction;
+use octane_game::Direction;
 
 #[test]
 fn a_rotation_names_the_direction_the_client_means() {

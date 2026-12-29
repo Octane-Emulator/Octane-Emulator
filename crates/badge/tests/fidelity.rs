@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::str::{FromStr, Split};
 
-use polaris_badge::{BadgeCode, Colour, Element, Elements, Picture, Pixel, Place, SIZE};
+use octane_badge::{BadgeCode, Colour, Element, Elements, Picture, Pixel, Place, SIZE};
 
 /// What the reference implementation answered. Its opening comment says how to read it.
 const GOLDEN: &str = include_str!("golden/badges.txt");

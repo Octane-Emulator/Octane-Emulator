@@ -1,7 +1,7 @@
 //! What the staff's own window asks, in the database.
 
 use mysql::{Params, PooledConn, Row, TxOpts, Value, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::{HousekeepingRecords, Permission, Permissions, RankChange, TEMPORARY};
 use super::{Citizen, LogLine, Sheet, Tallies};

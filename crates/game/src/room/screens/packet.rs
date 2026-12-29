@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Playlist, Video};
 use crate::furniture::ItemId;

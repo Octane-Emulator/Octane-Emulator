@@ -1,7 +1,7 @@
 //! What somebody is to a room.
 
-use polaris_game::Rights;
-use polaris_game::room::profile::GroupRole;
+use octane_game::Rights;
+use octane_game::room::profile::GroupRole;
 
 use super::RoomRecord;
 use crate::account::Rank;

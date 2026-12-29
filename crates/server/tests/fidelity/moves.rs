@@ -171,28 +171,28 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table, Wardrobe,
 };
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Articles, Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot,
 };
-use polaris_game::room::bot::{Bot, Lodger};
-use polaris_game::room::chat::{Emotion, Line, Voice};
-use polaris_game::room::pet::{Lodging, Needs, Pet, Words};
-use polaris_game::room::profile::{Gender, GroupRole, Profile};
-use polaris_game::{
+use octane_game::room::bot::{Bot, Lodger};
+use octane_game::room::chat::{Emotion, Line, Voice};
+use octane_game::room::pet::{Lodging, Needs, Pet, Words};
+use octane_game::room::profile::{Gender, GroupRole, Profile};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
     Face, Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, MonitorRules, MonitorWish, Pace,
     Pocket, Position, Presence, Rights, Room, Rules, Settings, SharedNews, Sway, TableEntry, Told,
     Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId, Tick};
-use polaris_server::account::Account;
-use polaris_server::furniture::palette;
-use polaris_server::sample;
-use polaris_server::wired::stored;
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId, Tick};
+use octane_server::account::Account;
+use octane_server::furniture::palette;
+use octane_server::sample;
+use octane_server::wired::stored;
 
 use crate::screen::{self, Screen};
 use crate::tools;
@@ -394,7 +394,7 @@ impl Heard {
     }
 
     fn note(&mut self, packet: &Packet) {
-        let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        let (frame, _) = octane_protocol::frame::decode(packet.frame())
             .unwrap()
             .unwrap();
         let mut body = PacketReader::new(frame.body);
@@ -819,13 +819,13 @@ fn definition(words: &[&str]) -> Definition {
         is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(behaviour, "", ""),
-        service: polaris_game::furniture::Service {
+        service: octane_game::furniture::Service {
             colours: if *behaviour == "recolorable" {
                 palette("piece")
             } else {
                 Vec::new()
             },
-            ..polaris_game::furniture::Service::default()
+            ..octane_game::furniture::Service::default()
         },
         drawing: Drawing::of(facings),
     }
@@ -846,7 +846,7 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             limited: None,
             rented_for: -1,
             allows_underpass: false,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: None,
             crest: None,
             colour: None,
@@ -1365,7 +1365,7 @@ impl Stage {
                 ..WiredPass::default()
             },
             pocket: pocket(who),
-            headway: polaris_game::Headway::default(),
+            headway: octane_game::Headway::default(),
             understands: Understanding {
                 bends: true,
                 jumps: who == 0,

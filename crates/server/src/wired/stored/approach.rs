@@ -1,6 +1,6 @@
 //! What boxes are written down as that have something find its own way to something else.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Approach, ApproachKind, BoxKind, Deed, EffectKind, Errand, FurniSource, Picks, Setup,
 };
 

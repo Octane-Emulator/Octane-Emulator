@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Transaction, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
-use polaris_game::furniture::Gift;
+use octane_game::furniture::Gift;
 
 use super::deal::{Bargain, Struck};
 use super::parcel::{Addressee, Parcel, Unwrapped};

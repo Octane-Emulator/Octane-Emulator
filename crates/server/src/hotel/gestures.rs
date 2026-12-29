@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::{Command, Gesture, Goal, Step, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Gesture, Goal, Step, VisitId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

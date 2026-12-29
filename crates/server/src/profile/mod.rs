@@ -6,7 +6,7 @@ pub(crate) mod table;
 
 use std::collections::HashMap;
 
-use polaris_game::room::profile::{Backdrop, NameStyle, Pose};
+use octane_game::room::profile::{Backdrop, NameStyle, Pose};
 
 use crate::account::Account;
 use crate::guild::Guild;

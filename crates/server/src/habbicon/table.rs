@@ -2,7 +2,7 @@
 
 use mysql::prelude::Queryable;
 use mysql::{Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::HabbiconRecords;
 use super::{Album, Change, Collection, Deed, Found, Icon, Plan, Price, Refusal, Standing};

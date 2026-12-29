@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use polaris_game::furniture::chest::{
+use octane_game::furniture::chest::{
     Access, Alert, Alerts, Care, Entry, Inside, Lid, Lock, Preview, Size, Watch,
 };
 use serde::{Deserialize, Serialize};
@@ -179,7 +179,7 @@ fn line(entry: &Entry) -> Line {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::furniture::chest::{
+    use octane_game::furniture::chest::{
         Alert, Alerts, Entry, Inside, Keeps, Lid, Preview, Size, Watch,
     };
 

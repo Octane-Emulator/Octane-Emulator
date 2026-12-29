@@ -1,7 +1,7 @@
 //! Looking for treasure.
 
-use polaris_game::{Command, ItemId, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, ItemId, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Moment};

@@ -7,7 +7,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::time::{Duration, Instant};
 
-use polaris_photo::Fetch;
+use octane_photo::Fetch;
 use ureq::config::Config;
 use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
@@ -47,7 +47,7 @@ impl Fetcher {
             .proxy(None)
             .max_redirects(0)
             .max_idle_connections(0)
-            .user_agent("Polaris-Camera")
+            .user_agent("Octane-Camera")
             .accept("image/*")
             .timeout_connect(Some(care.patience_to_connect))
             .timeout_recv_response(Some(care.patience_to_read))
@@ -195,7 +195,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use polaris_photo::Fetch as _;
+    use octane_photo::Fetch as _;
 
     use super::{FetchCare, Fetcher, is_internal, is_trusted};
 

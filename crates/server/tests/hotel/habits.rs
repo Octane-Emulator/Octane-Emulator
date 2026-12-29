@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use polaris_game::floor::Tells;
-use polaris_protocol::PacketReader;
-use polaris_server::chat::Word;
-use polaris_server::command::packet::Window;
-use polaris_server::habits::{SONG, Welcome};
+use octane_game::floor::Tells;
+use octane_protocol::PacketReader;
+use octane_server::chat::Word;
+use octane_server::command::packet::Window;
+use octane_server::habits::{SONG, Welcome};
 
 use crate::people::{SHOUT, WHISPER, careful, grant, line, rooms, talk, text, together, with};
 use crate::world::World;

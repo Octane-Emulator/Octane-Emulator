@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Line, LogLevel, LogQuery, Monitor, Trouble};
 use crate::room::wired::chests::TOO_MANY_ASKED;

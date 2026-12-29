@@ -12,14 +12,14 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use polaris_game::furniture::chest::{self, Chest, Inside, Order, Refusal, Seeds, Settled};
-use polaris_game::furniture::{Kind, Limited, Mount, packet as furniture};
-use polaris_game::{Definition, Item, ItemId};
-use polaris_protocol::{Header, Packet, PacketWriter};
-use polaris_server::chest::counter::{Counter, Mistake, Offer};
-use polaris_server::chest::{Notice, StoredChest, StoredPiece, packet, settings, size};
-use polaris_server::furniture::{Article, Catalogue, Category, StoredItem};
-use polaris_server::sample;
+use octane_game::furniture::chest::{self, Chest, Inside, Order, Refusal, Seeds, Settled};
+use octane_game::furniture::{Kind, Limited, Mount, packet as furniture};
+use octane_game::{Definition, Item, ItemId};
+use octane_protocol::{Header, Packet, PacketWriter};
+use octane_server::chest::counter::{Counter, Mistake, Offer};
+use octane_server::chest::{Notice, StoredChest, StoredPiece, packet, settings, size};
+use octane_server::furniture::{Article, Catalogue, Category, StoredItem};
+use octane_server::sample;
 
 use crate::{Fields, hex};
 

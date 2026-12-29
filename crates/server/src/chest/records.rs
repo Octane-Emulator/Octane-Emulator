@@ -1,6 +1,6 @@
 //! What the database is asked about chests.
 
-use polaris_game::ItemId;
+use octane_game::ItemId;
 
 use super::ledger::{Details, Line, Overview, Query};
 use super::{Emptied, Emptying, Enlarging, Filling, Notice, Page, Settlement};

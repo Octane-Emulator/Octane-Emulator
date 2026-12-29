@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use mysql::prelude::Queryable;
 use mysql::{Params, Row, TxOpts, Value};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::books::{Books, Past, Reach, References, State};
 use super::records::StudioRecords;

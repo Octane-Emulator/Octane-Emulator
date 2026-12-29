@@ -1,6 +1,6 @@
 //! Reading what a bot is to say.
 
-use polaris_game::room::bot::Patter;
+use octane_game::room::bot::Patter;
 
 use crate::chat::{settle, shorten};
 

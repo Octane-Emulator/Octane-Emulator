@@ -3,17 +3,17 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
-use polaris_game::room::Revision;
-use polaris_game::room::pet::{
+use octane_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
+use octane_game::room::Revision;
+use octane_game::room::pet::{
     Horse, Lodging, Looks, Needs, PetEntry, PetRules, Saddle, Species, Teaching, Temper, Vocal,
     Words,
 };
-use polaris_game::{
+use octane_game::{
     Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Goal, Item, ItemId,
     Licence, Pet, PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
 };
-use polaris_runtime::{Next, Room as _};
+use octane_runtime::{Next, Room as _};
 
 use super::revisions::revision;
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
@@ -154,7 +154,7 @@ fn furniture(
         is_invisible: false,
         states,
         kind: Kind::named(behaviour),
-        service: polaris_game::furniture::Service::default(),
+        service: octane_game::furniture::Service::default(),
         drawing: Drawing::default(),
     };
     FloorItem {
@@ -170,7 +170,7 @@ fn furniture(
             limited: None,
             rented_for: -1,
             allows_underpass: false,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: None,
             crest: None,
             colour: None,
@@ -614,7 +614,7 @@ fn a_pet_is_given_what_somebody_holds() {
     ticks(&mut room, 4);
     assert!(!ear.take().iter().any(|h| h.contains("pleased")));
 
-    room.apply(Command::Order(owner, polaris_game::Order::Hold(5)));
+    room.apply(Command::Order(owner, octane_game::Order::Hold(5)));
     ear.take();
     room.apply(Command::GivePet(owner, REX));
     assert_eq!(ear.take(), ["1 holds 0", "0 is pleased"]);

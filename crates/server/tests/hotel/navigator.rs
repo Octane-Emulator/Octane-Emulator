@@ -1,10 +1,10 @@
 //! Finding a room to go to.
 
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::friend::Friend;
-use polaris_server::navigator::{Category, ListMode, PublicCategory, Saved, Shown};
-use polaris_server::room::{Access, RoomRecord, Standing};
-use polaris_server::{House, Settings, sample};
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::friend::Friend;
+use octane_server::navigator::{Category, ListMode, PublicCategory, Saved, Shown};
+use octane_server::room::{Access, RoomRecord, Standing};
+use octane_server::{House, Settings, sample};
 
 use crate::memory::Tables;
 use crate::people::with;
@@ -180,7 +180,7 @@ async fn what_staff_have_picked_is_under_its_heading_once_the_navigator_is_read_
     let staff = |tables: &mut Tables| {
         let mut account = sample::account(1);
         let permission = "cmd_update_navigator".to_owned();
-        let everywhere = polaris_server::account::Grant::Held;
+        let everywhere = octane_server::account::Grant::Held;
         account.rank.permissions.insert(permission, everywhere);
         tables.tickets.insert("a-ticket-for-1".to_owned(), account);
         tables.directory.publics.push(PublicCategory {

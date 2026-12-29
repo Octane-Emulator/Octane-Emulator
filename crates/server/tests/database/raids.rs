@@ -1,9 +1,9 @@
 //! How rooms are protected from raids and whether they show videos, in the database.
 
-use polaris_server::cinema::records::CinemaRecords as _;
-use polaris_server::raid::records::RaidRecords as _;
-use polaris_server::raid::{Guard, Summary, Trigger};
-use polaris_server::store::Store as _;
+use octane_server::cinema::records::CinemaRecords as _;
+use octane_server::raid::records::RaidRecords as _;
+use octane_server::raid::{Guard, Summary, Trigger};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

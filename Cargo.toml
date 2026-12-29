@@ -20,14 +20,14 @@ license = "MIT"
 repository = "https://github.com/SimoLeoLife/polaris-rs"
 
 [workspace.dependencies]
-polaris-protocol = { path = "crates/protocol" }
-polaris-runtime = { path = "crates/runtime" }
-polaris-net = { path = "crates/net" }
-polaris-session = { path = "crates/session" }
-polaris-persistence = { path = "crates/persistence" }
-polaris-badge = { path = "crates/badge" }
-polaris-photo = { path = "crates/photo" }
-polaris-game = { path = "crates/game" }
+octane-protocol = { path = "crates/protocol" }
+octane-runtime = { path = "crates/runtime" }
+octane-net = { path = "crates/net" }
+octane-session = { path = "crates/session" }
+octane-persistence = { path = "crates/persistence" }
+octane-badge = { path = "crates/badge" }
+octane-photo = { path = "crates/photo" }
+octane-game = { path = "crates/game" }
 thiserror = "2"
 tracing = "0.1"
 nu-ansi-term = "0.50"

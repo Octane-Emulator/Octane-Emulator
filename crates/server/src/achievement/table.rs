@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Achievement, Advance, Badge, Due, Level, Payment, Progress, Step, Worn};
 use crate::purse::table::book_within;

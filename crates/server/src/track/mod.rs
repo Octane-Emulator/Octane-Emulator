@@ -15,7 +15,7 @@ pub(crate) mod table;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use polaris_game::Goal;
+use octane_game::Goal;
 use sha2::{Digest as _, Sha256};
 
 use crate::campaign::{Campaign, Window};
@@ -508,7 +508,7 @@ pub enum Paid {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::Goal;
+    use octane_game::Goal;
 
     use super::{Journey, Level, Premium, Task, Track, name_of_prize};
     use crate::purse::{Booking, Name};

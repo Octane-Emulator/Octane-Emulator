@@ -1,6 +1,6 @@
 //! Which furniture changes how a horse looks, and how: its name says so.
 
-use polaris_game::room::pet::{Attire, Saddle};
+use octane_game::room::pet::{Attire, Saddle};
 
 /// The horse, by the client's number for it.
 const HORSE: &str = "15";
@@ -68,7 +68,7 @@ pub(crate) fn saddle(article: i32, name: &str, look: &str) -> Saddle {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::room::pet::Attire;
+    use octane_game::room::pet::Attire;
 
     use super::{attire, saddle};
 

@@ -2,9 +2,9 @@
 
 use std::fs;
 
-use polaris_server::House;
-use polaris_server::returning::{Mark, ReturnCare};
-use polaris_server::session::packet::logged_in;
+use octane_server::House;
+use octane_server::returning::{Mark, ReturnCare};
+use octane_server::session::packet::logged_in;
 use serde_json::Value;
 
 fn text<'a>(line: &'a Value, name: &str) -> &'a str {
@@ -27,7 +27,7 @@ fn hex(bytes: &[u8]) -> String {
 
 #[test]
 fn coming_back_is_judged_as_the_emulator_does() {
-    let file = std::env::var("POLARIS_RETURNING_GOLDEN").unwrap_or_else(|_| {
+    let file = std::env::var("OCTANE_RETURNING_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/returning.txt").to_owned()
     });
     let mut lines = 0;

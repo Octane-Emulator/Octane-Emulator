@@ -1,8 +1,8 @@
 //! Boxes that people push about, and cannons that blow people out of the room.
 
-use polaris_game::furniture::{FloorItem, ItemId};
-use polaris_game::{Arrangement, Command, Direction, Position, Rights, Room, Settings, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::furniture::{FloorItem, ItemId};
+use octane_game::{Arrangement, Command, Direction, Position, Rights, Room, Settings, VisitId};
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, arrival, at, furnished, tick};

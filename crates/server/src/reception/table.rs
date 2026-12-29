@@ -1,7 +1,7 @@
 //! The reception's questions, asked of the emulator's tables.
 
 use mysql::{Transaction, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::care::{Secret, Welcome};
 use super::records::{

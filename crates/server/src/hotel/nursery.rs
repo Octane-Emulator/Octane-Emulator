@@ -1,12 +1,12 @@
 //! Pets that come and go: plants from seeds, the young of two in a nest, and those that retire.
 
-use polaris_game::furniture::{FloorItem, Item};
-use polaris_game::room::pet::packet::{self, Retirement, SeedShown};
-use polaris_game::room::pet::{
+use octane_game::furniture::{FloorItem, Item};
+use octane_game::room::pet::packet::{self, Retirement, SeedShown};
+use octane_game::room::pet::{
     Courting, Litter, Lodging, NestOrder, PetEntry, Seedling, Seeds, Wish,
 };
-use polaris_game::{Command, ItemId, Pet, PetId, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, ItemId, Pet, PetId, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::pets::placing_licence;
@@ -84,7 +84,7 @@ impl Hotel {
                 let id = self.visits.get(&visit).map(|visit| visit.id);
                 if let Some(guest) = id.and_then(|id| self.guest(id)) {
                     let licence = placing_licence(&guest.account.rank);
-                    let end = polaris_game::End::Plant(licence.without_limit);
+                    let end = octane_game::End::Plant(licence.without_limit);
                     self.tell_room(room, Command::UseUp(visit, seed, end));
                 }
             }

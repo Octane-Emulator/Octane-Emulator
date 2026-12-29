@@ -6,10 +6,10 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
-use polaris_game::{Command, Filming, Lens};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Header, Packet, PacketReader, WriteError};
-use polaris_session::Visitor;
+use octane_game::{Command, Filming, Lens};
+use octane_net::ConnectionId;
+use octane_protocol::{Header, Packet, PacketReader, WriteError};
+use octane_session::Visitor;
 
 use super::{Hotel, Moment};
 use crate::livecam::packet::OnAir;
@@ -233,7 +233,7 @@ impl Hotel {
             return;
         };
         let panes = [
-            room_packet::pane(&open.record, polaris_game::Rights::None),
+            room_packet::pane(&open.record, octane_game::Rights::None),
             room_packet::thickness(&open.record),
         ];
         let lens = Lens {

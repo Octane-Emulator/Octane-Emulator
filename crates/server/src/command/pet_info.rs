@@ -1,5 +1,5 @@
-use polaris_game::room::pet::Condition;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::room::pet::Condition;
+use octane_protocol::{Packet, WriteError};
 
 use super::packet::Window;
 use crate::knowledge::Texts;

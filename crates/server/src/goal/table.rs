@@ -2,7 +2,7 @@
 
 use mysql::prelude::Queryable;
 use mysql::{Row, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::GoalRecords;
 use super::{Goal, MOST_PRIZES, Share, Won, numbers, prize_for};

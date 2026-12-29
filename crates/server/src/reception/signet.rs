@@ -7,7 +7,7 @@ use base64::Engine;
 use base64::alphabet::STANDARD;
 use base64::engine::general_purpose::{GeneralPurpose, STANDARD_NO_PAD};
 use base64::engine::{DecodePaddingMode, GeneralPurposeConfig};
-use polaris_net::SigningKey;
+use octane_net::SigningKey;
 
 use super::care::Secret;
 use crate::house::Settings;

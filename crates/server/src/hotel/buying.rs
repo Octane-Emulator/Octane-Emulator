@@ -6,10 +6,10 @@
 use std::hash::{BuildHasher, RandomState};
 use std::time::{Duration, Instant};
 
-use polaris_game::room::pet::packet as pet_packet;
-use polaris_game::room::pet::packet::NameFault;
-use polaris_game::{Goal, Step};
-use polaris_net::ConnectionId;
+use octane_game::room::pet::packet as pet_packet;
+use octane_game::room::pet::packet::NameFault;
+use octane_game::{Goal, Step};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::renting::let_rents_run;

@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::purse::Verdict;
-use polaris_server::quest::{Completion, Pursuit, Quest, Rewards};
-use polaris_server::shop::NewBadge;
+use octane_server::purse::Verdict;
+use octane_server::quest::{Completion, Pursuit, Quest, Rewards};
+use octane_server::shop::NewBadge;
 
 use crate::memory::Tables;
 

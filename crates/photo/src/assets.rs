@@ -6,7 +6,7 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use polaris_badge::{BadgeCode, Elements};
+use octane_badge::{BadgeCode, Elements};
 use serde_json::Value;
 
 use crate::library::{Bounds, Library, Palette, is_safe, text};

@@ -1,8 +1,8 @@
 //! Collectibles: what somebody has of them, and all the ways to come by them. See [`collectible`](crate::collectible).
 
-use polaris_game::{Command, End, Item, ItemId, VisitId};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::{Command, End, Item, ItemId, VisitId};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::command::Typist;
 use super::entrance::key;

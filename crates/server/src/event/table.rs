@@ -1,7 +1,7 @@
 //! Events in `room_promotions`.
 
 use mysql::{Transaction, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::EventRecords;
 use super::{Hosted, Hosting, RoomEvent};

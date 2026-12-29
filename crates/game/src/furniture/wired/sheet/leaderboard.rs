@@ -1,6 +1,6 @@
 //! The forms of boards beside variables.
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 
 use super::{Sheet, length};
 use crate::furniture::wired::leaderboard::Leaderboard;

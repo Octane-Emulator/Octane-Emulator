@@ -3,9 +3,9 @@
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher as _;
 
-use polaris_game::furniture::Mount;
-use polaris_game::{Command, ItemId, Pair};
-use polaris_net::ConnectionId;
+use octane_game::furniture::Mount;
+use octane_game::{Command, ItemId, Pair};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

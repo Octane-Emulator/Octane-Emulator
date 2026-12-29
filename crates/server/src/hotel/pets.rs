@@ -1,10 +1,10 @@
 //! The pets people have, and what they do with those in their room.
 
-use polaris_game::room::Licence;
-use polaris_game::room::pet::packet::{self, NameFault};
-use polaris_game::room::pet::{NestOrder, Pet, PetEntry, PetId, PetRules, Words};
-use polaris_game::{Command, Position, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::room::Licence;
+use octane_game::room::pet::packet::{self, NameFault};
+use octane_game::room::pet::{NestOrder, Pet, PetEntry, PetId, PetRules, Words};
+use octane_game::{Command, Position, VisitId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

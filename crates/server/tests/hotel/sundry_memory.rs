@@ -2,12 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use polaris_server::pet::Fauna;
-use polaris_server::rcon::bounty::BountyRecords as _;
-use polaris_server::shop::{Good, Receipt};
-use polaris_server::store::StoreError;
-use polaris_server::sundry::records::{Claim, SundryRecords};
-use polaris_server::sundry::{Discord, Look, Outcome, RoomWith};
+use octane_server::pet::Fauna;
+use octane_server::rcon::bounty::BountyRecords as _;
+use octane_server::shop::{Good, Receipt};
+use octane_server::store::StoreError;
+use octane_server::sundry::records::{Claim, SundryRecords};
+use octane_server::sundry::{Discord, Look, Outcome, RoomWith};
 
 use crate::memory::Memory;
 

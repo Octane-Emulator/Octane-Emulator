@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::placing::Limits;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::placing::Limits;
+use octane_game::furniture::wired::{
     Deed, DoubleHeight, Doubling, Endowing, FurniSource, Holder, Lasting, Maker, Making, Model,
     Order, Picks, Selector, Setup, Sought, Supply, UserSource, Variable,
 };
-use polaris_game::furniture::{Articles, FloorItem, Kind, Mount};
-use polaris_game::{
+use octane_game::furniture::{Articles, FloorItem, Kind, Mount};
+use octane_game::{
     Bequest, Command, Direction, Entry, ItemId, Provision, Rights, Settings, Stock, VisitId,
     WiredCommand, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle, tick};
 use super::facts::{fact, is};
@@ -336,7 +336,7 @@ fn a_box_takes_doubles_away_and_nothing_else() {
     assert_eq!(entries(&stage), []);
 }
 
-fn made(id: i32) -> polaris_game::Item {
+fn made(id: i32) -> octane_game::Item {
     let mut item = piece(id, "default", 3, FURNITURE, 0.0).item;
     item.state = String::new();
     item

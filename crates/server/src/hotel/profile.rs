@@ -1,7 +1,7 @@
 //! What people see of each other in the window about somebody, and how they like their own client.
 
-use polaris_game::room::profile::Introduction;
-use polaris_net::ConnectionId;
+use octane_game::room::profile::Introduction;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
@@ -234,7 +234,7 @@ impl Hotel {
         });
         if is_theirs && !stays {
             self.tell(whom, kicked());
-            self.have(whom, polaris_game::Order::GetOut);
+            self.have(whom, octane_game::Order::GetOut);
         }
     }
 

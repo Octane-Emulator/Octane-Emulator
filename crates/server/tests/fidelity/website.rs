@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 use std::fs;
 
-use polaris_server::Settings;
-use polaris_server::website::WebsiteCare;
-use polaris_server::website::notary::{Doubt, Notary, Signed, keys};
-use polaris_server::website::scope::may_ask;
+use octane_server::Settings;
+use octane_server::website::WebsiteCare;
+use octane_server::website::notary::{Doubt, Notary, Signed, keys};
+use octane_server::website::scope::may_ask;
 use serde_json::Value;
 
 fn text<'a>(line: &'a Value, name: &str) -> &'a str {
@@ -52,7 +52,7 @@ fn check_signature(line: &Value) {
 
 #[test]
 fn a_website_is_believed_and_let_as_by_the_emulator() {
-    let path = std::env::var("POLARIS_WEBSITE_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_WEBSITE_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/website.txt").to_owned()
     });
     let mut seen = 0;

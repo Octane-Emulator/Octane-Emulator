@@ -14,9 +14,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::Builder;
 
-use polaris_game::furniture::{Facings, Mount};
-use polaris_game::{Definition, Direction};
-use polaris_photo::bundle::{BundleError, description};
+use octane_game::furniture::{Facings, Mount};
+use octane_game::{Definition, Direction};
+use octane_photo::bundle::{BundleError, description};
 use serde_json::Value;
 
 use crate::gamedata::Usual;

@@ -1,6 +1,6 @@
 //! What a client asks about words that are filtered.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const MASK: Header = Header::new(68);
 const LIST_MASKED: Header = Header::new(145);

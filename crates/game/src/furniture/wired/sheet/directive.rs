@@ -1,6 +1,6 @@
 //! What is on the forms of effects that tell people something, or have them say or do it, and of buttons in menus.
 
-use polaris_protocol::PacketWriter;
+use octane_protocol::PacketWriter;
 
 use super::Sheet;
 use crate::furniture::wired::directive::Directive;

@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Being, Bidding, Check, Curve, Deed, Extra, Freeze, Push, Quantifier, Resume, Setup, Shape,
     Spin, Trigger, UserSource,
 };
-use polaris_game::{Command, Direction, Position, Understanding, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Direction, Position, Understanding, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle, tick};
 use super::{FURNITURE, LAMP, Stage, effect, news, picked, piece, says, tells, wants};

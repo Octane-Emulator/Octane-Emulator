@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use mysql::PooledConn;
-use polaris_game::{ItemId, Plant};
-use polaris_persistence::Prepared;
+use octane_game::{ItemId, Plant};
+use octane_persistence::Prepared;
 
 use crate::store::StoreError;
 

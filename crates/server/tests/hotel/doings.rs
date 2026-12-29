@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::Definition;
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Rank, Ranks};
-use polaris_server::sample;
+use octane_game::Definition;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::account::{Rank, Ranks};
+use octane_server::sample;
 
 use crate::guilds::{ask, enter, house, with_guild};
 use crate::memory::Tables;
@@ -38,7 +38,7 @@ pub(crate) fn stack(tables: &mut Tables, first: i32, boxes: &[(&str, &str)]) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {
             kind: Kind::named(behaviour),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             height: 0.5,
             allows_walking: true,
             ..(*article.definition).clone()
@@ -178,7 +178,7 @@ async fn boxes_hear_of_who_comes_into_a_group_and_leaves_it() {
     ask(&mut guest, 998, &[3]).await;
     assert_eq!(line(&mut guest, WHISPER).await.0, "welcome");
     // The owner has them leave, which is the same to a box.
-    let removes = |body: &mut polaris_protocol::PacketWriter| {
+    let removes = |body: &mut octane_protocol::PacketWriter| {
         body.write_i32(3);
         body.write_i32(8);
         body.write_bool(false);
@@ -265,7 +265,7 @@ async fn somebody_chooses_what_boxes_have_put_into_a_menu() {
     let there = [(FIRST + 1, "Wave to them".to_owned(), true)];
     assert_eq!(rows(&mut PacketReader::new(&menu[5..])), there);
     let chooses = |about_somebody: bool, of: i32, button: i32| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_bool(about_somebody);
             body.write_i32(of);
             body.write_i32(button);

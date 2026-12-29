@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::Room;
 use super::bot::BotId;

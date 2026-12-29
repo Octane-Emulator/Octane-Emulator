@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 
-use polaris_protocol::Header;
+use octane_protocol::Header;
 
 /// A whole number of seconds since the Unix epoch, as the reference implementation counts time
 /// here.

@@ -1,6 +1,6 @@
 //! What a client is told of rooms as things to have.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const FAVOURITES: Header = Header::new(151);
 const MAY_CREATE: Header = Header::new(378);

@@ -1,7 +1,7 @@
 //! What somebody is told of a blueprint they have built, or would like to: every box on it and what becomes of that, as JSON.
 
-use polaris_game::furniture::wired::DrawnBox;
-use polaris_game::{Appraisal, Construction, Fate, Finding, ItemId};
+use octane_game::furniture::wired::DrawnBox;
+use octane_game::{Appraisal, Construction, Fate, Finding, ItemId};
 use serde::Serialize;
 
 use super::Status;

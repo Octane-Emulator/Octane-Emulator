@@ -2,7 +2,7 @@
 
 use std::hash::{BuildHasher as _, RandomState};
 
-use polaris_game::furniture::Gift as Card;
+use octane_game::furniture::Gift as Card;
 
 use super::super::collectibles::acquire;
 use super::super::ledger::MOVABLES;

@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use polaris_server::whisper::{OwnKey, PageKey};
+use octane_server::whisper::{OwnKey, PageKey};
 use serde_json::{Value, json};
 
 use crate::reception::{credentials, hotel, text};

@@ -2,19 +2,19 @@
 
 use std::sync::Arc;
 
-use polaris_game::Position;
-use polaris_game::floor::Direction;
-use polaris_game::furniture::details::{Details, dressed};
-use polaris_game::furniture::{
+use octane_game::Position;
+use octane_game::floor::Direction;
+use octane_game::furniture::details::{Details, dressed};
+use octane_game::furniture::{
     Cracks, Definition, Drawing, FloorItem, Item, ItemId, Kind, Limited, Mount, Owner, Service,
     Shown, Stage, packet,
 };
-use polaris_game::room::packet as room_packet;
-use polaris_protocol::Packet;
+use octane_game::room::packet as room_packet;
+use octane_protocol::Packet;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_DETAILS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_DETAILS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/details.txt").into()
     });
     std::fs::read_to_string(path).unwrap()
@@ -140,7 +140,7 @@ fn what_furniture_shows_is_as_the_emulator_has_it() {
 
 #[test]
 fn what_breaks_is_told_of_and_filled_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_CRACKS_GOLDEN")
+    let path = std::env::var("OCTANE_CRACKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/cracks.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut compared = 0;

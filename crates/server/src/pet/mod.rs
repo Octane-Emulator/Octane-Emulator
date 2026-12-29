@@ -1,7 +1,7 @@
 //! The hotel's side of its pets: whose they are, what they may be called, and how they are kept in
 //! the database.
 //!
-//! What a pet does is [the room's](polaris_game::room::pet), for as long as the room is open. Like a
+//! What a pet does is [the room's](octane_game::room::pet), for as long as the room is open. Like a
 //! bot, a pet is always in exactly one place: in a room, or with its owner.
 
 pub mod packet;
@@ -16,9 +16,9 @@ pub(crate) mod table;
 
 use std::ops::RangeInclusive;
 
-use polaris_game::PetId;
-use polaris_game::room::pet::Temper;
-use polaris_game::room::pet::packet::NameFault;
+use octane_game::PetId;
+use octane_game::room::pet::Temper;
+use octane_game::room::pet::packet::NameFault;
 
 pub use fauna::{Breed, Fauna};
 pub use parcel::{Newborn, Unpacking};
@@ -94,7 +94,7 @@ pub struct Whereabouts {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::room::pet::packet::NameFault;
+    use octane_game::room::pet::packet::NameFault;
 
     use crate::House;
 

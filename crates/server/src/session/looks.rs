@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::room::profile::Gender;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::looks::Look;
 

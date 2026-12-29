@@ -1,6 +1,6 @@
 //! What the staff's own window is told.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Bustle, Citizen, LogLine, Maintenance, Premises, Tallies};
 use super::{hides_mail, masked_address, masked_mail, normal};
@@ -15,9 +15,6 @@ const OVERVIEW: Header = Header::new(9204);
 const LOG: Header = Header::new(9205);
 const SHEET: Header = Header::new(9206);
 const MAINTENANCE: Header = Header::new(9207);
-
-/// What the window calls the hotel's version.
-const VERSION: &str = "Polaris";
 
 /// How many of something there are.
 fn count(packet: &mut PacketWriter, length: usize) {
@@ -150,11 +147,12 @@ pub fn rooms(rooms: &[(Premises, Bustle)]) -> Result<Packet, WriteError> {
 ///
 /// # Errors
 ///
-/// None that can happen: the packet is of one size.
+/// [`WriteError`] when the name of the software is too long.
 pub fn overview(
     (people, open): (i32, i32),
     tallies: &Tallies,
     open_for: i32,
+    software: &str,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(OVERVIEW);
     for number in [
@@ -171,7 +169,7 @@ pub fn overview(
     ] {
         packet.write_i32(number);
     }
-    packet.write_string(VERSION)?;
+    packet.write_string(software)?;
     Packet::seal(packet)
 }
 

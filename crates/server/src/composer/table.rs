@@ -2,7 +2,7 @@
 
 use mysql::prelude::Queryable;
 use mysql::{Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::{ComposerRecords, Composing};
 use super::{EMPTY, EMPTY_LASTS, Refusal};

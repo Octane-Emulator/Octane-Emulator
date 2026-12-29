@@ -1,5 +1,5 @@
 [package]
-name = "polaris-runtime"
+name = "octane-runtime"
 description = "Room shards, exclusive room ownership and the tick loop."
 version.workspace = true
 edition.workspace = true

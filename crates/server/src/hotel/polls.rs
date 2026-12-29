@@ -1,8 +1,8 @@
 //! Asking people the poll of a room. See [`poll`](crate::poll).
 
-use polaris_game::Command;
-use polaris_net::ConnectionId;
-use polaris_protocol::Packet;
+use octane_game::Command;
+use octane_net::ConnectionId;
+use octane_protocol::Packet;
 
 use super::entrance::key;
 use super::{Hotel, OpenRoom};

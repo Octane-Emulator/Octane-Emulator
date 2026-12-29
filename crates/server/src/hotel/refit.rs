@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::Hues;
-use polaris_net::ConnectionId;
+use octane_game::furniture::Hues;
+use octane_net::ConnectionId;
 
 use super::housekeeping::later;
 use super::{Hotel, Message, Moment};

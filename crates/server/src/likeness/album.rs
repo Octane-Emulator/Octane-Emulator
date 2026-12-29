@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use std::{fs, io};
 
-use polaris_photo::{NoStrip, Picture, Spot, Strip};
+use octane_photo::{NoStrip, Picture, Spot, Strip};
 
 use super::records::Likeness;
 use super::{AlbumCare, Kind, LARGEST, MOST, is_picture};

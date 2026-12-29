@@ -1,7 +1,7 @@
 //! What boxes are written down as that find something, leave some of what is found or count it.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     Action, Area, BoxKind, Check, Comparison, Filter, FurniSource, Holder, Picks, Relation,
     Selector, SelectorKind, Setup, Sorts, Sought, Source as Around, Surroundings, UserSource,
 };

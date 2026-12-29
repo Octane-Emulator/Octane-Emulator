@@ -2,21 +2,21 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::window::{Body, Dialog, Window, WindowKind};
-use polaris_game::furniture::wired::{
+use octane_game::furniture::window::{Body, Dialog, Window, WindowKind};
+use octane_game::furniture::wired::{
     BoxKind, Check, Condition, Description, Holder, Layout, Once, PersonCheck, Setup, SharedId,
     StoredRows, Table,
 };
-use polaris_game::furniture::{Kind, Record, Spot};
-use polaris_game::{
+use octane_game::furniture::{Kind, Record, Spot};
+use octane_game::{
     Arrangement, Definition, Direction, Held, Item, ItemId, Keeper, Position, TableEntry,
     VariableEntry,
 };
-use polaris_server::furniture::window;
-use polaris_server::link::{Endpoint, Network, Networks};
-use polaris_server::sample;
-use polaris_server::store::{Change, Store};
-use polaris_server::wired::{Masks, stored};
+use octane_server::furniture::window;
+use octane_server::link::{Endpoint, Network, Networks};
+use octane_server::sample;
+use octane_server::store::{Change, Store};
+use octane_server::wired::{Masks, stored};
 
 use super::NOW;
 use super::fixture::Fixture;
@@ -55,7 +55,7 @@ fn what_a_box_is_set_to_is_kept_until_it_is_taken_away() {
     assert_eq!(data(10), "{\"delay\":2}", "it is no box as far as is known");
     taken.definition = Arc::new(Definition {
         kind: Kind::named("wf_act_kick_user"),
-        service: polaris_game::furniture::Service::default(),
+        service: octane_game::furniture::Service::default(),
         ..(*taken.definition).clone()
     });
     hotel.store.put_away(&taken).unwrap();

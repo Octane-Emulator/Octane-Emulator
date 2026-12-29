@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::SoundPack;
-use polaris_game::{Arrangement, Command, Disc, Item, ItemId, Jukebox, MusicOrder, VisitId};
+use octane_game::furniture::Nature;
+use octane_game::furniture::wired::SoundPack;
+use octane_game::{Arrangement, Command, Disc, Item, ItemId, Jukebox, MusicOrder, VisitId};
 
 use super::ledger::MOVABLES;
 use super::{ConnectionId, Hotel, Message, Moment};

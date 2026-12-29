@@ -1,13 +1,13 @@
 //! What people may look like, held to the emulator's own classes.
 
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
 use std::sync::Arc;
 
-use polaris_server::looks::figures::Figures;
-use polaris_server::looks::pattern::{Pattern, Wearer};
-use polaris_server::looks::{Look, LooksCare, is_figure, is_kept, not_theirs, packet};
+use octane_server::looks::figures::Figures;
+use octane_server::looks::pattern::{Pattern, Wearer};
+use octane_server::looks::{Look, LooksCare, is_figure, is_kept, not_theirs, packet};
 
 fn text(digits: &str) -> String {
     if digits == "-" {
@@ -41,7 +41,7 @@ fn looks(written: &str) -> Vec<Look> {
 }
 
 fn figures(data: &str) -> Arc<Figures> {
-    let file = std::env::temp_dir().join(format!("polaris-figures-{}.json", std::process::id()));
+    let file = std::env::temp_dir().join(format!("octane-figures-{}.json", std::process::id()));
     std::fs::write(&file, data).unwrap();
     let figures = Figures::open(&LooksCare {
         figures: file.to_str().unwrap().to_owned(),
@@ -53,7 +53,7 @@ fn figures(data: &str) -> Arc<Figures> {
 
 #[test]
 fn people_look_as_they_may_in_the_emulator() {
-    let path = std::env::var("POLARIS_LOOKS_GOLDEN")
+    let path = std::env::var("OCTANE_LOOKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/looks.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut known = Arc::<Figures>::default();
@@ -107,7 +107,7 @@ fn people_look_as_they_may_in_the_emulator() {
 
 #[test]
 fn clothes_are_made_over_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_PATTERN_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_PATTERN_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/pattern.txt").into()
     });
     let golden = std::fs::read_to_string(path).unwrap();

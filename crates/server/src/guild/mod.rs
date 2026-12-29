@@ -10,7 +10,7 @@ pub mod records;
 pub(crate) mod table;
 
 use forum::Rules;
-use polaris_game::room::profile::Group;
+use octane_game::room::profile::Group;
 
 use crate::account::Rank;
 use crate::purse::{Booked, Currency};

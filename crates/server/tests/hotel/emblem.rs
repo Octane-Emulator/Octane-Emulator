@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use polaris_server::emblem::Terms;
+use octane_server::emblem::Terms;
 use serde_json::{Value, json};
 
 use crate::camera::Folder;

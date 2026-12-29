@@ -2,9 +2,9 @@
 
 use std::fmt::Write as _;
 
-use polaris_game::room::profile::Introduction;
-use polaris_game::{Command, Findings, ItemId, Order, Shape, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::room::profile::Introduction;
+use octane_game::{Command, Findings, ItemId, Order, Shape, VisitId};
+use octane_net::ConnectionId;
 
 use super::{Outcome, Typist};
 use crate::account::packet::{looks_like, user_data};
@@ -14,7 +14,7 @@ use crate::hotel::entrance::key;
 use crate::hotel::{Hotel, Moment};
 use crate::looks::{Fitting, not_theirs};
 use crate::session::Touch;
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 
 /// The effect of a dance from Korea, and how many seconds it lasts.
 const HABNAM: (i32, i32) = (140, 30);

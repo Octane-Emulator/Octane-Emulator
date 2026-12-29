@@ -1,6 +1,6 @@
 //! A room as it stands in the database.
 
-use polaris_game::IdleChoice;
+use octane_game::IdleChoice;
 
 use crate::event::RoomEvent;
 use crate::soundboard::Pressers;

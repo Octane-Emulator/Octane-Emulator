@@ -11,7 +11,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use polaris_net::{WebReply, WebRequest};
+use octane_net::{WebReply, WebRequest};
 use serde::Serialize;
 
 use crate::pages::{Page, reply, wrong};

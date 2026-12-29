@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::sync::Arc;
 
-use polaris_protocol::Packet;
-use polaris_server::furniture::{Article, Catalogue, Sort, packet::unwrapped};
-use polaris_server::recycler::{Prize, Prizes, RecyclerCare, counts_for, day_on, packet};
-use polaris_server::sample;
+use octane_protocol::Packet;
+use octane_server::furniture::{Article, Catalogue, Sort, packet::unwrapped};
+use octane_server::recycler::{Prize, Prizes, RecyclerCare, counts_for, day_on, packet};
+use octane_server::sample;
 
 use super::hex;
 
@@ -21,7 +21,7 @@ fn article(id: i32) -> Article {
     let definition = Arc::make_mut(&mut article.definition);
     definition.name = format!("item_{id}");
     if id % 5 == 0 {
-        definition.mount = polaris_game::furniture::Mount::Wall;
+        definition.mount = octane_game::furniture::Mount::Wall;
         article.sort = Sort::Wall;
     }
     article
@@ -129,7 +129,7 @@ fn single(line: &[&str]) {
 
 #[test]
 fn prizes_are_drawn_and_told_the_same() {
-    let place = std::env::var("POLARIS_RECYCLER_GOLDEN");
+    let place = std::env::var("OCTANE_RECYCLER_GOLDEN");
     let place = place.unwrap_or_else(|_| "tests/golden/recycler.txt".to_owned());
     let text = fs::read_to_string(place).unwrap();
     let catalogue: Catalogue = (1..=120).filter(|id| id % 40 != 7).map(article).collect();

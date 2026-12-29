@@ -1,8 +1,8 @@
 //! Prizes in the table `wired_rewards_given`, and what else boxes give people.
 
 use mysql::{Transaction, TxOpts};
-use polaris_game::ItemId;
-use polaris_persistence::Prepared;
+use octane_game::ItemId;
+use octane_persistence::Prepared;
 
 use super::records::PrizeRecords;
 use super::{BadLuck, Claim, Draw, Drawn, Stake, Winnings};

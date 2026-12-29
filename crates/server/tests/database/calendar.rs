@@ -4,13 +4,13 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_protocol::Packet;
-use polaris_server::calendar::packet::{self, Eyes};
-use polaris_server::calendar::records::{CalendarRecords as _, Opening};
-use polaris_server::calendar::{CalendarCare, Campaign, Opened, Reward};
-use polaris_server::furniture::Catalogue;
-use polaris_server::pet::Fauna;
-use polaris_server::sample;
+use octane_protocol::Packet;
+use octane_server::calendar::packet::{self, Eyes};
+use octane_server::calendar::records::{CalendarRecords as _, Opening};
+use octane_server::calendar::{CalendarCare, Campaign, Opened, Reward};
+use octane_server::furniture::Catalogue;
+use octane_server::pet::Fauna;
+use octane_server::sample;
 
 use super::Fixture;
 
@@ -162,7 +162,7 @@ fn calendars_are_as_the_emulator_has_them() {
     let Some(hotel) = Fixture::new() else {
         return;
     };
-    let path = std::env::var("POLARIS_CALENDAR_GOLDEN")
+    let path = std::env::var("OCTANE_CALENDAR_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/calendar.txt".to_owned());
     let golden = std::fs::read_to_string(path).unwrap();
     // A hotel that has run for years does not let anybody have the same reward twice. The answers are of one that does.

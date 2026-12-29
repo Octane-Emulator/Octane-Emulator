@@ -1,7 +1,7 @@
 //! What is done with people because a website asks for it.
 
-use polaris_game::Command;
-use polaris_game::room::profile::Introduction;
+use octane_game::Command;
+use octane_game::room::profile::Introduction;
 
 use super::super::entrance::key;
 use super::super::friends::FRIENDSHIPS;

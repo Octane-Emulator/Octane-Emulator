@@ -1,6 +1,6 @@
 //! The rooms the livecam shows.
 
-use polaris_server::livecam::records::LivecamRecords as _;
+use octane_server::livecam::records::LivecamRecords as _;
 
 use super::Fixture;
 

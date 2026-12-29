@@ -12,8 +12,8 @@ use std::thread::Builder;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use flate2::read::ZlibDecoder;
-use polaris_badge::{Colour, Element, Elements};
-use polaris_photo::{
+use octane_badge::{Colour, Element, Elements};
+use octane_photo::{
     Assets, Brief, Fetching, Late, Limits, NotAScene, Picture, Places, Scene, client_clock,
     is_sealed,
 };
@@ -333,7 +333,7 @@ pub(crate) fn elements(parts: &Parts, folder: &Path) -> Elements {
 }
 
 /// The picture of a part of a badge.
-fn layer(folder: &Path, name: &str) -> Option<polaris_badge::Picture> {
+fn layer(folder: &Path, name: &str) -> Option<octane_badge::Picture> {
     if name.is_empty() || folder.as_os_str().is_empty() {
         return None;
     }
@@ -350,5 +350,5 @@ fn layer(folder: &Path, name: &str) -> Option<polaris_badge::Picture> {
     );
     let picture = picture.ok()?;
     let side = |side: u32| usize::try_from(side).ok();
-    polaris_badge::Picture::new(side(picture.width)?, side(picture.height)?, picture.points)
+    octane_badge::Picture::new(side(picture.width)?, side(picture.height)?, picture.points)
 }

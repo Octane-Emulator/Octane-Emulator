@@ -1,6 +1,6 @@
 //! What the database is asked about what boxes give people.
 
-use polaris_game::ItemId;
+use octane_game::ItemId;
 
 use super::{Draw, Drawn};
 use crate::pet::Fauna;

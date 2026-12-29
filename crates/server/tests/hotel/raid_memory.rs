@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::cinema::records::CinemaRecords;
-use polaris_server::raid::records::RaidRecords;
-use polaris_server::raid::{Guard, Summary, Trigger};
-use polaris_server::store::StoreError;
+use octane_server::cinema::records::CinemaRecords;
+use octane_server::raid::records::RaidRecords;
+use octane_server::raid::{Guard, Summary, Trigger};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

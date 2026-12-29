@@ -2,7 +2,7 @@
 //!
 //! Somebody who has answered any of its questions, or did not want to, is not asked again. Whoever answers the last one and
 //! has answered all others gets a badge, if there is one for it. What a whole room says yes or no to is something else, and
-//! is the room's own (`room/quizzing.rs` in `polaris-game`).
+//! is the room's own (`room/quizzing.rs` in `octane-game`).
 
 pub mod packet;
 pub(crate) mod table;

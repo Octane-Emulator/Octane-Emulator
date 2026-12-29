@@ -1,6 +1,6 @@
 //! What a client is told of the shop.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::page::{Picture, Trait, Words};
 use super::{Featured, Leads, Mode, Offer, Page, ROOT, Shop, ShopCare, Wing, is_heading};

@@ -1,13 +1,13 @@
 //! What boxes about games are written down as: teams, points and clocks.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     BoxKind, Check, CheckKind, Choice, ClockCheck, ClockOrder, ClockReading, ClockShift,
     Comparison, Contest, Deed, EffectKind, Enlisting, FurniSource, GameCheck, GameCheckKind,
     HighScoreCheck, Picks, Play, PlayKind, Quantifier, Reward, Setup, Side, Sport, Standing,
     Trigger, TriggerKind, UserSource, Wealth,
 };
-use polaris_game::furniture::{Clock, Nature};
+use octane_game::furniture::{Clock, Nature};
 use serde::{Deserialize, Serialize};
 
 use super::link::{common, those_there};

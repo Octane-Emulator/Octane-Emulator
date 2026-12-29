@@ -1,12 +1,12 @@
 //! Pets that come and go, over a real database.
 
-use polaris_game::furniture::ItemId;
-use polaris_game::room::pet::{Litter, Lodging, Looks, MonsterPlant, Young};
-use polaris_game::{Direction, Licence, PetId, Position, VisitId};
-use polaris_server::pet::Fauna;
-use polaris_server::pet::records::{Farewell, NurseryRecords, Planting, Yield};
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::store::Store;
+use octane_game::furniture::ItemId;
+use octane_game::room::pet::{Litter, Lodging, Looks, MonsterPlant, Young};
+use octane_game::{Direction, Licence, PetId, Position, VisitId};
+use octane_server::pet::Fauna;
+use octane_server::pet::records::{Farewell, NurseryRecords, Planting, Yield};
+use octane_server::purse::{Booking, Currency};
+use octane_server::store::Store;
 
 use crate::PEOPLE;
 use crate::fixture::Fixture;

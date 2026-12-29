@@ -1,7 +1,7 @@
 //! Furniture that is rented, for longer than it was or for good.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::ItemId;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::purse::{Booked, Booking};
 
@@ -86,7 +86,7 @@ pub fn price(price: &Price<'_>) -> Result<Packet, WriteError> {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::ItemId;
+    use octane_game::ItemId;
 
     use super::Extension;
 

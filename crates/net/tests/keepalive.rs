@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_net::{Action, Keepalive, KeepaliveConfig};
+use octane_net::{Action, Keepalive, KeepaliveConfig};
 
 fn secs(n: u64) -> Duration {
     Duration::from_secs(n)

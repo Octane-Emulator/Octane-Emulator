@@ -17,7 +17,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::{Hotel, Message, Moment};
 use crate::house::House;

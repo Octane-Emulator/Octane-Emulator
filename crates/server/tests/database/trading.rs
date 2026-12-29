@@ -1,8 +1,8 @@
 //! Furniture that changes hands.
 
-use polaris_server::purse::Verdict;
-use polaris_server::store::Store;
-use polaris_server::trade::{Deal, Party};
+use octane_server::purse::Verdict;
+use octane_server::store::Store;
+use octane_server::trade::{Deal, Party};
 
 use crate::fixture::Fixture;
 

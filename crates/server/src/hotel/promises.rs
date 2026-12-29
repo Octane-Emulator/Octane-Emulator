@@ -1,8 +1,8 @@
 //! What people promise to achieve, on statues of theirs. See [`promise`](crate::promise).
 
-use polaris_game::furniture::{Engraving, Item, Nature};
-use polaris_game::{Adorning, Command, ItemId, PromiseWish, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::furniture::{Engraving, Item, Nature};
+use octane_game::{Adorning, Command, ItemId, PromiseWish, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, achievements};

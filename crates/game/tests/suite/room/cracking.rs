@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Cracks, FloorItem, Item, ItemId};
-use polaris_game::{
+use octane_game::furniture::{Cracks, FloorItem, Item, ItemId};
+use octane_game::{
     Arrangement, Broken, Command, Direction, Entry, Position, Rights, Room, Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, tick};

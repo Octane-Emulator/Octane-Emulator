@@ -1,9 +1,9 @@
 //! What names are dressed up with, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::finery::{IconOffer, Offers, Prefix};
-use polaris_server::purse::{Currency, MoneyCare, Purse};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::finery::{IconOffer, Offers, Prefix};
+use octane_server::purse::{Currency, MoneyCare, Purse};
 use serde_json::json;
 
 use crate::memory::Tables;

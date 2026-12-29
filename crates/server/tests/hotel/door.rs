@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::room::{Access, RoomRecord};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::room::{Access, RoomRecord};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::world::{Client, World, number};
@@ -270,10 +270,7 @@ async fn whoever_waits_gets_in_when_more_fit_in() {
         rooms(|room| room.max_users = 1)(tables);
         let mut owner = sample::account(1);
         let permissions = &mut owner.rank.permissions;
-        permissions.insert(
-            "cmd_setmax".to_owned(),
-            polaris_server::account::Grant::Held,
-        );
+        permissions.insert("cmd_setmax".to_owned(), octane_server::account::Grant::Held);
         tables.tickets.insert("a-ticket-for-1".to_owned(), owner);
     })
     .await;

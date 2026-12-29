@@ -1,7 +1,7 @@
 //! What the others see somebody do besides standing and walking: dancing, wearing an effect, holding
 //! something.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::packet;
 

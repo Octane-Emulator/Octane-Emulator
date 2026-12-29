@@ -1,7 +1,7 @@
 //! The words that are filtered as they are kept without a database.
 
-use polaris_server::chat::records::WordRecords;
-use polaris_server::store::StoreError;
+use octane_server::chat::records::WordRecords;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

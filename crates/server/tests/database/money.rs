@@ -1,8 +1,8 @@
 //! The books, and what people have.
 
-use polaris_server::purse::{Booking, Currency, Verdict, Worth};
-use polaris_server::store::{Caller, Login, Store};
-use polaris_session::ticket;
+use octane_server::purse::{Booking, Currency, Verdict, Worth};
+use octane_server::store::{Caller, Login, Store};
+use octane_session::ticket;
 
 use crate::fixture::Fixture;
 

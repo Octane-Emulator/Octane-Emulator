@@ -2,8 +2,8 @@
 
 use std::fmt;
 
-use polaris_game::furniture::wired::{Action, Comparison};
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{Action, Comparison};
+use octane_game::furniture::wired::{
     BoxKind, Check, CheckKind, Company, Condition, LevelCheck, Likeness, Once, Order, PersonCheck,
     PersonKind, Quality, Quantifier, Range, Setup, Sorts, Trigger, UserSource,
 };
@@ -492,7 +492,7 @@ fn fit<T>(
 #[cfg(test)]
 mod tests {
     use super::{MOST_WRITTEN, write_once};
-    use polaris_game::furniture::wired::Once;
+    use octane_game::furniture::wired::Once;
 
     #[test]
     fn those_who_came_first_are_left_out_where_there_is_no_room() {

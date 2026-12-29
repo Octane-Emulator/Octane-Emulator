@@ -1,7 +1,7 @@
 //! What boxes are written down as that are about more than their own room, or about all of it.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     BoxKind, Description, Extra, ExtraKind, Holder, Layout, Maker, Notice, Reference, Setup,
     SharedId, Ticks, Words,
 };

@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Item, Stage};
-use polaris_game::{Arrangement, Direction, Layout, Position, Redrawing, squares_taken};
-use polaris_protocol::Header;
-use polaris_server::knowledge::Texts;
-use polaris_server::room::drawing::{self, Bounds};
-use polaris_server::room::packet;
-use polaris_server::sample;
-use polaris_server::session::Request;
+use octane_game::furniture::{FloorItem, Item, Stage};
+use octane_game::{Arrangement, Direction, Layout, Position, Redrawing, squares_taken};
+use octane_protocol::Header;
+use octane_server::knowledge::Texts;
+use octane_server::room::drawing::{self, Bounds};
+use octane_server::room::packet;
+use octane_server::sample;
+use octane_server::session::Request;
 
 fn bytes(digits: &str) -> Vec<u8> {
     let pairs = (0..digits.len()).step_by(2);
@@ -62,7 +62,7 @@ impl Site {
         let Ok(Some(Request::Drawing(asked))) = Request::read(Header::new(875), &body) else {
             panic!("it is a plan");
         };
-        let polaris_server::session::DrawingRequest::Save(drawn) = asked else {
+        let octane_server::session::DrawingRequest::Save(drawn) = asked else {
             panic!("it is to be saved");
         };
         let drawn: Redrawing = match drawing::check(*drawn, self.bounds) {
@@ -111,7 +111,7 @@ impl Site {
 #[test]
 #[ignore = "plans.txt has to be uploaded as it is since the texts of the editor are the client's own"]
 fn plans_are_drawn_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_PLANS_GOLDEN")
+    let path = std::env::var("OCTANE_PLANS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/plans.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut site: Option<Site> = None;

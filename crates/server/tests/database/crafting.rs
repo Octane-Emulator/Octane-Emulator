@@ -1,7 +1,7 @@
 //! Making furniture out of other furniture.
 
-use polaris_server::craft::{Made, Making, StoredRecipe};
-use polaris_server::store::Store as _;
+use octane_server::craft::{Made, Making, StoredRecipe};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

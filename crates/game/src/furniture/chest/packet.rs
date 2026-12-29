@@ -1,6 +1,6 @@
 //! What a client is told of what is in a chest, and of what becomes of it.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Chest, Keeps, Refusal, Stowed, Term};
 use crate::furniture::item::ItemId;

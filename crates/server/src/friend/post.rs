@@ -1,6 +1,6 @@
 //! What a client is told of what friends write.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::count;
 use super::letter::{Conversation, Letter, Page, Read, Undelivered, Unsent};

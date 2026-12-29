@@ -1,10 +1,10 @@
 //! What a client is told of putting something in a chest, of what becomes of one somebody owns, and of what was done with
 //! those of a room.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::chest::{Refusal, write_dealt, write_terms};
-use polaris_game::furniture::wired::contract::{Layout, Proposal, Repeats};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::ItemId;
+use octane_game::furniture::chest::{Refusal, write_dealt, write_terms};
+use octane_game::furniture::wired::contract::{Layout, Proposal, Repeats};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Notice;
 use super::counter::{Aim, Counter, Mistake, TIME};

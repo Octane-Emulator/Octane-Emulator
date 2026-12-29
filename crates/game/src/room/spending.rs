@@ -1,6 +1,6 @@
 //! Things that are gone once somebody has used them, and have become something the hotel writes down.
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::Room;
 use super::adorning::Objection;

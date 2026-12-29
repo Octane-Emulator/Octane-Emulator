@@ -4,13 +4,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_game::furniture::{FloorItem, Growth, packet};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Growth, packet};
+use octane_game::{
     Arrangement, Command, Direction, Entry, ItemId, Placement, Plant, Position, Rights, Room,
     Settings, VisitId,
 };
-use polaris_protocol::PacketReader;
-use polaris_runtime::Room as _;
+use octane_protocol::PacketReader;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, settle, tick};
@@ -24,7 +24,7 @@ fn now() -> i64 {
 }
 
 /// A plant with three looks before its last, which grows twice and is dead in the last.
-fn plant(id: ItemId) -> polaris_game::Item {
+fn plant(id: ItemId) -> octane_game::Item {
     let mut plant = item("plants", id, "0");
     Arc::make_mut(&mut plant.definition).states = 4;
     plant
@@ -49,7 +49,7 @@ fn garden(ago: i64, grown: i32, squares: u16, has_can: bool) -> (Room<Ear>, Page
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
     settle(&mut room, one, at(4 - squares, 1));
     if has_can {
-        room.apply(Command::Order(one, polaris_game::Order::Wear(192)));
+        room.apply(Command::Order(one, octane_game::Order::Wear(192)));
     }
     pages.take_all();
     ear.take();

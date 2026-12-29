@@ -5,7 +5,7 @@
 //! what one is stored as and by what the client calls it where people have it, furniture, whatever goes on,
 //! and the room. `-` is nothing at all, and `\s` a space.
 
-use polaris_game::furniture::wired::{Holder, Variable};
+use octane_game::furniture::wired::{Holder, Variable};
 
 const GOLDEN: &str = include_str!("../golden/wired_variables.txt");
 

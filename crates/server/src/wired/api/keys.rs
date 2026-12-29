@@ -3,7 +3,7 @@
 //! Keys are compared by their digests, and all of them whatever comes of the first, so that how long it takes says nothing. They
 //! are never written down anywhere, and an answer never says one.
 
-use polaris_game::furniture::wired::{WebKey, WebKeys};
+use octane_game::furniture::wired::{WebKey, WebKeys};
 use sha2::{Digest, Sha256};
 
 use super::refusal::Refusal;

@@ -1,10 +1,10 @@
 //! Events in rooms as they are kept without a database.
 
-use polaris_server::event::records::EventRecords;
-use polaris_server::event::{Hosted, Hosting, RoomEvent};
-use polaris_server::purse::{Booked, Currency};
-use polaris_server::shop::NewBadge;
-use polaris_server::store::StoreError;
+use octane_server::event::records::EventRecords;
+use octane_server::event::{Hosted, Hosting, RoomEvent};
+use octane_server::purse::{Booked, Currency};
+use octane_server::shop::NewBadge;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

@@ -2,16 +2,14 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::{Gift, Kind};
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::club::{Plan, Sort as PlanSort};
-use polaris_server::furniture::{Article, Category, Sort, StoredItem};
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
-use polaris_server::shop::{
-    Assortment, ShopCare, StoredEdition, StoredOffer, StoredPage, Wrapping,
-};
+use octane_game::furniture::{Gift, Kind};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::club::{Plan, Sort as PlanSort};
+use octane_server::furniture::{Article, Category, Sort, StoredItem};
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
+use octane_server::shop::{Assortment, ShopCare, StoredEdition, StoredOffer, StoredPage, Wrapping};
 
 use crate::achievements::count;
 use crate::memory::Tables;

@@ -9,18 +9,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use polaris_protocol::{Header, Packet, WriteError};
-use polaris_server::furniture::Catalogue;
-use polaris_server::gamedata::{self, Gamedata, GamedataCare, Index, Names, Usual, look_up};
-use polaris_server::house::Settings;
-use polaris_server::knowledge::Lesson;
-use polaris_server::refit::records::RefitRecords as _;
-use polaris_server::refit::{
+use octane_protocol::{Header, Packet, WriteError};
+use octane_server::furniture::Catalogue;
+use octane_server::gamedata::{self, Gamedata, GamedataCare, Index, Names, Usual, look_up};
+use octane_server::house::Settings;
+use octane_server::knowledge::Lesson;
+use octane_server::refit::records::RefitRecords as _;
+use octane_server::refit::{
     Done, Draft, Import, Imports, Odd, Removal, Search, Task, behaviours, changes, edit,
     is_address, packet, revert, take_apart,
 };
-use polaris_server::session::{RefitRequest, Request, Window};
-use polaris_server::store::Store as _;
+use octane_server::session::{RefitRequest, Request, Window};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 
@@ -116,7 +116,7 @@ struct Workshop {
 
 impl Workshop {
     fn new(hotel: Fixture) -> Self {
-        let folder = std::env::temp_dir().join(format!("polaris-refit-{}", hotel.name));
+        let folder = std::env::temp_dir().join(format!("octane-refit-{}", hotel.name));
         let website_says = Arc::new(Mutex::new((200, Vec::new())));
         Self {
             port: website(Arc::clone(&website_says)),
@@ -448,7 +448,7 @@ fn is_same(told: Vec<String>, mut meant: Vec<&str>, asked: &str) -> bool {
         eprintln!("  emulator: {}", readable(line));
     }
     for line in told.iter().filter(|line| !meant.contains(&line.as_str())) {
-        eprintln!("  polaris : {}", readable(line));
+        eprintln!("  octane : {}", readable(line));
     }
     false
 }
@@ -456,11 +456,11 @@ fn is_same(told: Vec<String>, mut meant: Vec<&str>, asked: &str) -> bool {
 #[test]
 fn furniture_is_changed_as_the_emulator_changes_it() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_REFIT_GOLDEN")
+    let path = std::env::var("OCTANE_REFIT_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/refit.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut workshop = Workshop::new(hotel);
-    let is_old = std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old");
+    let is_old = std::env::var("OCTANE_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old");
     let mut expected: Vec<&str> = Vec::new();
     let (mut asked, mut line_before) = ("", "");
     let (mut count, mut wrong) = (0, 0);

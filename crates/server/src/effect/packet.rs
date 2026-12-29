@@ -1,6 +1,6 @@
 //! What clients are told of the effects somebody has. That they have a new one is among what the shop tells.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Closet;
 

@@ -5,9 +5,9 @@
 
 use std::hash::{BuildHasher, RandomState};
 
-use polaris_game::furniture::Gift;
-use polaris_game::{Item, ItemId, Step};
-use polaris_net::ConnectionId;
+use octane_game::furniture::Gift;
+use octane_game::{Item, ItemId, Step};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, buying, club};
@@ -624,7 +624,7 @@ impl Hotel {
         let mut items = self.catalogue.items(unwrapped.furniture, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
         if let Some(first) = items.first_mut() {
-            first.stage = polaris_game::furniture::Stage::Unwrapped;
+            first.stage = octane_game::furniture::Stage::Unwrapped;
         }
         let new: Vec<i32> = items.iter().map(Item::shown_id).collect();
         let first = items.first().cloned();

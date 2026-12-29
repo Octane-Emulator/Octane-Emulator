@@ -1,7 +1,7 @@
 //! What the club gives those who are in it: a gift every month, and something back on payday.
 
-use polaris_game::ItemId;
-use polaris_net::ConnectionId;
+use octane_game::ItemId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

@@ -1,10 +1,10 @@
 //! The tasks of the day over a connection: doing them, and taking what there is for that.
 
-use polaris_game::{Goal, OpenTo};
-use polaris_protocol::PacketReader;
-use polaris_server::club::Membership;
-use polaris_server::prize::Reward;
-use polaris_server::task::{Effort, Status, Task, day, left};
+use octane_game::{Goal, OpenTo};
+use octane_protocol::PacketReader;
+use octane_server::club::Membership;
+use octane_server::prize::Reward;
+use octane_server::task::{Effort, Status, Task, day, left};
 
 use crate::buying::shop;
 use crate::memory::Tables;

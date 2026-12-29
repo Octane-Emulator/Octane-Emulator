@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Kind, Light, Lights, Mount, Owner, WallItem, WallPlace, packet};
-use polaris_game::{
+use octane_game::furniture::{Kind, Light, Lights, Mount, Owner, WallItem, WallPlace, packet};
+use octane_game::{
     Arrangement, Command, Definition, Dimming, Entry, Item, ItemId, Placement, Rights, Room,
     Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, Pages, arrival, furnished};
 
@@ -35,8 +35,8 @@ fn dimmer(id: i32, state: &str) -> WallItem {
                 is_invisible: false,
                 states: 1,
                 kind: Kind::named("dimmer"),
-                service: polaris_game::furniture::Service::default(),
-                drawing: polaris_game::furniture::Drawing::default(),
+                service: octane_game::furniture::Service::default(),
+                drawing: octane_game::furniture::Drawing::default(),
             }),
             owner: Owner {
                 id: 1,
@@ -47,7 +47,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
             limited: None,
             rented_for: -1,
             allows_underpass: false,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: None,
             crest: None,
             colour: None,
@@ -102,7 +102,7 @@ fn light(number: i32) -> Light {
     }
 }
 
-fn hex(packet: &polaris_protocol::Packet) -> String {
+fn hex(packet: &octane_protocol::Packet) -> String {
     use std::fmt::Write;
     packet.frame().iter().fold(String::new(), |mut hex, byte| {
         write!(hex, "{byte:02x}").unwrap();

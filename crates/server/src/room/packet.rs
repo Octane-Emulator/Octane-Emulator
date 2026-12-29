@@ -1,9 +1,9 @@
 //! What a client is told of a room before it is in it, and at the door.
 //!
-//! What it is told by the room itself is in [`polaris_game::room::packet`].
+//! What it is told by the room itself is in [`octane_game::room::packet`].
 
-use polaris_game::Rights;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::Rights;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::line::{Aim, Position};
 use super::{Papers, RoomRecord, Standing, Surface, estate};

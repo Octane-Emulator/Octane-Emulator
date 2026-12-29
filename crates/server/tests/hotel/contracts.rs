@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::chest::ChestCare;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::chest::ChestCare;
 
 use crate::chests::*;
 use crate::memory::Tables;

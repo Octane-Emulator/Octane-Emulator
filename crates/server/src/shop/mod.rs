@@ -34,7 +34,7 @@ pub use purchase::{
     Way, pack,
 };
 
-use polaris_game::furniture::Limited;
+use octane_game::furniture::Limited;
 
 use crate::club::{Plan, Plans};
 use crate::furniture::Catalogue;

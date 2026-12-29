@@ -4,23 +4,23 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Definition, Drawing, FloorItem, Item, ItemId, Kind, Mount, Owner, Service, Stage as Look,
 };
-use polaris_game::room::packet;
-use polaris_game::room::pet::Words;
-use polaris_game::room::profile::GroupRole;
-use polaris_game::{
+use octane_game::room::packet;
+use octane_game::room::pet::Words;
+use octane_game::room::profile::GroupRole;
+use octane_game::{
     Arrangement, Arrival, Client, Command, Departure, Direction, Ears, Entry, Gear, Gesture,
     Headway, Keys, Layout, Ledger, Pace, Position, Presence, Rights, Room, Settings, Stage,
     Understanding, VisitId, WiredPass,
 };
-use polaris_protocol::Packet;
-use polaris_runtime::{Room as _, RoomId, Tick};
-use polaris_server::respect::{
+use octane_protocol::Packet;
+use octane_runtime::{Room as _, RoomId, Tick};
+use octane_server::respect::{
     is_action, is_action_of_club, is_dance, is_dance_of_club, stages, tags_of,
 };
-use polaris_server::sample;
+use octane_server::sample;
 
 /// What people are seen to do.
 const SEEN: [u16; 5] = [1631, 1640, 1797, 2233, 2815];
@@ -282,7 +282,7 @@ fn number<T: std::str::FromStr>(written: &str) -> T {
 }
 
 fn golden() -> String {
-    let path = std::env::var("POLARIS_GESTURES_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_GESTURES_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/gestures.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

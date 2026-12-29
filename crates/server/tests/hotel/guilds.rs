@@ -2,14 +2,14 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::club::Membership;
-use polaris_server::guild::badge::{Part, PartKind};
-use polaris_server::guild::painter::PainterCare;
-use polaris_server::guild::{Guild, GuildCare, Openness, Tie};
-use polaris_server::profile::Portrait;
-use polaris_server::purse::{Currency, Purse};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::club::Membership;
+use octane_server::guild::badge::{Part, PartKind};
+use octane_server::guild::painter::PainterCare;
+use octane_server::guild::{Guild, GuildCare, Openness, Tie};
+use octane_server::profile::Portrait;
+use octane_server::purse::{Currency, Purse};
 
 use crate::memory::Tables;
 use crate::people::{grant, now, rooms, with};
@@ -349,7 +349,7 @@ async fn a_group_is_changed_by_its_owner_and_everybody_hears() {
     .await;
     let [mut owner, mut member, mut guest] = enter(&world, [1, 7, 8]).await;
     let rename = |name: &'static str| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_i32(3);
             body.write_string(name).unwrap();
             body.write_string("Ours").unwrap();
@@ -488,7 +488,7 @@ async fn those_in_a_group_are_listed_and_counted() {
 
 #[tokio::test]
 async fn badges_are_drawn_for_websites() {
-    let place = std::env::temp_dir().join(format!("polaris-painter-{}", std::process::id()));
+    let place = std::env::temp_dir().join(format!("octane-painter-{}", std::process::id()));
     let (parts, folder) = (place.join("parts"), place.join("badges"));
     std::fs::create_dir_all(&parts).unwrap();
     std::fs::create_dir_all(&folder).unwrap();

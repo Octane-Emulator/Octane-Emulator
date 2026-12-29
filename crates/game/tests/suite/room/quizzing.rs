@@ -1,7 +1,7 @@
 //! What a whole room says yes or no to.
 
-use polaris_game::{Command, Settings};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Settings};
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, arrival, enter, room_with, tick};
 

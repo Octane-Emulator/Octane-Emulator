@@ -3,11 +3,11 @@
 use std::fs;
 use std::time::Duration;
 
-use polaris_server::gauges::page::shown;
-use polaris_server::gauges::report::{
+use octane_server::gauges::page::shown;
+use octane_server::gauges::report::{
     Check, Condition, Dashboard, Health, Lapse, Memory, Player, RoomRow,
 };
-use polaris_server::gauges::{Present, Waits};
+use octane_server::gauges::{Present, Waits};
 use serde_json::{Value, json};
 
 fn part<'a>(line: &'a Value, name: &str) -> &'a Value {
@@ -124,7 +124,7 @@ fn wait(line: &Value) {
 
 #[test]
 fn the_emulator_tells_the_same_of_how_it_is_doing() {
-    let file = std::env::var("POLARIS_GAUGES_GOLDEN").unwrap_or_else(|_| {
+    let file = std::env::var("OCTANE_GAUGES_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/gauges.txt").to_owned()
     });
     let recording = fs::read_to_string(file).unwrap();

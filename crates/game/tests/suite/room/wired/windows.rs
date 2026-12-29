@@ -2,20 +2,20 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::window::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::window::{
     Body, Choice, Dialog, Keyboard, Order, Question, Window, WindowKind,
 };
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Answers, Deed, Happening, Picks, Quantifier, Setup, Trigger, UserSource, WindowCheck,
     WindowDeed,
 };
-use polaris_game::furniture::wired::{Check, Condition, FurniSource};
-use polaris_game::{
+use octane_game::furniture::wired::{Check, Condition, FurniSource};
+use octane_game::{
     Command, Entry, Item, ItemId, Placement, Rights, Sway, VisitId, WiredCommand, WiredPass,
 };
-use polaris_game::{Direction, Position};
-use polaris_runtime::Room as _;
+use octane_game::{Direction, Position};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter};
 use super::{CARPET, LAMP, Stage, effect, news, picked, piece, toggles};

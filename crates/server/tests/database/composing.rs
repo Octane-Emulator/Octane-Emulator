@@ -2,11 +2,11 @@
 
 use std::fmt::Write as _;
 
-use polaris_protocol::Packet;
-use polaris_server::composer::records::{ComposerRecords as _, Composing};
-use polaris_server::composer::{ComposerCare, Refusal, lasts, name_of, packet};
-use polaris_server::music::{Song, Songs};
-use polaris_server::purse::Currency;
+use octane_protocol::Packet;
+use octane_server::composer::records::{ComposerRecords as _, Composing};
+use octane_server::composer::{ComposerCare, Refusal, lasts, name_of, packet};
+use octane_server::music::{Song, Songs};
+use octane_server::purse::Currency;
 
 use super::Fixture;
 
@@ -201,7 +201,7 @@ fn songs_are_made_as_the_emulator_makes_them() {
     let Some(hotel) = Fixture::new() else {
         return;
     };
-    let path = std::env::var("POLARIS_COMPOSING_GOLDEN")
+    let path = std::env::var("OCTANE_COMPOSING_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/composing.txt".to_owned());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut hotel = Hotel::open(hotel);

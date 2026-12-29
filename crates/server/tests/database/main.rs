@@ -1,6 +1,6 @@
 //! The hotel's questions, asked of a real MariaDB with the emulator's own tables.
 //!
-//! These need a server, and are skipped when `POLARIS_TEST_DB_HOST` is unset. CI has one: see the
+//! These need a server, and are skipped when `OCTANE_TEST_DB_HOST` is unset. CI has one: see the
 //! `database` job in `.github/workflows/ci.yml`.
 
 #![allow(
@@ -104,20 +104,20 @@ mod words;
 
 use std::sync::Barrier;
 
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Kind, Lights, Limited, Mount, Record, Service, Shuffle, Spot, WallPlace,
 };
-use polaris_game::room::profile::{Gender, Group};
-use polaris_game::{Direction, ItemId, Position};
-use polaris_server::account::Grant;
-use polaris_server::chat::{Bubble, ChatRecord, Entry, Word};
-use polaris_server::command;
-use polaris_server::effect::Owned;
-use polaris_server::furniture::{Catalogue, Place, StoredItem};
-use polaris_server::room::{Access, GroupRank, Idling, Standing};
-use polaris_server::sample;
-use polaris_server::store::{Caller, Login, Store, StoreError};
-use polaris_session::{Ticket, ticket};
+use octane_game::room::profile::{Gender, Group};
+use octane_game::{Direction, ItemId, Position};
+use octane_server::account::Grant;
+use octane_server::chat::{Bubble, ChatRecord, Entry, Word};
+use octane_server::command;
+use octane_server::effect::Owned;
+use octane_server::furniture::{Catalogue, Place, StoredItem};
+use octane_server::room::{Access, GroupRank, Idling, Standing};
+use octane_server::sample;
+use octane_server::store::{Caller, Login, Store, StoreError};
+use octane_session::{Ticket, ticket};
 
 use fixture::Fixture;
 

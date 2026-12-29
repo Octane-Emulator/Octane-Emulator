@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Area, Aspects, Beat, Check, Choice, ClockOrder, ClockReading, ClockShift, Comparison, Contest,
     Deed, Enlisting, FurniSource, GameCheck, Looks, Picks, Play, Quantifier, Reward, Selector,
     Setup, Side, Snapshot, Sought, Sport, Standing, Trigger, UserSource, Watch,
 };
-use polaris_game::furniture::{FloorItem, Worth};
-use polaris_game::{Command, Entry, ItemId, VisitId};
-use polaris_runtime::{Room as _, Tick};
+use octane_game::furniture::{FloorItem, Worth};
+use octane_game::{Command, Entry, ItemId, VisitId};
+use octane_runtime::{Room as _, Tick};
 
 use super::super::games::{
     CLOCK, NOTHING, SET, START, clock, cycle, results, thing, use_clock, walk,

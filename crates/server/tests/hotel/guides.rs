@@ -1,7 +1,7 @@
 //! Guides and guardians, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::moderation::Line;
+use octane_protocol::PacketReader;
+use octane_server::moderation::Line;
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -52,7 +52,7 @@ fn staffed(tables: &mut Tables) {
 async fn a_guide_helps_a_newcomer_who_reports_them() {
     let world = World::with(staffed).await;
     let mut newcomer = world.log_in(3).await;
-    let ask = |body: &mut polaris_protocol::PacketWriter| {
+    let ask = |body: &mut octane_protocol::PacketWriter| {
         body.write_i32(1);
         body.write_string("  where am I? ").unwrap();
     };

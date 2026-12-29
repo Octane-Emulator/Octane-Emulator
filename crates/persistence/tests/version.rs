@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_persistence::version::{DIGITS, Version, VersionError};
+use octane_persistence::version::{DIGITS, Version, VersionError};
 
 #[test]
 fn a_version_reads_as_the_moment_it_spells() {

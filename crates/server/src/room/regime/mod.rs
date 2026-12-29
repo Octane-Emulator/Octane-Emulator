@@ -7,7 +7,7 @@ pub mod packet;
 
 pub(crate) mod table;
 
-use polaris_game::Rights;
+use octane_game::Rights;
 
 use super::{GroupRank, Moderation, Standing};
 use crate::account::Rank;

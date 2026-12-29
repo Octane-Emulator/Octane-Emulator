@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_protocol::PacketReader;
-use polaris_server::room::Papers;
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::room::Papers;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, with};

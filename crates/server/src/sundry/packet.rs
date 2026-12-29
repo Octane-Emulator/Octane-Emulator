@@ -1,6 +1,6 @@
 //! What a client is told of them.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::quiz::Quiz;
 use super::{Discord, Look, Outcome, RoomWith, TakenBack, Value};

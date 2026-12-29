@@ -7,10 +7,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::Mount;
-use polaris_game::furniture::chest::{Chest, Keeps, Refusal};
-use polaris_game::furniture::wired::contract::{Bargain, Offered, Proposal, Repeats, Tally};
-use polaris_game::{Due, Item, ItemId, Ongoing, VisitId};
+use octane_game::furniture::Mount;
+use octane_game::furniture::chest::{Chest, Keeps, Refusal};
+use octane_game::furniture::wired::contract::{Bargain, Offered, Proposal, Repeats, Tally};
+use octane_game::{Due, Item, ItemId, Ongoing, VisitId};
 
 use crate::furniture::Article;
 
@@ -475,9 +475,9 @@ mod tests {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-    use polaris_game::furniture::Mount;
-    use polaris_game::furniture::chest::{Chest, Inside, Keeps, Refusal, Seeds, Size, Spot};
-    use polaris_game::{Definition, ItemId};
+    use octane_game::furniture::Mount;
+    use octane_game::furniture::chest::{Chest, Inside, Keeps, Refusal, Seeds, Size, Spot};
+    use octane_game::{Definition, ItemId};
 
     use super::{Aim, Counter, Mistake, Offer, TIME};
     use crate::sample;

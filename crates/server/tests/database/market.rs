@@ -3,14 +3,14 @@
 use std::fmt::Write as _;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_protocol::Packet;
-use polaris_server::market::packet;
-use polaris_server::market::{
+use octane_protocol::Packet;
+use octane_server::market::packet;
+use octane_server::market::{
     CollectibleCare, CollectibleErrand, CollectibleUpshot, Errand, MarketCare, Offer, Order,
     Posting, Recall, Search, Source, State, Upshot,
 };
-use polaris_server::purse::Currency;
-use polaris_server::store::Store as _;
+use octane_server::purse::Currency;
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 
@@ -156,7 +156,7 @@ fn told(hotel: &Fixture, what: &str) -> Packet {
 #[test]
 fn what_is_found_is_what_the_emulator_finds() {
     let Some(hotel) = market() else { return };
-    let path = std::env::var("POLARIS_MARKET_GOLDEN")
+    let path = std::env::var("OCTANE_MARKET_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/market.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut count = 0;

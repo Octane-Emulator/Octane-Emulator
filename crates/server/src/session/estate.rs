@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::ItemId;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::room::estate::Wish;
 use crate::room::settings::{Extras, MOST_TAGS, Options, SettingsForm};

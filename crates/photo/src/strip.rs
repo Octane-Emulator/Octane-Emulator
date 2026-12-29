@@ -3,7 +3,7 @@
 use std::io::Cursor;
 
 use gif::{ColorOutput, DecodeOptions, DisposalMethod, Encoder, EncodingError, Frame, Repeat};
-use polaris_badge::{Pixel, share};
+use octane_badge::{Pixel, share};
 
 use crate::decode::frame_points;
 use crate::number::{count, real, rounded, whole};

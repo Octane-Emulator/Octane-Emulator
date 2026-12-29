@@ -3,12 +3,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::Definition;
-use polaris_game::furniture::Kind;
-use polaris_game::furniture::wired::Wardrobe;
-use polaris_protocol::PacketReader;
-use polaris_server::chat::Word;
-use polaris_server::{House, sample};
+use octane_game::Definition;
+use octane_game::furniture::Kind;
+use octane_game::furniture::wired::Wardrobe;
+use octane_protocol::PacketReader;
+use octane_server::chat::Word;
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -51,7 +51,7 @@ fn boxes(tables: &mut Tables) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {
             kind: Kind::named(behaviour),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             height: 0.5,
             allows_walking: true,
             ..(*article.definition).clone()

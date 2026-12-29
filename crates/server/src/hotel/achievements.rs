@@ -6,9 +6,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use polaris_game::{Command, Feat, Step};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::{Command, Feat, Step};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::entrance::key;
 use super::talents::Climbed;

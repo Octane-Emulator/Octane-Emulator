@@ -1,7 +1,7 @@
 //! What a client asks at a table that things are made on.
 
-use polaris_game::{Craft, ItemId};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::{Craft, ItemId};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const LOOK: Header = Header::new(1173);
 const WEIGH: Header = Header::new(3086);

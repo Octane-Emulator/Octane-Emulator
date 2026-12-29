@@ -1,7 +1,7 @@
 //! People who are new, in the database.
 
-use polaris_server::newcomer::records::NewcomerRecords as _;
-use polaris_server::newcomer::{Starter, Tour};
+use octane_server::newcomer::records::NewcomerRecords as _;
+use octane_server::newcomer::{Starter, Tour};
 
 use crate::fixture::Fixture;
 

@@ -2,7 +2,7 @@
 //!
 //! This crate is the hotel's front door. Everything a client says here is attacker-controlled: the
 //! address it appears to come from, the release it claims to be, the ticket it offers. So, as in
-//! [`polaris_net`](../polaris_net/index.html), every rule is a pure decision that can be tested
+//! [`octane_net`](../octane_net/index.html), every rule is a pure decision that can be tested
 //! exhaustively without a socket or a database behind it.
 //!
 //! - [`visitor`] decides who a connection counts as, which is what makes a per-client limit mean

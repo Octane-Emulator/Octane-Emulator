@@ -129,16 +129,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use commons::Commons;
 pub use links::LinkAsker;
 use links::Switchboard;
-use polaris_game::furniture::wired::Neighbour;
-use polaris_game::room::bot::{Manners, Serve};
-use polaris_game::{
+use octane_game::furniture::wired::Neighbour;
+use octane_game::room::bot::{Manners, Serve};
+use octane_game::{
     Census, Command, Departure, Disc, Entry, Face, ItemId, Loan, Needs, Playlists, Room, Stock,
     VisitId,
 };
-use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
-use polaris_protocol::Header;
-use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
-use polaris_session::{ConnectionLimits, Visitor};
+use octane_net::{ConnectionEvent, ConnectionId, Outbound, Source};
+use octane_protocol::Header;
+use octane_runtime::{ShardConfig, ShardConfigError, ShardPool};
+use octane_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
 use crate::achievement::Achievements;

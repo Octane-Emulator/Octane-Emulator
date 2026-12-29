@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::housekeeping::{AREA_BANS, AREA_ECONOMY, AREA_HOTEL, AREA_PERMISSIONS};
 use crate::housekeeping::{AREA_PICTURES, AREA_ROOMS, AREA_USERS, normal};
@@ -400,7 +400,7 @@ fn tags(body: &mut PacketReader<'_>) -> Result<Tags, ReadError> {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "these are tests")]
 mod tests {
-    use polaris_protocol::{Header, PacketReader, PacketWriter};
+    use octane_protocol::{Header, PacketReader, PacketWriter};
 
     use super::{HousekeepingRequest, RoomWish, Tags};
     use crate::housekeeping::{AREA_BANS, AREA_ROOMS};

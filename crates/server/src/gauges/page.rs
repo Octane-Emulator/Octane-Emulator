@@ -6,9 +6,9 @@ use std::sync::mpsc::{Receiver, Sender, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_net::{Carried, Traffic, WebReply, WebRequest};
-use polaris_persistence::PoolUse;
-use polaris_runtime::Pulse;
+use octane_net::{Carried, Traffic, WebReply, WebRequest};
+use octane_persistence::PoolUse;
+use octane_runtime::Pulse;
 
 use super::machine::{Machine, Taken};
 use super::report::{

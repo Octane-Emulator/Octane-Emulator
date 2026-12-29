@@ -6,10 +6,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::chest::{Keeps, Refusal, Settled, Stowed, refused, settled};
-use polaris_game::furniture::wired::contract::{Outcome, Totals, Withdrawal};
-use polaris_game::{ChestCall, Invitation, ItemId, Moved, VisitId, Who, WiredCommand};
-use polaris_net::ConnectionId;
+use octane_game::furniture::chest::{Keeps, Refusal, Settled, Stowed, refused, settled};
+use octane_game::furniture::wired::contract::{Outcome, Totals, Withdrawal};
+use octane_game::{ChestCall, Invitation, ItemId, Moved, VisitId, Who, WiredCommand};
+use octane_net::ConnectionId;
 
 use super::chests::{Hand, Movement, News, amount_of, page, take_out};
 use super::ledger::MOVABLES;

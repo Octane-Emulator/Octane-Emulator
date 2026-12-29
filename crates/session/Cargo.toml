@@ -1,5 +1,5 @@
 [package]
-name = "polaris-session"
+name = "octane-session"
 description = "Who may connect, and what must happen before a login counts."
 version.workspace = true
 edition.workspace = true

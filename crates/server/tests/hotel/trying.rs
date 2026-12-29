@@ -1,7 +1,7 @@
 //! Trying one's own room out, and picking several things up at once, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, with};

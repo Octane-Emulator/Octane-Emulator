@@ -1,10 +1,10 @@
 //! What a client may ask in the creator tools about the variables of a room, and about what has them.
 
-use polaris_game::{
+use octane_game::{
     BoardWish, ByHand, CellQuery, Change, HolderQuery, ItemId, PieceWish, SetNumber, ToolWish,
     Upkeep,
 };
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const NEW_KEY: Header = Header::new(2819);
 const SET_KEPT: Header = Header::new(627);
@@ -235,7 +235,7 @@ fn piece(body: &mut PacketReader<'_>) -> Result<Option<ToolWish>, ReadError> {
 
 #[cfg(test)]
 mod tests {
-    use polaris_protocol::PacketWriter;
+    use octane_protocol::PacketWriter;
 
     use super::*;
 

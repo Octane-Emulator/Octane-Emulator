@@ -14,7 +14,7 @@ There are two schemas. Do not mix them up:
   `crates/server/tests/database/schema.sql`, dumped from a real one. Do not redesign it.
   `Old_setup/export.sql` is that of a hotel that has run for years, and has to keep working as well. It lacks
   a few columns and unique keys, has foreign keys, leaves some columns empty (`NULL`) and compares some
-  names by their capitals. `POLARIS_TEST_DB_SCHEMA=old` runs the tests over it; `test-db.sh` does both.
+  names by their capitals. `OCTANE_TEST_DB_SCHEMA=old` runs the tests over it; `test-db.sh` does both.
 - **The hotel's own**, in `database/tables/`, not used yet. Its rules are in `docs/DATABASE.md` and are
   held by `crates/server/tests/database/tables.rs`.
 

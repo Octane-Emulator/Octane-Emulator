@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::Goal;
-use polaris_game::furniture::{Definition, Mount};
-use polaris_server::furniture::{Article, Catalogue, Sort};
-use polaris_server::prize::Reward;
-use polaris_server::sample;
-use polaris_server::task::{Effort, Shown, Status, Task, packet};
+use octane_game::Goal;
+use octane_game::furniture::{Definition, Mount};
+use octane_server::furniture::{Article, Catalogue, Sort};
+use octane_server::prize::Reward;
+use octane_server::sample;
+use octane_server::task::{Effort, Shown, Status, Task, packet};
 
 use super::hex;
 
@@ -84,7 +84,7 @@ fn task(index: i32) -> Task {
         page: format!("page{index}"),
         image: format!("v{index}"),
         order: index,
-        open_to: polaris_game::OpenTo::None,
+        open_to: octane_game::OpenTo::None,
     }
 }
 
@@ -112,7 +112,7 @@ fn shown(task: &Task) -> Shown<'_> {
 
 #[test]
 fn tasks_are_shown_as_the_emulator_shows_them() {
-    let path = std::env::var("POLARIS_TASKS_GOLDEN")
+    let path = std::env::var("OCTANE_TASKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/tasks.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let catalogue = catalogue();

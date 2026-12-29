@@ -2,8 +2,8 @@
 
 use std::borrow::Cow;
 
-use polaris_game::furniture::wired::{Family, Form};
-use polaris_protocol::{PacketReader, ReadError};
+use octane_game::furniture::wired::{Family, Form};
+use octane_protocol::{PacketReader, ReadError};
 
 /// The most numbers there are on a form.
 pub(super) const NUMBERS: i32 = 100;
@@ -97,8 +97,8 @@ fn numbers(body: &mut PacketReader<'_>, most: i32) -> Result<Option<Vec<i32>>, R
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::furniture::wired::Family;
-    use polaris_protocol::{Header, PacketReader, PacketWriter, WriteError};
+    use octane_game::furniture::wired::Family;
+    use octane_protocol::{Header, PacketReader, PacketWriter, WriteError};
 
     use super::read;
 

@@ -5,9 +5,9 @@
 
 use std::sync::mpsc::Sender;
 
-use polaris_game::room::bot::BotEntry;
-use polaris_game::room::pet::PetEntry;
-use polaris_game::{End, Entry, Item, Ledger, Provision};
+use octane_game::room::bot::BotEntry;
+use octane_game::room::pet::PetEntry;
+use octane_game::{End, Entry, Item, Ledger, Provision};
 
 use super::chests::keep_chest;
 use super::commons::Written;

@@ -9,15 +9,15 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{Drawing, Kind, Mount, Owner, WallPlace};
-use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
-use polaris_game::{
+use octane_game::furniture::{Drawing, Kind, Mount, Owner, WallPlace};
+use octane_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
     ItemId, Layout, Ledger, Pace, Placement, Position, Presence, Profile, Rights, Room, Rules,
     Settings, VisitId,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId, Tick};
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId, Tick};
 
 const GOLDEN: &str = include_str!("../../golden/furnished_rooms.txt");
 
@@ -46,7 +46,7 @@ impl Client for Ear {
 
 /// Writes a packet down the way the recording does.
 fn in_words(packet: &Packet) -> String {
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);
@@ -188,12 +188,12 @@ impl Stage {
                 rights,
                 presence: Presence::default(),
                 ears: Ears::default(),
-                words: polaris_game::room::pet::Words::default(),
-                keys: polaris_game::Keys::default(),
-                wired: polaris_game::WiredPass::default(),
-                understands: polaris_game::Understanding::default(),
+                words: octane_game::room::pet::Words::default(),
+                keys: octane_game::Keys::default(),
+                wired: octane_game::WiredPass::default(),
+                understands: octane_game::Understanding::default(),
                 pocket: Arc::default(),
-                headway: polaris_game::Headway::default(),
+                headway: octane_game::Headway::default(),
                 muted_until: 0,
                 silenced_until: 0,
                 effect: 0,
@@ -302,7 +302,7 @@ fn definition(line: &str) -> Definition {
         is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
-        service: polaris_game::furniture::Service::default(),
+        service: octane_game::furniture::Service::default(),
         drawing: Drawing::default(),
     }
 }
@@ -338,7 +338,7 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 limited: None,
                 rented_for: -1,
                 allows_underpass: false,
-                stage: polaris_game::furniture::Stage::default(),
+                stage: octane_game::furniture::Stage::default(),
                 leads_to: None,
                 crest: None,
                 colour: None,
@@ -369,7 +369,7 @@ fn is_delivery(line: &str) -> bool {
 
 #[test]
 fn every_room_goes_as_it_went_in_the_reference_implementation() {
-    let elsewhere = std::env::var("POLARIS_FURNISHED_ROOMS").ok();
+    let elsewhere = std::env::var("OCTANE_FURNISHED_ROOMS").ok();
     let recording = elsewhere.map(|path| std::fs::read_to_string(path).unwrap());
     let recording = recording.as_deref().unwrap_or(GOLDEN);
 

@@ -1,7 +1,7 @@
 //! What the hotel asks of its database about pets that come and go: plants, young ones, and those that retire.
 
-use polaris_game::room::pet::{Litter, Lodging, MonsterPlant};
-use polaris_game::{Pet, PetId};
+use octane_game::room::pet::{Litter, Lodging, MonsterPlant};
+use octane_game::{Pet, PetId};
 
 use super::Fauna;
 use crate::furniture::StoredItem;

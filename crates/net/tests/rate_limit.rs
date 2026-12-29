@@ -2,8 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_net::{GlobalLimit, RateLimitConfig, RateLimiter, UnixSeconds, Verdict};
-use polaris_protocol::Header;
+use octane_net::{GlobalLimit, RateLimitConfig, RateLimiter, UnixSeconds, Verdict};
+use octane_protocol::Header;
 
 const T0: UnixSeconds = UnixSeconds(1_700_000_000);
 

@@ -1,7 +1,7 @@
 //! The hotel's side of its rooms: how they are kept, who gets into them, and what a client is told
 //! before it is in one.
 //!
-//! What goes on inside is [`polaris_game::Room`]'s.
+//! What goes on inside is [`octane_game::Room`]'s.
 
 pub mod drawing;
 pub mod estate;

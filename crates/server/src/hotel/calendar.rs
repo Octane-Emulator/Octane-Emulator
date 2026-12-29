@@ -1,6 +1,6 @@
 //! Calendars with a door for each day, for the hotel. See [`calendar`](crate::calendar).
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::command::Typist;
 use super::entrance::key;

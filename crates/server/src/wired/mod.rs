@@ -1,7 +1,7 @@
 //! The hotel's side of its wired boxes: what they are set to as the database has it, and who may look
 //! into them and set them.
 //!
-//! What a box does is the room's: see `room::wired` in `polaris-game`.
+//! What a box does is the room's: see `room::wired` in `octane-game`.
 
 pub mod api;
 pub mod blueprint;
@@ -20,12 +20,12 @@ use progress::Policy;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::Nature;
+use octane_game::furniture::wired::{
     Advert, Bounty, FilmSpeech, Form, FormLimits, Leaderboard, Message, Mute, Notice, Payout,
     Quality, Setup, Speech, StoredRows, Wardrobe, Zone,
 };
-use polaris_game::{
+use octane_game::{
     AlertLooks, Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights,
     Sway, WiredPass,
 };
@@ -264,7 +264,7 @@ pub(crate) fn setups(
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::{Held, Keeper};
+    use octane_game::{Held, Keeper};
 
     use super::dated;
 

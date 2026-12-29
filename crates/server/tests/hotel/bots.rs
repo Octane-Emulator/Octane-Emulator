@@ -2,14 +2,14 @@
 
 use std::time::Duration;
 
-use polaris_game::BotId;
-use polaris_game::room::bot::{Serve, Trade};
-use polaris_protocol::PacketReader;
-use polaris_server::bot::Visitor;
-use polaris_server::chat::Word;
-use polaris_server::room::Standing;
-use polaris_server::store::Store;
-use polaris_server::{House, sample};
+use octane_game::BotId;
+use octane_game::room::bot::{Serve, Trade};
+use octane_protocol::PacketReader;
+use octane_server::bot::Visitor;
+use octane_server::chat::Word;
+use octane_server::room::Standing;
+use octane_server::store::Store;
+use octane_server::{House, sample};
 
 use crate::memory::{Tables, Visit};
 use crate::people::*;

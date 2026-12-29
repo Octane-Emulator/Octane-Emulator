@@ -6,13 +6,13 @@ use std::fmt::Write as _;
 use std::io::Read as _;
 
 use base64::Engine as _;
-use polaris_protocol::Header;
-use polaris_server::furniture::Catalogue;
-use polaris_server::house::{House, Settings};
-use polaris_server::session::{Request, Window};
-use polaris_server::shop::{Offer, Shop, ShopCare, Wing};
-use polaris_server::store::Store as _;
-use polaris_server::studio::{
+use octane_protocol::Header;
+use octane_server::furniture::Catalogue;
+use octane_server::house::{House, Settings};
+use octane_server::session::{Request, Window};
+use octane_server::shop::{Offer, Shop, ShopCare, Wing};
+use octane_server::store::Store as _;
+use octane_server::studio::{
     Actor, Answer, Restock, Wish, considered, packet, records::StudioRecords as _,
 };
 use sha2::Digest as _;
@@ -93,7 +93,7 @@ fn shown(frame: &[u8]) -> String {
         let Some(at) = at else {
             continue;
         };
-        let mut body = polaris_protocol::PacketReader::new(&frame[at + 16..]);
+        let mut body = octane_protocol::PacketReader::new(&frame[at + 16..]);
         let count = body.read_i32().unwrap();
         let pieces: String = (0..count).map(|_| body.read_string().unwrap()).collect();
         let inside = brief(&unpacked(&pieces));
@@ -267,7 +267,7 @@ fn described(offer: &Offer) -> String {
 #[test]
 fn the_shop_is_changed_as_the_emulator_changes_it() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_STUDIO_GOLDEN")
+    let path = std::env::var("OCTANE_STUDIO_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/studio.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut hall = Hall::new(hotel);
@@ -288,7 +288,7 @@ fn the_shop_is_changed_as_the_emulator_changes_it() {
                 eprintln!("  emulator: {}", readable(line));
             }
             for line in told.iter().filter(|line| !meant.contains(&line.as_str())) {
-                eprintln!("  polaris : {}", readable(line));
+                eprintln!("  octane : {}", readable(line));
             }
             assert!(*wrong < 12, "enough is wrong");
         }

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::Builder;
 
-use polaris_badge::{BadgeCode, Elements, SIZE};
+use octane_badge::{BadgeCode, Elements, SIZE};
 
 use super::badge::{Parts, is_badge};
 use crate::camera::darkroom::elements;

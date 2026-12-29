@@ -1,7 +1,7 @@
 //! How order is kept: who may speak, who has to go, and who has to come.
 
-use polaris_game::{Order, Rights};
-use polaris_net::ConnectionId;
+use octane_game::{Order, Rights};
+use octane_net::ConnectionId;
 
 use super::{Hotel, Moment, Typist, key, number};
 use crate::chat::packet::silenced;

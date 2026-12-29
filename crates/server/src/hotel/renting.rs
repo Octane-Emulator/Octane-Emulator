@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::{Command, ItemId, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, ItemId, VisitId};
+use octane_net::ConnectionId;
 
 use super::chests::News;
 use super::ledger::MOVABLES;

@@ -1,8 +1,8 @@
 //! Words that are filtered, and the rooms that staff pick to be seen.
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::Grant;
-use polaris_server::navigator::{ListMode, PublicCategory};
+use octane_protocol::PacketReader;
+use octane_server::account::Grant;
+use octane_server::navigator::{ListMode, PublicCategory};
 
 use crate::achievements::count;
 use crate::memory::Tables;

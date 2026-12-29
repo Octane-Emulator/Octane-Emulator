@@ -1,8 +1,8 @@
 //! What people may do in a day, in the database.
 
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::respect::records::RespectRecords as _;
-use polaris_server::respect::{Allowance, Refilled};
+use octane_server::purse::{Booking, Currency};
+use octane_server::respect::records::RespectRecords as _;
+use octane_server::respect::{Allowance, Refilled};
 
 use crate::fixture::Fixture;
 

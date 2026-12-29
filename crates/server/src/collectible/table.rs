@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Transaction, TxOpts};
-use polaris_game::room::profile::Gender;
-use polaris_persistence::Prepared;
+use octane_game::room::profile::Gender;
+use octane_persistence::Prepared;
 
 use super::{
     Collection, Collector, Due, Gains, Handover, LevelReward, Lot, Outfit, Product, Relic,

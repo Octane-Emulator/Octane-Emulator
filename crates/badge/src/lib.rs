@@ -8,7 +8,7 @@
 //! the pictures of their layers.
 //!
 //! ```
-//! use polaris_badge::{BadgeCode, Colour, Element, Elements, Picture};
+//! use octane_badge::{BadgeCode, Colour, Element, Elements, Picture};
 //!
 //! let mut elements = Elements::default();
 //! elements.colours.insert(1, Colour::from_hex("ff0000"));
@@ -18,7 +18,7 @@
 //! let code: BadgeCode = "b010010".parse()?;
 //! let badge = elements.draw(&code).unwrap();
 //! assert_eq!(badge.pixels()[0], [255, 0, 0, 255]);
-//! # Ok::<(), polaris_badge::NotABadge>(())
+//! # Ok::<(), octane_badge::NotABadge>(())
 //! ```
 //!
 //! # Fidelity

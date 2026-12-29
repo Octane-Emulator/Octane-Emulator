@@ -1,8 +1,8 @@
 //! Who may do what, in memory.
 
-use polaris_server::permission::records::{OwnChange, PermissionRecords};
-use polaris_server::permission::{Deed, Loan, Own};
-use polaris_server::store::StoreError;
+use octane_server::permission::records::{OwnChange, PermissionRecords};
+use octane_server::permission::{Deed, Loan, Own};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

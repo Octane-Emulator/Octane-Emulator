@@ -3,16 +3,16 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::room::pet::Words;
-use polaris_game::room::profile::GroupRole;
-use polaris_game::{
+use octane_game::room::pet::Words;
+use octane_game::room::profile::GroupRole;
+use octane_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Entry, Keys, Layout, Ledger, Pace,
     Presence, Rights, Room, Settings, Understanding, VisitId, WiredPass,
 };
-use polaris_protocol::Packet;
-use polaris_runtime::{Room as _, RoomId, Tick};
-use polaris_server::poll::Reply;
-use polaris_server::sample;
+use octane_protocol::Packet;
+use octane_runtime::{Room as _, RoomId, Tick};
+use octane_server::poll::Reply;
+use octane_server::sample;
 
 /// What it says of votes and what is asked.
 const ABOUT: [u16; 3] = [2665, 2589, 1066];
@@ -91,7 +91,7 @@ impl Stage {
             wired: WiredPass::default(),
             understands: Understanding::default(),
             pocket: Arc::default(),
-            headway: polaris_game::Headway::default(),
+            headway: octane_game::Headway::default(),
             muted_until: 0,
             silenced_until: 0,
             effect: 0,
@@ -109,7 +109,7 @@ impl Stage {
 
 #[test]
 fn a_room_is_asked_and_answers_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_POLLS_GOLDEN")
+    let path = std::env::var("OCTANE_POLLS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/polls.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut stage = Stage::new();

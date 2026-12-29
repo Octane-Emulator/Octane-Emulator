@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use polaris_game::Goal;
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::track::edit::Outcome;
-use polaris_server::track::{
+use octane_game::Goal;
+use octane_protocol::{Packet, WriteError};
+use octane_server::track::edit::Outcome;
+use octane_server::track::{
     Claim, Journeys, Level, Premium, Prize, Task, Times, Track, Tracks, Upgrade, packet,
 };
 
@@ -189,7 +189,7 @@ fn answer(what: &str) -> Result<Packet, WriteError> {
 
 #[test]
 fn tracks_are_shown_as_the_emulator_shows_them() {
-    let path = std::env::var("POLARIS_TRACKS_GOLDEN")
+    let path = std::env::var("OCTANE_TRACKS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/tracks.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut count = 0;

@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Appearance, Beat, Deed, FurniSource, Glow, Holder, Look, LookKind, Moments, Onlookers, Order,
     Setup, Subject, Trigger, UserSource, Variable, VariableWatch, Veil,
 };
-use polaris_game::furniture::{FloorItem, WallItem, WallPlace};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, WallItem, WallPlace};
+use octane_game::{
     Arrangement, Census, Command, Item, ItemId, LookLimits, Rights, Settings, Understanding,
     VisitId, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, numbered, settle, tick};
 use super::facts::{becomes, fact, is};
@@ -495,7 +495,7 @@ pub(super) fn with_a_window(stack: &[Setup]) -> Stage {
     for (id, setup) in (10..).zip(stack) {
         let mut laid = piece(id, super::behaviour(setup), 1, super::STACK, 0.0);
         let mut definition = (*laid.item.definition).clone();
-        definition.kind.nature = polaris_game::furniture::Nature::Wired(Some(setup.kind()));
+        definition.kind.nature = octane_game::furniture::Nature::Wired(Some(setup.kind()));
         laid.item.definition = Arc::new(definition);
         floor.push(laid);
         setups.push((ItemId::new(id), setup.clone()));

@@ -1,6 +1,6 @@
 //! The sheets of what there is to know: of somebody, of a room and of the hotel.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::super::entrance::key;
 use super::super::moderation::WATCH;

@@ -5,8 +5,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
-use polaris_game::WebCall;
-use polaris_game::furniture::wired::WebKeys;
+use octane_game::WebCall;
+use octane_game::furniture::wired::WebKeys;
 
 use super::{Enquiry, unix_now};
 use crate::hotel::Message;

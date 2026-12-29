@@ -1,6 +1,6 @@
 //! Asking others to join a group, and looking through the groups there are.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::{Hotel, Moment, guilds};
 use crate::guild::Tie;

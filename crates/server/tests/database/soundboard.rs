@@ -1,7 +1,7 @@
 //! Pads of the soundboard, and what is written down of them.
 
-use polaris_server::soundboard::{PadDraft, PadRefusal, Pressers};
-use polaris_server::store::Store as _;
+use octane_server::soundboard::{PadDraft, PadRefusal, Pressers};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

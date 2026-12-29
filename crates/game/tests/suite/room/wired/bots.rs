@@ -2,19 +2,19 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::wired::{
     Act, Cast, CastSource, Cue, Deed, Extra, Family, Form, Keyword, Listening, Message, Push,
     Selector, Setup, Signal, Sorts, Sought, Speech, Trigger, UserSource,
 };
-use polaris_game::room::bot::{BotEntry, BotRules, Lodger, Patter, Serve, Serving, Trade};
-use polaris_game::room::pet::Lodging;
-use polaris_game::walking::Rules;
-use polaris_game::{
+use octane_game::room::bot::{BotEntry, BotRules, Lodger, Patter, Serve, Serving, Trade};
+use octane_game::room::pet::Lodging;
+use octane_game::walking::Rules;
+use octane_game::{
     Bot, BotId, Command, Direction, ItemId, Licence, Pocket, Position, Settings, VisitId,
     WiredCommand,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::bots::{bot, standing};
 use super::super::pets::{self, pet};
@@ -457,7 +457,7 @@ fn a_barkeeper_that_gets_to_somebody_meets_them() {
 
 #[test]
 fn only_the_bots_of_the_owner_change_their_clothes() {
-    let other = |id| polaris_game::furniture::Owner {
+    let other = |id| octane_game::furniture::Owner {
         id,
         name: "somebody".into(),
     };

@@ -1,8 +1,8 @@
 //! What a client is told about the bots somebody has.
 
-use polaris_game::room::profile::Gender;
-use polaris_game::{Bot, BotId};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::room::profile::Gender;
+use octane_game::{Bot, BotId};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const BOT_REMOVED: Header = Header::new(233);
 const BOT_ADDED: Header = Header::new(1352);

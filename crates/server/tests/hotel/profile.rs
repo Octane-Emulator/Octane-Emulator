@@ -1,8 +1,8 @@
 //! The window about somebody, over a connection.
 
-use polaris_game::room::profile::Backdrop;
-use polaris_protocol::PacketReader;
-use polaris_server::profile::{Bond, Gallery, Part, Portrait, Reserve};
+use octane_game::room::profile::Backdrop;
+use octane_protocol::PacketReader;
+use octane_server::profile::{Bond, Gallery, Part, Portrait, Reserve};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -98,7 +98,7 @@ async fn whoever_is_there_is_told_of_as_they_are_now() {
 async fn everybody_there_sees_what_somebody_picks_for_behind_them() {
     let world = World::with(hotel).await;
     let [mut one, mut two] = together(&world).await;
-    let pick = |body: &mut polaris_protocol::PacketWriter| {
+    let pick = |body: &mut octane_protocol::PacketWriter| {
         for part in [4, 2, 0] {
             body.write_i32(part);
         }

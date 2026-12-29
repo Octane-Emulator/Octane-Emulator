@@ -1,10 +1,10 @@
 //! What those who look after the hotel read and write.
 
-use polaris_server::moderation::records::{
+use octane_server::moderation::records::{
     Caution, Deed, Log, ModerationRecords, NewBan, Reach, Sanction, Tally,
 };
-use polaris_server::moderation::{Condition, Drawer, Handling, Kind, Penalty, Ticket};
-use polaris_server::store::{Caller, Store};
+use octane_server::moderation::{Condition, Drawer, Handling, Kind, Penalty, Ticket};
+use octane_server::store::{Caller, Store};
 
 use crate::fixture::Fixture;
 

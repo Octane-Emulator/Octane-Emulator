@@ -1,7 +1,7 @@
 //! Looks in the database.
 
 use mysql::TxOpts;
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 
 use super::Look;
 use super::records::LooksRecords;

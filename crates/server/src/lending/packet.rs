@@ -1,6 +1,6 @@
 //! What a client is told of the builders' club.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const STANDING: Header = Header::new(1452);
 const WARNING: Header = Header::new(2075);

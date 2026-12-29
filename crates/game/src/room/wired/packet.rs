@@ -1,6 +1,6 @@
 //! What clients are told about furniture that wired moves, whoever goes along with it, and what wired hears.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::environment::Environment;
 use super::menu::Row;
@@ -426,7 +426,7 @@ mod told {
     use crate::room::profile::NameStyle;
     use crate::room::wired::chests::TOO_MANY_ASKED;
     use crate::room::{Emotion, Line, Voice};
-    use polaris_protocol::Packet;
+    use octane_protocol::Packet;
 
     /// What the emulator's own classes send, each line with what it is about and the bytes after the length.
     const TOLD: &str = include_str!("../../../tests/golden/wired_told.txt");

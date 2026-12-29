@@ -1,7 +1,7 @@
 //! What a client asks of the games that are played elsewhere, and what it asks of things that only extensions of the
 //! emulator have.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const STANDING: Header = Header::new(11);
 const ACHIEVEMENTS: Header = Header::new(741);

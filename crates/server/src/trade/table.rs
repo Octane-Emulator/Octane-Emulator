@@ -1,7 +1,7 @@
 //! Furniture that changes hands, in the database.
 
 use mysql::{PooledConn, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::Deal;
 use crate::purse::Verdict;

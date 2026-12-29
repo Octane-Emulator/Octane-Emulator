@@ -5,11 +5,11 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use polaris_game::furniture::Nature;
-use polaris_game::{
+use octane_game::furniture::Nature;
+use octane_game::{
     Delivery, Item, ItemId, LinkStanding, LinkWish, Shipment, VisitId, WiredCommand,
 };
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message};

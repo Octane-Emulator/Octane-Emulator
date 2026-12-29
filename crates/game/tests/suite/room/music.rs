@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use polaris_game::furniture::{FloorItem, ItemId};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, ItemId};
+use octane_game::{
     Arrangement, Command, Direction, Disc, Entry, Jukebox, MusicOrder, MusicRules, Placement,
     Rights, Room, Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, tick};
@@ -133,7 +133,7 @@ fn a_room_that_opens_plays_on() {
     assert_eq!(music(&ear), ["plays 2 at 1, then 1 at 0, 750 on"]);
     room.apply(Command::Leave(one));
     for _ in 0..1000 {
-        if tick(&mut room) == polaris_runtime::Next::Close {
+        if tick(&mut room) == octane_runtime::Next::Close {
             break;
         }
     }

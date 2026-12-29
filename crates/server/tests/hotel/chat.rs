@@ -1,7 +1,7 @@
 //! Saying something, and not wanting to hear it.
 
-use polaris_protocol::PacketReader;
-use polaris_server::chat::{Bubble, Entry, Word};
+use octane_protocol::PacketReader;
+use octane_server::chat::{Bubble, Entry, Word};
 
 use crate::achievements::count;
 use crate::memory::Tables;

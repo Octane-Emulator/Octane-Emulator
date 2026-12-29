@@ -3,7 +3,7 @@
 //! Each piece comes to where somebody is, on top of what is there. If they are walking it goes along with
 //! them, step by step, until they stop. If an extra says how it moves, clients are told whom it keeps up with.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::event::Who;
 use super::moves::{Escort, Manner, Move};

@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use polaris_game::floor::Position;
-use polaris_game::{Command, Question};
+use octane_game::floor::Position;
+use octane_game::{Command, Question};
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet as account;

@@ -1,7 +1,7 @@
 //! Furniture as staff look for it and change it.
 
-use polaris_server::refit::records::RefitRecords as _;
-use polaris_server::refit::{Note, Removal, Search, behaviours, changes};
+use octane_server::refit::records::RefitRecords as _;
+use octane_server::refit::{Note, Removal, Search, behaviours, changes};
 
 use super::Fixture;
 

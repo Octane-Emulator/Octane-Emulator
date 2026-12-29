@@ -1,15 +1,15 @@
 //! The questions about badges and what boxes give people, answered from memory.
 
-use polaris_game::ItemId;
-use polaris_server::badge::records::BadgeRecords;
-use polaris_server::badge::{Badge, is_same};
-use polaris_server::handout::records::PrizeRecords;
-use polaris_server::handout::{BadLuck, Claim, Draw, Drawn, Stake, Winnings};
-use polaris_server::pet::Fauna;
-use polaris_server::purse::{Booking, Verdict};
-use polaris_server::sample;
-use polaris_server::shop::{NewBadge, Outcome, Receipt};
-use polaris_server::store::{Store, StoreError};
+use octane_game::ItemId;
+use octane_server::badge::records::BadgeRecords;
+use octane_server::badge::{Badge, is_same};
+use octane_server::handout::records::PrizeRecords;
+use octane_server::handout::{BadLuck, Claim, Draw, Drawn, Stake, Winnings};
+use octane_server::pet::Fauna;
+use octane_server::purse::{Booking, Verdict};
+use octane_server::sample;
+use octane_server::shop::{NewBadge, Outcome, Receipt};
+use octane_server::store::{Store, StoreError};
 
 use crate::memory::{Memory, Tables};
 

@@ -4,9 +4,9 @@
 //! The client is only told once it is done. All that changes what is for sale goes through one clerk, so that what is said
 //! of an offer is said in the order in which it was done.
 
-use polaris_game::furniture::Mount;
-use polaris_game::{Item, ItemId};
-use polaris_net::ConnectionId;
+use octane_game::furniture::Mount;
+use octane_game::{Item, ItemId};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;

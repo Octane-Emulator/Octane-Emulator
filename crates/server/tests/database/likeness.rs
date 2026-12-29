@@ -1,7 +1,7 @@
 //! Pictures that people put on their profiles, in the database.
 
-use polaris_server::likeness::Kind;
-use polaris_server::likeness::records::{Likeness, LikenessRecords as _};
+use octane_server::likeness::Kind;
+use octane_server::likeness::records::{Likeness, LikenessRecords as _};
 
 use super::Fixture;
 

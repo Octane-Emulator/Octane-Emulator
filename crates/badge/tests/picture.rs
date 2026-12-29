@@ -1,6 +1,6 @@
 //! What a picture has to be to go on a badge.
 
-use polaris_badge::{Picture, SIZE};
+use octane_badge::{Picture, SIZE};
 
 const RED: [u8; 4] = [255, 0, 0, 255];
 

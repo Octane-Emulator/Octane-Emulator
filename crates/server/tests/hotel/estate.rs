@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::navigator::Category;
-use polaris_server::room::estate::Plan;
-use polaris_server::room::{RoomGroup, Standing};
-use polaris_server::{House, Settings, sample};
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::navigator::Category;
+use octane_server::room::estate::Plan;
+use octane_server::room::{RoomGroup, Standing};
+use octane_server::{House, Settings, sample};
 
 use crate::memory::Tables;
 use crate::world::{Client, World, number};
@@ -107,7 +107,7 @@ async fn whoever_names_no_category_of_theirs_is_asked_for_one() {
     assert_eq!(world.change(|tables| tables.rooms[&4].category), 2);
 
     let classify = |category: i32, trade_mode: i32| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             for number in [4, category, trade_mode] {
                 body.write_i32(number);
             }
@@ -399,10 +399,10 @@ async fn a_room_is_liked_once_and_not_by_its_owner() {
 async fn a_room_is_not_made_by_a_name_the_hotel_does_not_want_to_read() {
     let world = World::with(|tables| {
         some_rooms(tables);
-        tables.words.push(polaris_server::chat::Word {
+        tables.words.push(octane_server::chat::Word {
             text: "rude".to_owned(),
             replacement: "nice".to_owned(),
-            ..polaris_server::chat::Word::default()
+            ..octane_server::chat::Word::default()
         });
     })
     .await;

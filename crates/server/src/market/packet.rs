@@ -1,6 +1,6 @@
 //! What clients are told about the marketplace.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{
     CollectibleUpshot, HISTORY, Lot, MarketCare, Offer, PrivateOffer, State, Stats, Ware,

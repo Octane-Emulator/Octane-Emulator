@@ -1,6 +1,6 @@
 //! What looks ask of the database.
 
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 
 use super::Look;
 use crate::store::StoreError;

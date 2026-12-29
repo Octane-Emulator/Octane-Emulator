@@ -1,9 +1,9 @@
 //! Changing the shop while people are in it.
 
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, StoredPage};
-use polaris_server::studio::{PageDraft, PageRecord, Side};
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::sample;
+use octane_server::shop::{Assortment, StoredPage};
+use octane_server::studio::{PageDraft, PageRecord, Side};
 
 use crate::memory::Tables;
 use crate::people::*;

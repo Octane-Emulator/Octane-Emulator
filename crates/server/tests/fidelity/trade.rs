@@ -2,19 +2,19 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Kind, Limited, Mount};
-use polaris_game::{Definition, Item, ItemId, VisitId};
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::furniture::{Article, Category};
-use polaris_server::sample;
-use polaris_server::trade::packet::{self, Why};
-use polaris_server::trade::{Obstacle, Offer, Side, Trade};
+use octane_game::furniture::{Kind, Limited, Mount};
+use octane_game::{Definition, Item, ItemId, VisitId};
+use octane_protocol::{Packet, WriteError};
+use octane_server::furniture::{Article, Category};
+use octane_server::sample;
+use octane_server::trade::packet::{self, Why};
+use octane_server::trade::{Obstacle, Offer, Side, Trade};
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_TRADE_GOLDEN")
+    let path = std::env::var("OCTANE_TRADE_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/trade.txt").into());
     std::fs::read_to_string(path).unwrap()
 }
@@ -29,7 +29,7 @@ fn offer(id: i32, behaviour: &str, name: &str, state: &str, stacks: bool) -> Off
             sprite: if id > 20 { id + 22 } else { id + 29 },
             mount: if on_wall { Mount::Wall } else { Mount::Floor },
             kind: Kind::of(behaviour, name, name),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             name: name.to_owned(),
             ..Definition::clone(&sample::article(1).definition)
         }),

@@ -4,20 +4,20 @@
 //! about, how much there is on it, which it is and of which chest, and then what a client is shown; `details` is
 //! everything about one thing that was done, or nothing. They were read when it was `now`.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::Limited;
-use polaris_game::furniture::chest::Keeps;
-use polaris_protocol::Packet;
-use polaris_server::chest::ledger::{Deed, Line, Query};
-use polaris_server::chest::records::ChestRecords;
-use polaris_server::chest::{
+use octane_game::ItemId;
+use octane_game::furniture::Limited;
+use octane_game::furniture::chest::Keeps;
+use octane_protocol::Packet;
+use octane_server::chest::ledger::{Deed, Line, Query};
+use octane_server::chest::records::ChestRecords;
+use octane_server::chest::{
     Emptying, Enlarging, Filling, Notice, Page, Part, Payment, Settlement, StoredChest,
     StoredPiece, packet,
 };
-use polaris_server::earnings::Category;
-use polaris_server::furniture::StoredItem;
-use polaris_server::purse::{Booking, Currency, Verdict};
-use polaris_server::store::Store;
+use octane_server::earnings::Category;
+use octane_server::furniture::StoredItem;
+use octane_server::purse::{Booking, Currency, Verdict};
+use octane_server::store::Store;
 
 use super::NOW;
 use super::fixture::Fixture;
@@ -289,7 +289,7 @@ fn an_owner_is_told_the_last_five_things_once() {
     }
     store.leave_notice(2, &notice(40, 9), NOW).unwrap();
     let told = store.take_notices(1).unwrap();
-    let is_old = std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old");
+    let is_old = std::env::var("OCTANE_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old");
     if is_old {
         // That hotel has no table for it yet, and does without.
         assert_eq!(told, []);

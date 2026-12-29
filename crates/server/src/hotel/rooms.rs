@@ -9,20 +9,20 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::chest::Refusal as ChestRefusal;
-use polaris_game::furniture::wired::Setup;
-use polaris_game::furniture::{Lights, Owner};
-use polaris_game::room::bot::{BotRules, Lodger};
-use polaris_game::room::packet::hotel_view;
-use polaris_game::room::pet::{Lodging, PetRules};
-use polaris_game::{
+use octane_game::furniture::chest::Refusal as ChestRefusal;
+use octane_game::furniture::wired::Setup;
+use octane_game::furniture::{Lights, Owner};
+use octane_game::room::bot::{BotRules, Lodger};
+use octane_game::room::packet::hotel_view;
+use octane_game::room::pet::{Lodging, PetRules};
+use octane_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Entrance, Fitted, Gear, ItemId, Jukebox,
     Layout, Loan, Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId,
     WiredRules,
 };
-use polaris_net::{ConnectionId, Outbound};
-use polaris_protocol::{Packet, WriteError};
-use polaris_runtime::RoomId;
+use octane_net::{ConnectionId, Outbound};
+use octane_protocol::{Packet, WriteError};
+use octane_runtime::RoomId;
 
 use super::entrance::key;
 use super::furniture::may_build_high;

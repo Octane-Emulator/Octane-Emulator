@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Kind, Limited, Mount};
-use polaris_game::{Definition, Item, ItemId};
-use polaris_server::furniture::{Article, Catalogue, Category, packet};
-use polaris_server::sample;
+use octane_game::furniture::{Kind, Limited, Mount};
+use octane_game::{Definition, Item, ItemId};
+use octane_server::furniture::{Article, Catalogue, Category, packet};
+use octane_server::sample;
 
 use crate::{Fields, lines_of};
 
@@ -52,7 +52,7 @@ fn piece(line: &mut Fields) -> (Article, Item) {
                 Mount::Floor
             },
             kind: Kind::of(&behaviour, &name, &name),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             name,
             ..Definition::clone(&plain.definition)
         }),

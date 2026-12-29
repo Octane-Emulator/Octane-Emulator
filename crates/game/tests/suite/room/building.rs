@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{
+use octane_game::furniture::{
     Definition, Drawing, FloorItem, Kind, Mount, Owner, Service, Spot, Stage,
 };
-use polaris_game::{
+use octane_game::{
     Arrangement, Command, Direction, Entry, ExactSpot, Item, ItemId, Level, Placement, Position,
     Rights, Room, Settings, Tool, VisitId, WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, Pages, arrival, at, furnished};
 
@@ -284,7 +284,7 @@ fn whoever_may_not_choose_a_height_has_it_stand_on_top() {
     assert!((height(&pages) - 1.0).abs() < 1e-9);
 
     let pass = WiredPass {
-        may_set: polaris_game::Sway::Everything,
+        may_set: octane_game::Sway::Everything,
         ..WiredPass::default()
     };
     room.apply(Command::Entitle(visit, Rights::Given, pass));

@@ -1,6 +1,6 @@
 //! What people are told of habbicons.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Album, CATEGORY, Icon, Standing};
 use crate::furniture::packet::things_are_new;

@@ -1,7 +1,7 @@
 //! Codes in the database.
 
 use mysql::{PooledConn, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Redeemed, Redemption, Validity, Voucher};
 use crate::pet::Fauna;

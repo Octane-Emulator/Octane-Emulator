@@ -1,5 +1,5 @@
 [package]
-name = "polaris-server"
+name = "octane-server"
 description = "The hotel: joins connections, sessions, the database and the rooms."
 version.workspace = true
 edition.workspace = true
@@ -9,18 +9,18 @@ repository.workspace = true
 publish = false
 
 [[bin]]
-name = "polaris"
+name = "octane"
 path = "src/main.rs"
 
 [dependencies]
-polaris-protocol = { workspace = true }
-polaris-runtime = { workspace = true }
-polaris-net = { workspace = true }
-polaris-session = { workspace = true }
-polaris-persistence = { workspace = true }
-polaris-game = { workspace = true }
-polaris-badge = { workspace = true }
-polaris-photo = { workspace = true }
+octane-protocol = { workspace = true }
+octane-runtime = { workspace = true }
+octane-net = { workspace = true }
+octane-session = { workspace = true }
+octane-persistence = { workspace = true }
+octane-game = { workspace = true }
+octane-badge = { workspace = true }
+octane-photo = { workspace = true }
 mysql = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

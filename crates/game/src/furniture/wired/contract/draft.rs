@@ -3,7 +3,7 @@
 //! It knows furniture by its pictures, and shows a whole contract at once. Not every contract from an older room fits in it:
 //! those that do not, and bespoke ones, have a form like any other box.
 
-use polaris_protocol::{Header, Packet, PacketReader, PacketWriter, ReadError, WriteError};
+use octane_protocol::{Header, Packet, PacketReader, PacketWriter, ReadError, WriteError};
 
 use super::{
     Clause, Contract, ContractKind, Earnings, Good, LONGEST_PRAISE, LONGEST_REQUEST, Layout,

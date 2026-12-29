@@ -1,12 +1,12 @@
 //! Bots, and who has been where for them to tell of.
 
-use polaris_game::furniture::Owner;
-use polaris_game::room::bot::{Lodger, Patter, Serve, Trade};
-use polaris_game::room::profile::Gender;
-use polaris_game::{Bot, BotId, Direction, Position};
-use polaris_server::bot::Visitor;
-use polaris_server::sample;
-use polaris_server::store::Store;
+use octane_game::furniture::Owner;
+use octane_game::room::bot::{Lodger, Patter, Serve, Trade};
+use octane_game::room::profile::Gender;
+use octane_game::{Bot, BotId, Direction, Position};
+use octane_server::bot::Visitor;
+use octane_server::sample;
+use octane_server::store::Store;
 
 use crate::PEOPLE;
 use crate::fixture::Fixture;
@@ -207,7 +207,7 @@ fn a_bot_to_test_with_is_one() {
 #[test]
 fn frank_says_what_the_emulator_has_him_say() {
     let Some(hotel) = Fixture::new() else { return };
-    let golden = std::env::var("POLARIS_FRANK_GOLDEN").unwrap_or_else(|_| {
+    let golden = std::env::var("OCTANE_FRANK_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/frank.txt").to_owned()
     });
     let golden = std::fs::read_to_string(golden).unwrap();
@@ -226,7 +226,7 @@ fn frank_says_what_the_emulator_has_him_say() {
                 row.join(", ")
             ));
         }
-        let manners = polaris_server::bot::manners(&hotel.store.answers().unwrap());
+        let manners = octane_server::bot::manners(&hotel.store.answers().unwrap());
         assert_eq!(
             serde_json::json!(manners.door_lines),
             line["door"],

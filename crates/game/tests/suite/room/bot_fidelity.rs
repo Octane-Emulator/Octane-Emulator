@@ -3,12 +3,12 @@
 //! `tests/golden/bots.txt` was written by the emulator's own composers. Its first lines say what each
 //! field is.
 
-use polaris_game::furniture::Owner;
-use polaris_game::room::bot::{Patter, Trade};
-use polaris_game::room::packet::{self, BotRefusal};
-use polaris_game::room::profile::{Gender, NameStyle};
-use polaris_game::{Bot, BotId, Direction, Emotion, Line, Position, Unit, Voice};
-use polaris_protocol::Packet;
+use octane_game::furniture::Owner;
+use octane_game::room::bot::{Patter, Trade};
+use octane_game::room::packet::{self, BotRefusal};
+use octane_game::room::profile::{Gender, NameStyle};
+use octane_game::{Bot, BotId, Direction, Emotion, Line, Position, Unit, Voice};
+use octane_protocol::Packet;
 
 const GOLDEN: &str = include_str!("../../golden/bots.txt");
 

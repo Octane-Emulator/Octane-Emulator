@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::habbicon::records::HabbiconRecords;
-use polaris_server::habbicon::{Album, Change, Collection, Deed, Found, Plan, Refusal, Standing};
-use polaris_server::purse::{Currency, Verdict};
-use polaris_server::store::{Store as _, StoreError};
+use octane_server::habbicon::records::HabbiconRecords;
+use octane_server::habbicon::{Album, Change, Collection, Deed, Found, Plan, Refusal, Standing};
+use octane_server::purse::{Currency, Verdict};
+use octane_server::store::{Store as _, StoreError};
 
 use crate::memory::{Memory, Tables};
 

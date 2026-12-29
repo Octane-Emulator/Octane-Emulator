@@ -1,7 +1,7 @@
 //! Telling people of what they have been given. See [`prize`](crate::prize).
 
-use polaris_game::room::pet::packet as pet_packet;
-use polaris_net::ConnectionId;
+use octane_game::room::pet::packet as pet_packet;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

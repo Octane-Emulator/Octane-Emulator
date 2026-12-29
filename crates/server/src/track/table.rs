@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row, Transaction, TxOpts, params};
-use polaris_game::Goal;
-use polaris_persistence::Prepared;
+use octane_game::Goal;
+use octane_persistence::Prepared;
 
 use super::edit::{Edit, Form};
 use super::{Journey, Journeys, Level, Paid, Premium, Prize, Task, Times, Track};

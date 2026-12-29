@@ -3,12 +3,12 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_game::furniture::Mount;
-use polaris_game::{
+use octane_game::furniture::Mount;
+use octane_game::{
     Bequest, Command, Dispatch, Entrance, Exit, Item, ItemId, OtherRoom, Provision, Stock, VisitId,
     WiredCommand,
 };
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

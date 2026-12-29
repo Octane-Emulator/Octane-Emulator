@@ -1,8 +1,8 @@
 //! Rooms that are sold, in the database.
 
-use polaris_server::bundle::{ForSale, Sale, Sold};
-use polaris_server::purse::Currency;
-use polaris_server::store::Store;
+use octane_server::bundle::{ForSale, Sale, Sold};
+use octane_server::purse::Currency;
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

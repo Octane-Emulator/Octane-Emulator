@@ -1,6 +1,6 @@
 //! What a client is told of events in rooms.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::RoomEvent;
 use crate::room::RoomRecord;

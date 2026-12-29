@@ -4,9 +4,9 @@ use std::collections::{BTreeSet, HashMap};
 
 use mysql::prelude::Queryable;
 use mysql::{Params, PooledConn};
-use polaris_game::ItemId;
-use polaris_game::furniture::highscore::{Mark, Marking, Marks};
-use polaris_persistence::Prepared;
+use octane_game::ItemId;
+use octane_game::furniture::highscore::{Mark, Marking, Marks};
+use octane_persistence::Prepared;
 
 use crate::store::StoreError;
 

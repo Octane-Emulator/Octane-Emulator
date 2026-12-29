@@ -2,15 +2,15 @@
 
 use std::collections::HashMap;
 
-use polaris_server::bundle::packet::bought;
-use polaris_server::room::estate::packet::may_create;
-use polaris_server::shop::notice::done;
+use octane_server::bundle::packet::bought;
+use octane_server::room::estate::packet::may_create;
+use octane_server::shop::notice::done;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_BUNDLES_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_BUNDLES_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/bundles.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

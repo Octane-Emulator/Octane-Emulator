@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::payday::{Due, Payday};
 use super::{A_DAY, ClubCare, Extension, Membership, Plan, Plans, Sort, window};

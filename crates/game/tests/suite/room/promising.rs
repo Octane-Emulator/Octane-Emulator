@@ -2,11 +2,11 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_game::furniture::{Engraving, FloorItem, ItemId};
-use polaris_game::{
+use octane_game::furniture::{Engraving, FloorItem, ItemId};
+use octane_game::{
     Adorning, Arrangement, Command, Direction, Entry, PromiseWish, Rights, Room, Settings,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, tick};

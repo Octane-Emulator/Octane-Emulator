@@ -1,6 +1,6 @@
 //! What a client is told of a code somebody hands in.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const REFUSED: Header = Header::new(714);
 const NOTE: Header = Header::new(934);

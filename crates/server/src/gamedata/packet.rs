@@ -1,7 +1,7 @@
 //! Telling clients that furniture is called otherwise.
 
-use polaris_game::furniture::Mount;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::furniture::Mount;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::reader::Entry;
 

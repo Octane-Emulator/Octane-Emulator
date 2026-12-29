@@ -1,7 +1,7 @@
 //! Who may do what, in the database.
 
 use mysql::{PooledConn, Row, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::{OwnChange, PermissionRecords};
 use super::{Deed, Loan, Own};

@@ -1,4 +1,4 @@
-//! The tests of `polaris-game`, in the shape of the crate itself.
+//! The tests of `octane-game`, in the shape of the crate itself.
 //!
 //! The files that end in `_fidelity` compare with what the reference implementation answered, which
 //! `../golden` holds.

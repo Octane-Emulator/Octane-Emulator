@@ -1,9 +1,9 @@
 //! The questions about invitations to groups, answered from memory.
 
-use polaris_server::guild::invitation::records::InvitationRecords;
-use polaris_server::guild::invitation::{Invitation, Invited, Openness, Search};
-use polaris_server::guild::{Leaf, Tie};
-use polaris_server::store::StoreError;
+use octane_server::guild::invitation::records::InvitationRecords;
+use octane_server::guild::invitation::{Invitation, Invited, Openness, Search};
+use octane_server::guild::{Leaf, Tie};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

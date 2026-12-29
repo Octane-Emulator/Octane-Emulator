@@ -15,14 +15,14 @@ mod mysql;
 use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
-use polaris_game::furniture::highscore::Marking;
-use polaris_game::furniture::wired::{SharedId, WebKeys};
-use polaris_game::furniture::{Lights, Record};
-use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
-use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::room::profile::Gender;
-use polaris_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
-use polaris_session::Ticket;
+use octane_game::furniture::highscore::Marking;
+use octane_game::furniture::wired::{SharedId, WebKeys};
+use octane_game::furniture::{Lights, Record};
+use octane_game::room::bot::{Bot, BotId, Lodger, Serve};
+use octane_game::room::pet::{Lodging, Pet, PetId};
+use octane_game::room::profile::Gender;
+use octane_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
+use octane_session::Ticket;
 
 pub use self::change::Change;
 pub(crate) use self::columns::{Columns, escaped};
@@ -63,7 +63,7 @@ use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::livecam::records::LivecamRecords;
-use polaris_persistence::PoolUse;
+use octane_persistence::PoolUse;
 
 use crate::goal::records::GoalRecords;
 use crate::guide::records::GuideRecords;
@@ -154,7 +154,7 @@ pub enum Login {
 pub enum StoreError {
     /// It could not be reached, or refused the question.
     #[error("the database did not answer: {0}")]
-    Database(#[from] polaris_persistence::DatabaseError),
+    Database(#[from] octane_persistence::DatabaseError),
     /// A column is missing or holds something other than it should.
     #[error("the column `{column}` cannot be used: {problem}")]
     Column {

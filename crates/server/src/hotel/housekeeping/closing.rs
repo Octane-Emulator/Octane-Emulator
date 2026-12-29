@@ -2,8 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::super::moderation::WATCH;
 use super::super::{Hotel, Moment};

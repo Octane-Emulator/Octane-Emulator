@@ -103,8 +103,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
-use polaris_protocol::{Packet, WriteError};
-use polaris_runtime::{Load, Next, RoomId, Tick};
+use octane_protocol::{Packet, WriteError};
+use octane_runtime::{Load, Next, RoomId, Tick};
 use tracing::error;
 
 pub use adorning::{Adorning, Objection};
@@ -1186,7 +1186,7 @@ impl<C: Client> Room<C> {
     }
 }
 
-impl<C: Client> polaris_runtime::Room for Room<C> {
+impl<C: Client> octane_runtime::Room for Room<C> {
     type Command = Command<C>;
 
     fn id(&self) -> RoomId {

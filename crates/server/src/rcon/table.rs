@@ -1,7 +1,7 @@
 //! What a website's orders ask, in the database.
 
 use mysql::{PooledConn, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::order::{Respects, Update};
 use super::records::RconRecords;

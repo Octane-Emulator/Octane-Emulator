@@ -2,7 +2,7 @@
 //!
 //! What is asked for is checked here as far as that can be done without knowing who is in the hotel.
 
-use polaris_game::Scenario;
+use octane_game::Scenario;
 use serde_json::Value;
 
 use super::care::plain;
@@ -935,7 +935,7 @@ impl Order {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use polaris_game::Scenario;
+    use octane_game::Scenario;
     use serde_json::json;
 
     use super::{Order, picture};

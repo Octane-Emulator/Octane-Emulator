@@ -2,8 +2,8 @@
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, TxOpts};
-use polaris_game::ItemId;
-use polaris_persistence::Prepared;
+use octane_game::ItemId;
+use octane_persistence::Prepared;
 
 use super::{Pause, Song};
 use crate::furniture::{StoredItem, table::one};

@@ -1,7 +1,7 @@
 //! What a client may ask of a screen with videos.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::ItemId;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const ASK: Header = Header::new(336);
 const STEER: Header = Header::new(3005);

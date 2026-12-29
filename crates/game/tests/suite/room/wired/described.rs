@@ -3,11 +3,11 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Aim, Calendar, Captions, Described, Echo, Extra, Holder, Ladder, Lasting, Levels, Maker,
     Occasion, Offers, Pointer, Pursuit, Setup, Variable,
 };
-use polaris_game::{Arrangement, ItemId};
+use octane_game::{Arrangement, ItemId};
 
 use super::super::stage::at;
 use super::piece;

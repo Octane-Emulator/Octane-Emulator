@@ -1,12 +1,12 @@
 //! What is told of money, and what furniture is worth by its name, held to the emulator's own answers.
 
-use polaris_server::purse::{Currency, MoneyCare, Purse, Worth, packet};
+use octane_server::purse::{Currency, MoneyCare, Purse, Worth, packet};
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_MONEY_GOLDEN")
+    let path = std::env::var("OCTANE_MONEY_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/money.txt").into());
     std::fs::read_to_string(path).unwrap()
 }

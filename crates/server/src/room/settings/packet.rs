@@ -1,6 +1,6 @@
 //! What a client is told of how a room is set.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Complaint;
 use crate::room::{Chat, RoomRecord};

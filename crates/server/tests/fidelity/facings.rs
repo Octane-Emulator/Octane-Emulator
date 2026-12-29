@@ -6,9 +6,9 @@
 //! other way, where it is turned to go that way (`-` is not at all), how it comes to face when somebody puts
 //! it down like that, and what it is turned to that faces 0, 3 and 6 and is to face that way again.
 
-use polaris_game::Direction;
-use polaris_game::furniture::Facings;
-use polaris_server::furniture::drawing;
+use octane_game::Direction;
+use octane_game::furniture::Facings;
+use octane_server::furniture::drawing;
 
 const GOLDEN: &str = include_str!("../golden/furniture_facings.txt");
 

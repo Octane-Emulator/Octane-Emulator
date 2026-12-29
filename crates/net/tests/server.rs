@@ -9,12 +9,12 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use polaris_net::{
+use octane_net::{
     Answers, CROSS_DOMAIN_POLICY, CloseReason, ConnectionEvent, KeepaliveConfig, Origins, Ping,
     Proxies, RateLimitConfig, Sealing, SendError, ServerConfig, SigningKey, Source, Web, WebReply,
     WebRequest, serve,
 };
-use polaris_protocol::{Header, Packet, PacketWriter, frame};
+use octane_protocol::{Header, Packet, PacketWriter, frame};
 use ring::aead::{AES_256_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 use ring::agreement::{self, ECDH_P256, EphemeralPrivateKey, agree_ephemeral};
 use ring::digest::{SHA256, digest};
@@ -150,7 +150,7 @@ fn source(event: ConnectionEvent) -> Source {
     }
 }
 
-fn opened(event: ConnectionEvent) -> polaris_net::Outbound {
+fn opened(event: ConnectionEvent) -> octane_net::Outbound {
     match event {
         ConnectionEvent::Opened { outbound, .. } => outbound,
         other => panic!("expected the connection to open, got {other:?}"),
@@ -452,7 +452,7 @@ async fn a_connection_that_is_closing_takes_nothing_more() {
 }
 
 /// More than any socket buffers, sent to a client that never reads.
-async fn swamp(outbound: &polaris_net::Outbound) -> Result<(), SendError> {
+async fn swamp(outbound: &octane_net::Outbound) -> Result<(), SendError> {
     let packet = sealed(1, &vec![0; 400_000]);
     for _ in 0..64 {
         outbound.send(&packet)?;

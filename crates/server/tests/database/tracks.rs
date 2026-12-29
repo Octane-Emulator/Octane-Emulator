@@ -1,11 +1,11 @@
 //! Reward tracks, how far people are on them, and changing them.
 
-use polaris_game::Goal;
-use polaris_server::pet::Fauna;
-use polaris_server::prize::Reward;
-use polaris_server::store::Store as _;
-use polaris_server::track::edit::{Edit, Form};
-use polaris_server::track::{Level, Paid, Prize, Task, Times, Tracks, name_of_prize};
+use octane_game::Goal;
+use octane_server::pet::Fauna;
+use octane_server::prize::Reward;
+use octane_server::store::Store as _;
+use octane_server::track::edit::{Edit, Form};
+use octane_server::track::{Level, Paid, Prize, Task, Times, Tracks, name_of_prize};
 
 use super::fixture::Fixture;
 use super::tasks::{PEOPLE, money};

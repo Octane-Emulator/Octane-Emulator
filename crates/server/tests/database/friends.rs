@@ -1,7 +1,7 @@
 //! Friends, who would like to be, and the headings they are kept under.
 
-use polaris_server::friend::{Asker, Heading, Prospect, Whom};
-use polaris_server::store::{Caller, Login, Store};
+use octane_server::friend::{Asker, Heading, Prospect, Whom};
+use octane_server::store::{Caller, Login, Store};
 
 use crate::fixture::Fixture;
 
@@ -124,7 +124,7 @@ fn friends_are_under_the_headings_they_were_put_under() {
     store.drop_heading(1, home).unwrap();
 
     hotel.run("UPDATE users SET auth_ticket = 'a-ticket' WHERE id = 1;");
-    let ticket = polaris_session::ticket::validate("a-ticket").unwrap();
+    let ticket = octane_session::ticket::validate("a-ticket").unwrap();
     let caller = Caller {
         address: "203.0.113.7".parse().unwrap(),
         machine: String::new(),

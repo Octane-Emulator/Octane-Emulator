@@ -29,9 +29,9 @@ mod trading;
 
 use bestowing::Many;
 use money::{Crowd, Kind};
-use polaris_game::{Command, Order, Rights, VisitId};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::{Command, Order, Rights, VisitId};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::entrance::key;
 use super::{Hotel, Moment};
@@ -259,7 +259,7 @@ impl Hotel {
             Verb::SetMax => self.set_max(by, typed, now),
             Verb::SetSpeed => return self.set_speed(by, typed),
             Verb::Diagonal => return self.toggle_diagonals(by),
-            Verb::Multi => self.tell(by.id, polaris_game::room::packet::leave_a_note(None)),
+            Verb::Multi => self.tell(by.id, octane_game::room::packet::leave_a_note(None)),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
             Verb::PickAllLent => self.tell_room(by.room, Command::ReturnLoans(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),

@@ -1,8 +1,8 @@
 //! Who has named whom, as it is kept without a database.
 
-use polaris_server::mention::Mention;
-use polaris_server::mention::records::{MentionRecords, Told};
-use polaris_server::store::StoreError;
+use octane_server::mention::Mention;
+use octane_server::mention::records::{MentionRecords, Told};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

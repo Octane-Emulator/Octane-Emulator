@@ -1,8 +1,8 @@
 //! Furniture that somebody does away with. There is no way back.
 
-use polaris_game::furniture::rarity;
-use polaris_game::{Command, Item, ItemId};
-use polaris_net::ConnectionId;
+use octane_game::furniture::rarity;
+use octane_game::{Command, Item, ItemId};
+use octane_net::ConnectionId;
 
 use super::Hotel;
 use super::ledger::MOVABLES;

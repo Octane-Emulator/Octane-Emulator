@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::rules::is_reserved;
 use super::{Finery, NickIcon, Offers, Prefix};

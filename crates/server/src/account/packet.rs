@@ -1,7 +1,7 @@
 //! What somebody's client is told of themselves.
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::room::profile::Gender;
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Account, Grant};
 use crate::house::House;

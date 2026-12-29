@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::room::pet::packet as pet_packet;
-use polaris_game::room::pet::{Attire, Grooming, Horse, Lodging, Looks, PetEntry, Saddle};
-use polaris_game::walking::Unit;
-use polaris_game::{
+use octane_game::furniture::FloorItem;
+use octane_game::room::pet::packet as pet_packet;
+use octane_game::room::pet::{Attire, Grooming, Horse, Lodging, Looks, PetEntry, Saddle};
+use octane_game::walking::Unit;
+use octane_game::{
     Arrangement, Command, Direction, Entry, Item, ItemId, Pet, PetId, Rights, Room, Settings,
     VisitId,
 };
-use polaris_protocol::PacketReader;
-use polaris_runtime::Room as _;
+use octane_protocol::PacketReader;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::pets::pet;

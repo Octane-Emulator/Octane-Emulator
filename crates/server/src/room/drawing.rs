@@ -1,7 +1,7 @@
 //! Floor plans that people draw for their rooms, as their clients send them.
 
-use polaris_game::{Hindrance, Redrawing};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::{Hindrance, Redrawing};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::RoomRecord;
 use crate::house::Settings;

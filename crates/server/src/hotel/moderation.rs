@@ -2,9 +2,9 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use polaris_game::Order;
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::Order;
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::command::Typist;
 use super::command::banning::Sentence;

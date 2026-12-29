@@ -1,4 +1,4 @@
-//! The Polaris wire protocol.
+//! The Octane wire protocol.
 //!
 //! This crate is the boundary between the bytes a client sends and the types the emulator works
 //! with, and nothing else: it has no runtime, no sockets and no state, so it can be tested
@@ -10,7 +10,7 @@
 //! - [`Packet`] is a finished one, which any number of clients can be sent without copying it.
 //!
 //! ```
-//! use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
+//! use octane_protocol::{Header, PacketReader, PacketWriter, frame};
 //!
 //! let mut packet = PacketWriter::new(Header::new(3005));
 //! packet.write_i32(42);

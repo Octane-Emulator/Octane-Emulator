@@ -2,7 +2,7 @@
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Transaction, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::payday::{Payday, Payment};
 use super::{Choice, Club, Joined, Joining, Limits, Membership, Plan, Sort, Spell};

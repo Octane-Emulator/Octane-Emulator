@@ -1,13 +1,13 @@
 //! Pets that come and go, as they are kept without a database.
 
-use polaris_game::room::pet::{Litter, Lodging, Looks};
-use polaris_game::{Pet, PetId};
-use polaris_server::furniture::StoredItem;
-use polaris_server::pet::Fauna;
-use polaris_server::pet::records::{Farewell, NurseryRecords, Planting, Yield};
-use polaris_server::purse::Booking;
-use polaris_server::sample;
-use polaris_server::store::StoreError;
+use octane_game::room::pet::{Litter, Lodging, Looks};
+use octane_game::{Pet, PetId};
+use octane_server::furniture::StoredItem;
+use octane_server::pet::Fauna;
+use octane_server::pet::records::{Farewell, NurseryRecords, Planting, Yield};
+use octane_server::purse::Booking;
+use octane_server::sample;
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 

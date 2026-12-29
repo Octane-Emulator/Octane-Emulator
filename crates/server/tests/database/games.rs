@@ -1,9 +1,9 @@
 //! What people have scored in games.
 
-use polaris_game::furniture::highscore::{Mark, Marking};
-use polaris_game::{ItemId, Results, Score};
-use polaris_server::furniture::StoredItem;
-use polaris_server::store::Store as _;
+use octane_game::furniture::highscore::{Mark, Marking};
+use octane_game::{ItemId, Results, Score};
+use octane_server::furniture::StoredItem;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

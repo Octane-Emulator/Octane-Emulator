@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use std::{fmt, fs, thread};
 
-use polaris_net::{WebReply, WebRequest};
-use polaris_photo::Spot;
+use octane_net::{WebReply, WebRequest};
+use octane_photo::Spot;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 

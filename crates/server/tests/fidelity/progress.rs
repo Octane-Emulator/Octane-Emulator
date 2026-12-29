@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use polaris_server::wired::progress::{Policy, Ration, Rations};
+use octane_server::wired::progress::{Policy, Ration, Rations};
 
 const GOLDEN: &str = include_str!("../golden/wired_allowance.txt");
 

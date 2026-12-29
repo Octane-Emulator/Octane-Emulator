@@ -2,19 +2,19 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{FloorItem, ItemId, Owner};
-use polaris_game::room::pet::packet::{self, Courted, NestAnswer, NoNest, Retirement, SeedShown};
-use polaris_game::room::pet::{
+use octane_game::furniture::{FloorItem, ItemId, Owner};
+use octane_game::room::pet::packet::{self, Courted, NestAnswer, NoNest, Retirement, SeedShown};
+use octane_game::room::pet::{
     Courting, GROWN, Gardening, Grooming, LIVES_FOR, Litter, Lodging, Looks, MonsterPlant,
     NestOrder, PetEntry, Seeds, Species, Teaching, Wish, Young,
 };
-use polaris_game::room::{Client, Departure};
-use polaris_game::{
+use octane_game::room::{Client, Departure};
+use octane_game::{
     Arrangement, Command, Direction, Entry, Layout, Licence, Pet, PetId, Position, Rights, Room,
     Settings, Unit, VisitId,
 };
-use polaris_protocol::Packet;
-use polaris_runtime::{Room as _, RoomId, Tick};
+use octane_protocol::Packet;
+use octane_runtime::{Room as _, RoomId, Tick};
 
 use super::building::item;
 use super::pets::{pet, standing};
@@ -201,7 +201,7 @@ fn a_dead_plant_becomes_compost_or_comes_back() {
         id: 1,
         name: "user 1".into(),
     };
-    let potion = Box::new(polaris_game::Item {
+    let potion = Box::new(octane_game::Item {
         owner: mine,
         ..potion
     });
@@ -311,7 +311,7 @@ fn nested() -> (Room<Post>, Pages, VisitId, Post) {
     let (one, post) = enter(&mut room, 1);
     for _ in 0..60 {
         for cat in ["cat41", "cat42"] {
-            let words = line(polaris_game::Voice::Talk, &format!("{cat} breed"));
+            let words = line(octane_game::Voice::Talk, &format!("{cat} breed"));
             room.apply(Command::Say(one, Box::new(words)));
             ticks(&mut room, 3);
         }
@@ -429,7 +429,7 @@ fn golden_plant(line: &mut Fields<'_>) {
         },
         born: line.read(),
         experience: line.read(),
-        needs: polaris_game::room::pet::Needs {
+        needs: octane_game::room::pet::Needs {
             happiness: line.read(),
             ..Default::default()
         },
@@ -577,7 +577,7 @@ fn few() -> Vec<Packet> {
 
 #[test]
 fn plants_and_parents_are_as_the_emulator_has_them() {
-    let path = std::env::var("POLARIS_MONSTERS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_MONSTERS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/monsters.txt").into()
     });
     let golden = std::fs::read_to_string(path).unwrap();

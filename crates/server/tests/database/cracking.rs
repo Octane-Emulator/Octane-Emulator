@@ -1,8 +1,8 @@
 //! What it takes to break things, and what is in them.
 
-use polaris_game::furniture::Membership;
-use polaris_server::furniture::{Haul, Remains};
-use polaris_server::store::Store as _;
+use octane_game::furniture::Membership;
+use octane_server::furniture::{Haul, Remains};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

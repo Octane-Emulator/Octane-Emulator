@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Kind;
-use polaris_game::furniture::highscore::{Mark, Marks};
-use polaris_game::{Definition, Score};
-use polaris_server::effect::Owned;
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_game::furniture::highscore::{Mark, Marks};
+use octane_game::{Definition, Score};
+use octane_server::effect::Owned;
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{rooms, talk, with};

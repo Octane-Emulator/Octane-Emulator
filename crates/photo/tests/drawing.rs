@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use polaris_badge::{Colour, Element, Elements};
-use polaris_photo::{
+use octane_badge::{Colour, Element, Elements};
+use octane_photo::{
     Assets, Brief, Fetch, Fetching, Late, Limits, NotAPicture, NotAScene, Picture, Places, Scene,
 };
 
@@ -50,7 +50,7 @@ fn png(width: u32, points: &[[u8; 4]]) -> Vec<u8> {
 impl Hotel {
     /// One with a drawing called `flag`, which is red on the left and blue on the right.
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("polaris-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("octane-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("flag.png"), png(2, &[RED, BLUE])).unwrap();
         fs::write(folder.join("wall_texture.png"), png(1, &[[255; 4]])).unwrap();
@@ -162,7 +162,7 @@ fn a_picture_from_elsewhere_is_asked_for_once_and_not_too_often() {
 fn the_badge_of_a_guild_is_drawn_from_what_the_hotel_has_now() {
     let hotel = Hotel::new("badge");
     let mut elements = Elements::default();
-    let whole = polaris_badge::Picture::new(39, 39, vec![[255; 4]; 39 * 39]);
+    let whole = octane_badge::Picture::new(39, 39, vec![[255; 4]; 39 * 39]);
     let element = Element {
         tinted: whole,
         plain: None,

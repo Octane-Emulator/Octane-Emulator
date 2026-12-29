@@ -1,9 +1,9 @@
 //! What a room is set to.
 
-use polaris_game::furniture::Owner;
-use polaris_game::room::Revision;
-use polaris_game::{Command, Rights};
-use polaris_net::ConnectionId;
+use octane_game::furniture::Owner;
+use octane_game::room::Revision;
+use octane_game::{Command, Rights};
+use octane_net::ConnectionId;
 
 use super::creator::Regulations;
 use super::entrance::key;

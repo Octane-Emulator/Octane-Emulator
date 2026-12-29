@@ -1,6 +1,6 @@
 //! What conditions about the time, and about where furniture is and how, are written down as.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Check, CheckKind, Comparison, DateRange, Days, Extent, FurniSource, Hours, Lift,
     LiftWay, Picks, PlaceCheck, PlaceCheckKind, Quantifier, Radius, Setup, Span, Ticked, Timing,
     TimingKind, UserSource, Wealth, Zone, typed,

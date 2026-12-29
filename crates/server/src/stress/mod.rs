@@ -2,9 +2,9 @@
 //!
 //! A program asks for it over [RCON](crate::rcon), where the hotel's settings allow it. It says how much of what, or
 //! names a [profile](Profile), and is told how the room does as often as it asks. The room fills and empties itself; see
-//! [`polaris_game::Stress`].
+//! [`octane_game::Stress`].
 
-use polaris_game::{LoadFigures, LoadPhase, Scenario};
+use octane_game::{LoadFigures, LoadPhase, Scenario};
 use serde::Serialize;
 
 use crate::house::Settings;
@@ -226,7 +226,7 @@ impl<'a> Report<'a> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use polaris_game::Scenario;
+    use octane_game::Scenario;
 
     use super::{Profile, StressLimits};
     use crate::house::Settings;

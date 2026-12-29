@@ -7,12 +7,12 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use polaris_persistence::{Database, DatabaseConfig, DatabaseError};
-use polaris_server::config::{Config, ConfigError};
-use polaris_server::rcon::RconCare;
-use polaris_server::store::{MySqlStore, StoreError};
-use polaris_server::upgrade::{self, UpgradeError};
-use polaris_server::{Doors, House, RunError, Settings, Window, run};
+use octane_persistence::{Database, DatabaseConfig, DatabaseError};
+use octane_server::config::{Config, ConfigError};
+use octane_server::rcon::RconCare;
+use octane_server::store::{MySqlStore, StoreError};
+use octane_server::upgrade::{self, UpgradeError};
+use octane_server::{Doors, House, RunError, Settings, Window, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
@@ -70,7 +70,7 @@ impl Trouble {
             ),
             Self::Upgrade(error) => error.advice().to_owned(),
             Self::Store(_) => {
-                "The database answers, but not as that of a Polaris hotel should. Is db.database the right one?"
+                "The database answers, but not as that of a hotel should. Is db.database the right one?"
                     .to_owned()
             }
             Self::Address { error, .. } if error.kind() == io::ErrorKind::AddrInUse => {
@@ -166,7 +166,7 @@ struct Told {
 }
 
 fn read() -> Result<Told, Trouble> {
-    let named = env::var_os("POLARIS_CONFIG");
+    let named = named("OCTANE_CONFIG", |name| env::var_os(name));
     let program = env::current_exe().ok();
     let file = config_file(named, program.as_deref(), Path::is_file);
     let config = match &file {
@@ -176,7 +176,7 @@ fn read() -> Result<Told, Trouble> {
         }
         None => Config::default(),
     };
-    let access = config.database(|name| env::var(name).ok())?;
+    let access = config.database(said)?;
     Ok(Told {
         file,
         config,
@@ -187,7 +187,7 @@ fn read() -> Result<Told, Trouble> {
 impl Told {
     /// Brings the database up to date, if that is asked for or the settings say so.
     fn migrate(&self, is_asked_for: bool) -> Result<(), Trouble> {
-        let upgrades = self.config.upgrades(|name| env::var(name).ok())?;
+        let upgrades = self.config.upgrades(said)?;
         if !is_asked_for && !upgrades.on_startup {
             tracing::warn!("db.migrate.on_startup is off: the database is left as it is");
             return Ok(());
@@ -249,7 +249,7 @@ fn prepare(is_migrated: bool) -> Result<Prepared, Trouble> {
     })?;
     let store = MySqlStore::new(database);
     let settings = Settings::new(config.settings(store.settings()?));
-    let bind = env::var("POLARIS_BIND").unwrap_or_else(|_| settings.bind());
+    let bind = said("OCTANE_BIND").unwrap_or_else(|| settings.bind());
     let house = House::new(&settings);
     if house.keeps_tickets {
         tracing::warn!("debug_sso is on: a ticket stays good after it has been used");
@@ -258,6 +258,22 @@ fn prepare(is_migrated: bool) -> Result<Prepared, Trouble> {
         .keeping_tickets(house.keeps_tickets)
         .beside(file.clone());
     Ok((house, store, bind, name, file))
+}
+
+/// What the environment says, if that is text.
+fn said(name: &str) -> Option<String> {
+    named(name, |name| env::var(name).ok())
+}
+
+/// What a variable says, or else the one that had its name while this was called polaris-rs. Whoever starts a hotel that way
+/// need not change anything.
+fn named<T>(name: &str, find: impl Fn(&str) -> Option<T>) -> Option<T> {
+    find(name).or_else(|| {
+        let before = format!("POLARIS_{}", name.strip_prefix("OCTANE_")?);
+        let value = find(&before)?;
+        tracing::warn!("{before} still works, and is called {name} now");
+        Some(value)
+    })
 }
 
 /// The file that is named, or else the first there is: in the folder the hotel is started from, beside the
@@ -284,7 +300,7 @@ mod tests {
 
     #[test]
     fn the_file_is_found_from_wherever_the_program_is_started() {
-        let program = Path::new("/hotel/target/release/polaris");
+        let program = Path::new("/hotel/target/release/octane");
         let find = |there: &[&str]| {
             config_file(None, Some(program), |file| {
                 there.iter().any(|it| Path::new(it) == file)
@@ -302,8 +318,25 @@ mod tests {
     }
 
     #[test]
+    fn a_variable_is_heard_by_the_name_it_had_before() {
+        let find = |there: &'static [&str]| {
+            named("OCTANE_DB_HOST", |name| {
+                there.iter().find(|it| **it == name).copied()
+            })
+        };
+        assert_eq!(find(&["POLARIS_DB_HOST"]), Some("POLARIS_DB_HOST"));
+        let both = find(&["POLARIS_DB_HOST", "OCTANE_DB_HOST"]);
+        assert_eq!(both, Some("OCTANE_DB_HOST"));
+        assert_eq!(find(&[]), None);
+        let other = named("DB_MIGRATE_ON_STARTUP", |name| {
+            name.starts_with("POLARIS").then_some(())
+        });
+        assert_eq!(other, None);
+    }
+
+    #[test]
     fn a_file_far_above_the_program_is_somebody_elses() {
-        let program = Path::new("/a/b/c/d/e/polaris");
+        let program = Path::new("/a/b/c/d/e/octane");
         let find = |there: &'static str| {
             config_file(None, Some(program), move |file| file == Path::new(there))
         };

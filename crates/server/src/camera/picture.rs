@@ -4,8 +4,8 @@ use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::Path;
 
+pub use octane_photo::{NotAPicture, Picture};
 use png::{BitDepth, ColorType, Encoder};
-pub use polaris_photo::{NotAPicture, Picture};
 
 /// How wide and how high a photo is.
 pub const PHOTO: u32 = 320;
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn a_picture_is_read_as_it_was_written() {
-        let file = std::env::temp_dir().join(format!("polaris-picture-{}.png", std::process::id()));
+        let file = std::env::temp_dir().join(format!("octane-picture-{}.png", std::process::id()));
         let picture = chequered(5, 4);
         write(&picture, &file).unwrap();
         let sent = std::fs::read(&file).unwrap();

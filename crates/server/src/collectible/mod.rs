@@ -11,7 +11,7 @@ pub(crate) mod table;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 
 use crate::purse::{Booked, Booking, Currency};
 use crate::shop::Receipt;

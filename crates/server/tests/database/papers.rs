@@ -1,7 +1,7 @@
 //! Wallpaper, floors and what is outside the window.
 
-use polaris_server::room::Surface;
-use polaris_server::store::Store as _;
+use octane_server::room::Surface;
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 

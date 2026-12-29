@@ -1,9 +1,9 @@
 //! Photos as they are kept without a database.
 
-use polaris_server::camera::{Exposure, Purchase};
-use polaris_server::purse::{Booked, Booking, Verdict};
-use polaris_server::sample;
-use polaris_server::shop::Receipt;
+use octane_server::camera::{Exposure, Purchase};
+use octane_server::purse::{Booked, Booking, Verdict};
+use octane_server::sample;
+use octane_server::shop::Receipt;
 
 use crate::memory::Tables;
 

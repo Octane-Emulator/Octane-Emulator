@@ -1,7 +1,7 @@
 //! What clients are told about collectibles.
 
-use polaris_game::furniture::{ItemId, Mount};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::furniture::{ItemId, Mount};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{
     Claim, Collector, LevelReward, Outfit, Product, Progress, Relic, StampOffer, Standing, Token,

@@ -1,11 +1,11 @@
 //! What people get further with by what they do.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::achievement::{Achievement, Level};
-use polaris_server::purse::Currency;
-use polaris_server::sample;
-use polaris_server::talent::StoredLevel;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::achievement::{Achievement, Level};
+use octane_server::purse::Currency;
+use octane_server::sample;
+use octane_server::talent::StoredLevel;
 
 use crate::memory::Tables;
 use crate::people::{grant, now, rooms, talk, told, with};
@@ -189,7 +189,7 @@ async fn friends_and_the_room_hear_of_what_somebody_achieves() {
         was_here_yesterday(tables, 1, 1);
         for (user, friend) in [(1, 2), (2, 1), (1, 3), (3, 1)] {
             with(tables, user, |account| {
-                let friend = polaris_server::friend::Friend::new(&sample::account(friend));
+                let friend = octane_server::friend::Friend::new(&sample::account(friend));
                 account.friends.friends.insert(friend.id, friend);
             });
         }
@@ -295,7 +295,7 @@ async fn coming_in_counts_friends_and_months_in_the_club() {
         for user in [1, 2] {
             with(tables, user, |account| {
                 for friend in 3..=6 {
-                    let friend = polaris_server::friend::Friend::new(&sample::account(friend));
+                    let friend = octane_server::friend::Friend::new(&sample::account(friend));
                     account.friends.friends.insert(friend.id, friend);
                 }
                 account.club.before = 40 * 86_400;

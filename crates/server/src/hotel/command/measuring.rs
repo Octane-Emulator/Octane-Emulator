@@ -1,8 +1,8 @@
 //! What developers type: a packet of their own making, and a crowd to see how a client holds up.
 
-use polaris_game::furniture::Owner;
-use polaris_game::{Command, LoadCommand};
-use polaris_protocol::{Header, Packet, PacketWriter};
+use octane_game::furniture::Owner;
+use octane_game::{Command, LoadCommand};
+use octane_protocol::{Header, Packet, PacketWriter};
 
 use super::{Outcome, Typist, number};
 use crate::command::Typed;

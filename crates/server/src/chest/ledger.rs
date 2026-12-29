@@ -1,7 +1,7 @@
 //! What went into the chests of a room and came out of them, for whoever looks after it.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::chest::{Keeps, Stowed};
+use octane_game::ItemId;
+use octane_game::furniture::chest::{Keeps, Stowed};
 
 /// How many things there are on a page at most.
 pub const LARGEST_PAGE: i32 = 100;
@@ -326,8 +326,8 @@ pub fn put_together(lines: &[(i32, Line)]) -> Option<Details> {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::ItemId;
-    use polaris_game::furniture::chest::{Keeps, Stowed};
+    use octane_game::ItemId;
+    use octane_game::furniture::chest::{Keeps, Stowed};
 
     use super::{Deed, Line, put_together, read_goods, write_goods};
 

@@ -4,9 +4,9 @@
 //! then does anybody hear of it. So what is told is in the order it was written, and whoever asks at once
 //! reads what they have been told.
 
-use polaris_game::room::packet::hotel_view;
-use polaris_game::{Command, Order, Rights, Tool};
-use polaris_net::ConnectionId;
+use octane_game::room::packet::hotel_view;
+use octane_game::{Command, Order, Rights, Tool};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::furniture::may_build_high;

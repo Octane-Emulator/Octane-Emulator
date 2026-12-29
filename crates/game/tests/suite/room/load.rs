@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Owner;
-use polaris_game::{
+use octane_game::furniture::Owner;
+use octane_game::{
     Command, Definition, Entry, Fitting, ItemId, LoadCommand, LoadFigures, LoadPhase, LoadTally,
     Rights, RollerRules, Room, Scenario, Settings, Stress, VisitId,
 };
-use polaris_runtime::{Next, Room as _};
+use octane_runtime::{Next, Room as _};
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, room_with_ledger, tick};
@@ -152,7 +152,7 @@ fn a_program_fills_a_room_for_a_while() {
     assert_eq!(figures.phase, LoadPhase::Active);
     assert_eq!(counts(&figures), [4, 6, 2, 3]);
     let told = ear.take();
-    let bots = "bots: 4, first LoadBot-1: Polaris stress run 0123abcd";
+    let bots = "bots: 4, first LoadBot-1: Octane stress run 0123abcd";
     assert_eq!(heard(&told, bots).len(), 1, "{told:?}");
 
     ticks(&mut room, 2);

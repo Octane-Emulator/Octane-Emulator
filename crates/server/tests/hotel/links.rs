@@ -9,11 +9,11 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_game::{Definition, ItemId, LinkWish};
-use polaris_protocol::{Packet, PacketReader, WriteError};
-use polaris_server::link::{self, Answer, Code, Endpoint, Network, Networks, Operation, Wisher};
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_game::{Definition, ItemId, LinkWish};
+use octane_protocol::{Packet, PacketReader, WriteError};
+use octane_server::link::{self, Answer, Code, Endpoint, Network, Networks, Operation, Wisher};
+use octane_server::sample;
 
 use crate::memory::{Memory, Tables};
 use crate::people::*;

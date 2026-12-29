@@ -1,6 +1,6 @@
 //! What a client is told only because a website has asked for it.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const POPUP: Header = Header::new(3945);
 

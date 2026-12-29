@@ -2,14 +2,14 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::chat::Word;
-use polaris_server::event::{EventCare, LASTS, LAYOUT, RoomEvent};
-use polaris_server::navigator::EventCategory;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, StoredOffer, StoredPage};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::chat::Word;
+use octane_server::event::{EventCare, LASTS, LAYOUT, RoomEvent};
+use octane_server::navigator::EventCategory;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
+use octane_server::shop::{Assortment, StoredOffer, StoredPage};
 use serde_json::json;
 
 use crate::friends::{nothing, people};

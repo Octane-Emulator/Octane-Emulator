@@ -2,10 +2,10 @@
 
 use std::fs;
 
-use polaris_protocol::Packet;
-use polaris_server::craft::{Laid, Recipes, StoredRecipe, Workshop, packet};
-use polaris_server::furniture::{Article, Catalogue};
-use polaris_server::sample;
+use octane_protocol::Packet;
+use octane_server::craft::{Laid, Recipes, StoredRecipe, Workshop, packet};
+use octane_server::furniture::{Article, Catalogue};
+use octane_server::sample;
 
 use super::hex;
 
@@ -58,7 +58,7 @@ fn recipe(of: &[&str]) -> StoredRecipe {
 
 #[test]
 fn things_are_made_of_the_same() {
-    let place = std::env::var("POLARIS_CRAFT_GOLDEN");
+    let place = std::env::var("OCTANE_CRAFT_GOLDEN");
     let place = place.unwrap_or_else(|_| "tests/golden/craft.txt".to_owned());
     let text = fs::read_to_string(place).unwrap();
     let lines: Vec<Vec<&str>> = text

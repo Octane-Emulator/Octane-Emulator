@@ -3,14 +3,14 @@
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::highscore::{HighScores, Mark, Marking, Marks, Sort};
-use polaris_game::furniture::wired::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::highscore::{HighScores, Mark, Marking, Marks, Sort};
+use octane_game::furniture::wired::{
     Check, Choice, ClockOrder, Deed, Enlisting, FurniSource, GameCheck, HighScoreCheck, Order,
     Picks, Play, Quantifier, Reward, Setup, Trigger, UserSource, Watch,
 };
-use polaris_game::{Command, Entry, ItemId, Settings};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Entry, ItemId, Settings};
+use octane_runtime::Room as _;
 
 use super::super::games::{NOTHING, SET, START, clock, cycle, thing, use_clock, walk};
 use super::super::stage::{Ear, Pages, at, enter};

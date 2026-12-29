@@ -2,7 +2,7 @@
 
 #![expect(clippy::unwrap_used, reason = "a test may fail that way")]
 
-use polaris_photo::{NoStrip, Spot, Strip};
+use octane_photo::{NoStrip, Spot, Strip};
 
 const SPOT: Spot = Spot {
     scale: 1.0,

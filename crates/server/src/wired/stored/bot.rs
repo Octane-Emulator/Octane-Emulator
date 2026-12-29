@@ -1,6 +1,6 @@
 //! What boxes are written down as that have bots or pets do something, or that wait for a bot.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Act, ActKind, BoxKind, Cast, CastSource, Cue, Deed, EffectKind, FurniSource, Message, Picks,
     Setup, Speech, Trigger, TriggerKind, UserSource,
 };

@@ -11,10 +11,10 @@
 //! At last there is what somebody is told who wants to do something with a variable that is not theirs (`error`), and staff when
 //! wired is stopped in the room (`stopped`).
 
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::room::Standing;
-use polaris_server::wired::packet::{self, MenuError};
-use polaris_server::wired::{Masks, place_of};
+use octane_protocol::{Packet, WriteError};
+use octane_server::room::Standing;
+use octane_server::wired::packet::{self, MenuError};
+use octane_server::wired::{Masks, place_of};
 
 const GOLDEN: &str = include_str!("../golden/wired_menu.txt");
 

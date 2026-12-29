@@ -1,6 +1,6 @@
 //! An offer the hotel holds out to everybody in a window of its own, so many times each.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::purse::{Booked, Currency};
 

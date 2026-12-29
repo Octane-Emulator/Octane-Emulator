@@ -1,6 +1,6 @@
 //! How busy the connections to the database are.
 
-use polaris_server::store::Store as _;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

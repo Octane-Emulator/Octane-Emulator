@@ -1,6 +1,6 @@
 //! Letting spaces in rooms to people who want to build in them.
 
-use polaris_game::{Command, Lease, Space, VisitId};
+use octane_game::{Command, Lease, Space, VisitId};
 
 use super::buying::is_spared;
 use super::ledger::MOVABLES;
@@ -172,7 +172,7 @@ impl Hotel {
         {
             self.tell(id, packet::credits(&guest.account.purse));
         }
-        let item = polaris_game::ItemId::new(tenancy.item);
+        let item = octane_game::ItemId::new(tenancy.item);
         self.tell_room(room, Command::LetSpace(item, lease));
         if let Some(id) = id {
             let left = i64::from(lease.until).saturating_sub(now.seconds()).max(0);
@@ -181,7 +181,7 @@ impl Hotel {
     }
 
     /// Somebody does not rent a space any more.
-    pub(super) fn vacated(&mut self, item: polaris_game::ItemId, tenant: i32) {
+    pub(super) fn vacated(&mut self, item: octane_game::ItemId, tenant: i32) {
         if let Some(guest) = self.guest_called(tenant)
             && guest.account.space.0 == item.get()
         {

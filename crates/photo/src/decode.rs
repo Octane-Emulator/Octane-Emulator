@@ -2,7 +2,7 @@
 
 use std::io::{Cursor, Read};
 
-use polaris_badge::Pixel;
+use octane_badge::Pixel;
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;

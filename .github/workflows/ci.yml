@@ -39,7 +39,7 @@ jobs:
       mariadb:
         image: mariadb:11
         env:
-          MARIADB_ROOT_PASSWORD: polaris
+          MARIADB_ROOT_PASSWORD: octane
         ports:
           - 3306:3306
         options: >-
@@ -51,23 +51,23 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # POLARIS_TEST_DB_REQUIRED makes the suite fail rather than skip if the server is not there:
+      # OCTANE_TEST_DB_REQUIRED makes the suite fail rather than skip if the server is not there:
       # a skipped test reports as passing, which is how a suite ends up proving nothing.
       - name: Database tests
-        run: cargo test -p polaris-persistence -p polaris-server
+        run: cargo test -p octane-persistence -p octane-server
         env:
-          POLARIS_TEST_DB_REQUIRED: "1"
-          POLARIS_TEST_DB_HOST: 127.0.0.1
-          POLARIS_TEST_DB_PORT: "3306"
-          POLARIS_TEST_DB_USER: root
-          POLARIS_TEST_DB_PASSWORD: polaris
+          OCTANE_TEST_DB_REQUIRED: "1"
+          OCTANE_TEST_DB_HOST: 127.0.0.1
+          OCTANE_TEST_DB_PORT: "3306"
+          OCTANE_TEST_DB_USER: root
+          OCTANE_TEST_DB_PASSWORD: octane
       # The same over the tables of a hotel that has been running for years, which are not quite the same.
       - name: Database tests over an old hotel's tables
-        run: cargo test -p polaris-server --test database
+        run: cargo test -p octane-server --test database
         env:
-          POLARIS_TEST_DB_REQUIRED: "1"
-          POLARIS_TEST_DB_SCHEMA: old
-          POLARIS_TEST_DB_HOST: 127.0.0.1
-          POLARIS_TEST_DB_PORT: "3306"
-          POLARIS_TEST_DB_USER: root
-          POLARIS_TEST_DB_PASSWORD: polaris
+          OCTANE_TEST_DB_REQUIRED: "1"
+          OCTANE_TEST_DB_SCHEMA: old
+          OCTANE_TEST_DB_HOST: 127.0.0.1
+          OCTANE_TEST_DB_PORT: "3306"
+          OCTANE_TEST_DB_USER: root
+          OCTANE_TEST_DB_PASSWORD: octane

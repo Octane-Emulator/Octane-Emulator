@@ -1,12 +1,12 @@
 //! Small things that have little to do with each other, held to the emulator's own answers.
 
-use polaris_server::furniture::{Catalogue, Sort};
-use polaris_server::sample;
-use polaris_server::shop::StoredPage;
-use polaris_server::shop::{Assortment, Shop, ShopCare, StoredOffer};
-use polaris_server::sundry::packet::{self, Donated};
-use polaris_server::sundry::quiz::{Quiz, Quizzes};
-use polaris_server::sundry::{Discord, TakenBack, engraved, is_claim, values};
+use octane_server::furniture::{Catalogue, Sort};
+use octane_server::sample;
+use octane_server::shop::StoredPage;
+use octane_server::shop::{Assortment, Shop, ShopCare, StoredOffer};
+use octane_server::sundry::packet::{self, Donated};
+use octane_server::sundry::quiz::{Quiz, Quizzes};
+use octane_server::sundry::{Discord, TakenBack, engraved, is_claim, values};
 
 use super::hex;
 
@@ -35,7 +35,7 @@ fn catalogue(pieces: &str) -> Catalogue {
     let pieces = pieces.split(';').map(|piece| {
         let parts: Vec<&str> = piece.split(',').collect();
         let mut article = sample::article(parts[0].parse().unwrap());
-        article.definition = std::sync::Arc::new(polaris_game::furniture::Definition {
+        article.definition = std::sync::Arc::new(octane_game::furniture::Definition {
             sprite: parts[1].parse().unwrap(),
             ..(*article.definition).clone()
         });
@@ -99,7 +99,7 @@ fn answered(quizzes: &mut Quizzes, row: &[&str]) -> String {
 
 #[test]
 fn small_things_are_as_the_emulator_has_them() {
-    let path = std::env::var("POLARIS_SUNDRY_GOLDEN")
+    let path = std::env::var("OCTANE_SUNDRY_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/sundry.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut quizzes = Quizzes::default();

@@ -2,14 +2,14 @@
 
 use std::fmt::Write as _;
 
-use polaris_server::event::packet::{self, Hitch, Part};
-use polaris_server::event::{LONGEST_TEXT, LONGEST_TITLE, RoomEvent, changed, renamed};
-use polaris_server::sample;
+use octane_server::event::packet::{self, Hitch, Part};
+use octane_server::event::{LONGEST_TEXT, LONGEST_TITLE, RoomEvent, changed, renamed};
+use octane_server::sample;
 
 const NOW: i64 = 1_700_000_000;
 
 fn golden() -> String {
-    let path = std::env::var("POLARIS_EVENTS_GOLDEN")
+    let path = std::env::var("OCTANE_EVENTS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/events.txt").into());
     std::fs::read_to_string(path).unwrap()
 }
@@ -75,7 +75,7 @@ fn both(line: &[&str]) -> (String, String) {
             packet::worded(part, &text(said))
         }
         ["friend", friend, title, _] => {
-            polaris_server::friend::packet::hosts(number(friend), &text(title))
+            octane_server::friend::packet::hosts(number(friend), &text(title))
         }
         ["places", rooms, _] => {
             let rooms = rooms.split(',').filter_map(|room| room.split_once(':'));

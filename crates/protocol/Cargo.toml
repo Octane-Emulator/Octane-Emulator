@@ -1,6 +1,6 @@
 [package]
-name = "polaris-protocol"
-description = "The Polaris wire protocol: frame codec and packet body reader/writer."
+name = "octane-protocol"
+description = "The Octane wire protocol: frame codec and packet body reader/writer."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

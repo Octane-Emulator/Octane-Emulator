@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use polaris_game::VisitId;
+use octane_game::VisitId;
 
 use super::{Hotel, Moment};
 

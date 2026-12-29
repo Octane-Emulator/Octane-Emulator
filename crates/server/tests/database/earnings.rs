@@ -3,13 +3,13 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use polaris_protocol::Packet;
-use polaris_server::club::{Bill, Club, Joining};
-use polaris_server::earnings::{Category, Claimed, Earner, EarningsCare, Gain, Window, packet};
-use polaris_server::house::Settings;
-use polaris_server::lending::Allotment;
-use polaris_server::pet::Fauna;
-use polaris_server::purse::Currency;
+use octane_protocol::Packet;
+use octane_server::club::{Bill, Club, Joining};
+use octane_server::earnings::{Category, Claimed, Earner, EarningsCare, Gain, Window, packet};
+use octane_server::house::Settings;
+use octane_server::lending::Allotment;
+use octane_server::pet::Fauna;
+use octane_server::purse::Currency;
 
 use super::Fixture;
 
@@ -18,7 +18,7 @@ fn hex(packet: &Packet) -> String {
         write!(text, "{byte:02x}").unwrap();
         text
     });
-    if hex.len() <= 300 || std::env::var("POLARIS_EARNINGS_WHOLE").is_ok() {
+    if hex.len() <= 300 || std::env::var("OCTANE_EARNINGS_WHOLE").is_ok() {
         return hex;
     }
     let digest = hex.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |digest, byte| {
@@ -113,7 +113,7 @@ impl Desk<'_> {
         Desk {
             hotel,
             offer: number,
-            care: polaris_server::house::House::new(&Settings::new(settings))
+            care: octane_server::house::House::new(&Settings::new(settings))
                 .earnings
                 .as_ref()
                 .clone(),
@@ -198,7 +198,7 @@ fn what_people_have_earned_is_as_the_emulator_has_it() {
     let Some(hotel) = Fixture::new() else {
         return;
     };
-    let path = std::env::var("POLARIS_EARNINGS_GOLDEN")
+    let path = std::env::var("OCTANE_EARNINGS_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/earnings.txt".to_owned());
     let golden = std::fs::read_to_string(path).unwrap();
     hotel.run(

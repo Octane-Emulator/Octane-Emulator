@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_session::ticket::{self, GUARD_LENGTH, MAX_LENGTH, TicketError};
+use octane_session::ticket::{self, GUARD_LENGTH, MAX_LENGTH, TicketError};
 
 /// The guard is the looser of the two limits, which is why it never has an effect. Checked at
 /// compile time, so it cannot quietly stop being true.

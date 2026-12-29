@@ -1,10 +1,10 @@
 //! Rooms and places in a guild that a website has given to people.
 
-use polaris_protocol::PacketReader;
-use polaris_server::bundle::{Sale, Sold};
-use polaris_server::guild::Tie;
-use polaris_server::purse::Currency;
-use polaris_server::shop::{Assortment, StoredPage};
+use octane_protocol::PacketReader;
+use octane_server::bundle::{Sale, Sold};
+use octane_server::guild::Tie;
+use octane_server::purse::Currency;
+use octane_server::shop::{Assortment, StoredPage};
 use serde_json::json;
 
 use crate::guilds::{info, tie, with_guild};

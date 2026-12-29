@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Cracks, Kind};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, StoredOffer, StoredPage};
+use octane_game::furniture::{Cracks, Kind};
+use octane_server::sample;
+use octane_server::shop::{Assortment, StoredOffer, StoredPage};
 
 use crate::memory::Tables;
 use crate::world::{Client, World};
@@ -115,7 +115,7 @@ async fn nothing_is_used_up_while_nothing_can_be_in_a_box() {
 fn wrapped(tables: &mut Tables) {
     boxed(tables);
     let mut trophy = sample::article(3);
-    trophy.make = polaris_server::furniture::Make::Engraved;
+    trophy.make = octane_server::furniture::Make::Engraved;
     let mut wrapping = sample::article(1);
     let definition = Arc::make_mut(&mut wrapping.definition);
     definition.kind = Kind::named("crackable");

@@ -18,6 +18,12 @@ python3 .claude/skills/port-feature/coverage.py <Polaris-Emulator checkout> > do
 The reference is the emulator's `dev` at `a78e959`. The golden files were made at `3b10d6a3`; "Fidelity
 discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
+## The name
+
+This was polaris-rs, and is Octane-Emulator. The crates are `octane-*` and the program is `octane`. The variables that begin with `OCTANE_` are heard by their old
+names as well. `/tmp/polaris-refit` in a test is what a recording has in it. `repository` in `Cargo.toml` still has the old address: change it once the
+repository itself has been renamed on GitHub.
+
 ## Done last
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
@@ -256,7 +262,7 @@ What the emulator changed up to `a78e959` is here.
 
 Wired is here as a whole, with all of its boxes and the creator tools. Nobody has tried most of it in a real client.
 
-The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `POLARIS_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
+The emulator's answers are in `tests/golden/` of each crate, and every test reads its own. A variable such as `OCTANE_CLUB_GOLDEN` has a test read another file instead, to try out a new recording.
 `shop::a_whole_shop_is_told_of_the_same` is left out of a run, because it takes the database of a real hotel. Three more are left out until their files are uploaded: `forums.txt`, `plans.txt` and `rcon_desk.txt` have changed with the
 emulator. Once they are in `crates/server/tests/golden/`, take the `#[ignore]` off `forums.rs`, `drawing.rs` and `rcon.rs`.
 

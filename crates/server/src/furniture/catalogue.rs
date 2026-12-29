@@ -5,16 +5,16 @@ use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
-use polaris_game::furniture::details::{Details, coloured};
-use polaris_game::furniture::highscore::{self, HighScores, Marks};
-use polaris_game::furniture::window::Window;
-use polaris_game::furniture::wired::contract::{Ware, Wares};
-use polaris_game::furniture::{
+use octane_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
+use octane_game::furniture::details::{Details, coloured};
+use octane_game::furniture::highscore::{self, HighScores, Marks};
+use octane_game::furniture::window::Window;
+use octane_game::furniture::wired::contract::{Ware, Wares};
+use octane_game::furniture::{
     Articles, Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity,
     seeded,
 };
-use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
+use octane_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
 use super::{Category, Make, window};
 use crate::chest::{self, ChestCare, StoredChest, StoredPiece, settings};
@@ -598,7 +598,7 @@ impl Catalogue {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)
             }),
             allows_underpass: stored.allows_underpass,
-            stage: polaris_game::furniture::Stage::default(),
+            stage: octane_game::furniture::Stage::default(),
             leads_to: stored.leads_to.map(ItemId::new),
             crest: stored.crest.filter(|_| article.is_of_a_guild),
             window: window_of(article.definition.kind.nature, &stored.setup).map(Arc::new),

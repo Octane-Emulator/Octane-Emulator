@@ -1,6 +1,6 @@
 //! What clients are told of who may do what in a room.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const RIGHTS_LIST: Header = Header::new(1284);
 const RIGHTS_TAKEN: Header = Header::new(1327);

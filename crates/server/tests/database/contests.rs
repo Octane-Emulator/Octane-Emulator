@@ -2,8 +2,8 @@
 
 use std::fmt::Write as _;
 
-use polaris_protocol::Packet;
-use polaris_server::contest::{Answer, Asker, Question, answer, packet};
+use octane_protocol::Packet;
+use octane_server::contest::{Answer, Asker, Question, answer, packet};
 
 use super::Fixture;
 
@@ -49,7 +49,7 @@ fn the_competition_goes_as_the_emulator_has_it() {
     let Some(hotel) = Fixture::new() else {
         return;
     };
-    let path = std::env::var("POLARIS_CONTESTS_GOLDEN")
+    let path = std::env::var("OCTANE_CONTESTS_GOLDEN")
         .unwrap_or_else(|_| "tests/golden/contests.txt".to_owned());
     let golden = std::fs::read_to_string(path).unwrap();
     hotel.run(

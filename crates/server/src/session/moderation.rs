@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::moderation::Drawer;
 use crate::navigator::trimmed;
@@ -637,7 +637,7 @@ impl ModerationRequest {
 #[cfg(test)]
 #[expect(clippy::unwrap_used, clippy::panic, reason = "these are tests")]
 mod tests {
-    use polaris_protocol::{Header, PacketReader, PacketWriter};
+    use octane_protocol::{Header, PacketReader, PacketWriter};
 
     use super::{About, ModerationRequest, Pick, Term, clamped};
 

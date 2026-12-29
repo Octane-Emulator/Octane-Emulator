@@ -12,7 +12,7 @@ pub(crate) mod table;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::{Assignment, Goal, OpenTo, QuestHeadway};
+use octane_game::{Assignment, Goal, OpenTo, QuestHeadway};
 
 use crate::purse::{Booked, Booking, Currency};
 use crate::shop::NewBadge;
@@ -395,7 +395,7 @@ pub struct Rewards {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::{Goal, OpenTo};
+    use octane_game::{Goal, OpenTo};
 
     use super::{Pursuit, Pursuits, Quest, Quests};
     use crate::purse::Currency;

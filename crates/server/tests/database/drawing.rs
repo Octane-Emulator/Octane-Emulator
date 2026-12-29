@@ -1,8 +1,8 @@
 //! A floor plan that somebody has drawn, in the database.
 
-use polaris_game::Redrawing;
-use polaris_server::room::redrawing::PlanRecords as _;
-use polaris_server::store::Store as _;
+use octane_game::Redrawing;
+use octane_server::room::redrawing::PlanRecords as _;
+use octane_server::store::Store as _;
 
 use crate::fixture::Fixture;
 

@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
 use mysql::{Conn, Transaction, TxOpts};
-use polaris_game::furniture::chest::{Inside, Keeps, Size};
+use octane_game::furniture::chest::{Inside, Keeps, Size};
 use serde_json::{Map, Value};
 
 use crate::chest::settings;

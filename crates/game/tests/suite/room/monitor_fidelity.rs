@@ -28,8 +28,8 @@
 //! still fits, so nothing more was asked for in such a window when this was recorded.
 
 use jiff::tz::TimeZone;
-use polaris_game::{About, LogLevel, LogQuery, Monitor, MonitorRules, Trouble};
-use polaris_protocol::{Packet, WriteError};
+use octane_game::{About, LogLevel, LogQuery, Monitor, MonitorRules, Trouble};
+use octane_protocol::{Packet, WriteError};
 
 const GOLDEN: &str = include_str!("../../golden/wired_monitor.txt");
 
@@ -190,7 +190,7 @@ fn play(monitor: &mut Monitor, line: &[String]) -> Option<(String, String)> {
 fn it_makes_the_same_of_everything_that_comes_up() {
     let mut monitor = Monitor::default();
     let mut compared = 0;
-    let recorded = std::env::var("POLARIS_WIRED_MONITOR");
+    let recorded = std::env::var("OCTANE_WIRED_MONITOR");
     let recorded = recorded.map(|path| std::fs::read_to_string(path).expect("a recording"));
     let golden = recorded.unwrap_or_else(|_| GOLDEN.to_owned());
     for (index, line) in golden.lines().enumerate() {

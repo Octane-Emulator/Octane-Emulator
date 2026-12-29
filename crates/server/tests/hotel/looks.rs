@@ -1,8 +1,8 @@
 //! What people look like and say of themselves, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::clothing::Cloth;
-use polaris_server::looks::{Look, LooksCare};
+use octane_protocol::PacketReader;
+use octane_server::clothing::Cloth;
+use octane_server::looks::{Look, LooksCare};
 
 use crate::people::*;
 use crate::world::{Client, World};

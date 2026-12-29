@@ -1,6 +1,6 @@
 //! The variables of rooms, for programs that ask for them over the web.
 //!
-//! Whoever has a room can put a box in it that has [keys](polaris_game::furniture::wired::WebKeys), and give those to programs
+//! Whoever has a room can put a box in it that has [keys](octane_game::furniture::wired::WebKeys), and give those to programs
 //! that read what variables there are or change them. The hotel has to have this switched on.
 //!
 //! - `boxes` is who can have such a box, and how the database has it.
@@ -10,7 +10,7 @@
 //! - `work` is what comes of it in the room, and `refusal` what is wrong if nothing does.
 //!
 //! A request has a thread of its own that may wait, as at the [reception](crate::reception). It first looks whether anybody is
-//! to be listened to, and then sends the rest [into the room](polaris_game::WebCall). A room that nobody is in is opened for
+//! to be listened to, and then sends the rest [into the room](octane_game::WebCall). A room that nobody is in is opened for
 //! it, if the key is one of those the database has for a box in there. The room closes by itself after a while, as it does
 //! when everybody has left.
 
@@ -30,9 +30,9 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use polaris_game::furniture::wired::WebKeys;
-use polaris_game::{WebCall, WebRoom};
-use polaris_net::{WebReply, WebRequest};
+use octane_game::furniture::wired::WebKeys;
+use octane_game::{WebCall, WebRoom};
+use octane_net::{WebReply, WebRequest};
 use serde::Serialize;
 
 pub use boxes::Enough;

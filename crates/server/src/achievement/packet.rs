@@ -1,6 +1,6 @@
 //! What clients are told of what is achieved.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Achievement, Achievements, Badge, Level, Progress, Worn, plain_name};
 use crate::badge::packet::rarity;

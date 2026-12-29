@@ -1,7 +1,7 @@
 //! What a website has done that the staff do from their own window, to people who are in the hotel.
 
-use polaris_server::moderation::{Condition, Ticket};
-use polaris_server::sample;
+use octane_server::moderation::{Condition, Ticket};
+use octane_server::sample;
 use serde_json::{Value, json};
 
 use crate::guilds::house;

@@ -8,7 +8,7 @@ pub(crate) mod table;
 
 use std::hash::{BuildHasher, RandomState};
 
-use polaris_game::furniture::Parcel;
+use octane_game::furniture::Parcel;
 
 use crate::chat::shorten;
 use crate::furniture::{Catalogue, Sort};

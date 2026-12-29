@@ -1,9 +1,9 @@
 //! What respect asks for as it is kept without a database.
 
-use polaris_server::purse::{Booked, Booking};
-use polaris_server::respect::records::RespectRecords;
-use polaris_server::respect::{Allowance, Refilled, Replenished};
-use polaris_server::store::StoreError;
+use octane_server::purse::{Booked, Booking};
+use octane_server::respect::records::RespectRecords;
+use octane_server::respect::{Allowance, Refilled, Replenished};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

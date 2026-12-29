@@ -1,7 +1,7 @@
 //! What a client asks of the recycler.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::ItemId;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const PRIZES: Header = Header::new(398);
 const STATE: Header = Header::new(1342);

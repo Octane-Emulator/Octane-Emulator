@@ -3,14 +3,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::collectible::{
+use octane_game::room::profile::Gender;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::collectible::{
     Collection, CollectorCare, LevelReward, Product, Relic, StampOffer, kind,
 };
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, talk, text, with};

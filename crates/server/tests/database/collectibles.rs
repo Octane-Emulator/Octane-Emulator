@@ -1,9 +1,9 @@
 //! Collectibles: how somebody comes by them, and what is written down of that.
 
-use polaris_game::room::profile::Gender;
-use polaris_server::collectible::{Gains, Way};
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::store::Store as _;
+use octane_game::room::profile::Gender;
+use octane_server::collectible::{Gains, Way};
+use octane_server::purse::{Booking, Currency};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

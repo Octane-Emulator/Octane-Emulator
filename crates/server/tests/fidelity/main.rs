@@ -93,18 +93,18 @@ mod words;
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use polaris_game::Rights;
-use polaris_game::room::profile::Gender;
-use polaris_protocol::Packet;
-use polaris_server::account::packet as account_packet;
-use polaris_server::account::{Account, Ban, Grant, Preferences, Privacy, Rank, Respect, Volumes};
-use polaris_server::club::Membership;
-use polaris_server::room::packet::{self as room_packet, Occasion, Refusal};
-use polaris_server::room::{
+use octane_game::Rights;
+use octane_game::room::profile::Gender;
+use octane_protocol::Packet;
+use octane_server::account::packet as account_packet;
+use octane_server::account::{Account, Ban, Grant, Preferences, Privacy, Rank, Respect, Volumes};
+use octane_server::club::Membership;
+use octane_server::room::packet::{self as room_packet, Occasion, Refusal};
+use octane_server::room::{
     Access, Chat, GroupRank, Moderation, Papers, RoomGroup, RoomRecord, Standing,
 };
-use polaris_server::session::packet::{self as session_packet, Dismissal};
-use polaris_server::{House, sample};
+use octane_server::session::packet::{self as session_packet, Dismissal};
+use octane_server::{House, sample};
 
 const GOLDEN: &str = include_str!("../golden/packets.txt");
 
@@ -210,7 +210,7 @@ fn what_is_the_same_for_everybody_is_the_same_here() {
         ("wrong_password", room_packet::wrong_password()),
         ("opened", room_packet::opened()),
         ("is_owner", room_packet::is_owner()),
-        ("no_event", polaris_server::event::packet::none()),
+        ("no_event", octane_server::event::packet::none()),
     ]);
     let mut compared = 0;
     for mut line in lines("always") {

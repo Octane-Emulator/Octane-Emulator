@@ -7,7 +7,7 @@
     clippy::indexing_slicing
 )]
 
-use polaris_protocol::{Header, PacketReader, PacketWriter, WriteError, frame};
+use octane_protocol::{Header, PacketReader, PacketWriter, WriteError, frame};
 
 /// The whole frame, spelled out: length, header, then the fields in order.
 #[test]

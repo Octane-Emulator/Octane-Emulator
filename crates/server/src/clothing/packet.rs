@@ -1,6 +1,6 @@
 //! What clients are told about clothing that is sold.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Cloth, Clothing};
 use crate::shop::notice::notice;

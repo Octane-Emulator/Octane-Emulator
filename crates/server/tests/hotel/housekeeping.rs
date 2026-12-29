@@ -1,13 +1,13 @@
 //! What staff do from their own window.
 
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::account::{Grant, Rank, Ranks};
-use polaris_server::likeness::Kind;
-use polaris_server::likeness::records::Likeness;
-use polaris_server::navigator::Category;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::room::Access;
-use polaris_server::sample;
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::account::{Grant, Rank, Ranks};
+use octane_server::likeness::Kind;
+use octane_server::likeness::records::Likeness;
+use octane_server::navigator::Category;
+use octane_server::purse::{Currency, Purse};
+use octane_server::room::Access;
+use octane_server::sample;
 
 use crate::commons::{self, shared};
 use crate::creator;

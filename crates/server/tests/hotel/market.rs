@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_protocol::PacketReader;
-use polaris_server::friend::Friend;
-use polaris_server::house::House;
-use polaris_server::market::{CollectibleCare, MarketCare};
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::friend::Friend;
+use octane_server::house::House;
+use octane_server::market::{CollectibleCare, MarketCare};
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{now, with};
@@ -351,7 +351,7 @@ async fn what_is_sold_is_not_taken_back() {
     // Another hotel over the same database has sold it.
     world.change(|tables| {
         let kept = tables.market.offers.get_mut(&1).unwrap();
-        kept.offer.state = polaris_server::market::State::Sold;
+        kept.offer.state = octane_server::market::State::Sold;
     });
     ask(&mut seller, 434, &[1]).await;
     assert_eq!(seller.until(TAKEN_BACK).await, [0, 0, 0, 1, 0]);

@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use polaris_net::WebReply;
+use octane_net::WebReply;
 use serde::Serialize;
 
 use super::form::{is_mail, length};

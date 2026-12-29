@@ -1,7 +1,7 @@
 //! A competition between rooms, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::contest::Contest;
+use octane_protocol::PacketReader;
+use octane_server::contest::Contest;
 
 use crate::memory::Tables;
 use crate::people::*;

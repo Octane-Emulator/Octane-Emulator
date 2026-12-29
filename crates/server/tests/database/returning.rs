@@ -1,9 +1,9 @@
 //! People who come back, in the database.
 
-use polaris_server::returning::Mark;
-use polaris_server::returning::records::ReturnRecords as _;
-use polaris_server::store::{Caller, Login, Store as _};
-use polaris_session::Ticket;
+use octane_server::returning::Mark;
+use octane_server::returning::records::ReturnRecords as _;
+use octane_server::store::{Caller, Login, Store as _};
+use octane_session::Ticket;
 
 use super::Fixture;
 
@@ -16,7 +16,7 @@ const PEOPLE: &str = "
 ";
 
 fn ticket(text: &str) -> Ticket {
-    polaris_session::ticket::validate(text).unwrap()
+    octane_session::ticket::validate(text).unwrap()
 }
 
 fn caller() -> Caller {

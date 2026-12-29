@@ -1,7 +1,7 @@
 //! What clients are told in the creator tools of variables and of what has them.
 
 use jiff::tz::TimeZone;
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::absent::Face;
 use super::overview::{Belongings, Overview, Side};

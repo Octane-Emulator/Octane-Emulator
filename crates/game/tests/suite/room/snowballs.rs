@@ -1,8 +1,8 @@
 //! Freeze.
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::{Arrangement, Command, FreezeRules, ItemId, Rights, Room, Settings, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::furniture::FloorItem;
+use octane_game::{Arrangement, Command, FreezeRules, ItemId, Rights, Room, Settings, VisitId};
+use octane_runtime::Room as _;
 
 use super::building::enter;
 use super::games::{CLOCK, START, clock, cycle, hear, results, thing, use_clock, walk};

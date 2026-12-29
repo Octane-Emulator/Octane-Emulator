@@ -5,10 +5,10 @@ use std::sync::Arc;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::tz::TimeZone;
-use polaris_game::furniture::window::Order;
-use polaris_game::furniture::wired::{Family, Form, Label, WebKey};
-use polaris_game::{Command, Face, ItemId, Understanding, WiredCommand, WiredRules};
-use polaris_net::ConnectionId;
+use octane_game::furniture::window::Order;
+use octane_game::furniture::wired::{Family, Form, Label, WebKey};
+use octane_game::{Command, Face, ItemId, Understanding, WiredCommand, WiredRules};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

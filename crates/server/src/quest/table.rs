@@ -1,8 +1,8 @@
 //! Quests in the database.
 
 use mysql::{PooledConn, Row, TxOpts};
-use polaris_game::{Goal, OpenTo};
-use polaris_persistence::Prepared;
+use octane_game::{Goal, OpenTo};
+use octane_persistence::Prepared;
 
 use super::{Completion, Pursuit, Pursuits, Quest, Rewards};
 use crate::campaign::{Schedule, Window};

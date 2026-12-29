@@ -13,4 +13,4 @@ paths:
   some are thousands of lines long.
 - New answers have to come from the Java. `docs/ARCHITECTURE.md`, "Fidelity discipline", says how. If the
   Java is not at hand, say so and leave the gap visible. Do not write what it would probably have said.
-- To replay another recording of furnished rooms, set `POLARIS_FURNISHED_ROOMS` to its path.
+- To replay another recording of furnished rooms, set `OCTANE_FURNISHED_ROOMS` to its path.

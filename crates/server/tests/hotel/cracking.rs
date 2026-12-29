@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::{Cracks, Kind, Membership};
-use polaris_server::sample;
+use octane_game::furniture::{Cracks, Kind, Membership};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::world::World;

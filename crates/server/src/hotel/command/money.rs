@@ -1,6 +1,6 @@
 //! Money that the staff give or take, and that people give each other.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::{Hotel, Typist, number};
 use crate::command::Typed;

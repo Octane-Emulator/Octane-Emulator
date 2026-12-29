@@ -3,10 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::{Crest, CrestLook};
-use polaris_game::room::profile::{Group, GroupRole};
-use polaris_game::{Command, Rights, WiredCommand};
-use polaris_net::ConnectionId;
+use octane_game::furniture::{Crest, CrestLook};
+use octane_game::room::profile::{Group, GroupRole};
+use octane_game::{Command, Rights, WiredCommand};
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment, buying, enrolling, invitations};

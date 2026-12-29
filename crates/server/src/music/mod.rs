@@ -3,7 +3,7 @@
 pub mod packet;
 pub(crate) mod table;
 
-use polaris_game::ItemId;
+use octane_game::ItemId;
 
 /// A song.
 #[derive(Debug, Clone, PartialEq, Eq)]

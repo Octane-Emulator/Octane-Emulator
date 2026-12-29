@@ -1,7 +1,7 @@
 //! The hotel's side of its furniture: what there is to have, what people have of it, and how both are
 //! kept in the database.
 //!
-//! What stands in a room is [`polaris_game::Room`]'s for as long as the room is open. A copy is
+//! What stands in a room is [`octane_game::Room`]'s for as long as the room is open. A copy is
 //! always in exactly one place: in a room, or in its owner's inventory.
 
 pub mod drawing;

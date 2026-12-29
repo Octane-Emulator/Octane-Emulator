@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_server::sample;
-use polaris_server::store::StoreError;
+use octane_server::sample;
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 use crate::people::*;
@@ -15,8 +15,8 @@ const DOOR: u16 = 1664;
 const SQUARES: u16 = 3990;
 const FLOOR_THICKNESS: u16 = 3786;
 
-impl polaris_server::room::redrawing::PlanRecords for Memory {
-    fn redraw(&self, room: i32, plan: &polaris_game::Redrawing) -> Result<(), StoreError> {
+impl octane_server::room::redrawing::PlanRecords for Memory {
+    fn redraw(&self, room: i32, plan: &octane_game::Redrawing) -> Result<(), StoreError> {
         if let Some(room) = self.tables()?.rooms.get_mut(&room) {
             room.model.squares.clone_from(&plan.map);
             (room.model.door_x, room.model.door_y) = plan.door;

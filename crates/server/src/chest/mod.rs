@@ -1,6 +1,6 @@
 //! Chests: what is in them is in tables of its own, and what becomes of it is written down.
 //!
-//! What a [`Chest`](polaris_game::furniture::chest::Chest) is like is for `polaris-game` to know. Here is how one is
+//! What a [`Chest`](octane_game::furniture::chest::Chest) is like is for `octane-game` to know. Here is how one is
 //! [kept](settings), what somebody [puts before it](counter) to have it put in, what [changes hands](exchange) when they deal by a
 //! contract, and what there is to read of [all that went in and came out](ledger).
 
@@ -12,9 +12,9 @@ pub mod records;
 pub mod settings;
 pub(crate) mod table;
 
-use polaris_game::ItemId;
-use polaris_game::furniture::Limited;
-use polaris_game::furniture::chest::{Keeps, Size};
+use octane_game::ItemId;
+use octane_game::furniture::Limited;
+use octane_game::furniture::chest::{Keeps, Size};
 
 use crate::earnings::{Category, EarningsCare};
 use crate::furniture::StoredItem;

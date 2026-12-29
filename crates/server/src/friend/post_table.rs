@@ -6,7 +6,7 @@
 //! written in it.
 
 use mysql::{PooledConn, Row, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::letter::{Conversation, Draft, Letter, TEXT, Waiting};
 use crate::store::{Columns, StoreError};

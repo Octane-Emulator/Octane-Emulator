@@ -1,6 +1,6 @@
 //! What effects are written down as that tell people something, or have them say or do it.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Clicks, Deed, Dictation, Directive, DirectiveKind, EffectKind, Hearers, Mute, Setup,
     UserSource,
 };

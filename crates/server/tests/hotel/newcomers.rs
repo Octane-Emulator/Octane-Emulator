@@ -1,10 +1,10 @@
 //! People who are new, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::bundle::Sold;
-use polaris_server::newcomer::{NewcomerCare, Starter, StarterGift, Tour};
-use polaris_server::reception::records::Template;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::bundle::Sold;
+use octane_server::newcomer::{NewcomerCare, Starter, StarterGift, Tour};
+use octane_server::reception::records::Template;
 
 use crate::memory::Tables;
 use crate::people::*;

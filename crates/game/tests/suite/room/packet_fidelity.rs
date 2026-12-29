@@ -3,12 +3,12 @@
 //! `tests/golden/packets.txt` and `orders.txt` hold whole frames written by the emulator's own
 //! composers, over made-up floors, users and units.
 
-use polaris_game::floor::Tells;
-use polaris_game::floor::height;
-use polaris_game::room::packet;
-use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
-use polaris_game::{Direction, Entrance, Layout, Position, Profile, Status, StatusRecord, Unit};
-use polaris_protocol::Packet;
+use octane_game::floor::Tells;
+use octane_game::floor::height;
+use octane_game::room::packet;
+use octane_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
+use octane_game::{Direction, Entrance, Layout, Position, Profile, Status, StatusRecord, Unit};
+use octane_protocol::Packet;
 
 const GOLDEN: &str = include_str!("../../golden/packets.txt");
 const ORDERS: &str = include_str!("../../golden/orders.txt");

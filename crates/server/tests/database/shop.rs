@@ -3,14 +3,14 @@
 use std::fmt::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_persistence::{Database, DatabaseConfig};
-use polaris_protocol::Packet;
-use polaris_server::chat::Bubbles;
-use polaris_server::furniture::Catalogue;
-use polaris_server::house::{House, Settings};
-use polaris_server::shop::packet::{self, Counter, Shopper};
-use polaris_server::shop::{Mode, Offer, Shop, ShopCare};
-use polaris_server::store::{MySqlStore, Store};
+use octane_persistence::{Database, DatabaseConfig};
+use octane_protocol::Packet;
+use octane_server::chat::Bubbles;
+use octane_server::furniture::Catalogue;
+use octane_server::house::{House, Settings};
+use octane_server::shop::packet::{self, Counter, Shopper};
+use octane_server::shop::{Mode, Offer, Shop, ShopCare};
+use octane_server::store::{MySqlStore, Store};
 
 use crate::fixture::Fixture;
 
@@ -124,28 +124,28 @@ fn a_shop_is_told_of_the_same() {
     let Some(hotel) = hotel_with_a_shop() else {
         return;
     };
-    let path = std::env::var("POLARIS_SHOP_GOLDEN")
+    let path = std::env::var("OCTANE_SHOP_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/shop.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     assert_eq!(Hotel::new(&hotel.store).compare(&golden), 89);
 }
 
-/// Everything the emulator says of the shop in `POLARIS_SHOP_DB`, on the server the other tests use,
-/// has to be in the file that `POLARIS_SHOP_GOLDEN` names.
+/// Everything the emulator says of the shop in `OCTANE_SHOP_DB`, on the server the other tests use,
+/// has to be in the file that `OCTANE_SHOP_GOLDEN` names.
 #[test]
 #[ignore = "it takes a hotel's database, and what the emulator says of it"]
 fn a_whole_shop_is_told_of_the_same() {
     let var = |name| std::env::var(name).unwrap();
     let database = Database::connect(&DatabaseConfig {
-        host: var("POLARIS_TEST_DB_HOST"),
+        host: var("OCTANE_TEST_DB_HOST"),
         user: "root".to_owned(),
-        password: var("POLARIS_TEST_DB_PASSWORD"),
-        database: var("POLARIS_SHOP_DB"),
+        password: var("OCTANE_TEST_DB_PASSWORD"),
+        database: var("OCTANE_SHOP_DB"),
         ..DatabaseConfig::default()
     })
     .unwrap();
     let hotel = Hotel::new(&MySqlStore::new(database));
-    let golden = std::fs::read_to_string(var("POLARIS_SHOP_GOLDEN")).unwrap();
+    let golden = std::fs::read_to_string(var("OCTANE_SHOP_GOLDEN")).unwrap();
     assert!(hotel.compare(&golden) > 0);
 }
 

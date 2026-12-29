@@ -1,14 +1,14 @@
 //! What wired does where other things are going on: plates and gates, horses, teleporters, and the switch that has
 //! it stand still.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Bidding, Check, Deed, Extra, Holder, Operand, Order, Quantifier, Setup, Subject, Trigger,
     UserSource, Variable,
 };
-use polaris_game::furniture::{FloorItem, Kind};
-use polaris_game::room::pet::{Grooming, Lodging};
-use polaris_game::{Command, Direction, ExactSpot, ItemId, Rights, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::furniture::{FloorItem, Kind};
+use octane_game::room::pet::{Grooming, Lodging};
+use octane_game::{Command, Direction, ExactSpot, ItemId, Rights, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::riding::{HORSE, horse};
 use super::super::stage::{Ear, arrival, at, enter, settle, tick};
@@ -18,7 +18,7 @@ use super::{FURNITURE, LAMP, Stage, effect, news, picked, piece, says, tells, wa
 
 const EAST: Direction = Direction::East;
 /// Beside the lamp.
-const START: polaris_game::Position = polaris_game::Position { x: 1, y: 1 };
+const START: octane_game::Position = octane_game::Position { x: 1, y: 1 };
 
 fn about(holder: Holder, name: &str) -> Subject {
     Subject {
@@ -230,7 +230,7 @@ fn whoever_furniture_is_slid_away_from_has_walked_off_it() {
         effect(tells("off")),
     ];
     let mut carpet = there("default");
-    carpet.item.definition = std::sync::Arc::new(polaris_game::Definition {
+    carpet.item.definition = std::sync::Arc::new(octane_game::Definition {
         kind: Kind::named("default"),
         ..(*carpet.item.definition).clone()
     });
@@ -291,8 +291,8 @@ fn boxes_know_which_part_of_a_room_is_hidden() {
 
 #[test]
 fn boxes_know_how_somebody_has_come_in() {
-    let link = polaris_game::Entrance::Link;
-    let door = polaris_game::Entrance::Door;
+    let link = octane_game::Entrance::Link;
+    let door = octane_game::Entrance::Door;
     for (sent, number) in [(None, 1), (Some(door), 1), (Some(link), 3)] {
         let boxes = asks(about(Holder::User, "@room_entry.method"), number);
         let mut stage = Stage::around(Vec::new(), &[&boxes]);

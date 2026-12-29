@@ -1,6 +1,6 @@
 //! The forums of groups.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::{Hotel, Moment, guilds};
 use crate::guild::forum::affairs::{self, Asker, FAILED, Told};

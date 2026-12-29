@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
-use polaris_server::wheel::{Slice, WheelCare};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
+use octane_server::wheel::{Slice, WheelCare};
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, with};
@@ -158,7 +158,7 @@ async fn what_is_on_the_wheel_is_changed_by_whoever_looks_after_it() {
     let mut client = world.log_in(2).await;
     let mut staff = world.log_in(1).await;
     client.so_far().await;
-    let put = |body: &mut polaris_protocol::PacketWriter| {
+    let put = |body: &mut octane_protocol::PacketWriter| {
         body.write_i32(2);
         for (id, kind) in [(0, "credits"), (7, "gold")] {
             body.write_i32(id);

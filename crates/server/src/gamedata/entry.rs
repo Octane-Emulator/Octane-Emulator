@@ -1,6 +1,6 @@
 //! Writing out a piece of furniture that the client does not know yet.
 
-use polaris_game::furniture::Mount;
+use octane_game::furniture::Mount;
 
 use crate::soundboard::folder::is_blank;
 

@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::{Light, WallPlace};
-use polaris_game::{ColourReach, Dimming, Direction, Handling, ItemId, Level, Position};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::furniture::{Light, WallPlace};
+use octane_game::{ColourReach, Dimming, Direction, Handling, ItemId, Level, Position};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use super::crafting::CraftRequest;
 

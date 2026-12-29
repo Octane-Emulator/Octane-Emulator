@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::bundle::{Sale, Sold};
-use polaris_server::furniture::{Article, Sort};
-use polaris_server::purse::{Booked, Currency, Purse};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, NewBadge, ShopCare, StoredOffer, StoredPage};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::bundle::{Sale, Sold};
+use octane_server::furniture::{Article, Sort};
+use octane_server::purse::{Booked, Currency, Purse};
+use octane_server::sample;
+use octane_server::shop::{Assortment, NewBadge, ShopCare, StoredOffer, StoredPage};
 
 use crate::memory::Tables;
 use crate::people::{NOTICE, WHISPER, grant, line, rooms, talk, with};

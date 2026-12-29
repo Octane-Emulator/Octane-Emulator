@@ -1,7 +1,7 @@
 //! What friends have written to each other.
 
-use polaris_server::friend::letter::{Draft, Letter};
-use polaris_server::store::Store;
+use octane_server::friend::letter::{Draft, Letter};
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use polaris_game::{ItemId, Plant};
-use polaris_server::store::Store as _;
+use octane_game::{ItemId, Plant};
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

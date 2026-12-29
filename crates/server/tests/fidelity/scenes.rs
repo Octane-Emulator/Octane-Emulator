@@ -18,20 +18,20 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::wired::{BoxKind, Held, Setup};
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
-use polaris_game::room::bot::Lodger;
-use polaris_game::room::pet::{Lodging, Words};
-use polaris_game::room::profile::{GroupRole, Profile};
-use polaris_game::{
+use octane_game::furniture::wired::{BoxKind, Held, Setup};
+use octane_game::furniture::{FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
+use octane_game::room::bot::Lodger;
+use octane_game::room::pet::{Lodging, Words};
+use octane_game::room::profile::{GroupRole, Profile};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
     ItemId, Keeper, Keys, Layout, Ledger, Order, Pace, Pocket, Position, Presence, Rights, Room,
     Settings, Sway, Understanding, VariableEntry, VisitId, WiredCommand, WiredPass,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId, Tick};
-use polaris_server::sample;
-use polaris_server::wired::stored;
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId, Tick};
+use octane_server::sample;
+use octane_server::wired::stored;
 
 const FILMS: &str = include_str!("../golden/wired_films.txt");
 
@@ -130,7 +130,7 @@ fn operation(body: &mut PacketReader<'_>) -> (String, Option<(String, i32)>) {
 
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
-        let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        let (frame, _) = octane_protocol::frame::decode(packet.frame())
             .unwrap()
             .unwrap();
         let mut body = PacketReader::new(frame.body);
@@ -249,7 +249,7 @@ fn enter(room: &mut Room<Ear>, person: u64, rights: bool, ear: &Ear, to: Positio
         },
         pocket: Arc::new(Pocket::new(5, 5)),
         understands: Understanding::default(),
-        headway: polaris_game::Headway::default(),
+        headway: octane_game::Headway::default(),
         muted_until: 0,
         silenced_until: 0,
         effect: 0,

@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::Definition;
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::chat::Word;
-use polaris_server::{House, sample};
+use octane_game::Definition;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::chat::Word;
+use octane_server::{House, sample};
 use serde_json::Value;
 
 use crate::commons::shared;
@@ -266,7 +266,7 @@ async fn donate(client: &mut Client, sprite: i32, amount: i32) -> i32 {
 #[tokio::test]
 async fn staff_give_themselves_furniture_if_the_hotel_lets_them() {
     let house = House {
-        sundry: polaris_server::sundry::SundryCare {
+        sundry: octane_server::sundry::SundryCare {
             donates: Some(3),
             ..World::house().sundry
         },

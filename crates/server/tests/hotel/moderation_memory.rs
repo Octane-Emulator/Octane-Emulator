@@ -1,12 +1,12 @@
 //! The questions of those who look after the hotel, answered from memory.
 
-use polaris_server::moderation::records::{
+use octane_server::moderation::records::{
     Caution, Deed, Log, ModerationRecords, NewBan, Sanction, Tally,
 };
-use polaris_server::moderation::{
+use octane_server::moderation::{
     Condition, Dossier, Drawer, Line, Manual, Outcome, Portrait, Record, Subject, Ticket, Visit,
 };
-use polaris_server::store::StoreError;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

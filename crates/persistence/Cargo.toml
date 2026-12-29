@@ -1,5 +1,5 @@
 [package]
-name = "polaris-persistence"
+name = "octane-persistence"
 description = "The database: schema migrations and the pool the hotel reads through."
 version.workspace = true
 edition.workspace = true

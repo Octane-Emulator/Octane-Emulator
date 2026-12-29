@@ -13,8 +13,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
 
-use polaris_server::command::{Statistics, credits, for_the_house};
-use polaris_server::rcon;
+use octane_server::command::{Statistics, credits, for_the_house};
+use octane_server::rcon;
 
 use crate::opening::{Ready, Trouble};
 
@@ -132,7 +132,7 @@ impl<W: Write> Console<W> {
         mut open: impl AsyncFnMut() -> Result<H, Trouble>,
         asked: impl AsyncFn(),
     ) -> ExitCode {
-        self.say(concat!("Polaris ", env!("CARGO_PKG_VERSION")));
+        self.say(concat!("Octane-Emulator ", env!("CARGO_PKG_VERSION")));
         loop {
             self.say("Opening the hotel...");
             let opened = tokio::select! {

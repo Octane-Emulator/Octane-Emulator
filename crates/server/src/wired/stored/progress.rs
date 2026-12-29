@@ -1,8 +1,8 @@
 //! What boxes are written down as that get people further with what the whole hotel counts, those about groups, and those
 //! that have quests and tasks of the day be variables.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     Aim, BoonKind, BoxKind, Deed, EffectKind, Enrolling, EnrollingKind, Enrolment, Extra,
     ExtraKind, FurniSource, Holder, Operand, Picks, Progress, ProgressKind, Pursuit, Setup,
     Subject, UserSource, Variable,

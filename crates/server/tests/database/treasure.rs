@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::Packet;
-use polaris_server::account::Account;
-use polaris_server::pet::Fauna;
-use polaris_server::sample;
-use polaris_server::treasure::records::{Find, TreasureRecords as _};
-use polaris_server::treasure::{GIVER, Map, packet};
+use octane_game::room::profile::Gender;
+use octane_protocol::Packet;
+use octane_server::account::Account;
+use octane_server::pet::Fauna;
+use octane_server::sample;
+use octane_server::treasure::records::{Find, TreasureRecords as _};
+use octane_server::treasure::{GIVER, Map, packet};
 use serde_json::Value;
 
 use super::Fixture;
@@ -101,7 +101,7 @@ fn treasure_is_found_as_the_emulator_has_it() {
         return;
     };
     hotel.run(PEOPLE);
-    let golden = std::env::var("POLARIS_TREASURE_GOLDEN").unwrap_or_else(|_| {
+    let golden = std::env::var("OCTANE_TREASURE_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/treasure.txt").to_owned()
     });
     let golden = std::fs::read_to_string(golden).unwrap();

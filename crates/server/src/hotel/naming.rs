@@ -1,9 +1,9 @@
 //! People who take another name.
 
-use polaris_game::Command;
-use polaris_game::room::packet::renamed as seen_as;
-use polaris_game::room::profile::Introduction;
-use polaris_net::ConnectionId;
+use octane_game::Command;
+use octane_game::room::packet::renamed as seen_as;
+use octane_game::room::profile::Introduction;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

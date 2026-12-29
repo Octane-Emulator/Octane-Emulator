@@ -1,6 +1,6 @@
 //! Changing the shop: who may, and what the shop in the hotel becomes of it.
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::Hotel;
 use crate::session::StudioRequest;

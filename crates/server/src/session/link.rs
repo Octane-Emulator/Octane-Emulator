@@ -1,7 +1,7 @@
 //! What a client may ask about a Link.
 
-use polaris_game::{ItemId, LinkWish};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::{ItemId, LinkWish};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const CONNECT: Header = Header::new(385);
 const FOUND: Header = Header::new(2192);

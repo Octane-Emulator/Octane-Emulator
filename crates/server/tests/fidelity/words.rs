@@ -1,7 +1,7 @@
 //! What becomes of words that people filter, held to what the emulator's own classes make of the same.
 
-use polaris_server::chat::packet::{self, Outcome};
-use polaris_server::chat::words::{add_own, as_kept, own_word, room_word, take};
+use octane_server::chat::packet::{self, Outcome};
+use octane_server::chat::words::{add_own, as_kept, own_word, room_word, take};
 
 fn text(written: &str) -> String {
     let digits = written.strip_prefix('.').unwrap();
@@ -26,7 +26,7 @@ fn mask(words: &mut Vec<String>, word: &str, is_masked: bool) -> String {
 
 #[test]
 fn words_are_kept_and_told_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_WORDS_GOLDEN")
+    let path = std::env::var("OCTANE_WORDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/words.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let mut words = Vec::new();

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::str::Chars;
 use std::time::Duration;
 
-use polaris_persistence::{DatabaseConfig, Isolation, PoolSizes, Slowness, Tls};
+use octane_persistence::{DatabaseConfig, Isolation, PoolSizes, Slowness, Tls};
 
 use crate::upgrade::Backup;
 
@@ -128,7 +128,7 @@ impl Config {
             value.unwrap_or_else(|| default.to_owned())
         };
         let otherwise = DatabaseConfig::default();
-        let port = match self.find(&environment, "POLARIS_DB_PORT", "db.port") {
+        let port = match self.find(&environment, "OCTANE_DB_PORT", "db.port") {
             (name, Some(value)) => number(name, &value)?,
             (_, None) => otherwise.port,
         };
@@ -141,24 +141,24 @@ impl Config {
             let value = self.0.get(name);
             value.map_or(Ok(default), |value| number(name, value))
         };
-        let host = text("POLARIS_DB_HOST", "db.hostname", &otherwise.host);
-        let mode = text("POLARIS_DB_SSL_MODE", "db.ssl.mode", "auto");
-        let params = text("POLARIS_DB_PARAMS", "db.params", "");
+        let host = text("OCTANE_DB_HOST", "db.hostname", &otherwise.host);
+        let mode = text("OCTANE_DB_SSL_MODE", "db.ssl.mode", "auto");
+        let params = text("OCTANE_DB_PARAMS", "db.params", "");
         Ok(DatabaseConfig {
             tls: tls(&mode, &host, &params),
             trusts: param(&params, &["sslrootcert", "serversslcert"]).map(PathBuf::from),
             host,
             port,
-            user: text("POLARIS_DB_USER", "db.username", "polaris"),
-            password: text("POLARIS_DB_PASSWORD", "db.password", ""),
-            database: text("POLARIS_DB_NAME", "db.database", "polaris"),
+            user: text("OCTANE_DB_USER", "db.username", "polaris"),
+            password: text("OCTANE_DB_PASSWORD", "db.password", ""),
+            database: text("OCTANE_DB_NAME", "db.database", "polaris"),
             pool: PoolSizes {
                 idle: size("db.pool.minsize", otherwise.pool.idle)?,
                 maximum: size("db.pool.maxsize", otherwise.pool.maximum)?,
             },
             waits: Duration::from_millis(millis("db.pool.connection_timeout_ms", 10_000)?),
             isolation: isolation(&text(
-                "POLARIS_DB_ISOLATION",
+                "OCTANE_DB_ISOLATION",
                 "db.pool.transaction_isolation",
                 "READ_COMMITTED",
             )),
@@ -360,7 +360,7 @@ mod tests {
     use super::{Config, ConfigError, tls};
     use crate::upgrade::Backup;
     use crate::{House, Settings};
-    use polaris_persistence::Tls;
+    use octane_persistence::Tls;
 
     const EXAMPLE: &str = include_str!("../../../example/config.ini");
 
@@ -409,8 +409,8 @@ mod tests {
         assert_eq!((database.pool.idle, database.pool.maximum), (1, 2));
 
         let environment = |name: &str| match name {
-            "POLARIS_DB_HOST" => Some("elsewhere".to_owned()),
-            "POLARIS_DB_PORT" => Some("1".to_owned()),
+            "OCTANE_DB_HOST" => Some("elsewhere".to_owned()),
+            "OCTANE_DB_PORT" => Some("1".to_owned()),
             _ => None,
         };
         let database = config.database(environment).unwrap();

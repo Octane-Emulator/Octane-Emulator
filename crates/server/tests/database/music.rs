@@ -1,8 +1,8 @@
 //! Songs, and the discs in the jukeboxes of rooms.
 
-use polaris_game::ItemId;
-use polaris_server::music::Pause;
-use polaris_server::store::Store as _;
+use octane_game::ItemId;
+use octane_server::music::Pause;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 

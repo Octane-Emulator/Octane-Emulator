@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use polaris_photo::{Assets, Brief, Limits, Picture, Places, Scene, is_sealed};
+use octane_photo::{Assets, Brief, Limits, Picture, Places, Scene, is_sealed};
 
 const LIMITS: Limits = Limits {
     planes: 64,
@@ -60,7 +60,7 @@ fn sum(picture: &Picture) -> String {
 
 /// Where a photo is not what the emulator drew, if its photos are at hand.
 fn differing(name: usize, picture: &Picture) -> String {
-    let Ok(folder) = std::env::var("POLARIS_PHOTOS") else {
+    let Ok(folder) = std::env::var("OCTANE_PHOTOS") else {
         return String::new();
     };
     let file = fs::read(Path::new(&folder).join(format!("java{name}.png"))).unwrap();
@@ -72,10 +72,10 @@ fn differing(name: usize, picture: &Picture) -> String {
 
 #[test]
 fn photos_are_what_the_emulator_draws() {
-    let path = std::env::var("POLARIS_SCENES_GOLDEN")
+    let path = std::env::var("OCTANE_SCENES_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/scenes.txt").into());
     let golden = fs::read_to_string(path).unwrap();
-    let folder = std::env::temp_dir().join(format!("polaris-scenes-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("octane-scenes-{}", std::process::id()));
     let folder = Folder(folder);
     let lines: Vec<Vec<&str>> = golden
         .lines()

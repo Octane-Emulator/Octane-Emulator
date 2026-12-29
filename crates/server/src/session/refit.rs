@@ -2,7 +2,7 @@
 //!
 //! What is missing at the end of what it sends is nothing: 0, or an empty text.
 
-use polaris_protocol::{Header, PacketReader};
+use octane_protocol::{Header, PacketReader};
 
 const SEARCH: Header = Header::new(10040);
 const DETAILS: Header = Header::new(10041);

@@ -1,9 +1,9 @@
 //! What clients are told of quests, held to what the emulator's own manager answered.
 
-use polaris_game::Goal;
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::purse::Currency;
-use polaris_server::quest::{Pursuit, Pursuits, Quest, Quests, packet};
+use octane_game::Goal;
+use octane_protocol::{Packet, WriteError};
+use octane_server::purse::Currency;
+use octane_server::quest::{Pursuit, Pursuits, Quest, Quests, packet};
 
 use super::hex;
 
@@ -13,7 +13,7 @@ const TODAY: i64 = i32::MAX as i64;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_QUESTS_GOLDEN")
+    let path = std::env::var("OCTANE_QUESTS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/quests.txt").into());
     std::fs::read_to_string(path).unwrap()
 }
@@ -42,7 +42,7 @@ fn quest(id: i32, campaign: &str, order: i32, goal: Goal) -> Quest {
         image: format!("v{id}"),
         starts_at: 0,
         ends_at: i64::from(id == 9),
-        open_to: polaris_game::OpenTo::None,
+        open_to: octane_game::OpenTo::None,
     }
 }
 

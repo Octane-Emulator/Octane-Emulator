@@ -11,7 +11,7 @@
     clippy::indexing_slicing
 )]
 
-use polaris_protocol::{Header, frame, frame::FrameError};
+use octane_protocol::{Header, frame, frame::FrameError};
 
 /// A frame is `[length u32][header u16][body]`, with the length counting all but itself.
 #[test]

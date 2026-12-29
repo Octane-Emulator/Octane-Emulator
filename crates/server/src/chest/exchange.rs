@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::chest::{Chest, Keeps, Refusal};
-use polaris_game::{ChestShare, ItemId};
+use octane_game::furniture::chest::{Chest, Keeps, Refusal};
+use octane_game::{ChestShare, ItemId};
 
 use super::counter::Counter;
 
@@ -187,9 +187,9 @@ mod tests {
     use std::sync::Arc;
     use std::time::Instant;
 
-    use polaris_game::furniture::chest::{Chest, Inside, Keeps, Seeds, Size, Spot};
-    use polaris_game::furniture::wired::contract::{Layout, Proposal, Times};
-    use polaris_game::{ItemId, VisitId};
+    use octane_game::furniture::chest::{Chest, Inside, Keeps, Seeds, Size, Spot};
+    use octane_game::furniture::wired::contract::{Layout, Proposal, Times};
+    use octane_game::{ItemId, VisitId};
 
     use super::{Exchange, Given, spread};
     use crate::chest::counter::{Counter, Offer};

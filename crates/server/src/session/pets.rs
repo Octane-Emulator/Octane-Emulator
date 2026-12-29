@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_game::room::pet::{Courting, Gardening, Words};
-use polaris_game::{Direction, ItemId, PetId, Position};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::room::pet::{Courting, Gardening, Words};
+use octane_game::{Direction, ItemId, PetId, Position};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use super::request::{NOWHERE, position};
 

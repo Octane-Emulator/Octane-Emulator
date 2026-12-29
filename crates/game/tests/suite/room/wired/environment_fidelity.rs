@@ -6,12 +6,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::wired::{Deed, Extra, Progress, Setup, UserSource};
-use polaris_game::{
+use octane_game::furniture::wired::{Deed, Extra, Progress, Setup, UserSource};
+use octane_game::{
     Arrangement, Census, Client, Command, Departure, ItemId, Layout, Room, Settings, WiredRules,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId};
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId};
 
 use super::super::stage::{MODEL, Pages, arrival};
 use super::{at, effect, piece};
@@ -60,7 +60,7 @@ fn told(allowed: &str, boxes: &[Setup]) -> Vec<u8> {
     let floor = setups.iter().map(|(id, setup)| {
         let mut lies = piece(id.get(), "wf_act_show_message", 1, at(3, 1), 0.0);
         let mut definition = (*lies.item.definition).clone();
-        definition.kind.nature = polaris_game::furniture::Nature::Wired(Some(setup.kind()));
+        definition.kind.nature = octane_game::furniture::Nature::Wired(Some(setup.kind()));
         lies.item.definition = Arc::new(definition);
         lies
     });

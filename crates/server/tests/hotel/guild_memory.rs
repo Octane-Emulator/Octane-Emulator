@@ -1,10 +1,10 @@
 //! The questions about groups, answered from memory.
 
-use polaris_server::guild::badge::Part;
-use polaris_server::guild::records::{GuildRecords, Made};
-use polaris_server::guild::{Candidate, Charter, Guild, Leaf, Member, Tie};
-use polaris_server::purse::{Booked, Currency};
-use polaris_server::store::StoreError;
+use octane_server::guild::badge::Part;
+use octane_server::guild::records::{GuildRecords, Made};
+use octane_server::guild::{Candidate, Charter, Guild, Leaf, Member, Tie};
+use octane_server::purse::{Booked, Currency};
+use octane_server::store::StoreError;
 
 use crate::memory::{Memory, Tables};
 

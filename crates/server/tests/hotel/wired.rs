@@ -3,14 +3,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_game::{Definition, ItemId, Keeper};
-use polaris_protocol::{PacketReader, PacketWriter};
-use polaris_server::chat::Word;
-use polaris_server::furniture::StoredItem;
-use polaris_server::room::Standing;
-use polaris_server::wired::Masks;
-use polaris_server::{House, sample};
+use octane_game::furniture::Kind;
+use octane_game::{Definition, ItemId, Keeper};
+use octane_protocol::{PacketReader, PacketWriter};
+use octane_server::chat::Word;
+use octane_server::furniture::StoredItem;
+use octane_server::room::Standing;
+use octane_server::wired::Masks;
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -38,7 +38,7 @@ fn boxes(tables: &mut Tables) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {
             kind: Kind::named(behaviour),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             height: 0.5,
             allows_walking: true,
             ..(*article.definition).clone()
@@ -278,7 +278,7 @@ async fn clicks_reach_the_boxes() {
         let click = tables.catalogue.first_mut().unwrap();
         click.definition = Arc::new(Definition {
             kind: Kind::named("wf_trg_click_furni"),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             ..(*click.definition).clone()
         });
         let trigger = tables.furniture.get_mut(&SAYS).unwrap();

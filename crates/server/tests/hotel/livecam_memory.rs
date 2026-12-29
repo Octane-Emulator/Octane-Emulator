@@ -1,7 +1,7 @@
 //! The livecam, as it is kept without a database.
 
-use polaris_server::livecam::records::LivecamRecords;
-use polaris_server::store::StoreError;
+use octane_server::livecam::records::LivecamRecords;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

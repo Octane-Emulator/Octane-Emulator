@@ -1,6 +1,6 @@
 //! What a client is told for its navigator.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::older::Listed;
 use super::{Block, Category, EventCategory, Lifted, Listing, More, Results, Saved, Window};

@@ -1,20 +1,20 @@
 //! What is told of friends, held to the emulator's own packets.
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::friend::letter::{
+use octane_game::room::profile::Gender;
+use octane_protocol::{Packet, WriteError};
+use octane_server::friend::letter::{
     Conversation, Letter, PICTURE, Page, Read, TEXT, Undelivered, Unsent,
 };
-use polaris_server::friend::packet::{self, Limits, Lost, News, Shown};
-use polaris_server::friend::post::{self, Delivery};
-use polaris_server::friend::{Asker, Friend, Heading, Obstacle, Person};
-use polaris_server::navigator::packet::meeting_place;
+use octane_server::friend::packet::{self, Limits, Lost, News, Shown};
+use octane_server::friend::post::{self, Delivery};
+use octane_server::friend::{Asker, Friend, Heading, Obstacle, Person};
+use octane_server::navigator::packet::meeting_place;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_FRIENDS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_FRIENDS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/friends.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

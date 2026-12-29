@@ -1,6 +1,6 @@
 //! What there is to choose from on the form of a trigger that waits for something in a window.
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 
 use super::length;
 use crate::furniture::Arrangement;

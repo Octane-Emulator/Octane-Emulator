@@ -9,9 +9,9 @@ pub(crate) mod table;
 
 use std::collections::BTreeMap;
 
-use polaris_game::Item;
-use polaris_game::furniture::{Limited, Mount};
-use polaris_protocol::Packet;
+use octane_game::Item;
+use octane_game::furniture::{Limited, Mount};
+use octane_protocol::Packet;
 
 use crate::furniture::StoredItem;
 use crate::purse::{Booked, Currency};

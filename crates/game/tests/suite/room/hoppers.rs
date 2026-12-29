@@ -2,15 +2,15 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, Service, Stage};
-use polaris_game::room::Keys;
-use polaris_game::{
+use octane_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, Service, Stage};
+use octane_game::room::Keys;
+use octane_game::{
     Arrangement, Command, Definition, Direction, Entry, Item, ItemId, Lead, Position, Room,
     Settings, VisitId,
 };
 
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, tick};
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 const ONE: ItemId = ItemId::new(11);
 const OTHER: ItemId = ItemId::new(12);

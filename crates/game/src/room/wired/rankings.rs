@@ -12,7 +12,7 @@ mod packet;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::Wired;
 use super::variables::Keeper;

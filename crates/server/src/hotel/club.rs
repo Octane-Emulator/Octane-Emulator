@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

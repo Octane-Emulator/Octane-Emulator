@@ -1,7 +1,7 @@
 //! What boxes are written down as that send signals and receive them.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{FurniSource, Listening, Picks, Signal, UserSource};
+use octane_game::ItemId;
+use octane_game::furniture::wired::{FurniSource, Listening, Picks, Signal, UserSource};
 
 use super::{Source, Text, numbers};
 

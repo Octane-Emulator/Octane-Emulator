@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Rank, Ranks};
-use polaris_server::chat::Word;
-use polaris_server::purse::Currency;
-use polaris_server::rcon::RconCare;
-use polaris_server::rcon::care::Pace;
-use polaris_server::{House, sample};
+use octane_protocol::PacketReader;
+use octane_server::account::{Rank, Ranks};
+use octane_server::chat::Word;
+use octane_server::purse::Currency;
+use octane_server::rcon::RconCare;
+use octane_server::rcon::care::Pace;
+use octane_server::{House, sample};
 use serde_json::json;
 
 use crate::memory::Tables;

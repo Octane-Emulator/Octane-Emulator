@@ -1,5 +1,5 @@
-use polaris_game::floor::{Direction, Position, Tile, TileState, height};
-use polaris_game::room::{Answer, Survey};
+use octane_game::floor::{Direction, Position, Tile, TileState, height};
+use octane_game::room::{Answer, Survey};
 
 use super::packet::Window;
 use crate::knowledge::Texts;

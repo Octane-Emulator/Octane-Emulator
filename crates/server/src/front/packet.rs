@@ -1,6 +1,6 @@
 //! What clients are told of the front of the hotel.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Bonus, Choices, Countdown, News, View, Winner, config};
 

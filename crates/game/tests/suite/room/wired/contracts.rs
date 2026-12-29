@@ -2,21 +2,21 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::chest::{Chest, Keeps, Refusal, Sort, Term};
-use polaris_game::furniture::wired::contract::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::chest::{Chest, Keeps, Refusal, Sort, Term};
+use octane_game::furniture::wired::contract::{
     Clause, Contract, ContractKind, Dealing, Element, Good, Outcome, Repeats, Rescission, Totals,
     Withdrawal,
 };
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Check, Deed, Extra, FurniSource, Holder, Operand, Order, Picks, Quantifier, Selector, Setup,
     Sorts, Sought, Subject, Trigger, UserSource, Variable,
 };
-use polaris_game::{
+use octane_game::{
     ChestGift, Due, Entry, GiftReason, Invitation, ItemId, MonitorWish, Ongoing, VisitId, Who,
     WiredCommand, WiredRules,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::chests::{chest, pieces, with_coins, with_pieces};
 use super::super::stage::{Ear, at, enter};
@@ -471,7 +471,7 @@ fn a_stack_can_ask_what_somebody_deals_by() {
     let pocket = Arc::clone(&arrival.pocket);
     stage
         .room
-        .apply(polaris_game::Command::Enter(Box::new(arrival)));
+        .apply(octane_game::Command::Enter(Box::new(arrival)));
     ear.take();
     let visit = VisitId::new(2);
     stage.say(visit, "so");
@@ -499,7 +499,7 @@ fn chests_that_were_picked_for_a_contract_move_to_where_it_is_picked() {
         ],
     );
     let (one, ear) = stage.enter_owner();
-    let touch = polaris_game::Command::Use(one, ItemId::new(CONTRACT));
+    let touch = octane_game::Command::Use(one, ItemId::new(CONTRACT));
     stage.room.apply(touch);
     let heard = news(&ear);
     assert!(

@@ -43,8 +43,8 @@ mod wording;
 
 pub(crate) use leaderboard::keys;
 
-use polaris_game::furniture::Arrangement;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::Arrangement;
+use octane_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
     Detour, Directive, DirectiveKind, Effect, EffectKind, Extra, ExtraKind, Flock, Freeze,
     FurniSource, Heading, Holder, Keyword, Lift, LiftWay, Looks, Matching, MediaKind, Message,
@@ -52,7 +52,7 @@ use polaris_game::furniture::wired::{
     Shape, Snapshot, SupplyKind, Tally, Throw, Treat, TreatKind, Trigger, TriggerKind, TuningKind,
     Turn, UserSource, Variable, Watch,
 };
-use polaris_game::{Direction, ItemId};
+use octane_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
 
 /// The longest a delay may be that is in the database already, in half seconds.

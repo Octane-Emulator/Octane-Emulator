@@ -1,6 +1,6 @@
 //! What a client is told of badges.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::shop::NewBadge;
 

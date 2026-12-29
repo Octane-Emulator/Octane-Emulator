@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::livecam::LivecamCare;
-use polaris_server::room::Access;
+use octane_protocol::PacketReader;
+use octane_server::livecam::LivecamCare;
+use octane_server::room::Access;
 use serde_json::json;
 use tokio::time::{sleep, timeout};
 
@@ -156,7 +156,7 @@ async fn what_is_said_reaches_them_in_made_up_words() {
     let mut body = PacketReader::new(&body);
     body.read_i32().unwrap();
     let said = body.read_string().unwrap();
-    assert_eq!(said, polaris_game::gibberish("hello there!"));
+    assert_eq!(said, octane_game::gibberish("hello there!"));
     assert!(said.ends_with('!') && !said.contains("hello"), "{said}");
 }
 

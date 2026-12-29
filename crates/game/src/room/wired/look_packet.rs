@@ -1,6 +1,6 @@
 //! What clients are told of how much they see of furniture and people, and of how those shine.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Glow, Veil};

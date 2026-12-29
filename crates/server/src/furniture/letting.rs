@@ -1,7 +1,7 @@
 //! Spaces in rooms that people rent to build in, as the hotel lets them and as clients are told.
 
-use polaris_game::{Lease, Space};
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_game::{Lease, Space};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::purse::{Booked, Booking};
 

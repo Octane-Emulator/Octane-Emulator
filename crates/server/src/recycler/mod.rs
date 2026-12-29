@@ -9,7 +9,7 @@ pub(crate) mod table;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use polaris_game::furniture::{MYSTERY_BOX, RECYCLER_BOX};
+use octane_game::furniture::{MYSTERY_BOX, RECYCLER_BOX};
 
 use crate::date::DateFormat;
 use crate::furniture::{Article, Catalogue, StoredItem};

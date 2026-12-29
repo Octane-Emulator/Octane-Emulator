@@ -1,14 +1,14 @@
 //! Trying a room out as a visitor would find it, and taking furniture of others out of a room.
 
-use polaris_game::furniture::wired::Bounty;
-use polaris_game::furniture::{FloorItem, Item, ItemId, Owner, Usage};
-use polaris_game::room::bot::BotEntry;
-use polaris_game::room::pet::PetEntry;
-use polaris_game::{
+use octane_game::furniture::wired::Bounty;
+use octane_game::furniture::{FloorItem, Item, ItemId, Owner, Usage};
+use octane_game::room::bot::BotEntry;
+use octane_game::room::pet::PetEntry;
+use octane_game::{
     Arrangement, Command, Direction, Entry, Keys, Licence, Placement, Rights, Room, Settings, Sway,
     Tool, VisitId, WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::bots::bot;
 use super::building::{enter, item};

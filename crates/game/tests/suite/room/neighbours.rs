@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, ItemId, next_head, set_on, totem_effect};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, ItemId, next_head, set_on, totem_effect};
+use octane_game::{
     Arrangement, Command, Direction, Entry, Layout, Placement, Position, Rights, Room, Settings,
 };
-use polaris_runtime::{Room as _, RoomId};
+use octane_runtime::{Room as _, RoomId};
 
 use super::building::{enter, item};
 use super::pets::pet;
@@ -25,7 +25,7 @@ fn pool(id: i32, name: &str, position: Position, z: f64) -> FloorItem {
     standing(item, position, z)
 }
 
-fn standing(item: polaris_game::Item, position: Position, z: f64) -> FloorItem {
+fn standing(item: octane_game::Item, position: Position, z: f64) -> FloorItem {
     FloorItem {
         item,
         position,
@@ -92,7 +92,7 @@ fn answer(what: &str) -> String {
 
 #[test]
 fn water_and_totems_are_as_the_emulator_has_them() {
-    let path = std::env::var("POLARIS_NEIGHBOURS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_NEIGHBOURS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/neighbours.txt").into()
     });
     let golden = std::fs::read_to_string(path).unwrap();
@@ -185,7 +185,7 @@ fn only_a_pet_that_can_swim_is_seen_to_swim() {
         let water = pool(5, NAMES[0], at(2, 1), 0.0);
         let (mut room, _) = furnished(Settings::default(), Arrangement::new([water], [], false));
         let (visit, ear) = enter(&mut room, 1, Rights::Owner);
-        let licence = polaris_game::Licence::default();
+        let licence = octane_game::Licence::default();
         room.apply(Command::PlacePet(
             visit,
             Box::new(rex),

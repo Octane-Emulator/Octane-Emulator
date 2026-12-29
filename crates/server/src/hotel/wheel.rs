@@ -1,6 +1,6 @@
 //! Spinning the wheel of fortune, and looking after it. See [`wheel`](crate::wheel).
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};

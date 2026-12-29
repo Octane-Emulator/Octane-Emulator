@@ -4,9 +4,9 @@
 //! have more of them than the hotel says, which is one unless it says something else.
 
 use mysql::{PooledConn, Row, Transaction, params};
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::WebKeys;
-use polaris_persistence::Prepared;
+use octane_game::ItemId;
+use octane_game::furniture::wired::WebKeys;
+use octane_persistence::Prepared;
 
 use crate::store::{Columns, StoreError};
 use crate::wired::stored;

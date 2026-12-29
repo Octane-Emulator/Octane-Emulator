@@ -1,6 +1,6 @@
 //! What a client is told of its own user's chat. What is said in a room is the room's to tell.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 const IGNORED: Header = Header::new(126);
 const SILENCED: Header = Header::new(566);

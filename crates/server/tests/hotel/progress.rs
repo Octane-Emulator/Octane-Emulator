@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use polaris_game::{Goal, OpenTo};
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::quest::Quest;
-use polaris_server::task::Task;
-use polaris_server::wired::progress::Policy;
+use octane_game::{Goal, OpenTo};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::quest::Quest;
+use octane_server::task::Task;
+use octane_server::wired::progress::Policy;
 
 use crate::achievements::achievement;
 use crate::guilds::{self, tie, with_guild};
@@ -306,7 +306,7 @@ async fn what_fails_for_one_is_nothing_to_the_others_a_box_is_about() {
     let world = World::open(guilds::house(), |tables| {
         with_guild(tables);
         for user in [8, 9] {
-            tie(tables, user, polaris_server::guild::Tie::Member);
+            tie(tables, user, octane_server::guild::Tie::Member);
         }
         let boxes = [
             ("wf_slc_users_area", everybody),
@@ -375,7 +375,7 @@ async fn only_the_groups_of_whoever_has_a_box_can_be_chosen() {
         let mut other = tables.guilds[&3].clone();
         (other.id, other.owner) = (4, 7);
         tables.guilds.insert(4, other);
-        tie(tables, 1, polaris_server::guild::Tie::Owner);
+        tie(tables, 1, octane_server::guild::Tie::Owner);
         stack(tables, &[("wf_act_remove_group", REMOVES)]);
     })
     .await;

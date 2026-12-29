@@ -1,10 +1,10 @@
 //! Friends: making them, seeing where they are, and doing without them.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::account::{Account, Grant};
-use polaris_server::friend::{Friend, FriendCare, FriendList, Prospect};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::account::{Account, Grant};
+use octane_server::friend::{Friend, FriendCare, FriendList, Prospect};
+use octane_server::sample;
 
 use crate::achievements::count;
 use crate::memory::Tables;
@@ -331,7 +331,7 @@ async fn friends_are_kept_under_headings() {
     assert_eq!(news(&mut one).await, (heading(41, "Work"), Vec::new()));
     named(&mut one, 4081, "WORK").await;
     let put = |friend: i32, heading: i32| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_i32(friend);
             body.write_i32(heading);
         }

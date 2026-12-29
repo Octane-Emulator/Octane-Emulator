@@ -381,7 +381,7 @@ impl<C: Client> Room<C> {
             let bot = Bot {
                 id,
                 name: format!("LoadBot-{}", index + 1),
-                motto: format!("Polaris stress run {}", with.tag),
+                motto: format!("Octane stress run {}", with.tag),
                 figure: FIGURE.to_owned(),
                 gender: if index % 2 == 0 {
                     Gender::Male

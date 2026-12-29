@@ -1,10 +1,10 @@
 //! What contracts are written down as, and the boxes that have people deal by them or wait for that.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::contract::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::contract::{
     Clause, Contract, ContractKind, Dealing, Element, Good, Layout, Repeats, Rescission, Times,
 };
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Deed, Earnings, EffectKind, Extra, ExtraKind, FurniSource, Holder, Operand, Picks,
     Setup, Subject, Trigger, TriggerKind, UserSource, Variable,
 };

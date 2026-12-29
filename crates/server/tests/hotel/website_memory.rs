@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use polaris_server::store::StoreError;
-use polaris_server::website::records::WebsiteRecords;
+use octane_server::store::StoreError;
+use octane_server::website::records::WebsiteRecords;
 
 use crate::memory::Memory;
 

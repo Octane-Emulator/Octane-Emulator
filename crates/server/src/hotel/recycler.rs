@@ -4,8 +4,8 @@
 
 use std::collections::HashSet;
 
-use polaris_game::{Command, Item, ItemId, Step};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Item, ItemId, Step};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Moment};
@@ -43,7 +43,7 @@ impl Hotel {
     /// Everything there is to win, for a client.
     pub(super) fn recycler_prizes(
         &self,
-    ) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+    ) -> Result<octane_protocol::Packet, octane_protocol::WriteError> {
         packet::prizes(&self.prizes, &self.house.recycler, &self.catalogue)
     }
 

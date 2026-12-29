@@ -1,11 +1,11 @@
 //! Furniture that wired moves.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Aspects, Course, Deed, Detour, Extra, Family, Form, FurniSource, Heading, Looks, Patrol,
     Quantifier, Setup, Snapshot, Trigger, Turn,
 };
-use polaris_game::{Command, Direction, Entry, ItemId, VisitId, WiredCommand};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Direction, Entry, ItemId, VisitId, WiredCommand};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle, tick};
 use super::{CARPET, FURNITURE, LAMP, Stage, effect, news, picked, piece, says, tells};

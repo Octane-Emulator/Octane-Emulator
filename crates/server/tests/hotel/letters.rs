@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::account::Account;
-use polaris_server::chat::Word;
-use polaris_server::friend::FriendCare;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::account::Account;
+use octane_server::chat::Word;
+use octane_server::friend::FriendCare;
 
 use crate::friends::{grant, nothing, numbers, people};
 use crate::memory::Tables;

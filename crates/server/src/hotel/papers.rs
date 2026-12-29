@@ -1,8 +1,8 @@
 //! Wallpaper, floors and what is outside the window: putting them up and taking them off.
 
-use polaris_game::furniture::Item;
-use polaris_game::{ItemId, Rights, Step};
-use polaris_net::ConnectionId;
+use octane_game::furniture::Item;
+use octane_game::{ItemId, Rights, Step};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message};

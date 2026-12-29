@@ -1,8 +1,8 @@
 //! How a room is set.
 
-use polaris_server::room::{Access, Chat, Idling, Moderation, RoomRecord};
-use polaris_server::sample;
-use polaris_server::store::Store;
+use octane_server::room::{Access, Chat, Idling, Moderation, RoomRecord};
+use octane_server::sample;
+use octane_server::store::Store;
 
 use crate::fixture::Fixture;
 

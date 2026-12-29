@@ -1,7 +1,7 @@
 //! What people in a room are made to do, by themselves or by others.
 
-use polaris_game::room::profile::Gender;
-use polaris_game::{Away, Command, Force, Order, Pace, Shove, Voice};
+use octane_game::room::profile::Gender;
+use octane_game::{Away, Command, Force, Order, Pace, Shove, Voice};
 
 use super::{Hotel, Moment, Outcome, Typist, number};
 use crate::chat::Entry;
@@ -355,7 +355,7 @@ impl Hotel {
             .replace("%gender_name%", &them)
     }
 
-    fn shove(&self, by: &Typist, whom: polaris_net::ConnectionId, shove: Shove) {
+    fn shove(&self, by: &Typist, whom: octane_net::ConnectionId, shove: Shove) {
         if let Some((_, whom)) = self.whereabouts(whom) {
             self.tell_room(by.room, Command::Shove(by.visit, whom, Box::new(shove)));
         }

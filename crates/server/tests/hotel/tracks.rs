@@ -1,10 +1,10 @@
 //! Reward tracks over a connection: earning points, taking prizes, paying for more, and changing them.
 
-use polaris_game::Goal;
-use polaris_protocol::PacketReader;
-use polaris_server::prize::Reward;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::track::{Level, Premium, Prize, Task, Track};
+use octane_game::Goal;
+use octane_protocol::PacketReader;
+use octane_server::prize::Reward;
+use octane_server::purse::{Currency, Purse};
+use octane_server::track::{Level, Premium, Prize, Task, Track};
 
 use crate::memory::Tables;
 use crate::people::{grant, now, rooms, talk, with};
@@ -308,7 +308,7 @@ async fn staff_change_tracks_while_people_are_on_them() {
     assert_eq!(edited(&mut two).await, (false, "No permission".to_owned()));
 
     let save = |id: &'static str| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_string(id).unwrap();
             body.write_string(" red ").unwrap();
             for _ in 0..3 {

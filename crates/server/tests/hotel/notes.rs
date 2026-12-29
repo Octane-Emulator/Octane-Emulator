@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::{Kind, Mount};
-use polaris_protocol::PacketReader;
-use polaris_server::chat::Word;
-use polaris_server::furniture::StoredItem;
-use polaris_server::{House, sample};
+use octane_game::furniture::{Kind, Mount};
+use octane_protocol::PacketReader;
+use octane_server::chat::Word;
+use octane_server::furniture::StoredItem;
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::people::{WHISPER, grant, line, talk, told, with};

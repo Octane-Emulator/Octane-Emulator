@@ -1,6 +1,6 @@
 //! What a client asks about quests.
 
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const ACTIVATE: Header = Header::new(793);
 const SEASONAL: Header = Header::new(1190);

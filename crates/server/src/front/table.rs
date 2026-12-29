@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use mysql::prelude::Queryable;
 use mysql::{Row, TxOpts, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::config::{Featured, counted, kept, timed};
 use super::records::{Ballot, FrontRecords};

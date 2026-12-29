@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use polaris_game::Rights;
+use octane_game::Rights;
 
 /// How soon after a line the next may follow, in a hotel that asks for a pause.
 const PAUSE: Duration = Duration::from_millis(750);
@@ -175,7 +175,7 @@ impl Budget {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use polaris_game::Rights;
+    use octane_game::Rights;
 
     use super::{FloodRules, OnFlood, Pace, Verdict};
 

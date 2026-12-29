@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
-use polaris_server::furniture::{Category, Make};
-use polaris_server::navigator::{ListMode, PublicCategory};
-use polaris_server::sample;
+use octane_game::furniture::Kind;
+use octane_protocol::PacketReader;
+use octane_server::furniture::{Category, Make};
+use octane_server::navigator::{ListMode, PublicCategory};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::*;

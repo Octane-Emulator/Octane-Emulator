@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use polaris_game::{
+use octane_game::{
     Arrival, ChatRules, Command, Ears, Layout, Presence, Rights, Room, Settings, VisitId, Voice,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, arrival, at, bare, enter, line, room, room_with, settle, tick};
 

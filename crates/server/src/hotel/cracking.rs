@@ -1,7 +1,7 @@
 //! What comes out of things that people strike until they break.
 
-use polaris_game::furniture::{ItemId, Membership, Mount};
-use polaris_game::{Broken, Command};
+use octane_game::furniture::{ItemId, Membership, Mount};
+use octane_game::{Broken, Command};
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

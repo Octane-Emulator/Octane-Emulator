@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_server::account::{Grant, Rank, Ranks};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, Wrapping};
+use octane_server::account::{Grant, Rank, Ranks};
+use octane_server::sample;
+use octane_server::shop::{Assortment, Wrapping};
 
 use crate::memory::Tables;
 use crate::people::*;

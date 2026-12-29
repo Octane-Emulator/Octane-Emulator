@@ -1,13 +1,13 @@
 //! What messages have written into them, what is caught of what people say, and what is worked out of
 //! variables.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Beat, Calendar, Captions, Catcher, Deed, Extra, Holder, Insert, Keyword, Ladder, Lasting,
     Levels, Maker, Matching, Message, Moments, Occasion, Operand, Operation, Origins, Selector,
     Setup, Sought, Subject, Trigger, UserSource, Variable, VariableWatch, Written,
 };
-use polaris_game::{Command, Held, ItemId, Keeper, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Held, ItemId, Keeper, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, enter};
 use super::{CARPET, LAMP, Stage, calls, effect, news, picked, says, tells, toggles};

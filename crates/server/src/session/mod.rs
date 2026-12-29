@@ -74,11 +74,11 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use polaris_game::room::pet::Words;
-use polaris_game::{Bot, Item, ItemId, Pet, Pinned, Pocket, Rights, Understanding, VisitId};
-use polaris_net::{ConnectionId, Outbound};
-use polaris_protocol::{Header, Packet, WriteError};
-use polaris_session::{Ticket, Visitor};
+use octane_game::room::pet::Words;
+use octane_game::{Bot, Item, ItemId, Pet, Pinned, Pocket, Rights, Understanding, VisitId};
+use octane_net::{ConnectionId, Outbound};
+use octane_protocol::{Header, Packet, WriteError};
+use octane_session::{Ticket, Visitor};
 
 pub use arcade::ArcadeRequest;
 pub use calendar::CalendarRequest;

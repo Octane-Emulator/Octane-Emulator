@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_persistence::checksum;
+use octane_persistence::checksum;
 
 #[test]
 fn the_same_text_fingerprints_the_same_way() {
@@ -69,7 +69,7 @@ fn a_fingerprint_survives_being_stored_and_read_back() {
     let original = checksum::of("SELECT 1;");
 
     assert_eq!(
-        polaris_persistence::Checksum::from_raw(original.get()),
+        octane_persistence::Checksum::from_raw(original.get()),
         original
     );
 }

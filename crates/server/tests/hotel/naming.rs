@@ -1,9 +1,9 @@
 //! Taking another name, over a connection.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::naming::NamingCare;
-use polaris_server::purse::{Currency, Purse};
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::naming::NamingCare;
+use octane_server::purse::{Currency, Purse};
 
 use crate::memory::Tables;
 use crate::people::*;
@@ -72,7 +72,7 @@ async fn whoever_may_takes_a_name_that_nobody_has() {
     assert!(!one.so_far().await.contains(&CHECKED));
     // Whoever looks for them finds them by it.
     world.change(|tables| {
-        tables.portraits.push(polaris_server::profile::Portrait {
+        tables.portraits.push(octane_server::profile::Portrait {
             id: 1,
             ..Default::default()
         });

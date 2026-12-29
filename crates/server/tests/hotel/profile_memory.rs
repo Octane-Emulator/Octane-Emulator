@@ -1,10 +1,10 @@
 //! What is said of people, as it is kept without a database.
 
-use polaris_server::account::Preferences;
-use polaris_server::friend::Whom;
-use polaris_server::profile::records::ProfileRecords;
-use polaris_server::profile::{Bond, Gallery, Portrait, Setting};
-use polaris_server::store::StoreError;
+use octane_server::account::Preferences;
+use octane_server::friend::Whom;
+use octane_server::profile::records::ProfileRecords;
+use octane_server::profile::{Bond, Gallery, Portrait, Setting};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

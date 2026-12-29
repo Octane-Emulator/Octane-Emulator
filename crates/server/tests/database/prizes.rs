@@ -1,11 +1,11 @@
 //! What people have earned and waits for them.
 
-use polaris_server::furniture::Catalogue;
-use polaris_server::pet::Fauna;
-use polaris_server::prize::Reward;
-use polaris_server::prize::owed::OwedRecords as _;
-use polaris_server::store::Store as _;
-use polaris_server::task::{Effort, Status, name_of_reward};
+use octane_server::furniture::Catalogue;
+use octane_server::pet::Fauna;
+use octane_server::prize::Reward;
+use octane_server::prize::owed::OwedRecords as _;
+use octane_server::store::Store as _;
+use octane_server::task::{Effort, Status, name_of_reward};
 
 use super::fixture::Fixture;
 use super::tasks::PEOPLE;

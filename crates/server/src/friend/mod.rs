@@ -14,7 +14,7 @@ pub(crate) mod table;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 
 use crate::account::{Account, Rank};
 use crate::navigator::{is_same, trim};

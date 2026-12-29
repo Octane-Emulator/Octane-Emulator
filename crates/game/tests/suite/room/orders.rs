@@ -2,14 +2,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::Gesture;
-use polaris_game::floor::Tile;
-use polaris_game::room::packet;
-use polaris_game::{
+use octane_game::Gesture;
+use octane_game::floor::Tile;
+use octane_game::room::packet;
+use octane_game::{
     Answer, Arrival, Command, Direction, Force, Layout, Line, Order, Pace, Question, Room, Rules,
     Settings, Shove, Survey, VisitId, Voice,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, arrival, at, bare, enter, line, room, room_with, settle, tick};
 
@@ -434,7 +434,7 @@ fn a_room_may_stop_letting_people_walk_diagonally() {
 #[test]
 fn whoever_dances_does_not_fall_asleep() {
     let mut room = room_with(Settings {
-        idling: Some(polaris_game::IdleRules {
+        idling: Some(octane_game::IdleRules {
             sleep_after: 2,
             leave_after: 100,
         }),

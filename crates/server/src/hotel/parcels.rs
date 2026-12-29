@@ -2,11 +2,11 @@
 
 use std::hash::{BuildHasher, RandomState};
 
-use polaris_game::furniture::{Item, ItemId};
-use polaris_game::room::pet::Pet;
-use polaris_game::room::pet::packet::{added, parcel_named};
-use polaris_game::{Command, End, Naming, Unpacked, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::furniture::{Item, ItemId};
+use octane_game::room::pet::Pet;
+use octane_game::room::pet::packet::{added, parcel_named};
+use octane_game::{Command, End, Naming, Unpacked, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::pets::placing_licence;

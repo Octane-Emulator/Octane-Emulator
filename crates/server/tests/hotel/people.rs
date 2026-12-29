@@ -2,9 +2,9 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::{Account, Grant};
-use polaris_server::{House, sample};
+use octane_protocol::PacketReader;
+use octane_server::account::{Account, Grant};
+use octane_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::world::{Client, World};

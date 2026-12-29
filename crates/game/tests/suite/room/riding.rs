@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::FloorItem;
-use polaris_game::room::pet::{Grooming, Horse, Lodging, Looks, Saddle};
-use polaris_game::{
+use octane_game::furniture::FloorItem;
+use octane_game::room::pet::{Grooming, Horse, Lodging, Looks, Saddle};
+use octane_game::{
     Arrangement, Command, Direction, Item, ItemId, Licence, Order, Pet, PetId, Position, Rights,
     RollerRules, Room, Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::pets::pet;
@@ -197,7 +197,7 @@ fn a_rider_opens_no_box_with_an_effect() {
     let id = boxed.item.id;
     let mut room = stable(horse(false, true), vec![boxed]);
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
-    let endowment = polaris_game::Endowment {
+    let endowment = octane_game::Endowment {
         effect: 7,
         lasts: 0,
         from: Some(id),

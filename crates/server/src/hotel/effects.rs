@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::{Command, Endowment, Order, VisitId};
-use polaris_net::ConnectionId;
+use octane_game::{Command, Endowment, Order, VisitId};
+use octane_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};

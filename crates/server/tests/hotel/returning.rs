@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_server::House;
-use polaris_server::returning::ReturnCare;
+use octane_server::House;
+use octane_server::returning::ReturnCare;
 
 use crate::people::{rooms, talk, with};
 use crate::world::{Client, World, number};

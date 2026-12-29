@@ -43,30 +43,30 @@ use std::sync::{Arc, Mutex};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use flate2::read::GzDecoder;
-use polaris_game::furniture::chest::{Chest, Inside, Seeds};
-use polaris_game::furniture::wired::{Blueprint, Bounty, BoxKind, Form, Pick, Setup};
-use polaris_game::furniture::{
+use octane_game::furniture::chest::{Chest, Inside, Seeds};
+use octane_game::furniture::wired::{Blueprint, Bounty, BoxKind, Form, Pick, Setup};
+use octane_game::furniture::{
     Drawing, FloorItem, Kind, Mount, Nature, Owner, Spot, WallItem, WallPlace,
 };
-use polaris_game::room::profile::GroupRole;
-use polaris_game::{
+use octane_game::room::profile::GroupRole;
+use octane_game::{
     Appraisal, Arrangement, Arrival, Client, Command, Construction, Definition, Departure,
     Direction, Ears, Entry, Headway, Item, ItemId, Keys, Layout, Ledger, MonitorRules, Order, Pace,
     Pocket, Position, Presence, Rights, Room, Settings, Supplies, Sway, Understanding, VisitId,
     WiredCommand, WiredPass, WiredRules,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId};
-use polaris_server::account::{Account, Grant, Rank};
-use polaris_server::chat::Editor;
-use polaris_server::chest::size;
-use polaris_server::command::Vocabulary;
-use polaris_server::knowledge::Texts;
-use polaris_server::sundry::packet::{Donated, donated};
-use polaris_server::wired::blueprint::Status;
-use polaris_server::wired::packet;
-use polaris_server::wired::{blueprint, stored};
-use polaris_server::{House, sample};
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId};
+use octane_server::account::{Account, Grant, Rank};
+use octane_server::chat::Editor;
+use octane_server::chest::size;
+use octane_server::command::Vocabulary;
+use octane_server::knowledge::Texts;
+use octane_server::sundry::packet::{Donated, donated};
+use octane_server::wired::blueprint::Status;
+use octane_server::wired::packet;
+use octane_server::wired::{blueprint, stored};
+use octane_server::{House, sample};
 
 use crate::wired::{EVENTS, articles, guilds, in_order, is_in_no_order, neighbours, wardrobe};
 
@@ -256,7 +256,7 @@ struct Ear(Arc<Mutex<BTreeMap<i32, String>>>);
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
         if packet.header().get() == 2376 {
-            let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+            let (frame, _) = octane_protocol::frame::decode(packet.frame())
                 .unwrap()
                 .unwrap();
             let mut body = PacketReader::new(frame.body);
@@ -333,7 +333,7 @@ impl Stage {
             rights: Rights::Owner,
             presence: Presence::default(),
             ears: Ears::default(),
-            words: polaris_game::room::pet::Words::default(),
+            words: octane_game::room::pet::Words::default(),
             keys: Keys::default(),
             wired: WiredPass {
                 may_look: true,
@@ -370,7 +370,7 @@ impl Stage {
 
 fn house() -> House {
     let events = ("navigator.eventcategories".to_owned(), EVENTS.to_owned());
-    House::new(&polaris_server::Settings::new([events].into()))
+    House::new(&octane_server::Settings::new([events].into()))
 }
 
 /// Whoever does all of it.

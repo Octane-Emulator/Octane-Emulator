@@ -3,8 +3,8 @@
 //! `tests/golden/units.txt` comes from the emulator's own `RoomUnitStatus` and `Rotation`,
 //! and from Java itself for how a height is written.
 
-use polaris_game::floor::height;
-use polaris_game::{Direction, Position, Status};
+use octane_game::floor::height;
+use octane_game::{Direction, Position, Status};
 
 const GOLDEN: &str = include_str!("../../golden/units.txt");
 

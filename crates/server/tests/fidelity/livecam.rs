@@ -1,8 +1,8 @@
 //! What those who watch the livecam get of what is said, held to what the emulator makes of it.
 
-use polaris_game::{gibberish, seen_from_outside};
-use polaris_protocol::{Header, Packet, PacketWriter};
-use polaris_server::livecam::packet::{OnAir, on_air};
+use octane_game::{gibberish, seen_from_outside};
+use octane_protocol::{Header, Packet, PacketWriter};
+use octane_server::livecam::packet::{OnAir, on_air};
 
 fn bytes(hex: &str) -> Vec<u8> {
     let digits = hex.as_bytes().chunks(2);
@@ -25,7 +25,7 @@ fn packet(hex: &str) -> Packet {
 
 #[test]
 fn nobody_outside_can_read_what_is_said() {
-    let path = std::env::var("POLARIS_LIVECAM_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_LIVECAM_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/livecam.txt").into()
     });
     let golden = std::fs::read_to_string(path).unwrap();

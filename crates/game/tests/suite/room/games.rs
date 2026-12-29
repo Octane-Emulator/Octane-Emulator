@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Dial, FloorItem};
-use polaris_game::{
+use octane_game::furniture::{Dial, FloorItem};
+use octane_game::{
     Arrangement, Command, Direction, Entry, ItemId, Position, Results, Rights, Room, Score,
     Settings, VisitId, Voice,
 };
-use polaris_runtime::{Next, Room as _};
+use octane_runtime::{Next, Room as _};
 
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, line, tick};

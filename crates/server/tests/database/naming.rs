@@ -1,6 +1,6 @@
 //! Taking another name, in the database.
 
-use polaris_server::naming::records::NamingRecords as _;
+use octane_server::naming::records::NamingRecords as _;
 
 use crate::fixture::Fixture;
 

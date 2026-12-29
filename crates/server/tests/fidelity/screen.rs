@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 
 /// The packets that change it: of what things look like, of which of them are gone, and the same of what is shown.
 pub(crate) const FACES: u16 = 9473;

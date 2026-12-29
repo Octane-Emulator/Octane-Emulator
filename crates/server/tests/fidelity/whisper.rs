@@ -6,9 +6,9 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use polaris_net::{Answers, WebReply, WebRequest};
-use polaris_server::Settings;
-use polaris_server::whisper::{OwnKey, PageKey, SharedKey, Whisper, WhisperCare};
+use octane_net::{Answers, WebReply, WebRequest};
+use octane_server::Settings;
+use octane_server::whisper::{OwnKey, PageKey, SharedKey, Whisper, WhisperCare};
 use serde_json::Value;
 
 const SECRET: &str = "a secret of the hotel";
@@ -37,7 +37,7 @@ impl Answers for Ear {
 }
 
 fn golden() -> Vec<Value> {
-    let path = std::env::var("POLARIS_WHISPER_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_WHISPER_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/whisper.txt").to_owned()
     });
     let golden = fs::read_to_string(path).unwrap();
@@ -231,7 +231,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("polaris-whisper-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("octane-whisper-{}", std::process::id()));
         fs::create_dir_all(path.join("config/more")).unwrap();
         fs::create_dir_all(path.join("gamedata")).unwrap();
         Self(path)

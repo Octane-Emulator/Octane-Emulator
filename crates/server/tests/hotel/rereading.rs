@@ -1,12 +1,12 @@
 //! What the hotel reads again while people are in it, because staff or a website have it do so.
 
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::account::Ranks;
-use polaris_server::sample;
-use polaris_server::shop::Assortment;
-use polaris_server::soundboard::{Pressers, Sound};
-use polaris_server::wheel::WheelCare;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::account::Ranks;
+use octane_server::sample;
+use octane_server::shop::Assortment;
+use octane_server::soundboard::{Pressers, Sound};
+use octane_server::wheel::WheelCare;
 use serde_json::json;
 
 use crate::memory::Tables;

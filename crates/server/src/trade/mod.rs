@@ -9,7 +9,7 @@ pub(crate) mod table;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use polaris_game::{Item, ItemId, VisitId};
+use octane_game::{Item, ItemId, VisitId};
 
 use crate::furniture::Article;
 use crate::purse::Booking;

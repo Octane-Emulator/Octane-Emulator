@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_game::{ItemId, PromiseWish};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::{ItemId, PromiseWish};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const SEE: Header = Header::new(359);
 const TAKE_BACK: Header = Header::new(3144);

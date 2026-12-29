@@ -1,7 +1,7 @@
 //! What a client may ask about a horse.
 
-use polaris_game::{ItemId, PetId};
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::{ItemId, PetId};
+use octane_protocol::{Header, PacketReader, ReadError};
 
 const USE_ON: Header = Header::new(1328);
 const RIDE: Header = Header::new(1036);

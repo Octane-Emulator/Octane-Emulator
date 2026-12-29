@@ -1,7 +1,7 @@
 //! Looking people up, and dealing with them.
 
-use polaris_game::room::packet::hotel_view;
-use polaris_net::ConnectionId;
+use octane_game::room::packet::hotel_view;
+use octane_net::ConnectionId;
 use serde::Serialize;
 
 use super::super::entrance::key;

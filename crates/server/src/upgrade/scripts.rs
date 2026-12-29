@@ -4,7 +4,7 @@ use std::fmt;
 
 use flate2::Crc;
 use mysql::Conn;
-use polaris_persistence::Version;
+use octane_persistence::Version;
 
 use super::{UpgradeError, coded};
 

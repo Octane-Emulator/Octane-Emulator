@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, Stage};
-use polaris_game::{
+use octane_game::furniture::{FloorItem, Kind, Mount, Owner, Stage};
+use octane_game::{
     Arrangement, Command, Definition, Direction, Entry, Goal, Item, ItemId, Lead, Position, Room,
     Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{DOOR, Ear, Pages, arrival, at, enter, furnished, tick};
 
@@ -41,8 +41,8 @@ fn teleporter(
                 is_invisible: false,
                 states: 1,
                 kind: Kind::named(kind),
-                service: polaris_game::furniture::Service::default(),
-                drawing: polaris_game::furniture::Drawing::default(),
+                service: octane_game::furniture::Service::default(),
+                drawing: octane_game::furniture::Drawing::default(),
             }),
             owner: Owner {
                 id: 1,

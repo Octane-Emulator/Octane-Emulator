@@ -3,9 +3,9 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use polaris_game::VisitId;
-use polaris_game::room::{Command, Line, Order, Voice};
-use polaris_net::ConnectionId;
+use octane_game::VisitId;
+use octane_game::room::{Command, Line, Order, Voice};
+use octane_net::ConnectionId;
 
 use super::chat::Utterance;
 use super::entrance::key;
@@ -14,7 +14,7 @@ use crate::chat::Wording;
 use crate::command::packet::staff_notice;
 use crate::friend::STAFF_CHAT;
 use crate::habits::{SINGS_IN, SONG};
-use polaris_game::room::chat::Emotion;
+use octane_game::room::chat::Emotion;
 
 /// Who is to be greeted, and who sings.
 #[derive(Debug, Default)]

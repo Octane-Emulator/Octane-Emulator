@@ -1,7 +1,7 @@
 //! What extras are written down as that show what a variable is beside whoever has it.
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{
+use octane_game::ItemId;
+use octane_game::furniture::wired::{
     Audience, Bound, Extra, Gauge, GaugeKind, GaugeLooks, Holder, Setup, Showing,
 };
 use serde::{Deserialize, Serialize};

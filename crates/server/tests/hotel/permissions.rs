@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_server::account::{Grant, Rank, Ranks};
-use polaris_server::permission::Own;
+use octane_server::account::{Grant, Rank, Ranks};
+use octane_server::permission::Own;
 use tokio::time::sleep;
 
 use crate::memory::Tables;

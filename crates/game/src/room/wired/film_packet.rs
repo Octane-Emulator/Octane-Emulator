@@ -1,6 +1,6 @@
 //! What clients are told to do with the view of whoever they belong to.
 
-use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use crate::furniture::wired::{Guidance, Tint};
 use crate::furniture::{FloorItem, ItemId};

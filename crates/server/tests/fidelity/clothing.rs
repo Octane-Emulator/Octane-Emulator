@@ -1,9 +1,9 @@
 //! Clothing that is sold, held to what the emulator's own classes answered.
 
-use polaris_server::clothing::{Additions, Cloth, Clothing, additions, packet, sets_in};
+use octane_server::clothing::{Additions, Cloth, Clothing, additions, packet, sets_in};
 
 fn golden() -> String {
-    let path = std::env::var("POLARIS_CLOTHES_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_CLOTHES_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/clothes.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

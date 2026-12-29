@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::Command;
-use polaris_net::ConnectionId;
+use octane_game::Command;
+use octane_net::ConnectionId;
 
 use super::super::entrance::key;
 use super::super::{Hotel, Moment};

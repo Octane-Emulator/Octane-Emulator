@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::poll::{Poll, Question, StoredQuestion};
+use octane_protocol::PacketReader;
+use octane_server::poll::{Poll, Question, StoredQuestion};
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, talk, together, told, with};

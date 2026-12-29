@@ -1,12 +1,12 @@
 //! What variables say of furniture that has been thrown and is on its way.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Area, Deed, Extra, FurniSource, Holder, Insert, Lift, LiftWay, Message, Moments, Origins,
     Picks, Selector, Setup, Sorts, Sought, Source, Surroundings, Throw, Trigger, UserSource,
     Variable, VariableWatch, Written,
 };
-use polaris_game::{Command, Direction, ItemId, Placement, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Direction, ItemId, Placement, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle};
 use super::facts::fact;

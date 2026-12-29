@@ -4,8 +4,8 @@ pub mod packet;
 pub mod records;
 mod table;
 
-use polaris_game::ItemId;
-use polaris_game::furniture::wired::{Prize, Raffle, Spacing};
+use octane_game::ItemId;
+use octane_game::furniture::wired::{Prize, Raffle, Spacing};
 
 use crate::purse::{Booked, Currency};
 use crate::shop::{NewBadge, Order, Receipt, Refusal};

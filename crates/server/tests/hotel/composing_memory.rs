@@ -1,11 +1,11 @@
 //! The songs people have made, as they are kept without a database.
 
-use polaris_server::composer::Refusal;
-use polaris_server::composer::records::{ComposerRecords, Composing};
-use polaris_server::music::Song;
-use polaris_server::sample;
-use polaris_server::shop::Receipt;
-use polaris_server::store::StoreError;
+use octane_server::composer::Refusal;
+use octane_server::composer::records::{ComposerRecords, Composing};
+use octane_server::music::Song;
+use octane_server::sample;
+use octane_server::shop::Receipt;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

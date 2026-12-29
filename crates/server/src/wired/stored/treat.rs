@@ -1,6 +1,6 @@
 //! What boxes are written down as that do something for people. What they are handed is written as what others say is.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     BoxKind, Deed, EffectKind, FurniSource, Picks, SendOff, Setup, Treat, TreatKind, UserSource,
 };
 use serde::{Deserialize, Serialize};

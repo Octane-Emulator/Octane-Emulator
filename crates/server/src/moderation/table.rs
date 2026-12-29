@@ -1,7 +1,7 @@
 //! Looking after the hotel, in the database.
 
 use mysql::{PooledConn, params};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::records::{Caution, Deed, Log, ModerationRecords, NewBan, Sanction, Tally};
 use super::{

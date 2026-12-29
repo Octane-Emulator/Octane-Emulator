@@ -1,7 +1,7 @@
 //! People who are out of sight, look like an animal, or are led by somebody else.
 
-use polaris_game::{Command, Entry, Gesture, Goal, ItemId, Order, Room, Settings, Shape};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Entry, Gesture, Goal, ItemId, Order, Room, Settings, Shape};
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, arrival, at, enter, room, room_with_ledger, settle, tick};
 

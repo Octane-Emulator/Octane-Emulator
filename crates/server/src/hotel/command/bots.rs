@@ -1,6 +1,6 @@
 //! What becomes of bots.
 
-use polaris_game::{Answer, BotRule, Command, Question, Rights};
+use octane_game::{Answer, BotRule, Command, Question, Rights};
 
 use super::emptying::Emptying;
 use super::{Hotel, Outcome, Typist, key};

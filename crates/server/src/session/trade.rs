@@ -1,7 +1,7 @@
 //! What a client may ask of somebody who trades.
 
-use polaris_game::ItemId;
-use polaris_protocol::{Header, PacketReader, ReadError};
+use octane_game::ItemId;
+use octane_protocol::{Header, PacketReader, ReadError};
 
 use crate::trade::MOST_OFFERED;
 

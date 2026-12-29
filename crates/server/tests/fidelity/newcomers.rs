@@ -1,11 +1,11 @@
 //! People who are new, held to the emulator's own classes.
 
-use polaris_protocol::Packet;
-use polaris_server::effect::packet::follow;
-use polaris_server::newcomer::{
+use octane_protocol::Packet;
+use octane_server::effect::packet::follow;
+use octane_server::newcomer::{
     LOBBIES, MailCare, Mistake, NewcomerCare, Starter, StarterGift, Tour, address, packet, pointer,
 };
-use polaris_server::reception::records::Template;
+use octane_server::reception::records::Template;
 
 fn number(written: &str) -> i32 {
     written.parse().unwrap()
@@ -116,7 +116,7 @@ fn mailed(row: &[&str], line: &str) {
 #[test]
 fn newcomers_are_helped_as_the_emulator_does() {
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/newcomers.txt");
-    let golden = std::env::var("POLARIS_NEWCOMERS_GOLDEN").unwrap_or_else(|_| golden.to_owned());
+    let golden = std::env::var("OCTANE_NEWCOMERS_GOLDEN").unwrap_or_else(|_| golden.to_owned());
     let golden = std::fs::read_to_string(golden).unwrap();
     let mut held = 0;
     for line in golden.lines().filter(|line| !line.starts_with('#')) {

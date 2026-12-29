@@ -35,22 +35,22 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::highscore::{HighScores, Marks, Sort};
-use polaris_game::furniture::wired::BoxKind;
-use polaris_game::furniture::{
+use octane_game::furniture::highscore::{HighScores, Marks, Sort};
+use octane_game::furniture::wired::BoxKind;
+use octane_game::furniture::{
     Dial, Drawing, FloorItem, Kind, Mount, Nature, Owner, Service, Stage as Condition, Worth,
 };
-use polaris_game::room::pet::Words;
-use polaris_game::room::profile::GroupRole;
-use polaris_game::{
+use octane_game::room::pet::Words;
+use octane_game::room::profile::GroupRole;
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
     ItemId, Keys, Layout, Ledger, Pace, Pocket, Position, Presence, Rights, Room, Rules, Settings,
     Understanding, VisitId, WiredPass,
 };
-use polaris_protocol::{Packet, PacketReader};
-use polaris_runtime::{Room as _, RoomId, Tick};
-use polaris_server::sample;
-use polaris_server::wired::stored;
+use octane_protocol::{Packet, PacketReader};
+use octane_runtime::{Room as _, RoomId, Tick};
+use octane_server::sample;
+use octane_server::wired::stored;
 
 const ROUNDS: &str = include_str!("../golden/wired_rounds.txt");
 
@@ -77,7 +77,7 @@ struct Ear {
 
 impl Ear {
     fn note(&self, packet: &Packet) -> Option<String> {
-        let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        let (frame, _) = octane_protocol::frame::decode(packet.frame())
             .unwrap()
             .unwrap();
         let mut body = PacketReader::new(frame.body);
@@ -347,7 +347,7 @@ impl Stage {
         self.room.apply(Command::Enter(Box::new(Arrival {
             by: None,
             visit: visit(who),
-            profile: polaris_game::room::profile::Profile {
+            profile: octane_game::room::profile::Profile {
                 name: NAMES[who].to_owned(),
                 ..account.profile(GroupRole::None)
             },
@@ -358,7 +358,7 @@ impl Stage {
             keys: Keys::default(),
             wired: WiredPass::default(),
             pocket: Arc::new(Pocket::new(5, 5)),
-            headway: polaris_game::Headway::default(),
+            headway: octane_game::Headway::default(),
             understands: Understanding::default(),
             muted_until: 0,
             silenced_until: 0,

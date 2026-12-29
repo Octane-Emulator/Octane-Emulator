@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Button, ButtonChoice, Deed, Enlisting, Extra, Family, Form, Happening, Holder, Insert, Lasting,
     Maker, Message, Notice, Operand, Play, Setup, Side, Sport, Subject, Trigger, UserSource,
     Variable, Words, Written,
 };
-use polaris_game::furniture::{Mount, WallItem, WallPlace};
-use polaris_game::{
+use octane_game::furniture::{Mount, WallItem, WallPlace};
+use octane_game::{
     Arrangement, Census, Command, ItemId, Licence, MenuOf, Order, Telling, VisitId, WiredCommand,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::super::riding::horse;
 use super::super::stage::{Ear, at, enter, numbered, settle};
@@ -173,7 +173,7 @@ fn what_hangs_on_a_wall_goes_by_its_number_below_zero() {
             f64::from(id.get()),
         );
         let definition = Arc::make_mut(&mut laid.item.definition);
-        definition.kind.nature = polaris_game::furniture::Nature::Wired(Some(setup.kind()));
+        definition.kind.nature = octane_game::furniture::Nature::Wired(Some(setup.kind()));
         floor.push(laid);
     }
     let mut window = piece(5, "default", 2, FURNITURE, 0.0).item;
@@ -182,7 +182,7 @@ fn what_hangs_on_a_wall_goes_by_its_number_below_zero() {
         item: window,
         place: WallPlace::parse(":w=1,1 l=1,1 l").unwrap(),
     };
-    let settings = polaris_game::Settings::default();
+    let settings = octane_game::Settings::default();
     let (room, pages) = numbered(1, settings, Arrangement::new(floor, [window], false));
     let room = room.with_wired(setups, Arc::new(Census::default()));
     let mut two = Two::on(Stage { room, pages });

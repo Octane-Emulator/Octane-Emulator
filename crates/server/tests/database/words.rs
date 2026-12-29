@@ -1,6 +1,6 @@
 //! The words that are filtered, and what staff pick, in the database.
 
-use polaris_server::chat::records::WordRecords as _;
+use octane_server::chat::records::WordRecords as _;
 
 use crate::fixture::Fixture;
 

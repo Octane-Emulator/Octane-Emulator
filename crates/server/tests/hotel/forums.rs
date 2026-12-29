@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::guild::forum::affairs::{self, Asker, Told};
-use polaris_server::guild::forum::records::ForumRecords;
-use polaris_server::guild::forum::{Condition, Post, Reader, Rules, Thread};
-use polaris_server::guild::records::GuildRecords;
-use polaris_server::guild::{Guild, Tie};
+use octane_protocol::PacketReader;
+use octane_server::guild::forum::affairs::{self, Asker, Told};
+use octane_server::guild::forum::records::ForumRecords;
+use octane_server::guild::forum::{Condition, Post, Reader, Rules, Thread};
+use octane_server::guild::records::GuildRecords;
+use octane_server::guild::{Guild, Tie};
 
 use crate::guilds::{ask, enter, house, with_guild};
 use crate::memory::{Memory, Tables};
@@ -55,7 +55,7 @@ async fn people_write_to_each_other_in_a_thread() {
     let world = World::open(house(), with_forum).await;
     let [mut owner, mut member, mut guest] = enter(&world, [1, 7, 8]).await;
     let write = |thread: i32, subject: &'static str, text: &'static str| {
-        move |body: &mut polaris_protocol::PacketWriter| {
+        move |body: &mut octane_protocol::PacketWriter| {
             body.write_i32(3);
             body.write_i32(thread);
             body.write_string(subject).unwrap();
@@ -218,7 +218,7 @@ fn asked_of(tables: &mut Tables, rules: Rules, has_forum: bool) {
         ..Guild::default()
     };
     for room in [41, 42] {
-        let mut its = polaris_server::sample::room(room);
+        let mut its = octane_server::sample::room(room);
         "Room".clone_into(&mut its.name);
         tables.rooms.insert(room, its);
     }
@@ -327,7 +327,7 @@ fn answer(store: &Memory, by: Asker, what: &[&str]) -> Vec<Told> {
     .unwrap()
 }
 
-fn hex(packet: &polaris_protocol::Packet) -> String {
+fn hex(packet: &octane_protocol::Packet) -> String {
     let frame = packet.frame().iter();
     frame.fold(String::new(), |hex, b| format!("{hex}{b:02x}"))
 }
@@ -365,7 +365,7 @@ fn listed(what: &str) -> Told {
 #[test]
 #[ignore = "forums.txt has to be uploaded as it is since visits are kept apart"]
 fn everybody_is_answered_about_forums_as_by_the_emulator() {
-    let path = std::env::var("POLARIS_FORUMS_GOLDEN")
+    let path = std::env::var("OCTANE_FORUMS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/forums.txt").into());
     let golden = std::fs::read_to_string(path).unwrap();
     let rules = [

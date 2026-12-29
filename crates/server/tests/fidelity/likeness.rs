@@ -2,9 +2,9 @@
 
 use std::fs;
 
-use polaris_photo::{NoStrip, Picture, Spot, Strip};
-use polaris_server::likeness::album::{Fault, still};
-use polaris_server::likeness::{Kind, Mixture, is_picture};
+use octane_photo::{NoStrip, Picture, Spot, Strip};
+use octane_server::likeness::album::{Fault, still};
+use octane_server::likeness::{Kind, Mixture, is_picture};
 use serde_json::Value;
 
 fn text<'a>(line: &'a Value, name: &str) -> &'a str {
@@ -124,7 +124,7 @@ fn check_mixture(line: &Value) {
 
 #[test]
 fn pictures_for_a_profile_come_out_as_in_the_emulator() {
-    let path = std::env::var("POLARIS_LIKENESS_GOLDEN");
+    let path = std::env::var("OCTANE_LIKENESS_GOLDEN");
     let path = path.unwrap_or_else(|_| "tests/golden/likeness.txt".to_owned());
     for line in fs::read_to_string(path).unwrap().lines() {
         let line: Value = serde_json::from_str(line).unwrap();

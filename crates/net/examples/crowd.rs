@@ -1,7 +1,7 @@
 //! Sees what it takes to tell many clients what goes on in one full room, over real sockets.
 //!
 //! ```bash
-//! cargo run --release -p polaris-net --example crowd -- 1500
+//! cargo run --release -p octane-net --example crowd -- 1500
 //! ```
 //!
 //! One program is the hotel, and another that it starts is all of the clients. Twice a second each client is sent what
@@ -21,8 +21,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_net::{ConnectionEvent, Origins, ServerConfig, serve};
-use polaris_protocol::{Header, Packet, PacketWriter};
+use octane_net::{ConnectionEvent, Origins, ServerConfig, serve};
+use octane_protocol::{Header, Packet, PacketWriter};
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
 

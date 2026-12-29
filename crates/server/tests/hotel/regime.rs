@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-use polaris_protocol::PacketReader;
-use polaris_server::account::Grant;
-use polaris_server::room::{GroupRank, RoomGroup};
-use polaris_server::sample;
+use octane_protocol::PacketReader;
+use octane_server::account::Grant;
+use octane_server::room::{GroupRank, RoomGroup};
+use octane_server::sample;
 
 use crate::achievements::count;
 use crate::estate::some_rooms;
@@ -333,10 +333,10 @@ async fn those_who_are_away_are_banned_as_far_as_they_can_be() {
     let world = World::with(|tables| {
         some_rooms(tables);
         let boss = sample::account(1).rank;
-        let mut boss = polaris_server::account::Rank { id: 7, ..boss };
+        let mut boss = octane_server::account::Rank { id: 7, ..boss };
         let unkickable = "acc_unkickable".to_owned();
         boss.permissions.insert(unkickable, Grant::Held);
-        tables.ranks = polaris_server::account::Ranks::new(
+        tables.ranks = octane_server::account::Ranks::new(
             [sample::account(1).rank, boss],
             std::collections::HashMap::new(),
         );
@@ -357,8 +357,8 @@ async fn whoever_is_muted_in_a_room_is_not_heard_there() {
         some_rooms(tables);
         count(tables, &["SelfModMuteSeen"]);
         holding(tables, 9, "acc_ambassador");
-        tables.ranks = polaris_server::account::Ranks::new(
-            [1, 7].map(|id| polaris_server::account::Rank {
+        tables.ranks = octane_server::account::Ranks::new(
+            [1, 7].map(|id| octane_server::account::Rank {
                 id,
                 ..sample::account(1).rank
             }),

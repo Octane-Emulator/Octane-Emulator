@@ -1,10 +1,10 @@
 //! Boxes that find the furniture and the people the others with them are about.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Area, Check, Comparison, Deed, Extra, Filter, FurniSource, Holder, Message, Order, Picks,
     Selector, Setup, Sought, Source, UserSource,
 };
-use polaris_game::{ItemId, VisitId};
+use octane_game::{ItemId, VisitId};
 
 use super::super::stage::{Ear, at, enter, settle};
 use super::facts::{becomes, fact, is};

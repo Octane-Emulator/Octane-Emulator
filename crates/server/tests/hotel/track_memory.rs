@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use polaris_server::prize::Present;
-use polaris_server::purse::{Booking, Verdict};
-use polaris_server::shop::Receipt;
-use polaris_server::track::edit::Edit;
-use polaris_server::track::{Paid, Times, Track};
+use octane_server::prize::Present;
+use octane_server::purse::{Booking, Verdict};
+use octane_server::shop::Receipt;
+use octane_server::track::edit::Edit;
+use octane_server::track::{Paid, Times, Track};
 
 use crate::memory::Tables;
 

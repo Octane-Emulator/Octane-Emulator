@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use polaris_game::Command;
-use polaris_game::room::profile::Introduction;
+use octane_game::Command;
+use octane_game::room::profile::Introduction;
 
 use super::super::entrance::key;
 use super::super::finery::dressed;

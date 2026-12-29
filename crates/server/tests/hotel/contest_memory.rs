@@ -1,8 +1,8 @@
 //! A competition between rooms, as it is kept without a database.
 
-use polaris_server::contest::records::ContestRecords;
-use polaris_server::contest::{Candidate, Contest};
-use polaris_server::store::StoreError;
+use octane_server::contest::records::ContestRecords;
+use octane_server::contest::{Candidate, Contest};
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

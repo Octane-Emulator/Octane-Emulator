@@ -2,16 +2,16 @@
 
 use std::time::Duration;
 
-use polaris_game::room::pet::Species;
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::chat::Bubble;
-use polaris_server::furniture::{Article, Make, Sort};
-use polaris_server::music::Song;
-use polaris_server::pet::Breed;
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, Good, ShopCare, StoredEdition, StoredOffer, StoredPage};
+use octane_game::room::pet::Species;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::chat::Bubble;
+use octane_server::furniture::{Article, Make, Sort};
+use octane_server::music::Song;
+use octane_server::pet::Breed;
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
+use octane_server::shop::{Assortment, Good, ShopCare, StoredEdition, StoredOffer, StoredPage};
 
 use crate::achievements::count;
 use crate::memory::Tables;
@@ -554,7 +554,7 @@ async fn clothing_can_go_straight_into_a_wardrobe() {
     house.shop.unlocks_clothing = true;
     let world = World::open(house, |tables| {
         shop(tables);
-        tables.clothing = vec![polaris_server::clothing::Cloth {
+        tables.clothing = vec![octane_server::clothing::Cloth {
             id: 4,
             name: "chair".to_owned(),
             sets: vec![81],

@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use polaris_server::room::{Access, RoomRecord, Standing};
-use polaris_server::sample;
+use octane_server::room::{Access, RoomRecord, Standing};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::world::{Client, World, number};

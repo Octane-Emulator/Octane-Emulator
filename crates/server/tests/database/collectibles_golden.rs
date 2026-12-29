@@ -2,13 +2,13 @@
 
 use std::fmt::Write as _;
 
-use polaris_game::ItemId;
-use polaris_protocol::Packet;
-use polaris_server::collectible::packet::{self, Passing};
-use polaris_server::collectible::{Collector, Way, draw, gender, is_code, token_id};
-use polaris_server::furniture::Catalogue;
-use polaris_server::sample;
-use polaris_server::store::Store as _;
+use octane_game::ItemId;
+use octane_protocol::Packet;
+use octane_server::collectible::packet::{self, Passing};
+use octane_server::collectible::{Collector, Way, draw, gender, is_code, token_id};
+use octane_server::furniture::Catalogue;
+use octane_server::sample;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 
@@ -211,7 +211,7 @@ fn single(line: &[&str]) -> String {
 #[test]
 fn collectibles_come_and_go_as_in_the_emulator() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_COLLECT_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_COLLECT_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/collect.txt").to_owned()
     });
     let golden = std::fs::read_to_string(path).unwrap();

@@ -1,6 +1,6 @@
 //! What boxes are written down as that have a room heard and seen.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Advert, BoxKind, Broadcast, Deed, EffectKind, FurniSource, Holder, Jingle, Media, MediaKind,
     Operand, Picks, Setup, Subject, Variable,
 };

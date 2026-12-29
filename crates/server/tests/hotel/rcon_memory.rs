@@ -1,10 +1,10 @@
 //! What a website's orders ask, without a database.
 
-use polaris_server::friend::Asker;
-use polaris_server::rcon::order::{Respects, Update};
-use polaris_server::rcon::records::RconRecords;
-use polaris_server::sample;
-use polaris_server::store::StoreError;
+use octane_server::friend::Asker;
+use octane_server::rcon::order::{Respects, Update};
+use octane_server::rcon::records::RconRecords;
+use octane_server::sample;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

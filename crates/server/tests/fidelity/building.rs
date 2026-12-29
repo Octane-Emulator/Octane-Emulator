@@ -1,16 +1,16 @@
 //! What clients are told who build at a height of their own or rent, held to what the emulator's own classes
 //! answered.
 
-use polaris_game::ItemId;
-use polaris_game::room::packet::level;
-use polaris_server::furniture::rental::{Price, price};
-use polaris_server::room::packet::build_height;
+use octane_game::ItemId;
+use octane_game::room::packet::level;
+use octane_server::furniture::rental::{Price, price};
+use octane_server::room::packet::build_height;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_BUILDING_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_BUILDING_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/building.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

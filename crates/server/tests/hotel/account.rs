@@ -98,7 +98,7 @@ async fn somebody_who_forgot_their_password_is_mailed_a_link_for_another() {
     let letter = timeout(PATIENCE, letters.recv()).await.unwrap().unwrap();
     for part in [
         "RCPT TO:<user-7@example.com>\n",
-        "From: \"Polaris Hotel\" <no-reply@example.com>\n",
+        "From: \"Octane Hotel\" <no-reply@example.com>\n",
         "Subject: Reset your Habbo password\n",
         "\nHi user-7,\n",
     ] {
@@ -347,7 +347,7 @@ async fn a_link_goes_to_the_page_that_asked_when_it_is_the_hotels_own() {
         ("smtp.port", &port.to_string()),
         ("smtp.from_address", "no-reply@example.com"),
     ]);
-    house.origins = polaris_net::Origins::parse("https://play.hotel");
+    house.origins = octane_net::Origins::parse("https://play.hotel");
     let fill = |tables: &mut crate::memory::Tables| tables.reception.enrol(7, "secret-7");
     let world = World::open_to_its_own(house, fill).await;
     let asked = json!({"email": "user-7@example.com"}).to_string();

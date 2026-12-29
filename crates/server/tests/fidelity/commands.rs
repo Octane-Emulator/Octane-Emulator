@@ -1,6 +1,6 @@
 //! How what is typed is read, and what is told of it.
 
-use polaris_server::command::{Closing, Typed, describe, mute_seconds, packet};
+use octane_server::command::{Closing, Typed, describe, mute_seconds, packet};
 
 use crate::{Fields, lines_of};
 

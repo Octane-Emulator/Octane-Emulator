@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use polaris_game::furniture::Mount;
+use octane_game::furniture::Mount;
 
 use super::backup::{self, Backup};
 use super::jsonc::{self, Unreadable, is_gap, is_supported};

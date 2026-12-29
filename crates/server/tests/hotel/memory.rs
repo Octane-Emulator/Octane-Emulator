@@ -4,84 +4,84 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use polaris_game::furniture::highscore::{Mark, Marking};
-use polaris_game::furniture::wired::{BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys};
-use polaris_game::furniture::{Crest, Gift, Lights, Nature, Record, Spot};
-use polaris_game::room::bot::{Lodger, Serve};
-use polaris_game::room::pet::{Lodging, Species};
-use polaris_game::room::profile::Gender;
-use polaris_game::{
+use octane_game::furniture::highscore::{Mark, Marking};
+use octane_game::furniture::wired::{BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys};
+use octane_game::furniture::{Crest, Gift, Lights, Nature, Record, Spot};
+use octane_game::room::bot::{Lodger, Serve};
+use octane_game::room::pet::{Lodging, Species};
+use octane_game::room::profile::Gender;
+use octane_game::{
     Bot, BotId, Direction, Face, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
     Results, TableEntry, VariableEntry,
 };
-use polaris_persistence::PoolUse;
-use polaris_server::House;
-use polaris_server::account::{Account, Ban, Ranks};
-use polaris_server::achievement::{Achievement, Advance, Due, Step};
-use polaris_server::bot::Visitor;
-use polaris_server::bundle::{ForSale, Sale, Sold};
-use polaris_server::camera::{Exposure, Purchase};
-use polaris_server::chat::{Bubble, Entry, Word};
-use polaris_server::chest::records::ChestRecords as _;
-use polaris_server::chest::{Emptied, Emptying, Part as ChestPart, Payment as ChestPayment};
-use polaris_server::clothing::Cloth;
-use polaris_server::club::payday::{Payday, Payment};
-use polaris_server::club::{Choice, Club, Joined, Joining, Limits, Membership};
-use polaris_server::collectible::{
+use octane_persistence::PoolUse;
+use octane_server::House;
+use octane_server::account::{Account, Ban, Ranks};
+use octane_server::achievement::{Achievement, Advance, Due, Step};
+use octane_server::bot::Visitor;
+use octane_server::bundle::{ForSale, Sale, Sold};
+use octane_server::camera::{Exposure, Purchase};
+use octane_server::chat::{Bubble, Entry, Word};
+use octane_server::chest::records::ChestRecords as _;
+use octane_server::chest::{Emptied, Emptying, Part as ChestPart, Payment as ChestPayment};
+use octane_server::clothing::Cloth;
+use octane_server::club::payday::{Payday, Payment};
+use octane_server::club::{Choice, Club, Joined, Joining, Limits, Membership};
+use octane_server::collectible::{
     Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
 };
-use polaris_server::command;
-use polaris_server::commons::{NeighbourRoom, SharedValue};
-use polaris_server::craft::{Made, Making, Recipes};
-use polaris_server::effect::{Gift as EffectGift, Given};
-use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
-use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
-use polaris_server::furniture::letting::{Hindrance, Let, Tenancy};
-use polaris_server::furniture::rental::{Extended, Extension, SLACK};
-use polaris_server::furniture::{Article, Haul, Remains, StoredItem};
-use polaris_server::guild::badge::Part;
-use polaris_server::guild::forum::{Post, Thread};
-use polaris_server::guild::invitation::{Invitation, Openness};
-use polaris_server::guild::{Guild, Tie};
-use polaris_server::handout::Claim;
-use polaris_server::housekeeping::records::Permission;
-use polaris_server::link::{Endpoint, Network, Networks};
-use polaris_server::market::{
+use octane_server::command;
+use octane_server::commons::{NeighbourRoom, SharedValue};
+use octane_server::craft::{Made, Making, Recipes};
+use octane_server::effect::{Gift as EffectGift, Given};
+use octane_server::friend::letter::{Conversation, Draft, Letter, Waiting};
+use octane_server::friend::{Asker, Friend, Person, Prospect, Whom};
+use octane_server::furniture::letting::{Hindrance, Let, Tenancy};
+use octane_server::furniture::rental::{Extended, Extension, SLACK};
+use octane_server::furniture::{Article, Haul, Remains, StoredItem};
+use octane_server::guild::badge::Part;
+use octane_server::guild::forum::{Post, Thread};
+use octane_server::guild::invitation::{Invitation, Openness};
+use octane_server::guild::{Guild, Tie};
+use octane_server::handout::Claim;
+use octane_server::housekeeping::records::Permission;
+use octane_server::link::{Endpoint, Network, Networks};
+use octane_server::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
     Recall, Search, Stats, Upshot,
 };
-use polaris_server::moderation::records::Sanction;
-use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
-use polaris_server::music::{Pause, Song};
-use polaris_server::navigator::{
+use octane_server::moderation::records::Sanction;
+use octane_server::moderation::{Line, Manual, Ticket as CallForHelp};
+use octane_server::music::{Pause, Song};
+use octane_server::navigator::{
     Directory, Event, ListedGroup, Listing, Saved, Seeker, Shelf, Shown, Window,
 };
-use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
-use polaris_server::poll::{Earned, Finish, Poll, Polls, Reply, StoredQuestion};
-use polaris_server::prize::Present;
-use polaris_server::promise::{Kept, Look, Seen};
-use polaris_server::purse::{Booked, Booking, Currency, Verdict};
-use polaris_server::quest::{self, Completion, Pursuit, Quest};
-use polaris_server::recycler::{Exchange, Exchanged, Opened, Prize};
-use polaris_server::room::estate::NewRoom;
-use polaris_server::room::regime::Named;
-use polaris_server::room::{Access, RoomRecord, Standing, Surface};
-use polaris_server::sample;
-use polaris_server::shop::{
+use octane_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use octane_server::poll::{Earned, Finish, Poll, Polls, Reply, StoredQuestion};
+use octane_server::prize::Present;
+use octane_server::promise::{Kept, Look, Seen};
+use octane_server::purse::{Booked, Booking, Currency, Verdict};
+use octane_server::quest::{self, Completion, Pursuit, Quest};
+use octane_server::recycler::{Exchange, Exchanged, Opened, Prize};
+use octane_server::room::estate::NewRoom;
+use octane_server::room::regime::Named;
+use octane_server::room::{Access, RoomRecord, Standing, Surface};
+use octane_server::sample;
+use octane_server::shop::{
     Addressee, Assortment, Bargain, Dealings, ForumWay, Good, NewBadge, Order, Outcome, Parcel,
     Receipt, Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
 };
-use polaris_server::soundboard::{PadDraft, PadRefusal, PadVerdict, Pressers, Sound};
-use polaris_server::store::{Caller, Login, Store, StoreError};
-use polaris_server::talent::{Climb, Rewards, StoredLevel};
-use polaris_server::task::{Effort, OnDay, Task};
-use polaris_server::track::edit::Edit;
-use polaris_server::track::{Paid, Times, Track};
-use polaris_server::trade::Deal;
-use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
-use polaris_server::wheel::{Balance as Turns, Gift as Won, Slice, Spin, Wheel, Winner};
-use polaris_server::wired::{Masks, Remembered, RememberedTable};
-use polaris_session::Ticket;
+use octane_server::soundboard::{PadDraft, PadRefusal, PadVerdict, Pressers, Sound};
+use octane_server::store::{Caller, Login, Store, StoreError};
+use octane_server::talent::{Climb, Rewards, StoredLevel};
+use octane_server::task::{Effort, OnDay, Task};
+use octane_server::track::edit::Edit;
+use octane_server::track::{Paid, Times, Track};
+use octane_server::trade::Deal;
+use octane_server::voucher::{Redeemed, Redemption, Validity, Voucher};
+use octane_server::wheel::{Balance as Turns, Gift as Won, Slice, Spin, Wheel, Winner};
+use octane_server::wired::{Masks, Remembered, RememberedTable};
+use octane_session::Ticket;
 
 use crate::achievement_memory::Achieved;
 use crate::cabinet::Cabinet;
@@ -120,7 +120,7 @@ pub(crate) struct Tables {
     /// What comes of the next. Nothing is sold without it.
     pub(crate) sold: Option<Sold>,
     /// The events that somebody has bought or been given, and the rooms whose event is noted to be over.
-    pub(crate) hosted: Vec<polaris_server::event::Hosting>,
+    pub(crate) hosted: Vec<octane_server::event::Hosting>,
     pub(crate) events_over: Vec<i32>,
     /// When everybody last had their day's worth of respects again. `None` leaves it as it is.
     pub(crate) refilled: Option<i64>,
@@ -196,7 +196,7 @@ pub(crate) struct Tables {
     /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
     pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The sessions of guides that are over.
-    pub(crate) guided: Vec<polaris_server::guide::Past>,
+    pub(crate) guided: Vec<octane_server::guide::Past>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
     /// The competition between rooms.
@@ -282,17 +282,17 @@ pub(crate) struct Tables {
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
     /// What people have come to look like, at 0, and the looks they keep, by who and where.
-    pub(crate) looks: BTreeMap<(i32, i32), polaris_server::looks::Look>,
+    pub(crate) looks: BTreeMap<(i32, i32), octane_server::looks::Look>,
     /// Where they wear those, by the numbers they have.
     pub(crate) pinned: HashMap<i32, i32>,
     /// What people have for beside their names.
-    pub(crate) finery: HashMap<i32, polaris_server::finery::Finery>,
+    pub(crate) finery: HashMap<i32, octane_server::finery::Finery>,
     /// What there is of that.
-    pub(crate) finery_offers: polaris_server::finery::Offers,
+    pub(crate) finery_offers: octane_server::finery::Offers,
     /// What there is of people who are new.
     pub(crate) newcomers: crate::newcomer_memory::Newcomers,
     /// Who has been named, by whom.
-    pub(crate) mentions: Vec<(i32, polaris_server::mention::Mention)>,
+    pub(crate) mentions: Vec<(i32, octane_server::mention::Mention)>,
     pub(crate) lobby: crate::front_memory::Lobby,
     pub(crate) calendars: crate::calendar_memory::Calendars,
     /// The rooms the livecam shows.
@@ -303,14 +303,14 @@ pub(crate) struct Tables {
     pub(crate) returning: crate::returning_memory::Returning,
     pub(crate) treasure: crate::treasure_memory::Chest,
     /// The badges people have drawn.
-    pub(crate) emblems: Vec<polaris_server::emblem::Emblem>,
+    pub(crate) emblems: Vec<octane_server::emblem::Emblem>,
     /// Where those go and what they cost.
-    pub(crate) emblem_terms: Option<polaris_server::emblem::Terms>,
+    pub(crate) emblem_terms: Option<octane_server::emblem::Terms>,
     /// What the owner has set for the hotel's website.
     pub(crate) website: HashMap<String, String>,
     pub(crate) loans: crate::lending_memory::Loans,
     /// What was done with the files that clients fetch.
-    pub(crate) refits: Vec<polaris_server::refit::Note>,
+    pub(crate) refits: Vec<octane_server::refit::Note>,
     pub(crate) studio: crate::studio_memory::Catalogue,
     pub(crate) raids: crate::raid_memory::Raids,
     /// People who are not in the hotel, to be named.
@@ -322,15 +322,15 @@ pub(crate) struct Tables {
     /// When they last took another name.
     pub(crate) namings: HashMap<i32, i64>,
     /// What is said of people.
-    pub(crate) portraits: Vec<polaris_server::profile::Portrait>,
+    pub(crate) portraits: Vec<octane_server::profile::Portrait>,
     /// Whether they hide it, and whom they have a feeling for.
-    pub(crate) bonds: HashMap<i32, (bool, Vec<polaris_server::profile::Bond>)>,
+    pub(crate) bonds: HashMap<i32, (bool, Vec<octane_server::profile::Bond>)>,
     /// What there is to pick for behind them.
-    pub(crate) gallery: polaris_server::profile::Gallery,
+    pub(crate) gallery: octane_server::profile::Gallery,
     /// What they have picked.
-    pub(crate) settings: HashMap<i32, polaris_server::profile::Setting>,
+    pub(crate) settings: HashMap<i32, octane_server::profile::Setting>,
     /// How they have come to like their client.
-    pub(crate) tastes: HashMap<i32, polaris_server::account::Preferences>,
+    pub(crate) tastes: HashMap<i32, octane_server::account::Preferences>,
     /// Who has won what out of boxes: the box, who, which prize, and when.
     pub(crate) won: Vec<(i32, i32, Claim)>,
     /// What became of chests.
@@ -380,7 +380,7 @@ pub(crate) struct Tables {
     /// Until when users have read them, by user and group.
     pub(crate) forums_seen: BTreeMap<(i32, i32), i64>,
     /// What waits for somebody, with how many times it was tried.
-    pub(crate) unpaid: Vec<(i32, polaris_server::prize::owed::Owed, i32)>,
+    pub(crate) unpaid: Vec<(i32, octane_server::prize::owed::Owed, i32)>,
     pub(crate) forums_visited: BTreeMap<(i32, i32), i64>,
     /// Who was asked to join which.
     pub(crate) invitations: Vec<Invitation>,
@@ -401,9 +401,9 @@ pub(crate) struct Tables {
     /// The permissions there are, as housekeeping reads them.
     pub(crate) permissions: Vec<Permission>,
     /// What people may do whatever their rank says.
-    pub(crate) own_permissions: Vec<(i32, polaris_server::permission::Own)>,
+    pub(crate) own_permissions: Vec<(i32, octane_server::permission::Own)>,
     /// What was done to that, the oldest first.
-    pub(crate) permission_deeds: Vec<polaris_server::permission::Deed>,
+    pub(crate) permission_deeds: Vec<octane_server::permission::Deed>,
     /// Who has a rank for a while, until when, and which they have after that.
     pub(crate) temporary_ranks: BTreeMap<i32, (i64, i32)>,
     /// What else moderators had written down.
@@ -1321,7 +1321,7 @@ impl Store for Memory {
             owner: remains.finder,
             state: remains.state.clone(),
             limited: None,
-            place: polaris_server::furniture::Place {
+            place: octane_server::furniture::Place {
                 room: 0,
                 ..was.place.clone()
             },
@@ -1474,9 +1474,9 @@ impl Store for Memory {
         let boxes = self.items(|item| item.place.room == room && !item.setup.is_empty())?;
         let kind = BoxKind::named("wf_xtra_var_web_api").unwrap();
         let keys = boxes.iter().filter_map(|stored| {
-            let nothing = polaris_game::Arrangement::new(Vec::new(), [], false);
+            let nothing = octane_game::Arrangement::new(Vec::new(), [], false);
             let Some(Setup::Extra(Extra::WebApi(keys))) =
-                polaris_server::wired::stored::read(kind, &stored.setup, &nothing)
+                octane_server::wired::stored::read(kind, &stored.setup, &nothing)
             else {
                 return None;
             };

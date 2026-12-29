@@ -1,8 +1,8 @@
 //! What the hotel keeps of guides, for the tests.
 
-use polaris_server::guide::Past;
-use polaris_server::guide::records::GuideRecords;
-use polaris_server::store::StoreError;
+use octane_server::guide::Past;
+use octane_server::guide::records::GuideRecords;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

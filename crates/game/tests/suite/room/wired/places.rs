@@ -2,12 +2,12 @@
 
 use jiff::Timestamp;
 use jiff::tz::{Offset, TimeZone};
-use polaris_game::furniture::FloorItem;
-use polaris_game::furniture::wired::{
+use octane_game::furniture::FloorItem;
+use octane_game::furniture::wired::{
     Check, Comparison, DateRange, Days, Extent, FurniSource, Hours, Onlookers, Order, Picks,
     PlaceCheck, Quantifier, Radius, Setup, Span, Timing, Trigger, UserSource, Veil, Zone,
 };
-use polaris_game::{ItemId, Position, WiredRules};
+use octane_game::{ItemId, Position, WiredRules};
 
 use super::super::stage::{at, enter, settle};
 use super::looks::{WINDOW, veils, with_a_window};

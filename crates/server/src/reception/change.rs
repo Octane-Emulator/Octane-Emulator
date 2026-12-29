@@ -1,6 +1,6 @@
 //! What somebody changes about their account: their password, their address for mail and their name.
 
-use polaris_net::WebReply;
+use octane_net::WebReply;
 use serde::Serialize;
 
 use super::form::{is_mail, is_name, length};

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use polaris_photo::Picture;
+use octane_photo::Picture;
 
 /// How wide and how high one is.
 pub const SIDE: u32 = 40;

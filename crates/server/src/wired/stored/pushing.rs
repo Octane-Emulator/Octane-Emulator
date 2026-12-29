@@ -1,6 +1,6 @@
 //! The texts of boxes about what people are made to do.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Being, Bidding, Check, CheckKind, Deed, Freeze, FurniSource, Picks, Push, Resume, UserSource,
 };
 

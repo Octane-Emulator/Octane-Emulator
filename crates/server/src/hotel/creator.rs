@@ -3,8 +3,8 @@
 //! What there is to see of the wired itself the room shows. The hotel knows who may do what with it, by which clocks it goes and
 //! how somebody likes the menu, and it is the hotel that closes the room and opens it again.
 
-use polaris_game::{Command, WiredCommand};
-use polaris_net::ConnectionId;
+use octane_game::{Command, WiredCommand};
+use octane_net::ConnectionId;
 
 use super::settings::Change;
 use super::{Hotel, Moment};

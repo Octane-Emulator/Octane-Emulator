@@ -3,19 +3,19 @@
 
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::placing::{Limits, Refusal, Site};
-use polaris_game::furniture::{
+use octane_game::furniture::placing::{Limits, Refusal, Site};
+use octane_game::furniture::{
     Drawing, Facings, FloorItem, Kind, Limited, Mount, Owner, Record, Spot, WallItem, WallPlace,
     packet,
 };
-use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
-use polaris_game::{
+use octane_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
+use octane_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
     ItemId, Layout, Ledger, Occupied, Pace, Placement, Position, Presence, Profile, Purpose,
     Rights, Room, Settings, VisitId,
 };
-use polaris_protocol::{Packet, PacketReader, PacketWriter};
-use polaris_runtime::{Room as _, RoomId, Tick};
+use octane_protocol::{Packet, PacketReader, PacketWriter};
+use octane_runtime::{Room as _, RoomId, Tick};
 
 fn at(x: u16, y: u16) -> Position {
     Position::new(x, y)
@@ -40,7 +40,7 @@ fn crate_() -> Definition {
         is_invisible: false,
         states: 2,
         kind: Kind::named("default"),
-        service: polaris_game::furniture::Service::default(),
+        service: octane_game::furniture::Service::default(),
         drawing: Drawing::default(),
     }
 }
@@ -58,7 +58,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
-        stage: polaris_game::furniture::Stage::default(),
+        stage: octane_game::furniture::Stage::default(),
         leads_to: None,
         crest: None,
         colour: None,
@@ -155,12 +155,12 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         rights,
         presence: Presence::default(),
         ears: Ears::default(),
-        words: polaris_game::room::pet::Words::default(),
-        keys: polaris_game::Keys::default(),
-        wired: polaris_game::WiredPass::default(),
-        understands: polaris_game::Understanding::default(),
+        words: octane_game::room::pet::Words::default(),
+        keys: octane_game::Keys::default(),
+        wired: octane_game::WiredPass::default(),
+        understands: octane_game::Understanding::default(),
         pocket: Arc::default(),
-        headway: polaris_game::Headway::default(),
+        headway: octane_game::Headway::default(),
         muted_until: 0,
         silenced_until: 0,
         effect: 0,
@@ -354,7 +354,7 @@ fn gift(id: i32, name: &str) -> FloorItem {
         Definition {
             name: name.to_owned(),
             kind: Kind::named("gift"),
-            service: polaris_game::furniture::Service::default(),
+            service: octane_game::furniture::Service::default(),
             ..crate_()
         },
     );
@@ -412,7 +412,7 @@ fn any_other_gift_is_open_at_once() {
     room.apply(Command::Entitle(
         visit,
         Rights::Given,
-        polaris_game::WiredPass::default(),
+        octane_game::WiredPass::default(),
     ));
     ear.take();
     room.apply(Command::Unwrap(visit, ItemId::new(5)));
@@ -470,7 +470,7 @@ fn cluttered() -> Arrangement {
     let on_wall = |kind| Definition {
         mount: Mount::Wall,
         kind: Kind::named(kind),
-        service: polaris_game::furniture::Service::default(),
+        service: octane_game::furniture::Service::default(),
         ..crate_()
     };
     let hanging = |id, owner, kind| WallItem {
@@ -608,10 +608,10 @@ fn the_state_of_a_limited_piece_says_which_one_it_is() {
     let mut piece = item(1, 1, crate_());
     piece.limited = Some(Limited { number: 3, of: 50 });
 
-    let mut packet = PacketWriter::with_capacity(polaris_protocol::Header::new(1), 32);
+    let mut packet = PacketWriter::with_capacity(octane_protocol::Header::new(1), 32);
     packet::state(&mut packet, &piece).unwrap();
     let packet = Packet::seal(packet).unwrap();
-    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+    let (frame, _) = octane_protocol::frame::decode(packet.frame())
         .unwrap()
         .unwrap();
     let mut body = PacketReader::new(frame.body);

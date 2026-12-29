@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::{Cracks, FloorItem, Owner, WallPlace};
-use polaris_game::room::pet::Species;
-use polaris_game::{
+use octane_game::furniture::{Cracks, FloorItem, Owner, WallPlace};
+use octane_game::room::pet::Species;
+use octane_game::{
     Arrangement, Command, Direction, FeatRules, Gear, ItemId, Keys, Lead, Placement, Rights, Room,
     Settings, VisitId,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::building::{enter, item};
 use super::games::{START, clock, cycle, hear, room_with, thing, use_clock, walk};

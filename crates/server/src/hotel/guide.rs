@@ -1,6 +1,6 @@
 //! Guides and guardians. See [`guide`](crate::guide).
 
-use polaris_net::ConnectionId;
+use octane_net::ConnectionId;
 
 use super::moderation::WATCH;
 use super::tickets::file;

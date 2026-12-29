@@ -1,16 +1,14 @@
 //! What clients are told of what is achieved, held to what the emulator's own classes answered.
 
-use polaris_server::achievement::{
-    Achievement, Achievements, Badge, Level, Progress, Worn, packet,
-};
-use polaris_server::friend::packet::achieved;
-use polaris_server::purse::Currency;
+use octane_server::achievement::{Achievement, Achievements, Badge, Level, Progress, Worn, packet};
+use octane_server::friend::packet::achieved;
+use octane_server::purse::Currency;
 
 use super::hex;
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
 fn golden() -> String {
-    let path = std::env::var("POLARIS_ACHIEVEMENTS_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_ACHIEVEMENTS_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/achievements.txt").into()
     });
     std::fs::read_to_string(path).unwrap()

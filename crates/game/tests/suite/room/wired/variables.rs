@@ -1,11 +1,11 @@
 //! Variables that boxes make, and what stacks do with them.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Age, Check, Deed, Holder, Lasting, Maker, Moments, Operand, Operation, Order, Origins,
     Quantifier, Setup, Subject, Trigger, Unit, UserSource, Variable, VariableWatch,
 };
-use polaris_game::{Command, Entry, Held, ItemId, Keeper, VariableEntry, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Entry, Held, ItemId, Keeper, VariableEntry, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, arrival, at, enter, settle, tick};
 use super::{

@@ -2,8 +2,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_persistence::plan::{Applied, OutOfOrder, PlanError};
-use polaris_persistence::{Migration, Version, checksum, plan};
+use octane_persistence::plan::{Applied, OutOfOrder, PlanError};
+use octane_persistence::{Migration, Version, checksum, plan};
 
 fn version(text: &str) -> Version {
     Version::parse(text).expect("a plausible moment")

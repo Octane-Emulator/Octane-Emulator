@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::wired::{Family, Form, Holder, Neighbour, Offer, SharedId, Table};
-use polaris_game::{
+use octane_game::furniture::wired::{Family, Form, Holder, Neighbour, Offer, SharedId, Table};
+use octane_game::{
     ItemId, Keeper, Loan, Needs, SharedNews, Told, VariableEntry, VisitId, WiredCommand,
 };
 
@@ -454,10 +454,8 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use polaris_game::furniture::wired::{
-        Description, Holder, Layout, SharedId, StoredRows, Table,
-    };
-    use polaris_game::{ItemId, Keeper, Needs, SharedNews, Told, VariableEntry};
+    use octane_game::furniture::wired::{Description, Holder, Layout, SharedId, StoredRows, Table};
+    use octane_game::{ItemId, Keeper, Needs, SharedNews, Told, VariableEntry};
 
     use super::super::Moment;
     use super::{Commons, Party};

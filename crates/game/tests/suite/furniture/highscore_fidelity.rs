@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::highscore::{HighScores, Mark, Marks, Sort};
-use polaris_game::furniture::{Limited, packet};
+use octane_game::furniture::highscore::{HighScores, Mark, Marks, Sort};
+use octane_game::furniture::{Limited, packet};
 
 use super::details_fidelity::{hex, item};
 

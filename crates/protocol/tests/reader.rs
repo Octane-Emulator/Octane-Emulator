@@ -7,7 +7,7 @@
     clippy::indexing_slicing
 )]
 
-use polaris_protocol::{PacketReader, ReadError};
+use octane_protocol::{PacketReader, ReadError};
 
 #[test]
 fn integers_are_big_endian() {

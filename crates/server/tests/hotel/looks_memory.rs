@@ -1,9 +1,9 @@
 //! Looks as they are kept without a database.
 
-use polaris_game::room::profile::Gender;
-use polaris_server::looks::Look;
-use polaris_server::looks::records::LooksRecords;
-use polaris_server::store::StoreError;
+use octane_game::room::profile::Gender;
+use octane_server::looks::Look;
+use octane_server::looks::records::LooksRecords;
+use octane_server::store::StoreError;
 
 use crate::memory::Memory;
 

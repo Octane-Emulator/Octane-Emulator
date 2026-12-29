@@ -7,8 +7,8 @@ mod rank;
 mod ranks;
 pub(crate) mod table;
 
-use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
-use polaris_game::{Keys, Profile, Rights};
+use octane_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
+use octane_game::{Keys, Profile, Rights};
 
 use crate::achievement::Progress;
 use crate::badge::Badge;

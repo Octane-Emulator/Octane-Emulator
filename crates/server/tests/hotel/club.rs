@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use polaris_server::House;
-use polaris_server::club::payday::Payday;
-use polaris_server::club::{Choice, ClubCare, Limits, Membership, Plan, Sort};
-use polaris_server::purse::{Currency, Purse};
-use polaris_server::sample;
-use polaris_server::shop::{Assortment, ShopCare, StoredOffer, StoredPage};
-use polaris_server::voucher::Voucher;
+use octane_server::House;
+use octane_server::club::payday::Payday;
+use octane_server::club::{Choice, ClubCare, Limits, Membership, Plan, Sort};
+use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
+use octane_server::shop::{Assortment, ShopCare, StoredOffer, StoredPage};
+use octane_server::voucher::Voucher;
 
 use crate::memory::Tables;
 use crate::people::*;

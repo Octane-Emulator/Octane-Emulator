@@ -9,7 +9,7 @@ mod table;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use polaris_game::room::profile::Gender;
+use octane_game::room::profile::Gender;
 
 use crate::gamedata::download::Downloads;
 use crate::gamedata::source::{Places, is_address};

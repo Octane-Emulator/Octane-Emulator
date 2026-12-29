@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD_NO_PAD;
-use polaris_net::{Cipher, SigningKey};
+use octane_net::{Cipher, SigningKey};
 
 fn bytes(hex: &str) -> Vec<u8> {
     let digits = hex.as_bytes().chunks(2);
@@ -16,7 +16,7 @@ fn bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn messages_are_sealed_as_the_emulator_seals_them() {
-    let path = std::env::var("POLARIS_SEAL_GOLDEN").unwrap_or_else(|_| {
+    let path = std::env::var("OCTANE_SEAL_GOLDEN").unwrap_or_else(|_| {
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/seal.txt").to_owned()
     });
     let golden = std::fs::read_to_string(path).unwrap();

@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, TxOpts, params};
-use polaris_game::floor::{Direction, Position};
-use polaris_game::furniture::Owner;
-use polaris_game::room::pet::{
+use octane_game::floor::{Direction, Position};
+use octane_game::furniture::Owner;
+use octane_game::room::pet::{
     Horse, Lodging, Looks, MonsterPlant, Moods, Needs, Species, Teaching, Uses, Vocal, Young,
 };
-use polaris_game::walking::Status;
-use polaris_game::{Pet, PetId};
-use polaris_persistence::Prepared;
+use octane_game::walking::Status;
+use octane_game::{Pet, PetId};
+use octane_persistence::Prepared;
 
 use super::attire::saddle;
 use super::{Breed, Fauna, Unpacking, Whereabouts};
@@ -504,7 +504,7 @@ fn looks(row: &mut Columns, species: i32) -> Result<Looks, StoreError> {
 
 #[cfg(test)]
 mod tests {
-    use polaris_game::walking::Status;
+    use octane_game::walking::Status;
 
     use super::statuses;
 

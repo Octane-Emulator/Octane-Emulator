@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use polaris_server::pet::Fauna;
-use polaris_server::prize::Present;
-use polaris_server::prize::owed::{Owed, OwedRecords};
-use polaris_server::purse::{Currency, Verdict};
-use polaris_server::shop::{Good, Order, Receipt, Way};
-use polaris_server::store::StoreError;
-use polaris_server::task::{Effort, Task};
+use octane_server::pet::Fauna;
+use octane_server::prize::Present;
+use octane_server::prize::owed::{Owed, OwedRecords};
+use octane_server::purse::{Currency, Verdict};
+use octane_server::shop::{Good, Order, Receipt, Way};
+use octane_server::store::StoreError;
+use octane_server::task::{Effort, Task};
 
 use crate::memory::{Memory, Tables};
 

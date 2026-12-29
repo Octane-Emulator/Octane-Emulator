@@ -1,7 +1,7 @@
 //! What the reception has to hear from the hotel, for a web page.
 
-use polaris_game::WiredCommand;
-use polaris_net::ConnectionId;
+use octane_game::WiredCommand;
+use octane_net::ConnectionId;
 
 use super::rooms::OpenRoom;
 use super::{Hotel, Moment};

@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use polaris_game::room::profile::Gender;
-use polaris_protocol::PacketReader;
-use polaris_server::House;
-use polaris_server::account::{Allowance, Rank, Ranks};
-use polaris_server::furniture::Article;
-use polaris_server::purse::{Currency, MoneyCare, Payout, Purse, Source};
-use polaris_server::sample;
+use octane_game::room::profile::Gender;
+use octane_protocol::PacketReader;
+use octane_server::House;
+use octane_server::account::{Allowance, Rank, Ranks};
+use octane_server::furniture::Article;
+use octane_server::purse::{Currency, MoneyCare, Payout, Purse, Source};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::*;

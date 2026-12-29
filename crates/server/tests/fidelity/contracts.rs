@@ -15,19 +15,19 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use polaris_game::furniture::chest::{Chest, Inside, Keeps, Seeds, Size, Sort, Spot, Term};
-use polaris_game::furniture::wired::contract::{
+use octane_game::furniture::chest::{Chest, Inside, Keeps, Seeds, Size, Sort, Spot, Term};
+use octane_game::furniture::wired::contract::{
     Bargain, Contract, Draft, Layout, Proposal, Repeats, Times, Wares, contents, drafted, edit,
 };
-use polaris_game::furniture::wired::{BoxKind, Extra, Setup};
-use polaris_game::furniture::{Kind, Limited, Mount};
-use polaris_game::{Arrangement, Definition, ItemId, VisitId};
-use polaris_protocol::{Packet, PacketReader};
-use polaris_server::chest::counter::{Counter, Offer};
-use polaris_server::chest::{StoredChest, StoredPiece, keeps, packet};
-use polaris_server::furniture::{Article, Catalogue, StoredItem};
-use polaris_server::sample;
-use polaris_server::wired::stored;
+use octane_game::furniture::wired::{BoxKind, Extra, Setup};
+use octane_game::furniture::{Kind, Limited, Mount};
+use octane_game::{Arrangement, Definition, ItemId, VisitId};
+use octane_protocol::{Packet, PacketReader};
+use octane_server::chest::counter::{Counter, Offer};
+use octane_server::chest::{StoredChest, StoredPiece, keeps, packet};
+use octane_server::furniture::{Article, Catalogue, StoredItem};
+use octane_server::sample;
+use octane_server::wired::stored;
 
 use crate::hex;
 

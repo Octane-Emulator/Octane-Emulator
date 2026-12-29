@@ -4,7 +4,7 @@
 //! the other way round.
 
 use mysql::prelude::Queryable;
-use polaris_persistence::Version;
+use octane_persistence::Version;
 
 use super::UpgradeError;
 use super::scripts::Script;

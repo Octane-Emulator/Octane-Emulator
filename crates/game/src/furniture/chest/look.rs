@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use polaris_protocol::{PacketWriter, WriteError};
+use octane_protocol::{PacketWriter, WriteError};
 
 use super::care::{Alert, Lid};
 use super::preview::shown;

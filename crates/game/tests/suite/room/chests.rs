@@ -2,17 +2,17 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::chest::{
+use octane_game::furniture::chest::{
     Access, Alert, Alerts, Chest, Entry as Line, Inside, Keeps, Lid, Lock, Plan, Preview, Seeds,
     Size, Spot, Stowed, Watch,
 };
-use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, Service, Stage};
-use polaris_game::{
+use octane_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, Service, Stage};
+use octane_game::{
     Arrangement, ChestCall, ChestCommand, ChestDeed, ChestQuestion, ChestWish, Command, Definition,
     Direction, Entry, Item, ItemId, Moved, Position, Rights, Room, Settings, Sway, VisitId, Wanted,
     WiredPass,
 };
-use polaris_runtime::Room as _;
+use octane_runtime::Room as _;
 
 use super::stage::{Ear, Pages, arrival, at, furnished, tick};
 
@@ -196,7 +196,7 @@ const NOTHING: WiredPass = WiredPass {
     may_look: false,
     may_set: Sway::Nothing,
     is_unkickable: false,
-    bounty: polaris_game::furniture::wired::Bounty::Nothing,
+    bounty: octane_game::furniture::wired::Bounty::Nothing,
     is_testing: false,
     tries_out: false,
     owns_all: false,
@@ -477,7 +477,7 @@ fn a_chest_that_is_put_down_is_out_and_locked_if_wired_has_a_use_for_it() {
     let spot = Command::Place(
         one,
         item.clone(),
-        polaris_game::Placement::Floor(at(3, 0), Direction::North),
+        octane_game::Placement::Floor(at(3, 0), Direction::North),
     );
     place.room.apply(spot);
     assert_eq!(place.chests[0].stands(), stands);

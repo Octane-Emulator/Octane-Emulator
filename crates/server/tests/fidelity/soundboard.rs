@@ -6,11 +6,11 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 
-use polaris_game::Pad;
-use polaris_game::room::packet::pad_pressed;
-use polaris_server::account::Rank;
-use polaris_server::soundboard::packet::{self, Deed};
-use polaris_server::soundboard::{
+use octane_game::Pad;
+use octane_game::room::packet::pad_pressed;
+use octane_server::account::Rank;
+use octane_server::soundboard::packet::{self, Deed};
+use octane_server::soundboard::{
     Added, FolderCare, PadDraft, PadRefusal, Pressers, Silence, Sound, Soundboard, is_address,
     is_classname, name_for, sync, title_for,
 };
@@ -19,7 +19,7 @@ use polaris_server::soundboard::{
 const PAUSES: [i32; 7] = [60, 0, 3, -5, 10, 60, 60];
 
 fn golden() -> String {
-    let path = std::env::var("POLARIS_SOUNDS_GOLDEN")
+    let path = std::env::var("OCTANE_SOUNDS_GOLDEN")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/sounds.txt").into());
     fs::read_to_string(path).unwrap()
 }
@@ -95,7 +95,7 @@ const DONE: usize = 7;
 /// What happens to a folder: the report, which pads were asked for, what is in it afterwards, the list, and whether there is
 /// one from before.
 fn synced(line: &[&str]) -> Vec<String> {
-    let root = std::env::temp_dir().join(format!("polaris-golden-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("octane-golden-{}", std::process::id()));
     drop(fs::remove_dir_all(&root));
     let (folder, manifest) = (root.join("s"), root.join("SoundData.json"));
     fs::create_dir_all(&folder).unwrap();

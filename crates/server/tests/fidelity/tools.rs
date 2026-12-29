@@ -2,11 +2,11 @@
 
 use std::fmt::Write as _;
 
-use polaris_game::{
+use octane_game::{
     BoardWish, ByHand, CellQuery, HolderQuery, ItemId, PieceWish, SetNumber, ToolWish, Upkeep,
     VisitId, WiredCommand,
 };
-use polaris_protocol::PacketReader;
+use octane_protocol::PacketReader;
 
 /// What they are told by.
 pub(crate) const HEADERS: [u16; 9] = [238, 289, 2425, 2933, 5103, 5108, 5111, 9461, 9462];

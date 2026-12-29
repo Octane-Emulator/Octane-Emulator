@@ -1,7 +1,7 @@
 //! Campaigns in the database.
 
 use mysql::PooledConn;
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Campaign, Schedule, Window};
 use crate::store::{StoreError, if_there};

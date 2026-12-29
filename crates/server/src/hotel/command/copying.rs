@@ -1,6 +1,6 @@
 //! Copying a room, keeping it as one that newcomers can begin with, and hiding its wired.
 
-use polaris_game::{Command, Rights};
+use octane_game::{Command, Rights};
 
 use super::Typist;
 use crate::command::Typed;

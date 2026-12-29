@@ -1,13 +1,13 @@
 //! Who shows out, bans and mutes whom in a room, held to what the emulator's own handlers do.
 
-use polaris_game::Rights;
-use polaris_protocol::{Packet, WriteError};
-use polaris_server::account::{Grant, Rank};
-use polaris_server::chat::packet::muted as silent_for;
-use polaris_server::room::packet::{Refusal, is_owner, refused, rights};
-use polaris_server::room::regime::{Party, Sentence, Spared, packet};
-use polaris_server::room::{GroupRank, Moderation, RoomGroup, RoomRecord, Standing};
-use polaris_server::sample;
+use octane_game::Rights;
+use octane_protocol::{Packet, WriteError};
+use octane_server::account::{Grant, Rank};
+use octane_server::chat::packet::muted as silent_for;
+use octane_server::room::packet::{Refusal, is_owner, refused, rights};
+use octane_server::room::regime::{Party, Sentence, Spared, packet};
+use octane_server::room::{GroupRank, Moderation, RoomGroup, RoomRecord, Standing};
+use octane_server::sample;
 use serde_json::Value;
 
 use super::hex;

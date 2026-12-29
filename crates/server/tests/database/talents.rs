@@ -1,10 +1,10 @@
 //! What people can become, and what they get for it.
 
-use polaris_server::club::{Bill, Club, Joining, Limits};
-use polaris_server::lending::Allotment;
-use polaris_server::purse::Currency;
-use polaris_server::store::Store as _;
-use polaris_server::talent::{Climb, Track};
+use octane_server::club::{Bill, Club, Joining, Limits};
+use octane_server::lending::Allotment;
+use octane_server::purse::Currency;
+use octane_server::store::Store as _;
+use octane_server::talent::{Climb, Track};
 
 use super::fixture::Fixture;
 

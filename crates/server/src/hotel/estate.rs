@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::Nature;
-use polaris_game::room::bot::BotEntry;
-use polaris_game::room::pet::PetEntry;
-use polaris_game::{Goal, Item, Rights};
-use polaris_net::ConnectionId;
-use polaris_protocol::{Packet, WriteError};
+use octane_game::furniture::Nature;
+use octane_game::room::bot::BotEntry;
+use octane_game::room::pet::PetEntry;
+use octane_game::{Goal, Item, Rights};
+use octane_net::ConnectionId;
+use octane_protocol::{Packet, WriteError};
 
 use super::belongings::Belongings;
 use super::entrance::key;

@@ -1,9 +1,9 @@
 //! Quests, and how far people are with them.
 
-use polaris_game::{Goal, OpenTo};
-use polaris_server::purse::{Booking, Currency};
-use polaris_server::quest::{Completion, Pursuit};
-use polaris_server::store::Store as _;
+use octane_game::{Goal, OpenTo};
+use octane_server::purse::{Booking, Currency};
+use octane_server::quest::{Completion, Pursuit};
+use octane_server::store::Store as _;
 
 use super::fixture::Fixture;
 

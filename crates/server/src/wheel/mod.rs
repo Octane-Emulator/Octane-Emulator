@@ -1,5 +1,5 @@
 //! The wheel of fortune, which somebody spins in a window of their client: for nothing so many times a day, and for money or
-//! with what they have won after that. The wheel on a wall of a room is something else (`room/chore.rs` in `polaris-game`).
+//! with what they have won after that. The wheel on a wall of a room is something else (`room/chore.rs` in `octane-game`).
 
 pub mod packet;
 pub(crate) mod table;

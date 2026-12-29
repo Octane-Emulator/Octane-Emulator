@@ -5,7 +5,7 @@ mod table;
 
 use std::collections::BTreeSet;
 
-use polaris_game::Stage;
+use octane_game::Stage;
 
 use crate::house::Settings;
 use crate::purse::Booked;

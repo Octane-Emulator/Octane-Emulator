@@ -2,16 +2,16 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use polaris_game::furniture::Owner;
-use polaris_game::room::pet::{
+use octane_game::furniture::Owner;
+use octane_game::room::pet::{
     Horse, Lodging, Looks, Moods, Needs, Saddle, Species, Teaching, Uses, Vocal,
 };
-use polaris_game::walking::Status;
-use polaris_game::{Direction, Pet, PetId, Position};
-use polaris_server::furniture::Remains;
-use polaris_server::pet::{Fauna, Newborn, Unpacking, Whereabouts};
-use polaris_server::sample;
-use polaris_server::store::Store;
+use octane_game::walking::Status;
+use octane_game::{Direction, Pet, PetId, Position};
+use octane_server::furniture::Remains;
+use octane_server::pet::{Fauna, Newborn, Unpacking, Whereabouts};
+use octane_server::sample;
+use octane_server::store::Store;
 
 use crate::PEOPLE;
 use crate::fixture::Fixture;

@@ -1,6 +1,6 @@
 //! Who hears what, and what they do about it.
 
-use polaris_protocol::Packet;
+use octane_protocol::Packet;
 
 use super::furniture::Tent;
 use super::{Ears, Emotion, Line, Presence, Voice, mask};

@@ -1,4 +1,4 @@
-# Polaris-rs — architecture
+# Octane-Emulator — architecture
 
 A rewrite of the Polaris emulator in Rust. The existing client speaks a fixed protocol and the
 existing hotel has a fixed database, so neither is up for redesign: everything here is judged by
@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1934 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1935 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -122,7 +122,7 @@ what the rewrite follows from there on: `main` is behind it. To ask the emulator
 whether a later version of it answers differently, take `tools/java-oracle/` from there:
 
 ```bash
-git worktree add ../polaris-rs-oracle 6122213
+git worktree add ../octane-oracle 6122213
 ```
 
 What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
@@ -330,8 +330,9 @@ to the settings the server asks for, and to what it takes without them.
 
 | | The emulator | Here |
 |---|---|---|
-| The environment | `DB_HOSTNAME` and its like, instead of the whole file | `POLARIS_DB_HOST` and its like, each before the file |
+| The environment | `DB_HOSTNAME` and its like, instead of the whole file | `OCTANE_DB_HOST` and its like, each before the file |
 | Letters outside ASCII | Latin-1 | UTF-8 |
+| What it is called | Polaris, in `:about`, for programs it asks and as the sender of mail | Octane, but for what the client or the database goes by |
 | Connections | 25 to 100 in its example | 10 to 50 unless the file says so |
 
 The settings of wired are in a table of their own, `wired_emulator_settings`. One that is not there is looked for among the others.
@@ -351,7 +352,7 @@ Not here yet: closing connections that are idle or old (`db.pool.idle_timeout_ms
 
 ## The program
 
-`polaris` opens the hotel in three steps: it finds `config.ini`, reaches the database, and takes its address.
+`octane` opens the hotel in three steps: it finds `config.ini`, reaches the database, and takes its address.
 Only then does it mark everybody as offline, so that starting it a second time does not touch the people in the
 hotel that is open already. Before the settings are read from it, the database is [brought up to date](#bringing-it-up-to-date).
 
@@ -1890,7 +1891,7 @@ needs that: here there are thirty small things that each ask one question.
 |---|---|---|
 | looks at who may do something, and then does it | the same clerk does both | nobody changes rank in between |
 | takes the most people there were today and ever from its own count | says how many there are | nobody counts that yet |
-| says `Polaris 4.1.0` | says `Polaris` | it is not that version |
+| says `Polaris 4.1.0` | says `Octane` | it is not that version |
 | deletes a room at once | says so once everybody is out and it is gone | the room is owned by its shard |
 | lets the ranks that are over end wherever they are | looks once more before it does | they may have been given anew just now |
 
@@ -2637,10 +2638,10 @@ Two programs measure what a machine carries. They write nothing down and need no
 WebSockets, with the clients in a process of their own:
 
 ```bash
-cargo run --release -p polaris-game --example load -- crowd 1500        # one room; a quarter walks and an eighth talks in each cycle
-cargo run --release -p polaris-game --example load -- wired 7000 free   # half of them triggers that go off every 50 ms
-cargo run --release -p polaris-game --example load -- hotel 50 100      # so many rooms with so many people
-cargo run --release -p polaris-net --example crowd -- 1500
+cargo run --release -p octane-game --example load -- crowd 1500        # one room; a quarter walks and an eighth talks in each cycle
+cargo run --release -p octane-game --example load -- wired 7000 free   # half of them triggers that go off every 50 ms
+cargo run --release -p octane-game --example load -- hotel 50 100      # so many rooms with so many people
+cargo run --release -p octane-net --example crowd -- 1500
 ```
 
 On four processors, of the 500 ms there are for a cycle:

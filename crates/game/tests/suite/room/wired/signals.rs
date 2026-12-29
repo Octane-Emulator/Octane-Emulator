@@ -1,11 +1,11 @@
 //! Stacks that have others go off through antennas.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Aspects, Beat, Check, Deed, FurniSource, Listening, Looks, Message, Quantifier, Selector,
     Setup, Signal, Snapshot, Sorts, Sought, Trigger, UserSource,
 };
-use polaris_game::{Command, ItemId, VisitId};
-use polaris_runtime::Room as _;
+use octane_game::{Command, ItemId, VisitId};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter};
 use super::{FURNITURE, LAMP, Stage, effect, news, picked, piece, says, tells, toggles, wants};

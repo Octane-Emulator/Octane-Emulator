@@ -3,7 +3,7 @@
 //! Which clicks they have to tell the hotel of, and with which achievements people can get further here. They are told when
 //! they come in, and again whenever that changes.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::event::Cause;
 use super::packet;

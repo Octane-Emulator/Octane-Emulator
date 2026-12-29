@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use polaris_game::Rights;
+use octane_game::Rights;
 
 use super::{Hotel, Moment, Typist, key, may};
 use crate::account::Account;

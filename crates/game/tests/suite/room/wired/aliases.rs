@@ -1,12 +1,12 @@
 //! Variables that go by another name.
 
-use polaris_game::furniture::wired::{
+use octane_game::furniture::wired::{
     Captions, Catcher, Deed, Echo, Extra, Family, Form, FurniSource, Having, Holder, Keyword,
     Ladder, Lasting, Levels, Maker, Matching, Moments, Operand, Operation, Order, Picks, Pointer,
     Rank, Ranking, Selector, Setup, Sought, Subject, Trigger, UserSource, Variable, VariableWatch,
 };
-use polaris_game::{Command, Entry, ItemId, Keeper, VariableEntry, VisitId, WiredCommand};
-use polaris_runtime::Room as _;
+use octane_game::{Command, Entry, ItemId, Keeper, VariableEntry, VisitId, WiredCommand};
+use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle};
 use super::{CARPET, LAMP, Stage, after, effect, news, picked, says, tells};

@@ -1,7 +1,7 @@
 //! Polls in the tables `polls` and `polls_questions`, and what people have said in `polls_answers`.
 
 use mysql::{PooledConn, Row, TxOpts};
-use polaris_persistence::Prepared;
+use octane_persistence::Prepared;
 
 use super::{Earned, Finish, Poll, Polls, Question, Reply, StoredQuestion};
 use crate::shop::till::award;

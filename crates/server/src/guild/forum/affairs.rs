@@ -1,6 +1,6 @@
 //! What people may do in forums, and what they are told of it.
 
-use polaris_protocol::{Packet, WriteError};
+use octane_protocol::{Packet, WriteError};
 
 use super::super::{Guild, affairs::tie};
 use super::packet;

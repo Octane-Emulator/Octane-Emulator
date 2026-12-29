@@ -1,7 +1,7 @@
 //! The box with keys for programs, and who people are that have variables.
 
-use polaris_server::housekeeping::records::HousekeepingRecords as _;
-use polaris_server::store::Store as _;
+use octane_server::housekeeping::records::HousekeepingRecords as _;
+use octane_server::store::Store as _;
 
 use super::Fixture;
 
@@ -45,7 +45,7 @@ fn nobody_gets_more_of_those_boxes_than_the_hotel_says() {
     stock(&hotel);
     let give = |user, article, count| {
         let given = hotel.store.give_items(user, article, count).unwrap();
-        given.map_err(polaris_server::wired::api::Enough::text)
+        given.map_err(octane_server::wired::api::Enough::text)
     };
     let one = Err("wiredfurni.web_api.error.one_per_user");
     assert_eq!(

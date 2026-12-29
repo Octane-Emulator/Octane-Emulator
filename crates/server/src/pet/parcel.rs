@@ -1,6 +1,6 @@
 //! What is in a box with a pet in it, once somebody opens it.
 
-use polaris_game::furniture::Parcel;
+use octane_game::furniture::Parcel;
 
 use super::Fauna;
 
