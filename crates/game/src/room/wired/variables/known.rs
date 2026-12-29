@@ -36,7 +36,7 @@ pub(super) struct WorkedOut<'a> {
 }
 
 impl Wired {
-    fn setup_of(&self, id: ItemId) -> Option<&Setup> {
+    pub(super) fn setup_of(&self, id: ItemId) -> Option<&Setup> {
         self.setup(id).map(|setup| &**setup)
     }
 

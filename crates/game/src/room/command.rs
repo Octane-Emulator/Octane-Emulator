@@ -175,6 +175,8 @@ pub enum Command<C> {
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.
     PickUp(VisitId, ItemId),
+    /// Somebody picks up several things at once, out of the list of what is in the room.
+    PickUpMany(VisitId, Vec<ItemId>),
     /// Somebody gives up something of theirs for good, if it is what they can give up for this.
     GiveUp(VisitId, ItemId, Purpose),
     /// Somebody opens a gift of theirs. The box may take its time to burst.

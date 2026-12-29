@@ -258,6 +258,12 @@ impl Hotel {
         let Some(site) = self.site(id, now) else {
             return self.tell(id, room_packet::refusal(Refusal::NoRights));
         };
+        if self
+            .guest(id)
+            .is_some_and(|guest| guest.account.tries_out())
+        {
+            return self.tell(id, room_packet::refusal(Refusal::NoRights));
+        }
         let owner = self.open.get(&site.room).map(|open| open.record.owner_id);
         let (owner, at) = (owner.unwrap_or_default(), now.seconds());
         self.ask_then(

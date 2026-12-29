@@ -23,12 +23,18 @@ const MEMBER: Keys = Keys {
     is_in_club: true,
     opens_guild_gates: false,
     moves_furniture: false,
+    owns_any_room: false,
+    has_rights: false,
+    tries_out: false,
     rank: 1,
 };
 const STAFF: Keys = Keys {
     is_in_club: false,
     opens_guild_gates: true,
     moves_furniture: false,
+    owns_any_room: false,
+    has_rights: false,
+    tries_out: false,
     rank: 1,
 };
 

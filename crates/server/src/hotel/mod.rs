@@ -1157,6 +1157,7 @@ impl Hotel {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
+            Request::PickUpMany(items) => self.act(id, |visit| Command::PickUpMany(visit, items)),
             Request::Use(item, at) => self.touch(id, item, at),
             Request::Achievements => self.list_achievements(id),
             Request::Did(names) => self.has_seen(id, &names),
@@ -1206,7 +1207,7 @@ impl Hotel {
             Request::Front(request) => self.attend_front(id, request, now),
             Request::Window(request) => self.attend_window(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
-            Request::Profile(request) => self.look_at(id, request),
+            Request::Profile(request) => self.look_at(id, request, now),
             Request::Finery(request) => self.dress_name(id, request),
             Request::Insignia(request) => self.see_to_insignia(id, request),
             Request::Drawing(request) => self.draw(id, request, now),

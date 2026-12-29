@@ -614,7 +614,7 @@ impl Hotel {
             return;
         };
         if let Some(stay) = guest.stay() {
-            let keys = guest.account.keys(now.seconds());
+            let keys = guest.account.keys(stay.standing.has_rights, now.seconds());
             let groups = guest.account.guilds.clone();
             self.tell_room(stay.room, Command::HandKeys(stay.visit, keys, groups));
         }

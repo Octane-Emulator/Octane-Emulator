@@ -151,6 +151,7 @@ impl Stage {
 
         let layout = Layout::parse(&model.replace('/', "\r"), 0, door.parse().unwrap(), 2).unwrap();
         let settings = Settings {
+            owner: owner(0),
             walking: Rules {
                 max_step_height: 1.1,
                 diagonals: is_on("diagonal"),

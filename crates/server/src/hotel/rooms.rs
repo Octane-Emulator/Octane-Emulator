@@ -466,7 +466,8 @@ impl Hotel {
             return;
         };
         let rights = standing.rights(&room, &guest.account.rank);
-        let may_build = may_build_high(&guest.account.rank, rights);
+        let may_build = may_build_high(&guest.account, rights);
+        let told = guest.account.shown_rights(rights);
         guest.comes_by = comes_by;
         guest.place = Place::AtDoor(Box::new((room.clone(), standing)));
         session.send(packet::opened());
@@ -477,7 +478,7 @@ impl Hotel {
         if rights == Rights::Owner {
             session.send(packet::is_owner());
         }
-        session.send(packet::rights(rights));
+        session.send(packet::rights(told));
         session.send(packet::build_height(may_build, self.house.building));
         if let Some(people) = right_holders {
             session.send(regime::packet::right_holders(room.id, &people));
@@ -652,7 +653,7 @@ impl Hotel {
         };
         let rights = standing.rights(&room, &guest.account.rank);
         if rights != expected {
-            tell_rights(&outbound, &guest.account.rank, rights, self.house.building);
+            tell_rights(&outbound, &guest.account, rights, self.house.building);
         }
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);
@@ -699,7 +700,7 @@ impl Hotel {
             presence: chat::presence(&guest.account, &self.house.chat),
             ears: chat::ears(&guest.account),
             words: guest.words.clone(),
-            keys: guest.account.keys(now.seconds()),
+            keys: guest.account.keys(standing.has_rights, now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
             effect: worn.map_or(guest.effect, |worn| worn.effect),
@@ -1151,13 +1152,13 @@ fn settings(
 /// Tells somebody what they may do in a room, now that it is not what they were told.
 fn tell_rights(
     outbound: &polaris_net::Outbound,
-    rank: &crate::account::Rank,
+    account: &Account,
     rights: Rights,
     building: (i32, i32),
 ) {
-    let may_build = may_build_high(rank, rights);
+    let may_build = may_build_high(account, rights);
     let news = [
-        packet::rights(rights),
+        packet::rights(account.shown_rights(rights)),
         packet::build_height(may_build, building),
     ];
     for packet in news.into_iter().flatten() {

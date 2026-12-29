@@ -134,6 +134,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   what is in the database, and what is kept. The last few differences only showed with the third seed. Try several, and each over both structures.
 - **Empty is not the same as nothing in both structures.** Many texts that may be `NULL` in the new one may not in the old one, and the columns
   stand in another order. Name columns, also in a test.
+- **A test that leaves out who owns the room proves the wrong thing.** Who may pick up what was only ever checked in a room without an owner, and a rule that was too narrow went unseen. The replay
+  against the emulator caught it as soon as the rule was right and the room was not.
+- **Count what is missing by name, not by subject.** A list of headers under "chests" had one in it that has nothing to do with chests.
 - **When a time is taken matters when it is held against another.** Whether a piece was added here is known by when it was written down against when the file was
   put aside. The first was taken before the work and the second within it, and now and then a second had gone by in between. It showed as a test that failed one time in ten.
 - **A default is not the same in both structures.** What a recorder leaves out of an `INSERT` is something else in the old one. Name every column whose default differs.

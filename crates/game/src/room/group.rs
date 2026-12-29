@@ -11,6 +11,10 @@ use crate::furniture::Crest;
 
 /// What opens for somebody that does not for everybody, besides what their groups open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is something of its own, and any of them may be true with any other"
+)]
 pub struct Keys {
     /// They are in the club.
     pub is_in_club: bool,
@@ -18,6 +22,12 @@ pub struct Keys {
     pub opens_guild_gates: bool,
     /// They may move furniture in any room.
     pub moves_furniture: bool,
+    /// Every room is theirs, and so is what they take out of one.
+    pub owns_any_room: bool,
+    /// The owner of the room has given them rights, whatever else they may do in it.
+    pub has_rights: bool,
+    /// They try the room out as somebody without rights would find it.
+    pub tries_out: bool,
     /// Their rank.
     pub rank: i32,
 }

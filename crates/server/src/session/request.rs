@@ -101,6 +101,8 @@ const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
 const PICK_UP_BOT: Header = Header::new(3323);
 const PICK_UP: Header = Header::new(3456);
+/// What it picks up several things with that are ticked in the list of what is in a room.
+const PICK_UP_MANY: Header = Header::new(10017);
 /// What a client asks for the inventory with when it is in front of the hotel.
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 const BOTS: Header = Header::new(3848);
@@ -117,6 +119,9 @@ pub const PONG: Header = Header::new(2596);
 /// What a client sends all at once when it goes to a room, right after everything it sends on
 /// logging in. See [`GlobalLimit::Exempt`](polaris_net::GlobalLimit::Exempt).
 pub const ENTRY_BURST: [Header; 4] = [LOAD_ROOM, FIRST_FLOOR, ROOM_FLOOR, ROOM_DATA];
+
+/// How many things may be picked up at once.
+const MOST_PICKED_UP: usize = 100;
 
 /// How much of a machine's name is kept, which is as much as the client makes up.
 const MACHINE_LENGTH: usize = 64;
@@ -307,6 +312,8 @@ pub enum Request {
     MoveOnWall(ItemId, Option<WallPlace>),
     /// Somebody takes something out of the room.
     PickUp(ItemId),
+    /// To pick several things up at once.
+    PickUpMany(Vec<ItemId>),
     /// Somebody uses something.
     Use(ItemId, i32),
     /// Somebody has clicked something, whether they may use it or not.
@@ -494,6 +501,7 @@ impl Request {
                 body.read_i32()?;
                 Self::PickUp(ItemId::new(body.read_i32()?))
             }
+            PICK_UP_MANY => Self::PickUpMany(several(&mut body)?),
             // Which state the client expects it to get follows. It gets the one that comes next.
             USE_FLOOR_ITEM | USE_WALL_ITEM => use_of(&mut body)?,
             // What follows is for things that do something else for each way they are clicked. The
@@ -744,6 +752,16 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
 }
 
 /// Somebody uses something. Which of the things it does they want follows, which matters to a jukebox.
+/// What is to be picked up at once: as much of it as arrived, and nothing when it is more than may be asked.
+fn several(body: &mut PacketReader<'_>) -> Result<Vec<ItemId>, ReadError> {
+    let count = usize::try_from(body.read_i32()?).unwrap_or(0);
+    if count > MOST_PICKED_UP {
+        return Ok(Vec::new());
+    }
+    let items = std::iter::from_fn(|| body.read_i32().ok());
+    Ok(items.take(count).map(ItemId::new).collect())
+}
+
 fn use_of(body: &mut PacketReader<'_>) -> Result<Request, ReadError> {
     let item = ItemId::new(body.read_i32()?);
     Ok(Request::Use(item, body.read_i32().unwrap_or(0)))

@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 908 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 913 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1518 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1521 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -450,7 +450,16 @@ A room without a paper says `0.0`, but clients that are in it are told the numbe
 
 The packet is held to the emulator's own class. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
-Not here yet: the mode in which owners try their own room as a guest, in which they may not put anything up. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
+
+### Trying a room out
+
+The wired menu has a switch with which people find rooms as somebody without rights would. It is the third of `users_settings.wired_menu_preferences`. As long as it is on
+their client is told that they have no rights, and nothing comes of what they build: what they put down stays with them, what they move is shown where it was, and of
+furniture only works what everybody may use. Whoever holds `acc_moverotate` is told the same and may do everything all the same. Their settings of the room, and showing others out, go on as
+usual. [`trying.rs`](../crates/game/src/room/trying.rs) in `game` holds back what goes to a room; papers, loans, dimmers and heights are held back before that.
+
+There is no recording of it: it was read from the Java, and tested in a room and over a real connection. Nobody has tried it in a real client.
 
 ## Who may do what in a room
 
@@ -1221,8 +1230,7 @@ preference is taken. All agree.
 | Preferences | most are written down when somebody leaves | are written down at once |
 | A preference that nothing was changed by | is not always written | is |
 
-Not here yet: uploading pictures, which is done over HTTP; one that is there already is shown. The switch in the wired menu to try a room as a
-visitor is kept, and does nothing.
+Not here yet: uploading pictures, which is done over HTTP; one that is there already is shown.
 
 ### Taking another name
 
@@ -1918,6 +1926,10 @@ what is kept. All agree but for which square is named first when several are lef
 | Furniture that is in the way | goes piece by piece | goes at once, as with `:ejectall`; notes stay on the walls and gifts that are being opened stay as well |
 
 ## Furniture
+
+People pick up what is theirs in any room. Whoever has rights that are more than decorating as a member of the group may also pick up what is somebody else's, which goes back to them; but what is
+the owner's only the owner may, and staff who hold `acc_anyroomowner`, to whom it all becomes theirs. Several things can be picked up at once (10017), up to a hundred. A box of wired that has a variable
+for good is passed over then, as nobody is asked first. What the single way asks before that is not here yet, and belongs to wired.
 
 `furniture/` in `game` knows what a thing is, where it may stand and what stands where. It says nothing
 to anybody: `room/furnishing.rs` takes the requests, tells the clients, and enters in the room's

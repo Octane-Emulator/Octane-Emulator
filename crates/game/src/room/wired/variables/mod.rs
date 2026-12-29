@@ -215,6 +215,12 @@ impl Values {
 }
 
 impl Wired {
+    /// Whether a box has something remembered for good, which is lost with it.
+    pub(in crate::room) fn keeps_values(&self, id: ItemId) -> bool {
+        let made = self.setup_of(id).and_then(Setup::made);
+        made.is_some_and(|made| made.lasts.is_kept())
+    }
+
     /// Whether what a box makes for some sort of thing is remembered for good.
     fn is_kept(&self, id: ItemId, holder: Holder) -> bool {
         let maker = self.maker(id, holder);

@@ -20,7 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Changing furniture from within the hotel (`gamedata/`, `refit/`, `session/refit.rs`, `hotel/refit.rs`); "Changing furniture from within it" in ARCHITECTURE.md says
+Trying a room out as a visitor (`crates/game/src/room/trying.rs`), picking several things up at once (10017), and who may pick up what is somebody else's, which was too narrow here: only the
+owner could.
+
+Before that changing furniture from within the hotel (`gamedata/`, `refit/`, `session/refit.rs`, `hotel/refit.rs`); "Changing furniture from within it" in ARCHITECTURE.md says
 how it works. The client's file is also noticed when somebody changes it by hand.
 
 Before that changing the shop from within it (`studio/`, `session/studio.rs`, `hotel/studio.rs`, `shop/reshelving.rs`); "Changing the shop from within it" in

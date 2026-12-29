@@ -209,6 +209,15 @@ impl Arrangement {
         Some(item)
     }
 
+    /// Has something be somebody else's.
+    pub(crate) fn hand_over(&mut self, id: ItemId, owner: &super::Owner) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.owner.clone_from(owner);
+        } else if let Some(item) = self.walls.get_mut(&id) {
+            item.item.owner.clone_from(owner);
+        }
+    }
+
     /// Changes the state of something.
     pub(crate) fn set_state(&mut self, id: ItemId, state: String) {
         if let Some(item) = self.floor.get_mut(&id) {

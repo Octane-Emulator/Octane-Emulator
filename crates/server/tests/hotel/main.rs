@@ -145,6 +145,7 @@ mod tasks;
 mod track_memory;
 mod tracks;
 mod trading;
+mod trying;
 mod wheel;
 mod wired;
 mod word_memory;

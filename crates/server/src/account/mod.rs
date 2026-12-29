@@ -8,7 +8,7 @@ mod ranks;
 pub(crate) mod table;
 
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
-use polaris_game::{Keys, Profile};
+use polaris_game::{Keys, Profile, Rights};
 
 use crate::achievement::Progress;
 use crate::chat::ChatRecord;
@@ -240,13 +240,39 @@ impl Account {
         self.club.runs(now)
     }
 
-    /// What opens for them in a room, besides what is for everybody or for their groups.
+    /// Whether they have it switched on that they find rooms as somebody without rights would.
+    fn plays_visitor(&self) -> bool {
+        self.preferences.wired_menu.split(',').nth(2) == Some("1")
+    }
+
+    /// Whether they may not build in the room they are in, as they are trying it out. Whoever may move furniture
+    /// anywhere still can.
     #[must_use]
-    pub fn keys(&self, now: i64) -> Keys {
+    pub fn tries_out(&self) -> bool {
+        self.plays_visitor() && !self.rank.holds("acc_moverotate")
+    }
+
+    /// What their client is told they may do in a room where they may do this much.
+    #[must_use]
+    pub fn shown_rights(&self, rights: Rights) -> Rights {
+        if self.plays_visitor() {
+            Rights::None
+        } else {
+            rights
+        }
+    }
+
+    /// What opens for them in a room, besides what is for everybody or for their groups. The owner may have given
+    /// them rights in it.
+    #[must_use]
+    pub fn keys(&self, has_rights: bool, now: i64) -> Keys {
         Keys {
             is_in_club: self.is_in_club(now),
             opens_guild_gates: self.rank.holds(OPENS_GUILD_GATES),
             moves_furniture: self.rank.holds("acc_moverotate"),
+            owns_any_room: self.rank.holds("acc_anyroomowner"),
+            has_rights,
+            tries_out: self.tries_out(),
             rank: self.rank.id,
         }
     }

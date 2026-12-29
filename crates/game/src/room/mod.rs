@@ -85,6 +85,7 @@ mod sticking;
 mod survey;
 mod timetable;
 mod tread;
+mod trying;
 mod visitor;
 mod wired;
 
@@ -910,6 +911,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
     fn apply(&mut self, mut command: Self::Command) {
         self.wired.interrupt();
         self.know_loans(&mut command);
+        let Some(command) = self.hold_back(command) else {
+            return;
+        };
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => self.walk_out(visit),
@@ -934,6 +938,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Rent(item, seconds) => self.rent(item, seconds),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
+            Command::PickUpMany(visit, items) => self.pick_up_many(visit, &items),
             Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
             Command::Unwrap(visit, item) => self.unwrap_gift(visit, item),
             Command::CountAwake(number) => self.count_awake(number),

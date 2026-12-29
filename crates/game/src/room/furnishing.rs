@@ -24,8 +24,8 @@ use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, Definition, FloorItem, Football, Item, ItemId, Nature, Shown, Stage, Teleporter,
-    Totem, WallItem, WallPlace, packet,
+    Conduct, Definition, FloorItem, Football, Item, ItemId, Nature, Owner, Shown, Stage,
+    Teleporter, Totem, WallItem, WallPlace, packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -50,6 +50,16 @@ fn put_at_rest(item: &mut Item) {
 fn put_down(item: &Item, rotation: Direction) -> Direction {
     let facings = item.definition.drawing.facings();
     facings.map_or(rotation, |facings| facings.placed(rotation))
+}
+
+/// As what somebody takes something out of a room.
+enum Taker {
+    /// It is theirs.
+    Owner,
+    /// It becomes theirs.
+    NewOwner(Owner),
+    /// It is somebody else's, and goes back to them.
+    Other,
 }
 
 impl<C: Client> Room<C> {
@@ -264,32 +274,65 @@ impl<C: Client> Room<C> {
 
     /// Takes something out of the room, for its owner.
     ///
-    /// People take what is their own, wherever it is. The owner of the room may take out what is
-    /// anybody's.
+    /// People take what is their own, wherever it is. Whoever has a say over others may take out what is theirs too,
+    /// but only the owner of the room what is the owner's. To whom every room is, it becomes theirs.
     pub(super) fn pick_up(&mut self, visit: VisitId, id: ItemId) {
-        let arrangement = &self.ground.arrangement;
-        let owner = arrangement
-            .floor_item(id)
-            .map(|item| item.item.owner.id)
-            .or_else(|| arrangement.wall_item(id).map(|item| item.item.owner.id));
-        let may_take = self.visitor(visit).is_some_and(|visitor| {
-            visitor.rights == Rights::Owner || Some(visitor.profile.id) == owner
-        });
-        let item = arrangement.wall_item(id);
-        let is_note = item.is_some_and(|i| i.item.definition.kind.nature == Nature::Note);
-        if !may_take || is_note || self.is_going(id) {
+        let Some(taker) = self.taker(visit, id) else {
             return;
-        }
-
+        };
         let is_withered = self.is_withered(id);
+        if let Taker::NewOwner(owner) = &taker {
+            self.ground.arrangement.hand_over(id, owner);
+        }
         if let Some(item) = self.take_out(id) {
             // What is on loan goes back to nobody.
             self.ledger.enter(if is_withered || item.id.is_on_loan() {
                 Entry::Discarded(item.id)
+            } else if matches!(taker, Taker::NewOwner(_)) {
+                Entry::Cleared(vec![item])
             } else {
                 Entry::PickedUp(visit, Box::new(item))
             });
         }
+    }
+
+    /// Takes several things out as [`pick_up`](Self::pick_up) does. A box that remembers what is in it for good
+    /// stays, as nobody can be asked first whether that is to be lost.
+    pub(super) fn pick_up_many(&mut self, visit: VisitId, items: &[ItemId]) {
+        for &id in items {
+            if !self.wired.keeps_values(id) {
+                self.pick_up(visit, id);
+            }
+        }
+    }
+
+    /// As what somebody would take something out of the room, if they may.
+    fn taker(&self, visit: VisitId, id: ItemId) -> Option<Taker> {
+        let visitor = self.visitor(visit)?;
+        let arrangement = &self.ground.arrangement;
+        let item = arrangement.item(id)?;
+        let is_note =
+            arrangement.wall_item(id).is_some() && item.definition.kind.nature == Nature::Note;
+        if is_note || self.is_going(id) {
+            return None;
+        }
+        let user = visitor.profile.id;
+        if item.owner.id == user {
+            return Some(Taker::Owner);
+        }
+        let has_a_say = visitor.keys.has_rights
+            || !matches!(visitor.rights, Rights::None | Rights::GroupMember);
+        if !has_a_say {
+            return None;
+        }
+        if visitor.keys.owns_any_room {
+            return Some(Taker::NewOwner(Owner {
+                id: user,
+                name: visitor.profile.name.as_str().into(),
+            }));
+        }
+        let landlord = self.settings.owner.id;
+        (user == landlord || item.owner.id != landlord).then_some(Taker::Other)
     }
 
     /// Takes out what somebody gives up, if it is theirs and will do.

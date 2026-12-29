@@ -465,7 +465,8 @@ impl Hotel {
         open.amend(user, &mut standing, now.seconds());
         let rights = standing.rights(&open.record, &account.rank);
         let wired = self.house.wired.pass(&open.record, standing, account);
-        let may_build = may_build_high(&account.rank, rights);
+        let may_build = may_build_high(account, rights);
+        let told = account.shown_rights(rights);
         if let Some(stay) = guest.stay_mut() {
             (stay.standing, stay.rights) = (standing, rights);
         }
@@ -473,7 +474,7 @@ impl Hotel {
         if rights == Rights::Owner {
             session.send(room_packet::is_owner());
         }
-        session.send(room_packet::rights(rights));
+        session.send(room_packet::rights(told));
         session.send(room_packet::build_height(may_build, self.house.building));
         self.tell_room(stay.room, Command::Entitle(stay.visit, rights, wired));
         if !may_build {

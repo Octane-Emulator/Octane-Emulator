@@ -51,4 +51,5 @@ mod spending;
 mod stage;
 mod tag;
 mod teleporters;
+mod trying;
 mod wired;

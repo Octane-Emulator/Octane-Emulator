@@ -67,6 +67,11 @@ fn know_items<C>(command: &mut Command<C>, known: &impl Fn(ItemId) -> ItemId) {
             *one = known(*one);
             *other = known(*other);
         }
+        Command::PickUpMany(_, items) => {
+            for item in items.iter_mut() {
+                *item = known(*item);
+            }
+        }
         Command::AtAltar(_, item, craft) => {
             *item = known(*item);
             if let Craft::Weigh(items) | Craft::Try(items) = &mut **craft {

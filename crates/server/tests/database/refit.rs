@@ -56,7 +56,10 @@ fn a_piece_goes_only_when_nobody_has_it() {
     assert_eq!(store.remove_piece(3).unwrap(), Removal::Gone);
     assert_eq!(store.remove_piece(3).unwrap(), Removal::NotFound);
     let copies = store.piece_dossier(2).unwrap().unwrap().copies;
-    assert_eq!(copies, 0, "what is told of it leaves chests out, as the emulator does");
+    assert_eq!(
+        copies, 0,
+        "what is told of it leaves chests out, as the emulator does"
+    );
 }
 
 #[test]
