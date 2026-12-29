@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 504 | 719 | 70% |
+| Requests of a client that are read | 514 | 719 | 71% |
 | `:commands` | 72 | 145 | 50% |
 | Wired boxes | 330 | 330 | 100% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3185 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3222 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -41,7 +41,7 @@ There are 3185 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding | breeding, monster plants |
-| ✅ | Wired | all boxes and the creator tools, see below | what goes by habbicons or monster plants |
+| ✅ | Wired | all boxes and the creator tools, see below | what goes by monster plants |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
@@ -49,7 +49,7 @@ There are 3185 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates, the game of wired, the boards for the best scores | whether somebody may wear the clothes of a kit |
 | 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
 | 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
-| 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward |
+| ✅ | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | |
 | ✅ | Camera | photos that clients or the hotel draw: taking, buying and publishing them, the competition, reporting them, pictures of rooms for the navigator | |
 | ✅ | Crafting | making things by their recipes, finding out secret ones, what can only be made so often | |
 | ✅ | The recycler | giving furniture for a box, what that costs and how long one waits, prizes that are furniture or bubbles, opening the boxes | |
@@ -58,7 +58,7 @@ There are 3185 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Polls | asking them in a room, answers, badges, `:setpoll`, and `:wordquiz` for a whole room | |
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
 | 🟡 | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like | promoting rooms, reading again, housekeeping, typing commands |
-| ⬜ | The rest | habbicons | |
+| ✅ | Habbicons | buying and claiming them, collections and what there is for a whole one, favourites, showing them in rooms and sending them to friends, offers in the shop, prizes, what wired makes of them | |
 
 ## Wired
 
@@ -112,7 +112,7 @@ All boxes are here, and so are the creator tools.
 
 ## What comes next
 
-1. Habbicons and what else there is
+1. What is left of each subject above
 
 ## More
 

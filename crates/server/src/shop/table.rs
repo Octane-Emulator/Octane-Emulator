@@ -164,7 +164,7 @@ fn offer(row: &mut Columns) -> Result<StoredOffer, StoreError> {
         finds: row.get("offer_id")?,
         position: row.get("order_number")?,
         rented_for: row.get("rent_days")?,
-        icon: row.get("habbicon_id")?,
+        habbicon: row.get("habbicon_id")?,
     })
 }
 

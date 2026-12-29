@@ -48,6 +48,9 @@ impl Hotel {
         for (currency, amount, _) in receipt.paid {
             self.tell_balance(user, currency, amount);
         }
+        if let Some(change) = receipt.habbicon {
+            self.tell_change(id, *change);
+        }
         for packet in packets {
             self.tell(id, packet);
         }

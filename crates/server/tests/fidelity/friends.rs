@@ -3,7 +3,7 @@
 use polaris_game::room::profile::Gender;
 use polaris_protocol::{Packet, WriteError};
 use polaris_server::friend::letter::{
-    Conversation, Letter, PICTURE, Page, Read, TEXT, Undelivered, Unsent,
+    Conversation, HABBICON, Letter, Page, Read, TEXT, Undelivered, Unsent,
 };
 use polaris_server::friend::packet::{self, Limits, Lost, News, Shown};
 use polaris_server::friend::post::{self, Delivery};
@@ -184,7 +184,7 @@ fn letters(what: &str) -> Option<Result<Packet, WriteError>> {
         at,
     };
     let first = letter(31, 2, TEXT, "hï", "", 900);
-    let second = letter(32, 7, PICTURE, "12", "x", 901);
+    let second = letter(32, 7, HABBICON, "12", "x", 901);
     let ada = Conversation {
         id: 5,
         is_group: false,

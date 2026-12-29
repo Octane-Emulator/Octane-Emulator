@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use super::STAFF;
+use crate::habbicon::Habbicon;
 use crate::store::{Store, StoreError};
 
 /// How long something written may be, as the client counts.
@@ -13,8 +14,10 @@ const MOST_EXTRA: usize = 1024;
 const PAGE: i32 = 50;
 /// A plain text, as the client numbers what is written.
 pub const TEXT: i32 = 0;
-/// A picture of a collection, of which only the number is sent.
-pub const PICTURE: i32 = 4;
+/// A habbicon, of which only the number is sent.
+pub const HABBICON: i32 = 4;
+/// How many figures its number has at most.
+const MOST_FIGURES: usize = 9;
 
 /// Something that was written.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +28,7 @@ pub struct Letter {
     pub conversation: i32,
     /// Who wrote it.
     pub from: i32,
-    /// What it is: [`TEXT`] or [`PICTURE`].
+    /// What it is: [`TEXT`] or [`HABBICON`].
     pub kind: i32,
     /// What it says.
     pub text: String,
@@ -140,6 +143,8 @@ impl Addressee {
 pub struct Draft {
     /// Who writes it.
     pub from: i32,
+    /// What it is: [`TEXT`] or [`HABBICON`].
+    pub kind: i32,
     /// What it says.
     pub text: String,
     /// What their client has added, if it has anything to add.
@@ -153,6 +158,15 @@ pub struct Sent {
     pub letter: Letter,
     /// To whom, without whoever wrote it.
     pub to: Vec<i32>,
+    /// The habbicon it is, if it is one.
+    pub habbicon: Option<Habbicon>,
+}
+
+/// Whether this is the number of a habbicon as it is written down: without anything before it.
+fn is_plain_number(text: &str) -> bool {
+    text.len() <= MOST_FIGURES
+        && !text.starts_with('0')
+        && text.bytes().all(|sign| sign.is_ascii_digit())
 }
 
 impl Draft {
@@ -163,6 +177,7 @@ impl Draft {
         if text.is_empty()
             || text.encode_utf16().count() > LONGEST
             || extra.encode_utf16().count() > MOST_EXTRA
+            || (self.kind == HABBICON && !(is_plain_number(text) && extra.is_empty()))
         {
             return Err(Unsent::Unfit);
         }
@@ -170,6 +185,28 @@ impl Draft {
             text: text.to_owned(),
             ..self.clone()
         })
+    }
+
+    /// The habbicon this is, if it is one. Whoever sends it has to have it.
+    fn habbicon(&self, store: &dyn Store) -> Result<Result<Option<Habbicon>, Unsent>, StoreError> {
+        if self.kind != HABBICON {
+            return Ok(Ok(None));
+        }
+        let Ok(number) = self.text.parse() else {
+            return Ok(Err(Unsent::Unfit));
+        };
+        let album = store.habbicons(self.from)?;
+        Ok(match album.get(number) {
+            None => Err(Unsent::Unfit),
+            Some(habbicon) if habbicon.state.is_owned() && self.has_no_extra() => {
+                Ok(Some(habbicon.clone()))
+            }
+            Some(_) => Err(Unsent::NotAllowed),
+        })
+    }
+
+    fn has_no_extra(&self) -> bool {
+        self.extra.as_deref().is_none_or(str::is_empty)
     }
 
     /// Writes this down as something for one other.
@@ -183,6 +220,10 @@ impl Draft {
         store: &dyn Store,
         now: i64,
     ) -> Result<Result<Sent, Unsent>, StoreError> {
+        let habbicon = match self.habbicon(store)? {
+            Ok(habbicon) => habbicon,
+            Err(why) => return Ok(Err(why)),
+        };
         let draft = match self.fit() {
             Ok(draft) if user > 0 && user != draft.from => draft,
             Ok(_) => return Ok(Err(Unsent::Unfit)),
@@ -192,6 +233,7 @@ impl Draft {
         Ok(Ok(Sent {
             letter,
             to: vec![user],
+            habbicon,
         }))
     }
 
@@ -216,12 +258,20 @@ impl Draft {
         if !to.iter().all(|member| friends.contains(member)) {
             return Ok(Err(Unsent::NotAllowed));
         }
+        let habbicon = match self.habbicon(store)? {
+            Ok(habbicon) => habbicon,
+            Err(why) => return Ok(Err(why)),
+        };
         let draft = match self.fit() {
             Ok(draft) => draft,
             Err(why) => return Ok(Err(why)),
         };
         let letter = store.write_in(conversation, &draft, now)?;
-        Ok(Ok(Sent { letter, to }))
+        Ok(Ok(Sent {
+            letter,
+            to,
+            habbicon,
+        }))
     }
 }
 
@@ -293,7 +343,7 @@ pub fn read_all_with(store: &dyn Store, user: i32, other: i32) -> Result<Option<
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressee, Draft, Unsent};
+    use super::{Addressee, Draft, HABBICON, TEXT, Unsent};
 
     #[test]
     fn numbers_mean_somebody_or_nobody() {
@@ -312,6 +362,7 @@ mod tests {
         let fit = |text: &str, extra: usize| {
             let draft = Draft {
                 from: 1,
+                kind: TEXT,
                 text: text.to_owned(),
                 extra: Some("x".repeat(extra)),
             };
@@ -322,5 +373,23 @@ mod tests {
         assert_eq!(fit(" \n ", 0), Err(Unsent::Unfit));
         assert!(fit(&"é".repeat(255), 0).is_ok());
         assert_eq!(fit(&"😀".repeat(128), 0), Err(Unsent::Unfit));
+    }
+
+    #[test]
+    fn a_habbicon_is_a_number_and_nothing_else() {
+        let fit = |text: &str, extra: &str| {
+            let draft = Draft {
+                from: 1,
+                kind: HABBICON,
+                text: text.to_owned(),
+                extra: Some(extra.to_owned()),
+            };
+            draft.fit().is_ok()
+        };
+        assert!(fit("61", "") && fit("999999999", ""));
+        for odd in ["061", "+61", "-61", "1000000000", "6a", "0"] {
+            assert!(!fit(odd, ""), "{odd}");
+        }
+        assert!(!fit("61", "more"));
     }
 }

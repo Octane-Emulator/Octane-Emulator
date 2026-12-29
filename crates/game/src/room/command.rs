@@ -230,6 +230,8 @@ pub enum Command<C> {
     Vote(VisitId, bool),
     /// Somebody has pressed a pad of the soundboard, and everybody hears it.
     Press(VisitId, Box<Pad>),
+    /// Somebody shows a habbicon of theirs over their head.
+    ShowHabbicon(VisitId, i32),
     /// These discs are in a jukebox that has come into the room.
     LoadDiscs(ItemId, Vec<Disc>),
     /// Somebody uses something, and says which of the things it does. It matters to a jukebox only, which plays from that

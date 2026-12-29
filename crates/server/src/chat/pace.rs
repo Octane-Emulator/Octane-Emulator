@@ -94,6 +94,16 @@ impl Pace {
             }
         }
     }
+
+    /// Whether they may show a habbicon in a room, by somebody with these rights in it. Where what is too much is not said,
+    /// that counts as a line.
+    pub fn admits_habbicon(&mut self, rules: &FloodRules, rights: Rights, millis: i64) -> bool {
+        let is_exempt = rights != Rights::None && !rules.counts_with_rights;
+        match rules.on_flood {
+            OnFlood::Mute(_) => true,
+            OnFlood::Drop => is_exempt || self.budget.take(millis),
+        }
+    }
 }
 
 /// How many lines a room takes in a row, by how strictly it is protected. The numbers are the
@@ -250,6 +260,33 @@ mod tests {
             ..RULES
         };
         assert!(say(strict, 0, Rights::Owner, &[0; 9]).contains(&Verdict::Muted(60)));
+    }
+
+    #[test]
+    fn a_habbicon_is_a_line_only_where_lines_are_counted_out() {
+        let dropping = FloodRules {
+            on_flood: OnFlood::Drop,
+            ..RULES
+        };
+        let now = Instant::now();
+        let mut pace = Pace::default();
+        let mut shows = |millis| pace.admits_habbicon(&dropping, Rights::None, millis);
+        assert_eq!([600, 700, 1199].map(&mut shows), [true, true, false]);
+        assert_eq!([1200, 1201].map(&mut shows), [true, false], "one is back");
+        // What they say and what they show comes out of the same.
+        let said = pace.count(&dropping, 0, Rights::None, now, 1202);
+        assert_eq!(said, Verdict::Dropped);
+        let said = pace.count(&dropping, 0, Rights::None, now, 1800);
+        assert_eq!(said, Verdict::Said);
+        assert!(!pace.admits_habbicon(&dropping, Rights::None, 1801));
+
+        assert!(pace.admits_habbicon(&dropping, Rights::Given, 1801));
+        let strict = FloodRules {
+            counts_with_rights: true,
+            ..dropping
+        };
+        assert!(!pace.admits_habbicon(&strict, Rights::Owner, 1801));
+        assert!(pace.admits_habbicon(&RULES, Rights::None, 1801));
     }
 
     #[test]

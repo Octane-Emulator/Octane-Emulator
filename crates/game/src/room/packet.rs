@@ -54,6 +54,7 @@ const ROOM_MAKER: Header = Header::new(2064);
 const UNSEEN: Header = Header::new(5104);
 const HANDS_ARE_TIED: Header = Header::new(5105);
 const HIDDEN_AREA: Header = Header::new(6001);
+const HABBICON: Header = Header::new(9410);
 const RULES: Header = Header::new(1508);
 const MYSTERY_IS_OVER: Header = Header::new(596);
 const MYSTERY_WAITS: Header = Header::new(3201);
@@ -768,6 +769,15 @@ pub fn effect(unit: i32, effect: i32) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn hand_item(unit: i32, item: i32) -> Result<Packet, WriteError> {
     numbers(HAND_ITEM, &[unit, item])
+}
+
+/// A unit shows a habbicon over its head, or none any more if it is zero.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn habbicon(unit: i32, habbicon: i32) -> Result<Packet, WriteError> {
+    numbers(HABBICON, &[unit, habbicon])
 }
 
 /// A unit has given somebody what it held.

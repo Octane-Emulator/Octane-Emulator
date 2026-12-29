@@ -43,6 +43,7 @@ mod furniture;
 mod gestures;
 mod gifts;
 mod guilds;
+mod habbicons;
 mod handouts;
 mod horses;
 mod housekeeping;
@@ -1264,6 +1265,7 @@ impl Hotel {
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
             Request::Badges(request) => self.see_to_badges(id, request),
+            Request::Habbicon(request) => self.see_to_habbicons(id, request, now),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }

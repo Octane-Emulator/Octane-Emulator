@@ -1,7 +1,8 @@
 //! What there is to know of what set a stack off.
 
-use crate::furniture::wired::Origins;
+use super::setting::HABBICON;
 use crate::furniture::wired::contract::Outcome;
+use crate::furniture::wired::{Origins, Variable};
 use crate::room::wired::event::Cause;
 use crate::room::wired::stack::Scene;
 
@@ -32,6 +33,13 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
         "@antenna_id" => {
             let antenna = event.item.filter(|_| event.cause == Cause::Signalled);
             antenna.map_or(0, |id| id.get().into())
+        }
+        // It is about the habbicon somebody shows, if that is what has changed.
+        "@event.habbicon" => {
+            let varied = event.varied.as_ref()?;
+            let is_of_one = matches!(&varied.variable, Variable::BuiltIn(name) if name == HABBICON);
+            let (_, shown) = varied.numbers;
+            return (is_of_one && shown > 0).then_some(shown.into());
         }
         "@chat_type" => event.speech.map_or(UNSAID, |(voice, _)| voice).into(),
         "@chat_style" => event.speech.map_or(UNSAID, |(_, bubble)| bubble).into(),

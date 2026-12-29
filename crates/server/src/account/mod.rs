@@ -16,6 +16,7 @@ use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::effect::Owned;
 use crate::friend::FriendList;
+use crate::habbicon::Album;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::purse::Purse;
@@ -62,6 +63,8 @@ pub struct Account {
     pub recipes: Vec<i32>,
     /// The effects they have.
     pub effects: Vec<Owned>,
+    /// How they stood with habbicons when they came in, if the hotel's database has any. Whoever asks later asks that.
+    pub habbicons: Option<Album>,
     /// The badges they have.
     pub badges: Vec<Badge>,
     /// Whether they have been through the tour a new user gets.

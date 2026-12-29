@@ -140,6 +140,14 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **What is done for one box can be done for three hundred at once.** Every box that was set had all variables of the room worked out anew, each with everything on its square, which
   nobody notices by hand. With a code for a whole room it held up the room and its neighbours for over a second. Look up what is asked for, and count what is looked at in a test instead of
   measuring how long it takes.
+- **Record what waits for something new, and not only the new thing.** Triggers that wait for a habbicon were the first in any recording to wait for a variable that is there by itself. They showed that what an effect changes after a delay
+  is heard at once, and that signals come after everything else, which held for all such variables and had never come up.
+- **Lock before the first look.** In MariaDB the first plain `SELECT` settles how a transaction sees everything from then on, also what somebody else writes while it waits for a row. A code from the shop was looked up first and its
+  user locked after that, so it was used up for a habbicon they had bought meanwhile. `hold` in `purse/table.rs` comes before anything is read; a test has two of them wait behind a third connection, one after the other.
+- **Break what a test is for, and see it fail.** The test that a habbicon counts as a line passed without that rule, for it noted how many had been shown and expected nothing of the number.
+- **Look at who does things in a recording.** The account that had always been used pays nothing in the shop, as staff do, so that a whole recording of purchases said nothing of prices. A copy of the database is the place to change such
+  things, and to have only the rows that are asked about.
+- **Only one recorder at a time.** Two of them write into the same rows, and the port of the second is taken, which its log says and nobody reads. What came out had been changed halfway through and looked like a fault.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

@@ -22,6 +22,7 @@ use super::friends::{self, FriendRequest};
 use super::furniture::{self, FurnitureRequest};
 use super::gestures::GestureRequest;
 use super::guilds::{self, GuildRequest};
+use super::habbicons::{self, HabbiconRequest};
 use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
 use super::invitations::{self, InvitationRequest};
@@ -153,6 +154,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             broadcast::pause_after(header),
             polls::pause_after(header),
             wheel::pause_after(header),
+            habbicons::pause_after(header),
         ]),
     }
 }
@@ -341,6 +343,8 @@ pub enum Request {
     Money(MoneyRequest),
     /// About badges.
     Badges(BadgeRequest),
+    /// About habbicons, or what is new.
+    Habbicon(HabbiconRequest),
     /// It wants something for its navigator.
     Navigator(NavigatorRequest),
     /// It is going.
@@ -579,6 +583,9 @@ fn among_people(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Re
     }
     if let Some(request) = ShopRequest::read(header, body)? {
         return Ok(Some(Request::Shop(request)));
+    }
+    if let Some(request) = HabbiconRequest::read(header, body)? {
+        return Ok(Some(Request::Habbicon(request)));
     }
     if let Some(request) = BadgeRequest::read(header, body)? {
         return Ok(Some(Request::Badges(request)));

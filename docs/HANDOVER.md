@@ -20,7 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own: `Store::advertise` writes one down as boxes do, and `RoomRecord::promotion` has it. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
+Habbicons (`habbicon/`, `hotel/habbicons.rs`, `session/habbicons.rs`), which come from their own window, the shop, prizes and websites, and go over heads and to friends. "Habbicons" in ARCHITECTURE.md says how it works. Whatever gives somebody one next gives a `Good::Habbicon`, or asks for
+`HabbiconRecords::give_habbicon` and tells them by `Hotel::tell_change`. The one over somebody's head is in their `Bearing`, and `use_habbicon` in `facts/setting.rs` is where a room hears of it.
+
+Before that rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own: `Store::advertise` writes one down as boxes do, and `RoomRecord::promotion` has it. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
 `updateitems`, `reloadcontent`), then `housekeeping` and `executecommand`.
 
 Before that furniture, presents, pets, bots and collectibles (`rcon/thing.rs`, `hotel/rcon/things.rs`).
@@ -154,6 +157,9 @@ network, so trading and giving away need not.
 
 An effect goes off once for the same `Errand`, which says where and when it all began. What comes from another room brings its own
 along.
+
+What an effect has wired hear waits until the stack is done, and signals until all else is (`see_to` in `room/wired/mod.rs`). If time had the stack go off, or the effect has waited, both are heard at once (`is_prompt`). Which
+events are meant is for `Cause::is_put_off` to say.
 
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
@@ -327,7 +333,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 1. What is left of furniture waits for another subject: seeds for monster
    plants, and checking sold clothing for changing one's looks.
 2. The rest of RCON.
-3. What is left: habbicons and so on.
+3. What is left of each subject, as [STATUS.md](STATUS.md) has it.
 
 ## Watch out for
 

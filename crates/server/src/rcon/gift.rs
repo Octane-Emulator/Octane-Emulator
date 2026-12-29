@@ -50,6 +50,8 @@ pub enum Gift {
         /// How many of it.
         count: i32,
     },
+    /// A habbicon.
+    Habbicon(i32),
     /// A secret recipe.
     Recipe(Named),
     /// Tokens for the marketplace.
@@ -250,6 +252,7 @@ pub(super) fn read(
         "givebadge" => badges(data),
         "givechatstyle" => number(data, "style_id", "invalid chat style").map(Gift::Bubble),
         "giveeffect" => effect(data),
+        "givehabbicon" => number(data, "habbicon_id", "invalid habbicon").map(Gift::Habbicon),
         "givemarketplacetokens" => amount(data, most.tokens).map(Gift::Tokens),
         "giverecipe" => recipe(data),
         "giverewardtrackpoints" => track_points(data, most.track_points),

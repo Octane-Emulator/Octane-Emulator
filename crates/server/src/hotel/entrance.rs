@@ -11,6 +11,7 @@ use crate::club::packet::Occasion;
 use crate::effect::{Closet, packet as effect};
 use crate::friend::Friend;
 use crate::guild::invitation::packet as invitation;
+use crate::habbicon::packet as habbicon;
 use crate::moderation;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
@@ -108,7 +109,7 @@ impl Hotel {
     }
 
     /// Somebody is let in. Were they in already, somewhere else, they are not any more.
-    fn check_in(&mut self, id: ConnectionId, account: Account, now: Moment) {
+    fn check_in(&mut self, id: ConnectionId, mut account: Account, now: Moment) {
         let user = account.id;
         let name = account.name.to_lowercase();
         if let Some(&earlier) = self.connections.get(&user) {
@@ -130,6 +131,16 @@ impl Hotel {
             account_packet::home_room(&account, &self.house),
             effect::all(&closet, now.seconds()),
             wardrobe,
+        ] {
+            session.send(packet);
+        }
+        if let Some(album) = account.habbicons.take() {
+            session.send(habbicon::owned(&album));
+            if let Some(packet) = habbicon::unseen(&album) {
+                session.send(packet);
+            }
+        }
+        for packet in [
             effect::wears(closet.wears()),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),

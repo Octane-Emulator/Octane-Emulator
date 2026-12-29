@@ -503,11 +503,12 @@ fn in_words(packet: &Packet) -> String {
             format!("named {}", body.read_string().unwrap())
         }
         header @ (1036 | 1446 | 2704) => said(header, &mut body),
-        header @ (1167 | 1474 | 1631 | 2233) => {
+        header @ (1167 | 1474 | 1631 | 2233 | 9410) => {
             let what = match header {
                 1167 => "wears",
                 1474 => "holds",
                 1631 => "does",
+                9410 => "shows",
                 _ => "dances",
             };
             let unit = body.read_i32().unwrap();

@@ -1,6 +1,6 @@
 //! What there is to know of people, bots and pets.
 
-use super::setting::WIRED_EFFECT;
+use super::setting::{HABBICON, WIRED_EFFECT};
 use super::{packed, rounded};
 use crate::room::Ongoing;
 use crate::room::Room;
@@ -113,7 +113,7 @@ impl<C: Client> Room<C> {
             | "@is_idle"
             | "@transaction.in_trade"
             | "@transaction.can_accept" => number() == Some(1),
-            "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" => {
+            "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" | HABBICON => {
                 number().is_some_and(|number| number > 0)
             }
             "@team_score" => team(self.bearing_of(who).effect()).is_some(),
@@ -175,6 +175,8 @@ impl<C: Client> Room<C> {
             ),
             "@dance" => Some(bearing.dancing()),
             "@handitem_id" => Some(bearing.holding()),
+            // A pet has nothing to show one over.
+            HABBICON => (!matches!(who, Who::Pet(_))).then(|| bearing.habbicon(self.wired.now())),
             "@position_x" => Some(unit.position().x.into()),
             "@position_y" => Some(unit.position().y.into()),
             "@position" => Some(packed(unit.position())),

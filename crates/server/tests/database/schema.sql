@@ -2315,3 +2315,40 @@ CREATE TABLE `wired_emulator_settings` (
   `comment` mediumtext NOT NULL,
   PRIMARY KEY (`key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `habbicon_collections` (
+  `id` int(11) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `reward_id` int(11) NOT NULL DEFAULT 0,
+  `cost_credits` int(10) unsigned NOT NULL DEFAULT 0,
+  `cost_points` int(10) unsigned NOT NULL DEFAULT 0,
+  `points_type` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `habbicons` (
+  `id` int(11) NOT NULL,
+  `collection_id` int(11) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `cost_credits` int(10) unsigned NOT NULL DEFAULT 0,
+  `cost_points` int(10) unsigned NOT NULL DEFAULT 0,
+  `points_type` int(10) unsigned NOT NULL DEFAULT 0,
+  `available` tinyint(1) NOT NULL DEFAULT 1,
+  `default_owned` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `collection_id` (`collection_id`),
+  CONSTRAINT `fk_habbicons_collection` FOREIGN KEY (`collection_id`) REFERENCES `habbicon_collections` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_habbicons` (
+  `user_id` int(11) NOT NULL,
+  `habbicon_id` int(11) NOT NULL,
+  `state` tinyint(4) NOT NULL DEFAULT 2,
+  `unseen` tinyint(1) NOT NULL DEFAULT 0,
+  `last_used` bigint(20) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`habbicon_id`),
+  KEY `recent` (`user_id`,`last_used`),
+  KEY `fk_users_habbicons_habbicon` (`habbicon_id`),
+  CONSTRAINT `fk_users_habbicons_habbicon` FOREIGN KEY (`habbicon_id`) REFERENCES `habbicons` (`id`),
+  CONSTRAINT `CONSTRAINT_1` CHECK (`state` in (1,2,3))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

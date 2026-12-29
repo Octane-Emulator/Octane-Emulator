@@ -8,6 +8,7 @@ use super::Offer;
 use super::order;
 use crate::chat::shorten;
 use crate::furniture::{Article, Catalogue, Make, Sort, StoredItem, coloured};
+use crate::habbicon::Change;
 use crate::music::Songs;
 use crate::pet::Fauna;
 use crate::purse::{Booked, Currency};
@@ -70,6 +71,8 @@ pub enum Good {
     Badge(String),
     /// An effect.
     Effect(Effect),
+    /// A habbicon.
+    Habbicon(i32),
     /// A bot.
     Bot {
         /// What it is called.
@@ -144,7 +147,7 @@ pub struct Effect {
 pub enum Way {
     /// Only furniture, which is not rented.
     Furniture,
-    /// Only badges and effects.
+    /// Only badges and effects, or a habbicon.
     Honours,
     /// Only bots and pets.
     Companions,
@@ -220,6 +223,8 @@ pub enum Refusal {
     HasEffect,
     /// There is only a bubble to talk in in it, and they have that.
     HasBubble,
+    /// It is a habbicon, and they have that or can claim it.
+    HasHabbicon,
     /// They have as many boxes that let programs at a room as they can.
     EnoughBoxes(Enough),
     /// They have bought this many copies of editions today, and may not buy more.
@@ -245,6 +250,8 @@ pub struct Receipt {
     pub bots: Vec<Bot>,
     /// Pets.
     pub pets: Vec<Pet>,
+    /// What has become of their habbicons, if they got one.
+    pub habbicon: Option<Box<Change>>,
     /// What they have paid of each currency, and what the books say of it.
     pub paid: Vec<(Currency, i32, Booked)>,
     /// Whether they have the bubble only now.
@@ -303,6 +310,10 @@ pub fn pack(
     (catalogue, fauna): (&Catalogue, &Fauna),
     buyer: &Buyer<'_>,
 ) -> Option<(Way, Vec<Good>)> {
+    let habbicon = offer.record.habbicon;
+    if habbicon > 0 {
+        return Some((Way::Honours, vec![Good::Habbicon(habbicon)]));
+    }
     let articles: Vec<&Article> = offer
         .articles
         .iter()

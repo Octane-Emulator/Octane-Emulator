@@ -45,8 +45,8 @@ pub struct StoredOffer {
     pub position: i32,
     /// For how many days it is rented out, or 0 when it is sold.
     pub rented_for: i32,
-    /// The icon it is, or 0 when it is none.
-    pub icon: i32,
+    /// The habbicon it is, whatever else is said to be in it, or 0 when it is none.
+    pub habbicon: i32,
 }
 
 impl StoredOffer {
@@ -117,7 +117,7 @@ impl Offer {
             .filter_map(|&id| catalogue.article(id))
             .map(|article| article.definition.name.to_lowercase());
         self.record.is_cheaper_by_the_dozen
-            && self.record.icon <= 0
+            && self.record.habbicon <= 0
             && self.record.amount == 1
             && self.record.edition <= 0
             && self.amounts.len() <= 1
@@ -129,7 +129,7 @@ impl Offer {
     }
 
     fn can_be_wrapped(&self, catalogue: &Catalogue) -> bool {
-        self.record.icon <= 0
+        self.record.habbicon <= 0
             && self.record.rented_for <= 0
             && self.is_single()
             && self

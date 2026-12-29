@@ -473,7 +473,7 @@ pub(super) struct Wired {
     /// What has happened while something else was being seen to, and how deep in the middle of other things that was.
     waiting: VecDeque<(Event, u32)>,
     is_busy: bool,
-    /// Whether a signal arrives as soon as it is sent, which it does if time had something go off.
+    /// Whether what effects have wired hear is heard at once, as it is when time had something go off.
     is_prompt: bool,
     /// Whether effects go off that have waited. What they have signalled while something else that comes of
     /// them is seen to is heard when all of them are done.
@@ -888,7 +888,7 @@ impl<C: Client> Room<C> {
             return;
         }
         if self.wired.is_busy {
-            if self.wired.is_prompt && event.signal.is_some() {
+            if self.wired.is_prompt && event.cause.is_put_off() {
                 self.wired.is_prompt = false;
                 self.wired.nesting += 1;
                 let chain = self.wired.chain;
@@ -1002,19 +1002,24 @@ impl<C: Client> Room<C> {
         self.wired.nesting = 1;
         self.wired.chain = Chain::default();
         let outcome = what(self);
-        self.wired.is_prompt = false;
+        // What time has set off sends signals that are seen to in their turn. Those of anything else come after all that
+        // has come of it otherwise.
+        let is_of_time = std::mem::take(&mut self.wired.is_prompt);
         self.wired.is_late = false;
         self.wired.nesting = 1;
         let mut signals = VecDeque::new();
         while let Some((event, nesting)) = self.wired.waiting.pop_front() {
             if event.signal.is_none() || self.wired.shots.are_told_of {
                 self.set_off_in(nesting, &event);
-            } else if self.wired.line.keeps_signals {
-                signals.push_back((event, nesting));
+            } else if is_of_time {
+                self.see_through(|room| room.set_off(&event));
             } else {
-                self.see_through(|room| {
-                    room.set_off(&event);
-                });
+                signals.push_back((event, nesting));
+            }
+        }
+        if !self.wired.line.keeps_signals {
+            for (signal, _) in std::mem::take(&mut signals) {
+                self.see_through(|room| room.set_off(&signal));
             }
         }
         self.wired.waiting = signals;

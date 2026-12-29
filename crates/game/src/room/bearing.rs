@@ -1,5 +1,5 @@
 //! What the others see somebody do besides standing and walking: dancing, wearing an effect, holding
-//! something.
+//! something, showing a habbicon.
 
 use polaris_protocol::{Packet, WriteError};
 
@@ -17,7 +17,12 @@ pub(super) struct Bearing {
     by_box: Option<(i32, u8)>,
     /// For how many more cycles they wear the effect, or `None` for as long as they get no other.
     worn_for: Option<u32>,
+    /// The habbicon over their head, and the pulse at which clients no longer show it.
+    habbicon: Option<(i32, u64)>,
 }
+
+/// For how many pulses clients show a habbicon.
+const SHOWN_FOR: u64 = 120;
 
 /// The effects of somebody swimming: the two ways to swim, and the ring.
 const SWIMMING: [i32; 3] = [29, 30, 185];
@@ -135,6 +140,24 @@ impl Bearing {
         packet::hand_item(unit, item)
     }
 
+    /// Has them show a habbicon from this pulse on, or none any more if it is zero.
+    pub(super) fn show_habbicon(
+        &mut self,
+        unit: i32,
+        habbicon: i32,
+        now: u64,
+    ) -> Result<Packet, WriteError> {
+        let until = now.saturating_add(SHOWN_FOR);
+        self.habbicon = (habbicon > 0).then_some((habbicon, until));
+        packet::habbicon(unit, habbicon)
+    }
+
+    /// The habbicon they show at this pulse. Zero is none.
+    pub(super) fn habbicon(self, now: u64) -> i32 {
+        let shown = self.habbicon.filter(|&(_, until)| now < until);
+        shown.map_or(0, |(habbicon, _)| habbicon)
+    }
+
     /// Empties their hand, which the room is told of some other time.
     pub(super) const fn put_away(&mut self) {
         self.item = 0;
@@ -188,6 +211,19 @@ mod tests {
 
         bearing.hold(1, 5).unwrap();
         assert!(bearing.pass(1, u32::MAX, None).is_none(), "or for good");
+    }
+
+    #[test]
+    fn a_habbicon_is_over_a_head_for_as_long_as_clients_show_it() {
+        let mut bearing = Bearing::default();
+        assert_eq!(bearing.habbicon(0), 0);
+        bearing.show_habbicon(1, 61, 9).unwrap();
+        assert_eq!([9, 128, 129].map(|now| bearing.habbicon(now)), [61, 61, 0]);
+
+        bearing.show_habbicon(1, 62, 120).unwrap();
+        assert_eq!(bearing.habbicon(239), 62, "the next begins anew");
+        bearing.show_habbicon(1, 0, 239).unwrap();
+        assert_eq!(bearing.habbicon(239), 0);
     }
 
     #[test]

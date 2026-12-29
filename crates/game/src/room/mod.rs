@@ -1035,6 +1035,7 @@ impl<C: Client> Room<C> {
             Command::Quiz(question, seconds) => self.ask_everybody(question, seconds),
             Command::Vote(visit, is_yes) => self.vote(visit, is_yes),
             Command::Press(visit, pad) => self.play_pad(visit, &pad),
+            Command::ShowHabbicon(visit, habbicon) => self.use_habbicon(visit, habbicon),
             Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
             Command::UseAt(visit, item, place) => self.use_at(visit, item, place),
             Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),

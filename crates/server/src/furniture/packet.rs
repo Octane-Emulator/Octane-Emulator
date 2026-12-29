@@ -27,6 +27,8 @@ pub const PET: i32 = 3;
 pub const BADGE: i32 = 4;
 /// The client's number for bots among what is new.
 pub const BOT: i32 = 5;
+/// The client's number for habbicons among what is new.
+pub const HABBICON: i32 = 8;
 
 /// Everything somebody has. Copies of what is not in the catalogue are left out.
 ///

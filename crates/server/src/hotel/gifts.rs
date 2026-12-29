@@ -253,7 +253,7 @@ impl Hotel {
             .meant(page, wish.offer, &self.house.shop)
             .ok_or(FAILURE)?;
         let record = &offer.record;
-        if record.icon > 0 || record.rented_for > 0 {
+        if record.habbicon > 0 || record.rented_for > 0 {
             return Err(FORBIDDEN);
         }
         if record.is_for_the_club && !shopper.is_in_club {

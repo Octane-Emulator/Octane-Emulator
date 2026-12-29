@@ -53,6 +53,7 @@ use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::habbicon::records::HabbiconRecords;
 use crate::handout::records::PrizeRecords;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::link::{Endpoint, Networks};
@@ -158,6 +159,7 @@ pub trait Store:
     + ChestRecords
     + RconRecords
     + BountyRecords
+    + HabbiconRecords
     + Send
     + Sync
     + 'static

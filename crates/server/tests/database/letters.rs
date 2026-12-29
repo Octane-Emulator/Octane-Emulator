@@ -1,6 +1,6 @@
 //! What friends have written to each other.
 
-use polaris_server::friend::letter::{Draft, Letter};
+use polaris_server::friend::letter::{Draft, Letter, TEXT};
 use polaris_server::store::Store;
 
 use crate::fixture::Fixture;
@@ -19,6 +19,7 @@ fn hotel_with_people() -> Option<Fixture> {
 fn draft(from: i32, text: &str) -> Draft {
     Draft {
         from,
+        kind: TEXT,
         text: text.to_owned(),
         extra: None,
     }

@@ -14,6 +14,7 @@ use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Due, Step};
 use crate::clothing::packet::redeemed;
 use crate::club::{Bill, Club, Joined, Joining};
+use crate::habbicon::Refusal;
 use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::purse::Currency;
 use crate::rcon::gift::{Gift, Named};
@@ -90,6 +91,7 @@ impl Hotel {
                 lasts,
                 count,
             } => self.give_effects(by, user, (effect, lasts), count),
+            Gift::Habbicon(habbicon) => self.send_habbicon(by, user, habbicon),
             Gift::Recipe(recipe) => self.give_away_recipe(by, user, &recipe),
             Gift::Tokens(tokens) => {
                 let parcel = Parcel::new(by, user, "failed to give marketplace tokens");
@@ -334,6 +336,26 @@ impl Hotel {
                     for _ in 0..times {
                         hotel.tell(id, notice::effect(owned.effect, lasts));
                     }
+                }
+            },
+        );
+    }
+
+    fn send_habbicon(&self, by: Waiting, user: i32, habbicon: i32) {
+        self.hand_from_site(
+            Parcel::new(by, user, "failed to give habbicon"),
+            move |store| {
+                let given = store.give_habbicon(user, habbicon)?;
+                Ok(given.map_err(|why| {
+                    Reply::refused(match why {
+                        Refusal::Already => "habbicon already owned",
+                        _ => "habbicon not found",
+                    })
+                }))
+            },
+            move |hotel, change, _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.tell_change(id, change);
                 }
             },
         );

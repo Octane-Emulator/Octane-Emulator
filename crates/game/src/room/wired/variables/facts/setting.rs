@@ -7,9 +7,10 @@ use crate::furniture::wired::{Holder, Moments, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
 use crate::room::colouring::colour_of;
+use crate::room::goal::Goal;
 use crate::room::ledger::Entry;
 use crate::room::rights::Rights;
-use crate::room::visitor::Client;
+use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::{Cause, Event, Who};
 use crate::room::wired::moves::{Manner, Move, is_as_high};
 use crate::room::wired::variables::Keeper;
@@ -21,6 +22,10 @@ use crate::walking::Unit;
 pub(in crate::room::wired) const HAND: &str = "@handitem_id";
 /// The effect a box has them wear.
 pub(super) const WIRED_EFFECT: &str = "@wired_effect";
+/// The habbicon they show over their head.
+pub(super) const HABBICON: &str = "@habbicon";
+/// The highest number a habbicon can have.
+const HIGHEST_HABBICON: i32 = 1_000_000;
 /// Whether they have rights in the room.
 const RIGHTS: &str = "@has_rights";
 /// The column and the row somebody or something is in.
@@ -265,6 +270,7 @@ impl<C: Client> Room<C> {
                 true
             }
             WIRED_EFFECT => self.set_outfit(who, number),
+            HABBICON => self.show_habbicon(who, number.max(0)),
             // Whoever rides wears what the saddle has them wear, and nothing else.
             "@effect_id" if self.has_another_saddle(who, number) => true,
             "@effect_id" | HAND if number >= 0 => {
@@ -285,6 +291,34 @@ impl<C: Client> Room<C> {
             }
             _ => false,
         }
+    }
+
+    /// Has somebody show a habbicon, whether it is theirs or not, or none any more if it is zero. It says whether they can.
+    fn show_habbicon(&mut self, who: Who, habbicon: i32) -> bool {
+        if matches!(who, Who::Pet(_)) || habbicon > HIGHEST_HABBICON {
+            return false;
+        }
+        let now = self.wired.now();
+        let Some(unit) = self.unit_of(who).map(Unit::id) else {
+            return false;
+        };
+        let packet = self.bearing_of_mut(who);
+        let packet = packet.map(|bearing| bearing.show_habbicon(unit, habbicon, now));
+        if let Some(packet) = packet {
+            self.tell(packet);
+        }
+        true
+    }
+
+    /// Somebody shows a habbicon of theirs. Boxes that wait for that hear of it.
+    pub(in crate::room) fn use_habbicon(&mut self, visit: VisitId, habbicon: i32) {
+        let who = Who::Visitor(visit);
+        let before = self.fact_of_somebody(who, HABBICON);
+        if habbicon <= 0 || before.is_none() || !self.show_habbicon(who, habbicon) {
+            return;
+        }
+        self.tell_of_fact(Some(who), None, HABBICON, before, Some(habbicon));
+        self.strive(visit, Goal::UseHabbicon);
     }
 
     /// Changes something about a piece, and says whether it could. What hangs on a wall only has a state, and can be

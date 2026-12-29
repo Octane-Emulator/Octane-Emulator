@@ -84,6 +84,7 @@ use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
 use crate::cabinet::Cabinet;
+use crate::habbicon_memory::Habbicons;
 use crate::market_memory::Market;
 use crate::promise_memory::Promises;
 use crate::quest_memory::Kept as KeptQuests;
@@ -222,6 +223,8 @@ pub(crate) struct Tables {
     pub(crate) come: HashMap<String, (i32, i32)>,
     /// Everything about collectibles.
     pub(crate) cabinet: Cabinet,
+    /// Everything about habbicons.
+    pub(crate) habbicons: Habbicons,
     /// Which recipes people have found out, each with whom.
     pub(crate) found: Vec<(i32, i32)>,
     /// Who has had which of it put in their wardrobe.
@@ -440,6 +443,10 @@ impl Tables {
                 receipt.badges.push(badge);
             }
             Good::Effect(effect) => receipt.effects.push(*effect),
+            Good::Habbicon(habbicon) => {
+                let change = self.give_habbicon(order.user, *habbicon);
+                receipt.habbicon = change.ok().map(Box::new);
+            }
             Good::Bot { name, .. } => {
                 let bot = Bot {
                     name: name.clone(),
@@ -627,6 +634,7 @@ impl Store for Memory {
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        account.habbicons = Some(tables.habbicons.album(account.id));
         account.badges = crate::handout_memory::badges(&tables, account.id);
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
@@ -1024,6 +1032,11 @@ impl Store for Memory {
                 && tables.badges.contains(&(order.user, code.clone()))
             {
                 return Ok(Outcome::Refused(Refusal::HasBadge));
+            }
+            if let Good::Habbicon(habbicon) = good
+                && let Some(refusal) = tables.unsaleable(order.user, *habbicon)
+            {
+                return Ok(Outcome::Refused(refusal));
             }
         }
         let (credits, points) = order.charge();
@@ -2778,7 +2791,7 @@ impl Store for Memory {
             id: i32::try_from(tables.letters.len()).unwrap() + 1,
             conversation,
             from: draft.from,
-            kind: 0,
+            kind: draft.kind,
             text: draft.text.clone(),
             extra: draft.extra.clone().unwrap_or_default(),
             at: now,

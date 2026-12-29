@@ -475,7 +475,12 @@ impl Hotel {
         if record.is_for_the_club && !is_in_club {
             return refuse(Setback::ForTheClub);
         }
-        let bubble = self.editor.bubbles.sold_as(record.id);
+        // A habbicon is all there is in its offer.
+        let bubble = if record.habbicon > 0 {
+            0
+        } else {
+            self.editor.bubbles.sold_as(record.id)
+        };
         if self.shop.is_sold_out(offer) {
             self.tell(id, notice::sold_out());
             return None;
@@ -501,7 +506,6 @@ impl Hotel {
             self.tell(id, notice::too_poor(lacks.0, lacks.1, record.currency));
             return None;
         }
-        // Icons of somebody's own are not here yet.
         let engraved =
             |text: &str| self.engraving(&account.name, &self.censored(text, account), now);
         let buyer = Buyer {
@@ -517,7 +521,11 @@ impl Hotel {
             songs: &self.songs,
         };
         let packed = pack(offer, amount, (&self.catalogue, &self.fauna), &buyer);
-        let Some((way, goods)) = packed.filter(|_| record.icon <= 0) else {
+        if record.habbicon > 0 && offer.is_limited() {
+            tracing::info!(offer = record.id, "not sold: a habbicon has no edition");
+            return refuse(Setback::Forbidden);
+        }
+        let Some((way, goods)) = packed else {
             tracing::info!(offer = record.id, "not sold: what is in it cannot be made");
             return refuse(Setback::Failure);
         };
@@ -601,8 +609,8 @@ impl Hotel {
                 self.hand_over(order, *receipt, now);
                 let sold = self.shop.offer(Wing::Normal, order.offer);
                 let has_furniture = sold.is_some_and(|sold| {
-                    self.articles_of(sold)
-                        .any(|one| matches!(one.sort, Sort::Floor | Sort::Wall))
+                    let is_furniture = |one: &Article| matches!(one.sort, Sort::Floor | Sort::Wall);
+                    sold.record.habbicon <= 0 && self.articles_of(sold).any(is_furniture)
                 });
                 if has_furniture {
                     self.strive(order.user, Goal::BuyFurniture, now);
@@ -665,7 +673,9 @@ impl Hotel {
                     notice::too_poor(order.credits > 0, order.points > 0, order.currency.get());
                 self.tell(id, packet);
             }
-            Refusal::Impossible => self.tell(id, notice::setback(Setback::Failure)),
+            Refusal::HasHabbicon | Refusal::Impossible => {
+                self.tell(id, notice::setback(Setback::Failure));
+            }
         }
     }
 
@@ -674,6 +684,9 @@ impl Hotel {
         let Some(&id) = self.connections.get(&order.user) else {
             return;
         };
+        if receipt.habbicon.is_some() {
+            return self.hand_over_habbicon(id, order, receipt, now);
+        }
         let new = [
             (
                 FURNITURE,

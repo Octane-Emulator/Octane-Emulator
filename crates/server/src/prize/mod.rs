@@ -1,4 +1,4 @@
-//! What people get for the tasks of the day and on the tracks: money, a badge, furniture, a bot or a pet.
+//! What people get for the tasks of the day and on the tracks: money, a badge, furniture, a habbicon, a bot or a pet.
 //!
 //! The emulator's database says it in words, which staff type into a form. What cannot be read there is a prize nobody can
 //! be given.
@@ -288,7 +288,8 @@ impl Reward {
             }),
             Prize::Pet(pet) => present.goods.extend(pet.goods(catalogue, fauna)),
             Prize::Unknown => {}
-            Prize::Habbicon(_) | Prize::Unreadable => return None,
+            Prize::Habbicon(habbicon) => present.goods.push(Good::Habbicon(habbicon)),
+            Prize::Unreadable => return None,
         }
         Some(present)
     }

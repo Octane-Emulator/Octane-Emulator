@@ -115,16 +115,11 @@ impl Hotel {
             return;
         };
         let mut reward = task.reward.clone();
-        match reward.prize() {
-            Prize::Money(currency) if currency.get() == 0 && is_member => {
-                reward.amount = reward.amount.saturating_mul(2);
-            }
-            // The hotel does not have these yet. It waits for them.
-            Prize::Habbicon(_) => {
-                tracing::warn!(task = task.id, "nobody can be given a habbicon yet");
-                return;
-            }
-            _ => {}
+        if let Prize::Money(currency) = reward.prize()
+            && currency.get() == 0
+            && is_member
+        {
+            reward.amount = reward.amount.saturating_mul(2);
         }
         let known = (&*self.catalogue, &self.fauna);
         let present = reward.present(user, name_of_reward(user, at), known);

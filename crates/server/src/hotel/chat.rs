@@ -13,7 +13,7 @@ use crate::session::Session;
 /// Whoever holds this is never muted.
 const NEVER_MUTED: &str = "acc_nomute";
 /// Whoever holds this may say as much as they like at once.
-const NEVER_FLOODS: &str = "acc_chat_no_flood";
+pub(super) const NEVER_FLOODS: &str = "acc_chat_no_flood";
 /// Whoever holds this is not ignored, unless the hotel lets its staff be.
 const NOT_IGNORED: &str = "acc_unignorable";
 

@@ -231,7 +231,11 @@ impl Hotel {
             .map(|good| match good {
                 Good::Furniture { is_pair: true, .. } => 2,
                 Good::Furniture { .. } => 1,
-                Good::Badge(_) | Good::Effect(_) | Good::Bot { .. } | Good::Pet { .. } => 0,
+                Good::Badge(_)
+                | Good::Effect(_)
+                | Good::Habbicon(_)
+                | Good::Bot { .. }
+                | Good::Pet { .. } => 0,
             })
             .sum();
         let has = self.guest(id).map_or(0, |guest| guest.furniture.len());

@@ -19,6 +19,7 @@ use crate::effect::{Owned, table as effects};
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
+use crate::habbicon::{Album, table as habbicons};
 use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
@@ -137,6 +138,10 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         clothing: clothing::of(conn, user)?,
         parts: collectibles::parts(conn, user)?,
         effects: effects::of(conn, user)?,
+        // Nobody stays outside for these.
+        habbicons: habbicons::album(conn, user)
+            .inspect_err(|error| tracing::error!(user, %error, "nobody knows their habbicons"))
+            .ok(),
     };
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
     let clubs = [
@@ -336,6 +341,7 @@ struct Wardrobe {
     /// The parts of a figure they have as collectibles.
     parts: Vec<i32>,
     effects: Vec<Owned>,
+    habbicons: Option<Album>,
 }
 
 /// What is known of somebody from other tables than their own.
@@ -374,6 +380,7 @@ fn account(
                 clothing,
                 parts: collected_parts,
                 effects,
+                habbicons,
             },
         recipes,
         navigator,
@@ -406,6 +413,7 @@ fn account(
         collected_parts,
         recipes,
         effects,
+        habbicons,
         badges,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {

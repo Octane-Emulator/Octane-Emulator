@@ -16,11 +16,12 @@ use crate::chat::shorten;
 use crate::command::Typed;
 use crate::command::packet::staff_chat;
 use crate::friend::letter::{
-    Addressee, Conversation, Draft, LONGEST, Letter, PICTURE, Page, Read, Sent, TEXT, Undelivered,
+    Addressee, Conversation, Draft, HABBICON, LONGEST, Letter, Page, Read, Sent, TEXT, Undelivered,
     Unsent, Waiting, page, read, read_all_with,
 };
 use crate::friend::post::{self, Delivery};
 use crate::friend::{STAFF, STAFF_CHAT};
+use crate::habbicon::Album;
 use crate::navigator::trim;
 use crate::session::LetterRequest;
 use crate::store::{Store, StoreError};
@@ -55,12 +56,15 @@ pub enum Answer {
     /// How far they have read, and with whom, if that is somebody who is to know.
     Read(Option<i32>, Result<Option<Read>, StoreError>),
     /// What became of something they have sent, which their client knows by this number.
-    Sent(i32, Result<Result<Sent, Unsent>, StoreError>),
+    Sent(i32, Result<Result<Posted, Unsent>, StoreError>),
     /// What was kept for them.
     HandedOver(Result<Vec<Waiting>, StoreError>),
     /// Something is kept for this friend of theirs.
     Kept(i32, Result<(), StoreError>),
 }
+
+/// A letter that was sent, and how whoever sent it stands with habbicons if it was one.
+type Posted = (Sent, Option<Box<Album>>);
 
 impl Hotel {
     /// Somebody writes something, or asks what was written.
@@ -251,6 +255,7 @@ impl Hotel {
             move |store| {
                 let draft = Draft {
                     from,
+                    kind: TEXT,
                     text,
                     extra: None,
                 };
@@ -374,7 +379,7 @@ impl Hotel {
             return Err(Unsent::Failed);
         }
         let parcel = parcel.ok_or(Unsent::Unfit)?;
-        if ![TEXT, PICTURE].contains(&parcel.kind) {
+        if ![TEXT, HABBICON].contains(&parcel.kind) {
             return Err(Unsent::Unfit);
         }
         if self.writes_too_fast(id, now) {
@@ -389,17 +394,8 @@ impl Hotel {
             Addressee::Staff => return self.send_to_staff(id, &parcel, now),
             _ => {}
         }
-        if parcel.kind == PICTURE {
-            // Nobody has any yet.
-            let is_number = parcel.text.parse::<i32>().is_ok();
-            return Err(if is_number {
-                Unsent::NotAllowed
-            } else {
-                Unsent::Unfit
-            });
-        }
         let friends: HashSet<i32> = friends.friends.keys().copied().collect();
-        let text = if self.house.friends.filters {
+        let text = if parcel.kind == TEXT && self.house.friends.filters {
             self.reword(id, &parcel.text, now)
         } else {
             parcel.text
@@ -408,26 +404,44 @@ impl Hotel {
         let (to, number) = (parcel.to, parcel.number);
         let draft = Draft {
             from: user,
+            kind: parcel.kind,
             text,
             extra: Some(parcel.extra),
         };
         self.ask_letters(
             user,
-            move |store, user| {
-                let now = now.seconds();
-                match to {
+            move |store, _| {
+                let sent = match to {
                     Addressee::Conversation(conversation) => {
-                        draft.send_in(conversation, &friends, store, now)
+                        draft.send_in(conversation, &friends, store, now.seconds())?
                     }
                     Addressee::User(other) => {
-                        let sent = draft.send_to(other, store, now)?;
-                        if keeps_log && sent.is_ok() {
-                            store.log_letter(user, other, &draft.text, now)?;
+                        let sent = draft.send_to(other, store, now.seconds())?;
+                        if let (true, Ok(sent)) = (keeps_log, &sent) {
+                            let icon = sent
+                                .habbicon
+                                .as_ref()
+                                .map(|icon| format!(":{}:", icon.name));
+                            let text = icon.as_ref().unwrap_or(&draft.text);
+                            store.log_letter(user, other, text, now.seconds())?;
                         }
-                        Ok(sent)
+                        sent
                     }
-                    Addressee::Staff => Ok(Err(Unsent::NotAllowed)),
-                }
+                    Addressee::Staff => Err(Unsent::NotAllowed),
+                };
+                let sent = match sent {
+                    Ok(sent) => sent,
+                    Err(why) => return Ok(Err(why)),
+                };
+                let album = sent.habbicon.as_ref().and_then(|icon| {
+                    // It is sent already, whatever comes of this.
+                    store
+                        .use_habbicon(user, icon.id, now.millis)
+                        .inspect_err(|error| tracing::warn!(user, %error, "it is not written down"))
+                        .ok()
+                        .flatten()
+                });
+                Ok(Ok((sent, album.map(Box::new))))
             },
             move |sent| Answer::Sent(number, sent),
         );
@@ -483,12 +497,15 @@ impl Hotel {
                     }
                 }
             }
-            Answer::Sent(number, Ok(Ok(sent))) => {
+            Answer::Sent(number, Ok(Ok((sent, album)))) => {
                 self.tell(id, post::noted(number, &sent.letter));
                 for other in &sent.to {
                     if let Some(&there) = self.connections.get(other) {
                         self.tell(there, post::letter(&sent.letter));
                     }
+                }
+                if let Some(album) = album {
+                    self.show_album(id, &album);
                 }
             }
             Answer::Sent(number, Ok(Err(why))) => self.tell(id, post::unsent(number, why)),

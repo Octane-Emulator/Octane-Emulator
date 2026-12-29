@@ -67,6 +67,16 @@ pub(crate) fn exchange(
     finish(work, verdict)
 }
 
+/// Whether there is such a user, with whom nobody else does anything until this is done.
+///
+/// The first plain look at a table settles how a transaction sees them all from then on. So this comes before any such look,
+/// or what somebody else has done while this waited is not seen.
+pub(crate) fn hold(work: &mut Work<'_>, user: i32) -> Result<bool, StoreError> {
+    let who: Option<i32> =
+        work.exec_first("SELECT id FROM users WHERE id = ? FOR UPDATE", (user,))?;
+    Ok(who.is_some())
+}
+
 /// The same as [`book`] with whatever else is to be done together. Whoever calls this undoes it all
 /// when something is refused.
 pub(crate) fn book_within(

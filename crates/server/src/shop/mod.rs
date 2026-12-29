@@ -734,7 +734,7 @@ impl Shelves {
         for offer in offers {
             if let Some(problem) = offer.problem() {
                 tracing::error!(offer = offer.id, problem, "an offer is left out");
-            } else if (offer.contents != "0" || offer.icon > 0)
+            } else if (offer.contents != "0" || offer.habbicon > 0)
                 && self.pages.contains_key(&offer.page)
             {
                 sold.insert(offer.id, offer);

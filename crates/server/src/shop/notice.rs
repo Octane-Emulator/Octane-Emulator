@@ -59,6 +59,17 @@ pub fn setback(why: Setback) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// The same with the number that other places have for why.
+///
+/// # Errors
+///
+/// Never.
+pub fn failed(number: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(FAILED);
+    packet.write_i32(number);
+    Packet::seal(packet)
+}
+
 /// Somebody does not have the credits, or not enough of the other currency, or neither.
 ///
 /// # Errors

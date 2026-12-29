@@ -269,7 +269,13 @@ fn write(
         .exec_iter(
             "INSERT INTO messenger_messages (conversation_id, sender_id, type, message, metadata) \
              VALUES (?, ?, ?, ?, ?)",
-            (conversation, draft.from, TEXT, &draft.text, &draft.extra),
+            (
+                conversation,
+                draft.from,
+                draft.kind,
+                &draft.text,
+                &draft.extra,
+            ),
         )?
         .last_insert_id();
     work.exec_drop(
@@ -280,7 +286,7 @@ fn write(
         id: number(id)?,
         conversation,
         from: draft.from,
-        kind: TEXT,
+        kind: draft.kind,
         text: draft.text.clone(),
         extra: draft.extra.clone().unwrap_or_default(),
         at: now,

@@ -271,8 +271,8 @@ pub(crate) fn write_offer(
     offer: &Offer,
 ) -> Result<(), WriteError> {
     let record = &offer.record;
-    let is_icon = record.icon > 0;
-    let bubble = if is_icon {
+    let is_habbicon = record.habbicon > 0;
+    let bubble = if is_habbicon {
         0
     } else {
         counter.bubbles.sold_as(record.id)
@@ -286,9 +286,9 @@ pub(crate) fn write_offer(
     // A speech bubble is somebody's own, and in no box.
     packet.write_bool(bubble <= 0 && offer.is_giftable);
 
-    if is_icon {
+    if is_habbicon {
         packet.write_i32(1);
-        write_other(packet, "habbicon", record.icon)?;
+        write_other(packet, "habbicon", record.habbicon)?;
     } else {
         let extra = usize::from(bubble > 0);
         packet.write_i32(count(offer.articles.len().saturating_add(extra)));
