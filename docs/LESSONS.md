@@ -154,6 +154,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   keep one of each, and have the other's callers go through it.
 - **A merge that compiles can still have a query twice in itself.** A join and a table had been added by both sides at different places, so git kept both. Only the database tests
   showed it. Run them over both structures, and replay every recording, before a merge is pushed.
+- **Two questions to the database under two keys are answered in either order.** What a client has to hear one after the other is asked for in one piece of work. Running one part of the
+  tests of the hotel four times at once showed it in half of the runs, where the whole of it had passed three times.
 - **When the emulator moves on, a recording may be what is wrong.** What a mannequin puts on somebody no longer agreed, because the emulator had changed it. Read its changes first, and record again
   from the newer version instead of changing the Rust back.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no

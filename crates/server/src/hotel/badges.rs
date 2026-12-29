@@ -2,9 +2,11 @@
 
 use polaris_net::ConnectionId;
 
+use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message};
 use crate::badge::packet;
+use crate::insignia::packet as shown;
 use crate::session::InsigniaRequest;
 use crate::shop::NewBadge;
 use crate::store::{Desk, StoreError};
@@ -38,14 +40,21 @@ impl Hotel {
         self.see_to_insignia(id, InsigniaRequest::All);
     }
 
-    /// Has whoever sees somebody know what they wear now.
-    fn show_worn(&self, id: ConnectionId, user: i32) {
+    /// Tells somebody which badges they have left, and then whoever sees them which of those they wear. Both are asked for at
+    /// once, for otherwise either may come first.
+    fn show_what_is_left(&self, id: ConnectionId, user: i32) {
         self.ask_then(
-            MOVABLES,
-            move |store| store.insignia_worn(user),
-            move |hotel, worn, _| match worn {
-                Ok(worn) => hotel.show_insignia(id, user, &worn),
-                Err(error) => tracing::error!(user, %error, "nobody knows which badges they wear"),
+            key(user),
+            move |store| Ok((store.insignia(user)?, store.insignia_worn(user)?)),
+            move |hotel, left, _| match left {
+                Ok((all, worn)) => {
+                    hotel.tell(id, shown::all(&all));
+                    hotel.show_insignia(id, user, &worn);
+                }
+                Err(error) => {
+                    let error: StoreError = error;
+                    tracing::error!(user, %error, "nobody knows which badges they have");
+                }
             },
         );
     }
@@ -76,8 +85,7 @@ impl Hotel {
         let guest = self.guest_called(user);
         let is_gone = guest.is_some_and(|guest| guest.lose_badge(code));
         if is_gone && let Some(&id) = self.connections.get(&user) {
-            self.show_badges(id);
-            self.show_worn(id, user);
+            self.show_what_is_left(id, user);
         }
     }
 
