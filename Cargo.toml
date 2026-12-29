@@ -17,7 +17,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/Polaris-Octane/polaris-rs"
+repository = "https://github.com/Octane-Emulator/polaris-rs"
 
 [workspace.dependencies]
 polaris-protocol = { path = "crates/protocol" }
