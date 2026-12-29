@@ -86,6 +86,16 @@ impl Clock {
         })
     }
 
+    /// The time it is for whatever flies, in thousandths of a second. It is the same but for what happens once the pulses of a
+    /// cycle have been seen to, which belongs to the beginning of that.
+    pub(super) fn time_of_flight(&self) -> u64 {
+        if self.is_ahead && !self.is_between {
+            thousandths(self.cycle_began())
+        } else {
+            self.time()
+        }
+    }
+
     /// The first pulse by which so many have gone by.
     pub(super) const fn after(&self, pulses: u64) -> u64 {
         if self.is_between {

@@ -42,6 +42,7 @@ mod pursuits;
 mod rankings;
 mod riders;
 mod scenes;
+mod shots;
 mod signals;
 mod supplies;
 mod surroundings;

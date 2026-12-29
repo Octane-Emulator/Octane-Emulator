@@ -34,7 +34,7 @@ impl<C: Client> Room<C> {
                 }
             }
             Deed::Push { users, push } => {
-                let manner = self.manner_of(id, scene);
+                let manner = self.manner_for_people(id, scene);
                 for who in self.people_for(*users, scene) {
                     self.push_somebody(&manner, who, *push);
                 }
@@ -44,7 +44,7 @@ impl<C: Client> Room<C> {
                 push,
                 squares,
             } => {
-                let manner = self.manner_of(id, scene);
+                let manner = self.manner_for_people(id, scene);
                 for who in self.people_for(*users, scene) {
                     self.push_far(&manner, who, *push, *squares);
                 }
@@ -77,7 +77,7 @@ impl<C: Client> Room<C> {
                 let Some(&onto) = self.furniture_for(picks, scene).last() else {
                     return;
                 };
-                let manner = self.manner_of(id, scene);
+                let manner = self.manner_for_people(id, scene);
                 for who in self.people_for(*users, scene) {
                     if matches!(who, Who::Visitor(_)) {
                         self.put_somebody_on(&manner, who, onto, *resume);

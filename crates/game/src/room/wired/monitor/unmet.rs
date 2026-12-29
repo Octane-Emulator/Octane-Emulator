@@ -10,14 +10,6 @@ pub(in crate::room::wired) struct Unmet {
 }
 
 impl Unmet {
-    /// There was everything.
-    pub(in crate::room::wired) const fn none() -> Self {
-        Self {
-            furni: Vec::new(),
-            people: Vec::new(),
-        }
-    }
-
     /// There is no furniture where it was looked for.
     pub(in crate::room::wired) fn no_furni(&mut self, source: FurniSource) {
         if !self.furni.contains(&source) {
@@ -29,16 +21,6 @@ impl Unmet {
     pub(in crate::room::wired) fn nobody(&mut self, source: UserSource) {
         if !self.people.contains(&source) {
             self.people.push(source);
-        }
-    }
-
-    /// The same is amiss here as there.
-    pub(in crate::room::wired) fn join(&mut self, other: &Self) {
-        for &source in &other.furni {
-            self.no_furni(source);
-        }
-        for &source in &other.people {
-            self.nobody(source);
         }
     }
 

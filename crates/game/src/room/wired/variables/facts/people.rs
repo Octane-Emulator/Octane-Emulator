@@ -1,5 +1,6 @@
 //! What there is to know of people, bots and pets.
 
+use super::setting::WIRED_EFFECT;
 use super::{packed, rounded};
 use crate::room::Ongoing;
 use crate::room::Room;
@@ -100,13 +101,15 @@ impl<C: Client> Room<C> {
         match name {
             "@index" | "@type" | "@level" | "@achievement_score" | "@position_x"
             | "@position_y" | "@position" | "@direction" | "@altitude" => true,
-            "@gender" => !matches!(who, Who::Pet(_)),
+            "@gender" | WIRED_EFFECT => !matches!(who, Who::Pet(_)),
             "@is_hc"
             | "@has_rights"
             | "@is_group_admin"
             | "@is_owner"
             | "@is_muted"
+            | "@is_trading"
             | "@is_frozen"
+            | "@is_camera_controlled"
             | "@is_idle"
             | "@transaction.in_trade"
             | "@transaction.can_accept" => number() == Some(1),
@@ -152,11 +155,12 @@ impl<C: Client> Room<C> {
                 let is_silent = person.companion.is_some_and(|pet| pet.is_silent);
                 Some((is_silent || visitor.is_some_and(|v| v.is_mute(now))).into())
             }
-            // Nobody trades with anybody here yet.
-            "@is_trading" => Some(0),
+            "@is_trading" => is_so(&|visitor| visitor.is_trading),
+            "@is_camera_controlled" => is_so(&|visitor| visitor.view.is_guided()),
             "@is_frozen" => Some(visitor.is_some_and(|v| self.is_frozen(v.visit)).into()),
             "@is_idle" => is_so(&|visitor| visitor.idleness.is_asleep()),
             "@effect_id" => Some(bearing.effect()),
+            WIRED_EFFECT => (!matches!(who, Who::Pet(_))).then(|| bearing.worn_by_box()),
             "@team_score" => {
                 let team = visitor.and_then(|visitor| self.team_of(visitor.visit))?;
                 Some(self.standing(visitor.map(|visitor| visitor.visit), team).0)

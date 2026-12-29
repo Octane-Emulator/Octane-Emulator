@@ -331,6 +331,15 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Tells everybody how something is about to move, if it is told piece by piece. Whoever throws it turns after that.
+    pub(super) fn tell_bends_at_once(&mut self) {
+        let news = &mut self.wired.news;
+        if news.is_loose && news.open == 0 {
+            let bends = std::mem::take(&mut news.batch.bends);
+            self.tell_of_bends(&bends);
+        }
+    }
+
     /// Has everybody see the state something is in by now, along with all else that is being done.
     pub(in crate::room) fn show_by_wired(&mut self, id: ItemId) {
         self.wired.news.state(id);

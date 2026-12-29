@@ -413,6 +413,16 @@ fn said(header: u16, body: &mut PacketReader<'_>) -> String {
     format!("{unit} {manner} {said}{of_team}")
 }
 
+/// Things, or people, go along a curve.
+fn bent(body: &mut PacketReader<'_>) -> String {
+    let count = body.read_i32().unwrap();
+    let ids: Vec<String> = (0..count)
+        .map(|_| body.read_i32().unwrap().to_string())
+        .collect();
+    let [shape, amount, _, _] = [(); 4].map(|()| body.read_i32().unwrap());
+    format!("{} go along curve {shape} by {amount}", ids.join(","))
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -448,6 +458,7 @@ fn in_words(packet: &Packet) -> String {
         1112 | 1411 | 1554 => of_screen(packet.header().get(), &mut body),
         34 | 105 | 469 => of_music(packet.header().get(), &mut body),
         558 => "heights have changed".to_owned(),
+        5110 => bent(&mut body),
         596 => "a box waits no more".to_owned(),
         347 => environment(&mut body),
         3201 => "a box waits".to_owned(),

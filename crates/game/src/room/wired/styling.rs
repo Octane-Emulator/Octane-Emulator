@@ -104,24 +104,41 @@ impl<C: Client> Room<C> {
             let item = self.ground.arrangement.item(chosen);
             let effect = item.zip(gender);
             if let Some(effect) = effect.and_then(|(item, gender)| item.effect_for(gender)) {
-                self.dress_one(visit, effect);
+                self.dress_one(Who::Visitor(visit), effect);
             }
         }
     }
 
     fn dress_in(&mut self, scene: &Scene, outfit: &Outfit) {
         for visit in self.visitors_for(outfit.users, scene) {
-            self.dress_one(visit, outfit.effect);
+            self.dress_one(Who::Visitor(visit), outfit.effect);
         }
     }
 
-    /// Has somebody wear an effect whatever they have on. Zero only takes off what a box has them wear.
-    fn dress_one(&mut self, visit: VisitId, effect: i32) {
-        let who = Who::Visitor(visit);
+    /// Has somebody wear an effect whatever they have on. Zero only takes off what a box has them wear. It says whether they
+    /// wear what they were to.
+    fn dress_one(&mut self, who: Who, effect: i32) -> bool {
         let is_nothing = effect == 0 && self.bearing_of(who).priority().is_none();
-        if effect >= 0 && !is_nothing && !self.is_reserved(who, effect) {
-            self.have_wear(who, effect, Costume::TOP_PRIORITY);
+        if effect < 0 || is_nothing || self.is_reserved(who, effect) {
+            return false;
         }
+        let has_changed = self.have_wear(who, effect, Costume::TOP_PRIORITY);
+        if effect == 0
+            && !has_changed
+            && let Some(bearing) = self.bearing_of_mut(who)
+        {
+            // Whoever rides keeps what the saddle has them wear. It is no box any more that does.
+            bearing.unmark();
+            return true;
+        }
+        has_changed
+    }
+
+    /// The same because a variable says so, for people and bots, and only of the effects boxes offer in the room.
+    pub(super) fn set_outfit(&mut self, who: Who, effect: i32) -> bool {
+        let wardrobe = &self.settings.wired.wardrobe;
+        let offered = wardrobe.in_room(&self.ground.arrangement);
+        !matches!(who, Who::Pet(_)) && offered.contains(&effect) && self.dress_one(who, effect)
     }
 
     /// Whether an effect is not for everybody, and not for them either. Bots and pets may wear any.
@@ -136,23 +153,26 @@ impl<C: Client> Room<C> {
             .is_some_and(|(&lowest, rank)| rank < lowest)
     }
 
-    /// Has somebody wear an effect because a box says so. Whoever rides keeps the one of the saddle.
-    fn have_wear(&mut self, who: Who, effect: i32, priority: u8) {
+    /// Has somebody wear an effect because a box says so, and says whether they do. Whoever rides keeps the one of the
+    /// saddle.
+    fn have_wear(&mut self, who: Who, effect: i32, priority: u8) -> bool {
         if let Who::Visitor(visit) = who
             && self.saddle_effect(visit).is_some_and(|only| only != effect)
         {
-            return;
+            return false;
         }
         let Some(unit) = self.unit_of(who).map(crate::walking::Unit::id) else {
-            return;
+            return false;
         };
         let packet = self.bearing_of_mut(who).map(|bearing| {
             let packet = bearing.wear(unit, effect);
             bearing.mark(priority);
             packet
         });
-        if let Some(packet) = packet {
-            self.tell(packet);
-        }
+        let Some(packet) = packet else {
+            return false;
+        };
+        self.tell(packet);
+        true
     }
 }

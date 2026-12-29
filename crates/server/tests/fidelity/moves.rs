@@ -138,6 +138,13 @@
 //! - `!`: what has come up since the line before it, the last first, with its name, how grave it is, the number and the name
 //!   of the box it is about, and why.
 //!
+//! `tests/golden/wired_shots.txt` is of what variables say of furniture that has been thrown and is on its way, of the colour of
+//! furniture that comes in several, and of what boxes have people wear. It has the lines of the one about facts, and besides them:
+//!
+//! - `offered`: the effects the hotel lets boxes give in any room;
+//! - `tint`: the colour a piece has at the beginning, if it has been given one;
+//! - `* 181`: the colour a piece has from now on, and which it is.
+//!
 //! `tests/golden/wired_tools.txt` is of somebody in the creator tools, in rooms like those with tables and like those where
 //! variables go by other names. It has the lines of those, and besides them:
 //!
@@ -165,7 +172,7 @@ use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::{
-    BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table,
+    BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table, Wardrobe,
 };
 use polaris_game::furniture::{
     Articles, Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot,
@@ -183,6 +190,7 @@ use polaris_game::{
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
 use polaris_server::account::Account;
+use polaris_server::furniture::palette;
 use polaris_server::sample;
 use polaris_server::wired::stored;
 
@@ -206,6 +214,7 @@ const RANKED: &str = include_str!("../golden/wired_ranked.txt");
 const TOOLS: &str = include_str!("../golden/wired_tools.txt");
 const VISTAS: &str = include_str!("../golden/wired_vistas.txt");
 const WATCHED: &str = include_str!("../golden/wired_watched.txt");
+const SHOTS: &str = include_str!("../golden/wired_shots.txt");
 
 /// The numbers of the boxes in a room. Which light they show is of no matter where things come and go.
 const BOXES: std::ops::RangeInclusive<i32> = 500..=600;
@@ -412,18 +421,11 @@ impl Heard {
                     self.note_status(&mut body);
                 }
             }
-            1167 => {
-                let who = self.number(body.read_i32().unwrap());
-                let [effect, wait] = [(); 2].map(|()| body.read_i32().unwrap());
-                self.moves.push(format!("1167 {who} {effect} {wait}"));
-            }
-            1474 => {
-                let who = self.number(body.read_i32().unwrap());
-                let what = body.read_i32().unwrap();
-                self.moves.push(format!("1474 {who} {what}"));
-            }
+            1167 => self.note_numbers::<2>(header, &mut body),
+            1474 => self.note_numbers::<1>(header, &mut body),
             3207 => self.note_roll(&mut body),
             1453 => self.note_states(&mut body),
+            181 => self.note_colour(&mut body),
             2376 => {
                 let [id, state] = [(); 2].map(|()| body.read_i32().unwrap());
                 if self.keeps_states_apart() {
@@ -487,6 +489,14 @@ impl Heard {
             "there is more of {}",
             packet.header().get()
         );
+    }
+
+    /// Somebody, and some numbers about them.
+    fn note_numbers<const N: usize>(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let who = self.number(body.read_i32().unwrap());
+        let numbers = [(); N].map(|()| body.read_i32().unwrap().to_string());
+        self.moves
+            .push(format!("{header} {who} {}", numbers.join(" ")));
     }
 
     /// What a piece of furniture is called.
@@ -569,6 +579,16 @@ impl Heard {
         assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
         let (way, heights) = (way.join(" "), heights.join(" "));
         self.moves.push(format!("3207 {id} {way} {heights}"));
+    }
+
+    /// The colour that some pieces have from now on.
+    fn note_colour(&mut self, body: &mut PacketReader<'_>) {
+        assert_eq!(body.read_i32().unwrap(), 1, "it is one colour");
+        let count = body.read_i32().unwrap();
+        let ids = (0..count).map(|_| body.read_i32().unwrap().to_string());
+        let ids = ids.collect::<Vec<_>>().join(",");
+        let [red, green, blue] = [(); 3].map(|()| body.read_i16().unwrap());
+        self.moves.push(format!("181 {red},{green},{blue} {ids}"));
     }
 
     /// How something looks to them.
@@ -799,7 +819,14 @@ fn definition(words: &[&str]) -> Definition {
         is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(behaviour, "", ""),
-        service: polaris_game::furniture::Service::default(),
+        service: polaris_game::furniture::Service {
+            colours: if *behaviour == "recolorable" {
+                palette("piece")
+            } else {
+                Vec::new()
+            },
+            ..polaris_game::furniture::Service::default()
+        },
         drawing: Drawing::of(facings),
     }
 }
@@ -854,6 +881,8 @@ struct Scene {
     persons: [Account; 2],
     /// What the owner's client is told of variables, if that is written down.
     list: Option<&'static str>,
+    /// The effects boxes may give in any room.
+    offered: Vec<i32>,
     /// What somebody has who is not there.
     held: Vec<(Keeper, ItemId, Held)>,
     /// The room that it goes by, if there is one.
@@ -949,6 +978,7 @@ impl Scene {
             pets: Vec::new(),
             persons: [sample::account(2), sample::account(3)],
             list: None,
+            offered: Vec::new(),
             held: Vec::new(),
             other: Other::default(),
         };
@@ -978,13 +1008,7 @@ impl Scene {
                         .push(piece(id, &catalogue[what], [x, y, z, rotation], state));
                 }
                 ["person", who, gender, score, club, group] => {
-                    let person = &mut scene.persons[who.parse::<usize>().unwrap()];
-                    person.gender = match gender {
-                        "M" => Gender::Male,
-                        _ => Gender::Female,
-                    };
-                    person.achievement_score = score.parse().unwrap();
-                    person.club.until = club.parse().unwrap();
+                    scene.know(who, gender, [score, club]);
                     assert_eq!(group, "0", "nobody has a favourite group");
                 }
                 ["has", item, who, number, since, changed] => {
@@ -999,6 +1023,11 @@ impl Scene {
                         .push((keeper(who), item, held(number, since, changed)));
                 }
                 ["list", bytes] => scene.list = Some(bytes),
+                ["offered", effects] => {
+                    let effects = effects.split(',').map(|effect| effect.parse().unwrap());
+                    scene.offered = effects.collect();
+                }
+                ["tint", id, colour] => scene.tint(id, colour),
                 ["pet", id, name, x, y, z] => scene.pets.push(Lodging {
                     pet: Pet {
                         name: name.to_owned(),
@@ -1039,6 +1068,29 @@ impl Scene {
             }
         }
         scene
+    }
+}
+
+impl Scene {
+    /// Says of somebody whether they are a man, and what they have reached.
+    fn know(&mut self, who: &str, gender: &str, [score, club]: [&str; 2]) {
+        let person = &mut self.persons[who.parse::<usize>().unwrap()];
+        person.gender = match gender {
+            "M" => Gender::Male,
+            _ => Gender::Female,
+        };
+        person.achievement_score = score.parse().unwrap();
+        person.club.until = club.parse().unwrap();
+    }
+
+    /// Gives a piece the colour it begins with.
+    fn tint(&mut self, id: &str, colour: &str) {
+        let number = u32::from_str_radix(colour, 16).unwrap();
+        let [_, red, green, blue] = number.to_be_bytes();
+        let id = ItemId::new(id.parse().unwrap());
+        let mut floor = self.floor.iter_mut();
+        let piece = floor.find(|piece| piece.item.id == id).unwrap();
+        piece.item.colour = Some([red, green, blue]);
     }
 }
 
@@ -1111,6 +1163,7 @@ impl Stage {
             pets,
             persons,
             list,
+            offered,
             held,
             other,
         } = Scene::read(catalogue, lines);
@@ -1133,10 +1186,15 @@ impl Stage {
         });
         let references: Vec<_> = references.collect();
         let pages = Pages::default();
+        let mut settings = settings(catalogue.values().map(Arc::clone).collect());
+        settings.wired.wardrobe = Arc::new(Wardrobe {
+            offered,
+            ..Wardrobe::default()
+        });
         let room = Room::new(
             RoomId::new(1),
             layout.expect("a room has a floor"),
-            settings(catalogue.values().map(Arc::clone).collect()),
+            settings,
             arrangement,
             pages.clone(),
         );
@@ -1634,7 +1692,9 @@ impl Stage {
             else {
                 panic!("nothing hangs on the walls");
             };
-            let words = in_words(position, z, rotation, &record.state);
+            // The colour goes with the state there, and is told of by itself here.
+            let state = record.state.split('|').next().unwrap_or_default();
+            let words = in_words(position, z, rotation, state);
             changed.insert(record.id.get(), words);
         }
         for (id, was) in self.things.iter().filter(|(id, _)| rolling.contains(id)) {
@@ -1833,6 +1893,11 @@ fn wired_goes_by_what_there_is_to_know_the_same_way() {
 #[test]
 fn wired_has_things_look_the_same() {
     assert!(replay(VISTAS, Subject::Facts) > 150);
+}
+
+#[test]
+fn wired_goes_by_what_is_thrown_and_by_colours_the_same_way() {
+    assert!(replay(SHOTS, Subject::Facts) > 300);
 }
 
 #[test]

@@ -9,7 +9,7 @@ use super::stack::{Scene, Stack};
 use crate::floor::Position;
 use crate::furniture::wired::{
     Action, FurniSource, Holder, Relation, Selector, Sought, Source, Surroundings, UserSource,
-    hundredths,
+    Variable, hundredths,
 };
 use crate::furniture::{FloorItem, Item, ItemId, TeamColour};
 use crate::room::Room;
@@ -348,8 +348,13 @@ impl<C: Client> Room<C> {
             actor.map(Unit::position)
         };
         let of_item = || scene.event.item.and_then(place);
+        // What becomes of what is there by itself, or of a table, does so on no square.
+        let is_nowhere = scene.event.varied.as_ref().is_some_and(|varied| {
+            varied.table.is_some() || matches!(varied.variable, Variable::BuiltIn(_))
+        });
         let one = |at: Option<Position>| at.into_iter().collect();
         let places: Vec<Position> = match around.around {
+            Source::People(UserSource::Trigger) if is_nowhere => one(actor()),
             Source::People(UserSource::Trigger) => one(actor().or_else(of_item)),
             Source::People(users @ (UserSource::Signal | UserSource::Clicked)) => {
                 // Whom a bot has got to is as good as whom somebody has clicked.

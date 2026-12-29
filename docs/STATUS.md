@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3134 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3154 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -76,7 +76,7 @@ those who go along with it. People are pushed, turned, held, seated, put on furn
 Selectors find the furniture and the people that boxes are about, and stacks have others go off with signals.
 People, furniture and rooms have variables, which boxes make, give, take, change, ask for and wait for, and
 those that are for good are still there when the room opens again. What there is to know of everything without a box
-is a variable as well: where somebody is, what they hold, how high a piece lies, what time it is. Boxes find, filter,
+is a variable as well: where somebody is, what they hold, how high a piece lies, what colour it has, how far something thrown has come, what time it is. Boxes find, filter,
 count and move by them, and changing one does what it says. Furniture falls if it is told to.
 Points get people to levels, times come apart into days and hours, and numbers have names. Messages have all of
 that written into them, and what people say is taken apart into variables. Links take messages and rows of numbers from one

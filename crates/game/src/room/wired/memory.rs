@@ -39,6 +39,8 @@ pub(super) struct Memory {
     gaps: BTreeMap<ItemId, u32>,
     /// The occasion on which it last had somebody turn to where they throw something.
     aimed_on: Option<u64>,
+    /// What the variables were that it goes by, and which time it was that a stack went off for that.
+    numbers: Option<(u64, Numbers)>,
     /// Which of its furniture is the first to look for its way, for that had its turn last.
     first: usize,
     /// How often it has given points to whom, and in which round of which game.
@@ -48,6 +50,9 @@ pub(super) struct Memory {
     /// Whom it has let by.
     pub(super) passes: Passes,
 }
+
+/// What the variables are that say how something moves, for as many as there are.
+pub(super) type Numbers = [Option<i32>; 2];
 
 /// Who gets points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -158,6 +163,16 @@ impl Memory {
     /// Whether somebody may turn to where they throw something. They do once for each time a stack goes off.
     pub(super) fn may_aim(&mut self, firing: u64) -> bool {
         self.aimed_on.replace(firing) != Some(firing)
+    }
+
+    /// What its variables were when it first went by them since a stack went off. They are looked up once for all that moves.
+    pub(super) fn numbers(&self, firing: u64) -> Option<Numbers> {
+        let (when, numbers) = self.numbers?;
+        (when == firing).then_some(numbers)
+    }
+
+    pub(super) const fn keep_numbers(&mut self, firing: u64, numbers: Numbers) {
+        self.numbers = Some((firing, numbers));
     }
 
     /// Whether it gives somebody points once more in a round, which it does so many times, or for ever if that is 0. It

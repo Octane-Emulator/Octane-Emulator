@@ -130,6 +130,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   down the move, and after it where the chair had been put. Whatever wired hears of may change what one is holding a copy of: enter it first, and look again after.
 - **What must not be lost when a room goes belongs in its `Drop`.** A room is not always asked whether it wants to close: a command, housekeeping or the
   end of the hotel just takes it away.
+- **What is looked up once may have to stay so.** The emulator reads the variables a throw goes by when a stack first throws something, and keeps them for the
+  rest of it. Reading them for each effect came to the same for months, until there were variables that say where the last throw has got to. When something new
+  can change halfway, look again at whatever is read more than once.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

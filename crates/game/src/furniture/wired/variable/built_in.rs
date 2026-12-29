@@ -168,7 +168,7 @@ const RENAMED: [(&str, &str); 27] = [
 ];
 
 /// What there is to know of people.
-const PEOPLE: [BuiltIn; 65] = [
+const PEOPLE: [BuiltIn; 67] = [
     BuiltIn::new("-200", "@index", ALWAYS | NUMBER),
     BuiltIn::new("-205", "@type", ALWAYS | NUMBER).with_texts(&[
         (1, "User"),
@@ -220,6 +220,8 @@ const PEOPLE: [BuiltIn; 65] = [
     BuiltIn::new("-243", "@is_muted", NOTHING),
     BuiltIn::new("-244", "@is_trading", NOTHING),
     BuiltIn::new("-245", "@habbicon", GIVEN | NUMBER | SET),
+    BuiltIn::new("-246", "@is_camera_controlled", NOTHING),
+    BuiltIn::new("-247", "@wired_effect", ALWAYS | NUMBER | SET),
     BuiltIn::new("-250", "@favourite_group_id", NUMBER),
     BuiltIn::new("-260", "@dance", NUMBER).with_texts(&[
         (1, "Dance"),
@@ -275,7 +277,7 @@ const PEOPLE: [BuiltIn; 65] = [
 ];
 
 /// What there is to know of furniture.
-const FURNITURE: [BuiltIn; 55] = [
+const FURNITURE: [BuiltIn; 56] = [
     BuiltIn::new("-100", "@id", ALWAYS | NUMBER),
     BuiltIn::new("-101", "@class_id", ALWAYS | NUMBER),
     BuiltIn::new("-102", "@height", ALWAYS | NUMBER),
@@ -308,6 +310,7 @@ const FURNITURE: [BuiltIn; 55] = [
     BuiltIn::new("-2104", "@projectile.animation.position.y", NUMBER),
     BuiltIn::new("-2105", "@projectile.animation.position.altitude", NUMBER),
     BuiltIn::new("-2106", "@projectile.animation.is_travelling", NOTHING),
+    BuiltIn::new("-2107", "@projectile.animation.position", NUMBER).with_texts(&[]),
     BuiltIn::new("~100", "~background_color.hue", NUMBER),
     BuiltIn::new("~101", "~background_color.saturation", NUMBER),
     BuiltIn::new("~102", "~background_color.lightness", NUMBER),

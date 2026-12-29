@@ -79,6 +79,11 @@ impl Bearing {
         self.by_box = Some((self.effect, priority));
     }
 
+    /// It is no box any more that has them wear what they do.
+    pub(super) const fn unmark(&mut self) {
+        self.by_box = None;
+    }
+
     /// Has them wear an effect the room is told of some other time.
     pub(super) const fn set_effect(&mut self, effect: i32) {
         self.effect = effect;

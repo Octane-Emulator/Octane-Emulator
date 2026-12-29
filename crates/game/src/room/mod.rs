@@ -451,6 +451,7 @@ impl<C: Client> Room<C> {
             understands: arrival.understands,
             pocket: arrival.pocket,
             warned_at: None,
+            is_trading: false,
             view: View::default(),
             headway: arrival.headway,
             expects: 0,
@@ -914,6 +915,7 @@ impl<C: Client> Room<C> {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
+        visitor.is_trading = is_trading;
         let unit = &mut visitor.unit;
         if is_trading {
             unit.set_status(Status::Trading, "");
