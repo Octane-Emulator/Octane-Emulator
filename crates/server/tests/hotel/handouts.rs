@@ -50,7 +50,7 @@ fn boxes(
 }
 
 /// Lays a box in room 1, on this column.
-fn lay(tables: &mut Tables, id: i32, behaviour: &str, setup: String, x: i32) {
+pub(crate) fn lay(tables: &mut Tables, id: i32, behaviour: &str, setup: String, x: i32) {
     let mut article = sample::article(id);
     article.definition = Arc::new(Definition {
         kind: Kind::named(behaviour),

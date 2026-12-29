@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use super::{Fault, FormLimits, Holdings};
 use crate::furniture::ItemId;
+use crate::furniture::wired::enrolling::OwnGuild;
 use crate::furniture::wired::gift::Bounty;
 use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
@@ -24,6 +25,8 @@ pub struct Terms<'a> {
     pub(super) tailor: Tailor<'a>,
     /// Whose the box is.
     pub(super) owner: i32,
+    /// The groups they have. They are only known for forms that go by that.
+    pub(super) guilds: &'a [OwnGuild],
     /// The other boxes that make variables, and what those are.
     makers: Vec<&'a Maker>,
     /// What the variables of all other boxes are called, whoever makes them.
@@ -58,6 +61,7 @@ impl<'a> Terms<'a> {
                 rank: 0,
             },
             owner: 0,
+            guilds: &[],
             makers: Vec::new(),
             names: Vec::new(),
             references: Vec::new(),
@@ -86,6 +90,12 @@ impl<'a> Terms<'a> {
     #[must_use]
     pub fn owned_by(self, owner: i32) -> Self {
         Self { owner, ..self }
+    }
+
+    /// The same where whoever has the box has these groups.
+    #[must_use]
+    pub fn with_guilds(self, guilds: &'a [OwnGuild]) -> Self {
+        Self { guilds, ..self }
     }
 
     /// The same with what the boxes of the room are set to, `own` being the one that is to be set.

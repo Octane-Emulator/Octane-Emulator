@@ -18,12 +18,15 @@ use super::plants::Plant;
 use super::promising::PromiseWish;
 use super::rights::Rights;
 use super::spending::End;
+use super::syllabus::PursuitDeed;
 use super::visitor::VisitId;
-use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
+use super::wired::{
+    Advancement, LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry,
+};
 use crate::furniture::chest::Chest;
 use crate::furniture::highscore::Marking;
 use crate::furniture::wired::contract::Withdrawal;
-use crate::furniture::wired::{Boon, Family, Form, Offer, Raffle, Setup};
+use crate::furniture::wired::{Boon, Enrolling, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
@@ -146,6 +149,17 @@ pub enum Entry {
     /// Somebody may win one of the prizes of a box. If they do, and there are only so many, the room is to be told with
     /// [`WiredCommand::CountPrize`](super::WiredCommand::CountPrize).
     Raffled(VisitId, ItemId, Box<Raffle>),
+    /// Wired gets people further with something the whole hotel counts, as far as the hotel lets it.
+    Advanced(Box<Advancement>),
+    /// Wired gets somebody further with a quest or a task of the day. The room goes by it already, and is to be told how far
+    /// they are when it is done, with [`WiredCommand::Headway`](super::WiredCommand::Headway), be it so or not.
+    Pursued(VisitId, PursuitDeed),
+    /// Wired asks people to join a group or puts them out of it. The box belongs to this user, and does so if the group is
+    /// theirs or that of whoever has the room.
+    Enrolled(i32, Vec<VisitId>, Enrolling),
+    /// Somebody opens a box that is about a group, or sends in a form for one, and has to know which ones they have. The
+    /// room is to be told with [`WiredCommand::ConsultGuilds`](super::WiredCommand::ConsultGuilds).
+    GuildsAsked(VisitId, ItemId, i32, Option<(Family, Box<Form>)>),
     /// Somebody wants something with a chest that the room cannot see to.
     Chest(VisitId, Box<ChestCall>),
     /// Wired gives somebody what was in chests.

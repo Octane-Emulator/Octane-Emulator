@@ -350,6 +350,7 @@ fn come(ear: &Raw) -> Arrival<Raw> {
         wired: arrival.wired,
         understands: arrival.understands,
         pocket: arrival.pocket,
+        headway: arrival.headway,
         effect: arrival.effect,
         effect_for: 0,
         muted_until: 0,

@@ -184,6 +184,7 @@ impl Hotel {
             achievement,
             came_to,
         } = achieved;
+        self.gains.settle(user, &achievement.name);
         let advance = match came_to {
             Ok(Some(advance)) => advance,
             Ok(None) => return,

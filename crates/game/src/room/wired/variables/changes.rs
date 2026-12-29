@@ -336,7 +336,10 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.assign_by_echo(place, number, replaces);
         }
-        let before = self.wired.values.get(place).copied();
+        if self.wired.is_pursuit(place.1) {
+            return self.assign_pursuit(place, number, replaces);
+        }
+        let before = self.kept_today(place);
         if before.is_some() && !replaces {
             return false;
         }
@@ -373,7 +376,7 @@ impl<C: Client> Room<C> {
     /// Sets what is worked out of a variable, which changes that. Says whether it did.
     fn set_part(&mut self, (whole, part): (Place, ItemId), number: i32) -> bool {
         let (keeper, _) = whole;
-        let held = self.wired.values.get(whole).copied();
+        let held = self.kept_today(whole);
         let held = held.or_else(|| (keeper == Keeper::Room).then(Held::default));
         let zone = &self.settings.wired.zone;
         let is_worked_out = self.worked_out(part, keeper.holder());
@@ -393,7 +396,10 @@ impl<C: Client> Room<C> {
         if self.wired.is_echo(place.1) {
             return self.set_by_echo(place, number);
         }
-        let before = self.wired.values.get(place).copied();
+        if self.wired.is_pursuit(place.1) {
+            return self.set_pursuit(place, number);
+        }
+        let before = self.kept_today(place);
         let before = before.or_else(|| {
             let is_the_rooms = place.0 == Keeper::Room;
             is_the_rooms.then(Held::default)
@@ -425,6 +431,10 @@ impl<C: Client> Room<C> {
     pub(super) fn withdraw(&mut self, place: Place) -> bool {
         if self.wired.is_echo(place.1) {
             return self.withdraw_by_echo(place);
+        }
+        // What somebody has begun they have begun.
+        if self.wired.is_pursuit(place.1) {
+            return false;
         }
         if !self.may_write(place) {
             return false;

@@ -42,6 +42,7 @@ fn quest(id: i32, campaign: &str, order: i32, goal: Goal) -> Quest {
         image: format!("v{id}"),
         starts_at: 0,
         ends_at: i64::from(id == 9),
+        open_to: polaris_game::OpenTo::None,
     }
 }
 

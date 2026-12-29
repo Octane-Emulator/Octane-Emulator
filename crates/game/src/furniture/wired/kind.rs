@@ -2,12 +2,15 @@
 
 use super::bot::{ActKind, CastSource};
 use super::contract::ContractKind;
+use super::enrolling::EnrollingKind;
 use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
 use super::hours::TimingKind;
 use super::look::LookKind;
 use super::person::{Company, PersonKind};
 use super::place::PlaceCheckKind;
+use super::progress::ProgressKind;
+use super::pursuit::Aim;
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::style::StyleKind;
 use super::tuning::TuningKind;
@@ -65,6 +68,8 @@ pub enum BoxKind {
     Echo,
     /// One that stands for whichever variable is called for.
     Pointer,
+    /// One that has quests or tasks of the day be variables.
+    Pursuit(Aim),
 }
 
 /// What a trigger waits for.
@@ -229,6 +234,10 @@ pub enum EffectKind {
     Rescind,
     /// Something is done in the games of the room.
     Play(PlayKind),
+    /// People get further with something they achieve, or on a reward track.
+    Progress(ProgressKind),
+    /// They are asked to join a group, or put out of one.
+    Enrol(EnrollingKind),
     /// Furniture or people come to look otherwise.
     Look(LookKind),
     /// Something about the room is adjusted.
@@ -363,6 +372,8 @@ pub enum ExtraKind {
     Import,
     /// What a variable is can be seen beside whoever has it.
     Gauge(GaugeKind),
+    /// It names what boxes of the room can get people further with.
+    Achievements,
 }
 
 /// What such a thing looks like.
@@ -998,6 +1009,16 @@ impl EffectKind {
             Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
             Self::Style(kind) => kind.traits(),
             Self::Play(play) => play.traits(),
+            Self::Progress(ProgressKind::Achieve) => Traits::of(1_123, 0),
+            Self::Progress(ProgressKind::Advance) => Traits::of(51, 0),
+            Self::Progress(ProgressKind::Track) => Traits::of(58, 0),
+            Self::Progress(ProgressKind::Reset) => Traits::of(59, 0),
+            Self::Enrol(EnrollingKind::Invite) => {
+                Traits::of(65, PICKS).and_people().starting_with(&[0])
+            }
+            Self::Enrol(EnrollingKind::Remove) => {
+                Traits::of(66, PICKS).and_people().starting_with(&[0; 2])
+            }
             Self::Look(LookKind::Veil) => Traits::of(61, PICKS),
             Self::Look(LookKind::Glow) => Traits::of(62, PICKS),
             Self::Tune(TuningKind::Height) => Traits::of(53, PICKS),
@@ -1358,6 +1379,7 @@ impl ExtraKind {
             Self::Share => Traits::of(1_003, 0),
             Self::Import => Traits::of(1_004, 0),
             Self::Gauge(kind) => Traits::of(FIRST_GAUGE + kind.number(), 0),
+            Self::Achievements => Traits::of(2_001, 0),
         }
     }
 }
@@ -1408,6 +1430,9 @@ impl BoxKind {
             "var" if name == "reference" => Some(Self::Reference),
             "var" if name == "echo" => Some(Self::Echo),
             "var" if name == "pointer" => Some(Self::Pointer),
+            "var" if name == "quest" => Some(Self::Pursuit(Aim::Quest)),
+            "var" if name == "quest_chain" => Some(Self::Pursuit(Aim::Chain)),
+            "var" if name == "daily_task" => Some(Self::Pursuit(Aim::Task)),
             "var" => holder_named(name).map(Self::Maker),
             _ => None,
         }
@@ -1422,7 +1447,9 @@ impl BoxKind {
             Self::Condition { .. } => Family::Condition,
             Self::Extra(_) => Family::Extra,
             Self::Selector(_) => Family::Selector,
-            Self::Maker(_) | Self::Reference | Self::Echo | Self::Pointer => Family::Maker,
+            Self::Maker(_) | Self::Reference | Self::Echo | Self::Pointer | Self::Pursuit(_) => {
+                Family::Maker
+            }
         }
     }
 
@@ -1437,7 +1464,7 @@ impl BoxKind {
                     what: CheckKind::Survey,
                     ..
                 }
-                | Self::Extra(ExtraKind::Captions | ExtraKind::Bookmark)
+                | Self::Extra(ExtraKind::Captions | ExtraKind::Bookmark | ExtraKind::Achievements)
         )
     }
 
@@ -1452,6 +1479,7 @@ impl BoxKind {
             Self::Reference => Traits::of(REFERENCE_CODE, 0),
             Self::Echo => Traits::of(ECHO_CODE, 0),
             Self::Pointer => Traits::of(POINTER_CODE, 0),
+            Self::Pursuit(aim) => Traits::of(pursuit_code(aim), 0),
         }
     }
 }
@@ -1463,6 +1491,15 @@ const POINTER_CODE: i32 = 9;
 
 /// The number of the form of the first gauge. Those of the others come after it.
 const FIRST_GAUGE: i32 = 1_200;
+
+/// The number of the form of one that has quests or tasks be variables.
+const fn pursuit_code(aim: Aim) -> i32 {
+    match aim {
+        Aim::Quest => 5,
+        Aim::Chain => 6,
+        Aim::Task => 8,
+    }
+}
 
 /// The number of the form of a maker.
 const fn maker_code(holder: Holder) -> i32 {
@@ -1616,6 +1653,13 @@ fn effect_of_an_area_named(name: &str) -> Option<EffectKind> {
         "adjust_clock" => EffectKind::Play(PlayKind::ShiftClock),
         "give_points_highscore" => EffectKind::Play(PlayKind::RaiseHighScores),
         "reset_highscores" => EffectKind::Play(PlayKind::WipeHighScores),
+        "give_hotelview_hof_points" => EffectKind::Grant(BoonKind::Fame),
+        "give_achievement" => EffectKind::Progress(ProgressKind::Achieve),
+        "progress_achievement" => EffectKind::Progress(ProgressKind::Advance),
+        "progress_reward_track" => EffectKind::Progress(ProgressKind::Track),
+        "reset_reward_track" => EffectKind::Progress(ProgressKind::Reset),
+        "invite_group" => EffectKind::Enrol(EnrollingKind::Invite),
+        "remove_group" => EffectKind::Enrol(EnrollingKind::Remove),
         "change_opacity" => EffectKind::Look(LookKind::Veil),
         "set_highlight" => EffectKind::Look(LookKind::Glow),
         "override_height" => EffectKind::Tune(TuningKind::Height),
@@ -1790,6 +1834,7 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "var_lvlup_system" => ExtraKind::Levels,
         "var_time_util" => ExtraKind::Calendar,
         "link_speaker" => ExtraKind::Speaker,
+        "achievement_enabler" => ExtraKind::Achievements,
         "text_output_global" => ExtraKind::Notice,
         "var_share" => ExtraKind::Share,
         "var_import" => ExtraKind::Import,

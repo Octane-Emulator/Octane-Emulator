@@ -12,6 +12,7 @@ mod log;
 mod look;
 mod person;
 mod place;
+mod progress;
 mod selector;
 mod shared;
 mod style;
@@ -25,6 +26,7 @@ pub use terms::Terms;
 
 use super::bot::CueFault;
 use super::chest::ChestFault;
+use super::enrolling::GuildFault;
 use super::flight::{Curve, Shape, Throw};
 use super::game::{GameFault, PlayKind};
 use super::gift::{GiftFault, GiftLimits};
@@ -34,6 +36,7 @@ use super::letters::length;
 use super::link::LinkFault;
 use super::look::LookFault;
 use super::path::{Detour, Heading, Turn};
+use super::pursuit::Pursuit;
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::setup::{
     Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
@@ -219,6 +222,8 @@ pub enum Fault {
     Chest(ChestFault),
     /// Something about games.
     Game(GameFault),
+    /// Something about groups.
+    Guild(GuildFault),
     /// Something about how furniture and people are to look.
     Look(LookFault),
     /// Something about what people are to wear.
@@ -324,6 +329,7 @@ impl Fault {
             Self::Gift(fault) => fault.text().to_owned(),
             Self::Chest(fault) => fault.text().to_owned(),
             Self::Game(fault) => fault.text()?.to_owned(),
+            Self::Guild(fault) => fault.text().to_owned(),
             Self::Look(fault) => fault.text().to_owned(),
             Self::Style(fault) => fault.text().to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
@@ -444,6 +450,15 @@ impl Form {
             BoxKind::Reference => reading.reference(terms).map(Setup::Reference),
             BoxKind::Echo => reading.echo(terms).map(Setup::Echo),
             BoxKind::Pointer => reading.pointer(terms).map(Setup::Pointer),
+            BoxKind::Pursuit(aim) => {
+                let fresh = Pursuit::fresh(aim);
+                let before = match before {
+                    Setup::Pursuit(before) => before,
+                    _ => &fresh,
+                };
+                let target = reading.number(0);
+                Ok(Setup::Pursuit(Pursuit::typed(&self.text, target, before)))
+            }
         }
     }
 
@@ -774,6 +789,38 @@ impl Reading<'_> {
                 signal: self.signal()?,
                 is_negative: kind == EffectKind::SignalOtherwise,
             },
+            EffectKind::WalkTo
+            | EffectKind::Sit
+            | EffectKind::LieDown
+            | EffectKind::Hurry
+            | EffectKind::Push
+            | EffectKind::PushFar
+            | EffectKind::Freeze
+            | EffectKind::Thaw
+            | EffectKind::Bring
+            | EffectKind::PutOn
+            | EffectKind::Gather => self.deed_to_people(kind)?,
+            EffectKind::Give => self.give(terms)?,
+            EffectKind::Take => self.take(terms)?,
+            EffectKind::Change => self.change(terms)?,
+            EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
+            EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind, terms)?)),
+            EffectKind::Grant(kind) => Deed::Grant(self.gift(kind, terms)?),
+            EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
+            EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
+            EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
+            EffectKind::Play(kind) => Deed::Play(self.play(kind, terms)?),
+            EffectKind::Progress(kind) => Deed::Progress(Box::new(self.progress(kind, terms)?)),
+            EffectKind::Enrol(kind) => Deed::Enrol(self.enrolling(kind, terms)?),
+            EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind)?)),
+            EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
+            EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind, terms)?)),
+        })
+    }
+
+    /// The same for one that has people go somewhere, or stay where they are.
+    fn deed_to_people(&self, kind: EffectKind) -> Result<Deed, Fault> {
+        Ok(match kind {
             EffectKind::WalkTo => Deed::WalkTo {
                 picks: self.furni_present()?,
                 users: self.users(),
@@ -802,19 +849,7 @@ impl Reading<'_> {
                 resume: self.resume(),
             },
             EffectKind::Gather => self.gather()?,
-            EffectKind::Give => self.give(terms)?,
-            EffectKind::Take => self.take(terms)?,
-            EffectKind::Change => self.change(terms)?,
-            EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
-            EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind, terms)?)),
-            EffectKind::Grant(kind) => Deed::Grant(self.gift(kind, terms)?),
-            EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
-            EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
-            EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
-            EffectKind::Play(kind) => Deed::Play(self.play(kind, terms)?),
-            EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind)?)),
-            EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
-            EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind, terms)?)),
+            _ => return Err(Fault::TooFewNumbers(kind)),
         })
     }
 
@@ -1217,6 +1252,7 @@ impl Reading<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind, before, terms)?)),
+            ExtraKind::Achievements => Extra::Achievements(self.achievements(terms)?),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
             ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking(terms)?)),

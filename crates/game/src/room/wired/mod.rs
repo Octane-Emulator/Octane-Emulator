@@ -51,6 +51,7 @@ mod command;
 mod conditions;
 mod contracts;
 mod effects;
+mod environment;
 mod event;
 mod following;
 mod foreseeing;
@@ -74,6 +75,7 @@ mod packet;
 mod passes;
 mod persons;
 mod places;
+mod progress;
 mod pushing;
 mod restoring;
 mod riders;
@@ -117,6 +119,7 @@ use monitor::Unmet;
 pub use monitor::{About, LogLevel, LogQuery, Monitor, MonitorRules, MonitorWish, Trouble};
 use news::News;
 use passes::Passed;
+pub use progress::{Advancement, Gain};
 use pushing::{Arrival, Departing};
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
@@ -132,6 +135,7 @@ use wording::Caught;
 
 use super::Room;
 use super::bearing::Bearing;
+use super::syllabus::Syllabus;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::contract::Wares;
@@ -164,6 +168,10 @@ pub struct WiredRules {
     pub own_chests_only: bool,
     /// The furniture there is in the hotel, for contracts.
     pub wares: Arc<Wares>,
+    /// The achievements wired may get people further with, if an extra of the room names them as well.
+    pub achievements: Arc<BTreeSet<String>>,
+    /// The quests and the tasks of the day there are.
+    pub syllabus: Arc<Syllabus>,
     /// Of how much a room remembers that it looks otherwise than it is.
     pub looks: LookLimits,
     /// The effects that boxes can have people wear.
@@ -185,6 +193,8 @@ impl Default for WiredRules {
             gauges: gauges::USUAL_MOST,
             own_chests_only: false,
             wares: Arc::default(),
+            achievements: Arc::default(),
+            syllabus: Arc::default(),
             looks: LookLimits::default(),
             wardrobe: Arc::default(),
             monitor: MonitorRules::default(),
@@ -397,6 +407,10 @@ pub(super) struct Wired {
     gauges: Gauges,
     /// Where people are to be once the effects are done that say so.
     strides: Strides,
+    /// The boxes about quests and tasks of the day.
+    pursuits: BTreeSet<ItemId>,
+    /// The day those of the day are of, counted from 1970.
+    day: i64,
     /// How all looks that looks otherwise than it is.
     looks: Looks,
     /// The dice that roll because boxes have thrown them, and the pulses they come to rest in.
@@ -452,6 +466,8 @@ impl Wired {
             gravity: Gravity::default(),
             gauges: Gauges::default(),
             strides: Strides::default(),
+            pursuits: BTreeSet::new(),
+            day: 0,
             looks: Looks::default(),
             rolling: BTreeMap::new(),
             acts: Vec::new(),
@@ -586,6 +602,9 @@ impl Wired {
         self.stop_listening(id);
         self.stop_referring(id);
         self.gauges.note(id, &setup);
+        if matches!(setup, Setup::Pursuit(_)) {
+            self.pursuits.insert(id);
+        }
         if let Setup::Reference(reference) = &setup {
             self.commons.refer(id, reference);
         }
@@ -631,6 +650,7 @@ impl Wired {
         self.passed.forget(id);
         self.gravity.let_go(id);
         self.gauges.forget(id);
+        self.pursuits.remove(&id);
         self.looks.forget(id);
         self.rolling.remove(&id);
         self.stop_listening(id);
@@ -918,6 +938,7 @@ impl<C: Client> Room<C> {
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
     pub(super) fn run_wired(&mut self, cycles: u32) {
         self.run_pulses(cycles);
+        self.turn_day();
         self.show_gauges();
     }
 

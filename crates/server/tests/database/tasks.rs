@@ -1,6 +1,6 @@
 //! The tasks of the day, and what people have done of them.
 
-use polaris_game::Goal;
+use polaris_game::{Goal, OpenTo};
 use polaris_server::furniture::Catalogue;
 use polaris_server::pet::Fauna;
 use polaris_server::prize::{Present, Reward};
@@ -51,6 +51,20 @@ fn tasks_are_read_with_the_one_that_all_others_lead_up_to_last() {
     assert_eq!((last.goal, last.is_bonus), (Goal::CompleteQuest, true));
     assert_eq!((&*last.page, &*last.image), ("page", "2"));
     assert_eq!((&*last.reward.kind, &*last.reward.extra), ("badge", "BUSY"));
+}
+
+#[test]
+fn some_tasks_are_there_for_wired() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(TASKS);
+    hotel.run("UPDATE daily_tasks SET goal_type = 'wired', goal_data = '*' WHERE id = 2;\n");
+    let tasks = hotel.store.tasks().unwrap();
+    let open_to = tasks.iter().map(|task| (task.id, task.open_to.clone()));
+    let open_to: Vec<_> = open_to.collect();
+    let right = [(3, OpenTo::None), (2, OpenTo::All), (1, OpenTo::None)];
+    assert_eq!(open_to, right);
 }
 
 #[test]

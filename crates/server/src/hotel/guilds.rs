@@ -9,7 +9,7 @@ use polaris_game::{Command, Rights};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
-use super::{Hotel, Message, Moment, buying, invitations};
+use super::{Hotel, Message, Moment, buying, enrolling, invitations};
 use crate::guild::affairs::{
     self, Change, Changed, Declined, Deleted, Joined, LetIn, Look, Page, Ranked, Removed, Setback,
 };
@@ -50,6 +50,8 @@ pub enum News {
     Invitations(invitations::News),
     /// Something has come of what somebody asked about a forum.
     Forum(Vec<Told>),
+    /// Something has come of what a box does about one.
+    Enrolling(enrolling::News),
     /// Somebody is about to change one.
     Managed(Look),
     /// One is otherwise.
@@ -380,6 +382,7 @@ impl Hotel {
             }
             News::Members(page) => self.show_members(id, &page),
             News::Forum(told) => self.forum_moved(id, &told, now),
+            News::Enrolling(news) => self.enrolling_moved(news, now),
             News::Invitations(news) => self.invitation_moved(id, news, now),
             News::Managed(look) => {
                 let actor = self.actor(id);
@@ -751,11 +754,16 @@ impl Hotel {
 
     /// Somebody is not in a group any more.
     fn guild_left(&mut self, id: ConnectionId, removed: &Removed, now: Moment) {
+        if self.connections.get(&removed.user) != Some(&id) {
+            self.tell(id, packet::list_changed(removed.guild.id));
+        }
+        self.is_out_of_guild(removed, now);
+    }
+
+    /// The same, whoever has seen to it.
+    pub(super) fn is_out_of_guild(&mut self, removed: &Removed, now: Moment) {
         let (guild, user) = (&removed.guild, removed.user);
         let whom = self.connections.get(&user).copied();
-        if whom != Some(id) {
-            self.tell(id, packet::list_changed(guild.id));
-        }
         self.is_in_now(user, guild, None, now);
         if let Some(whom) = whom {
             let shown = self.guest(whom).map(|guest| guest.account.shown_guild());

@@ -6,7 +6,8 @@ use jiff::tz::TimeZone;
 
 use crate::furniture::ItemId;
 use crate::furniture::wired::contract::{Draft, Outcome};
-use crate::furniture::wired::{Family, Form, Neighbour, Offer, Raffle};
+use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle};
+use crate::room::syllabus::Headway;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
 use crate::room::wired::{Delivery, LinkWish, Loan, MonitorWish, SharedNews};
@@ -28,6 +29,16 @@ pub enum WiredCommand {
         Option<(Family, Box<Form>)>,
         Arc<[Neighbour]>,
     ),
+    /// Whoever has a box has these groups, which somebody has to know who opens it or has sent in a form for it.
+    ConsultGuilds(
+        VisitId,
+        ItemId,
+        Option<(Family, Box<Form>)>,
+        Arc<[OwnGuild]>,
+    ),
+    /// Somebody is this far with quests and the tasks of the day, and whether the hotel says so because it has done something
+    /// the room has asked for.
+    Headway(VisitId, Box<Headway>, bool),
     /// This is what the others have that the room goes by, and nothing else.
     Borrow(Box<Loan>),
     /// One of them offers something else from now on.
@@ -86,6 +97,12 @@ impl<C: Client> Room<C> {
             }
             WiredCommand::Consult(visit, item, form, neighbours) => {
                 self.consult(visit, item, form, &neighbours);
+            }
+            WiredCommand::ConsultGuilds(visit, item, form, guilds) => {
+                self.consult_guilds(visit, item, form, &guilds);
+            }
+            WiredCommand::Headway(visit, headway, is_answer) => {
+                self.note_headway(visit, *headway, is_answer);
             }
             WiredCommand::Borrow(loan) => self.borrow(*loan),
             WiredCommand::NoteOffer(offer) => self.note_offer(offer),

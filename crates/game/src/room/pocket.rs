@@ -218,7 +218,9 @@ impl Pocket {
         let (code, way) = match boon {
             Boon::Badge(code) => (code, Way::Given),
             Boon::BadgeLost(code) => (code, Way::Taken),
-            Boon::Respect(amount) | Boon::Score(amount) => return *amount > 0,
+            Boon::Respect(amount) | Boon::Score(amount) | Boon::Fame(amount) => {
+                return *amount > 0;
+            }
             Boon::Credits(amount) => return self.expect_money(CREDITS, *amount),
             Boon::Duckets(amount) => return self.expect_money(DUCKETS, *amount),
             Boon::Diamonds(amount) => return self.expect_money(self.diamonds, *amount),

@@ -204,6 +204,7 @@ impl Person {
             wired: WiredPass::default(),
             pocket: Arc::new(Pocket::new(5, 5)),
             understands: Understanding::default(),
+            headway: polaris_game::Headway::default(),
             muted_until: 0,
             effect: 0,
             effect_for: 0,

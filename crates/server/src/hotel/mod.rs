@@ -30,6 +30,7 @@ mod creator;
 mod deals;
 mod door;
 mod effects;
+mod enrolling;
 mod entrance;
 mod estate;
 mod forums;
@@ -59,6 +60,7 @@ mod parcels;
 mod pets;
 mod polls;
 mod prizes;
+mod progress;
 mod promises;
 mod quests;
 mod rcon;
@@ -158,6 +160,7 @@ use letters::{BETWEEN_CLEANINGS, BroughtAlong};
 use moderation::Watch;
 pub use money::{News, Remark, Sequel};
 use money::{Payday, paydays};
+use progress::Gains;
 pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
@@ -681,6 +684,8 @@ pub struct Hotel {
     badge_tally: Tally,
     /// What boxes are giving people.
     handouts: Handouts,
+    /// What they have got people further with.
+    gains: Gains,
     /// Who waits for a place in which room.
     lines: Lines,
     /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
@@ -731,6 +736,8 @@ impl Hotel {
             offers = shop.len(),
             "the shop is open"
         );
+        let picks = house.navigator.staff_picks;
+        let directory = knowledge.directory.with_picks_under(picks);
         let mut hotel = Self {
             shop,
             deal: house.shop.deal,
@@ -747,17 +754,14 @@ impl Hotel {
             ranks: knowledge.ranks,
             menu: knowledge.menu,
             fauna: knowledge.fauna,
-            directory: Arc::new(
-                knowledge
-                    .directory
-                    .with_picks_under(house.navigator.staff_picks),
-            ),
+            directory: Arc::new(directory),
             census: Arc::default(),
             talents: Talents::new(
                 &knowledge.talents,
                 &knowledge.achievements,
                 &knowledge.catalogue,
             ),
+            gains: Gains::of(&knowledge.quests, &knowledge.tasks),
             quests: Arc::new(knowledge.quests),
             tasks: knowledge.tasks,
             tracks: knowledge.tracks,

@@ -19,6 +19,9 @@ type Work<'a> = Prepared<Transaction<'a>>;
 const MORE_RESPECT: &str = "UPDATE users_settings \
      SET respects_received = LEAST(respects_received + ?, 2147483647) WHERE user_id = ?";
 
+const MORE_FAME: &str = "UPDATE users_settings \
+     SET hof_points = LEAST(hof_points + ?, 2147483647) WHERE user_id = ?";
+
 impl PrizeRecords for MySqlStore {
     fn draw_prize(&self, draw: &Draw, fauna: &Fauna) -> Result<Drawn, StoreError> {
         let mut conn = self.conn()?;
@@ -41,6 +44,10 @@ impl PrizeRecords for MySqlStore {
 
     fn add_respect(&self, user: i32, amount: i32) -> Result<(), StoreError> {
         Ok(self.conn()?.exec_drop(MORE_RESPECT, (amount, user))?)
+    }
+
+    fn add_fame(&self, user: i32, amount: i32) -> Result<(), StoreError> {
+        Ok(self.conn()?.exec_drop(MORE_FAME, (amount, user))?)
     }
 }
 

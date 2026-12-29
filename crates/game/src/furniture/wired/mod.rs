@@ -17,6 +17,7 @@ mod bot;
 mod catching;
 mod chest;
 mod drawing;
+mod enrolling;
 mod flight;
 mod form;
 mod game;
@@ -31,6 +32,8 @@ mod look;
 mod path;
 mod person;
 mod place;
+mod progress;
+mod pursuit;
 mod push;
 mod selector;
 mod setup;
@@ -47,6 +50,7 @@ pub use bot::{Act, ActKind, Cast, CastSource, Cue, CueFault, Speech};
 pub use catching::Catcher;
 pub(crate) use catching::catch;
 pub use chest::{ChestFault, Earnings, Models, Payment, Payout, Stocktaking, Stored};
+pub use enrolling::{Enrolling, EnrollingKind, Enrolment, GuildFault, OwnGuild};
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use game::{
@@ -74,6 +78,8 @@ pub(crate) use look::{hundredths_of_whole, time_for};
 pub use path::{Detour, Heading, Turn};
 pub use person::{Company, LevelCheck, Likeness, Once, PersonCheck, PersonKind, Quality, Range};
 pub use place::{PlaceCheck, PlaceCheckKind, Radius, typed};
+pub use progress::{Progress, ProgressKind};
+pub use pursuit::{Aim, Pursuit};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
 pub use selector::{
     Action, Area, Comparison, Filter, Relation, Selector, Sorts, Sought, Surroundings,

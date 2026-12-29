@@ -1,0 +1,1122 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/progress.rs.
+policy 1 -5 -3 ,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx, season:games, season:games
+< -
+policy 1 0 604801 \nn0\nn1;n2, n3n4,,n5n6 n7;n8 n9n10,n11, n12 n13, n14,,n15n16,,n17n18;n19 n20,,n21;n22,n23\tn24, n25\tn26, n27,n28\tn29,n30 n31,,n32\nn33, n34, n35 n36,,n37 n38, n39;n40,n41 n42\tn43,,n44,,n45;n46,,n47,n48 n49;n50;n51;n52n53,n54 n55,,n56n57\tn58n59\nn60\nn61\tn62\nn63,,n64 n65 n66\nn67,,n68, n69n70\nn71, n72,n73,n74\nn75\nn76\nn77\tn78 n79, n80n81\nn82,n83;n84\tn85,n86\tn87;n88\nn89n90, n91;n92\nn93n94, n95\tn96,n97,n98,,n99\tn100, n101,n102, n103\nn104,n105 n106n107,,n108,n109n110 n111\tn112, n113 n114\tn115,n116\nn117 n118,n119\nn120,,n121n122 n123,n124 n125,n126 n127\nn128,n129n130, n131\nn132, n133;n134, n135,n136,,n137,n138 n139,n140\tn141\nn142,,n143;n144 n145\nn146 n147\nn148n149\nn150\nn151 n152,,n153,n154\nn155 n156, n157;n158n159n160,,n161\tn162;n163, n164\tn165, n166 n167\tn168\tn169\tn170, n171n172;n173\nn174,,n175n176,n177\tn178;n179n180\nn181 n182 n183 n184\tn185n186,,n187, n188\tn189;n190n191n192,,n193,,n194n195;n196;n197, n198;n199n200;n201\nn202, n203\tn204\nn205;n206\tn207,,n208n209,,n210\tn211 n212n213,,n214;n215,n216\nn217\tn218,n219\nn220n221,,n222,n223, n224,,n225, n226\tn227,n228, n229,,n230\nn231\tn232\nn233\nn234\tn235,n236, n237, n238\tn239 n240, n241\nn242,,n243, n244\nn245n246;n247\tn248n249 n250\tn251;n252n253,,n254,,n255\tn256,,n257 n258\tn259;n260\tn261n262, n263,,n264n265n266n267, n268 n269\nn270;n271\tn272n273,n274\tn275;n276n277,n278, n279,n280,,n281, n282,,n283\tn284;n285;n286\nn287, n288;n289\nn290 n291 n292\tn293\tn294 n295\nn296,,n297\nn298,,n299 n300,,n301\nn302,n303n304 n305;n306,n307\nn308\nn309n310\tn311,,n312 n313\tn314\nn315\tn316,,n317,n318, n319,n320\nn321;n322;n323, n324,n325 n326,n327,,n328n329;n330, n331, n332 n333\nn334, n335,n336,,n337\nn338 n339\nn340\nn341,,n342;n343 n344,n345,n346,n347n348 n349,,n350\tn351\tn352\nn353\nn354;n355n356 n357\tn358 n359\nn360, n361, n362,n363,,n364,n365\tn366,n367 n368n369;n370, n371n372n373,,n374,n375 n376\nn377, n378\tn379;n380, n381;n382,,n383,,n384n385\tn386\nn387\tn388\nn389\nn390;n391,n392\tn393\tn394\nn395n396, n397;n398\tn399,n400;n401 n402, n403,n404,n405\nn406\nn407,,n408\nn409\tn410n411, n412\tn413\nn414,,n415, n416\tn417 n418\tn419 n420,n421, n422\tn423\nn424, n425 n426n427n428\nn429 n430,n431,,n432\nn433, n434\tn435 n436;n437 n438, n439;n440, n441,n442;n443, n444 n445, n446\tn447,n448,n449,n450 n451, n452\nn453\nn454,n455,,n456n457 n458n459n460;n461, n462,n463, n464n465, n466, n467, n468\tn469,,n470, n471\nn472, n473n474\nn475,,n476,,n477 n478, n479, n480 n481n482;n483,,n484,,n485, n486,n487,n488,,n489n490, n491\nn492\nn493, n494,,n495,n496\tn497n498,,n499 n500\nn501, n502,,n503,n504
+< -
+policy 1 0 -3 \na-b\ttag,,è b
+< -
+policy 1 2147483647 60  tag\nè bè btag,tag;è
+< 2147483647 60 tag|è|è b
+policy 0 -5 604800 ;è b,,è b\tTag a-b😀 😀
+< -
+policy 1 50 604801 , season:games,😀
+< 50 604800 season:games|😀
+policy 1 -5 60  Tag,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,a-b,,Login\tLogin
+< -
+policy 1 -5 604801 ;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< -
+policy 1 1 60 , Login;Login\nTag;Tag;Login\n😀
+< 1 60 Login|Tag|😀
+policy 1 2147483647 3600 ,,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx;a-b\n😀, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx season:games, Login
+< 2147483647 3600 Login|a-b|season:games|😀
+policy 0 50 -3 , èè b\ta-b\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nTagLogin
+< -
+policy 1 50 3600 ,,Tag Loginxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 50 3600 Login|Tag|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+policy 1 -5 3600 ,,a-b, tag;Tag,,😀xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< -
+policy 1 0 0 \ta-b, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,,è\tè b,,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx Login
+< -
+policy 1 1 604800 
+< -
+policy 1 0 -3 , è;a-btag\na-b
+< -
+policy 1 50 60 
+< -
+policy 1 0 604801 
+< -
+policy 1 -5 604801 \nseason:games,,tag;a-b,,tag\n😀
+< -
+policy 0 50 60 \ta-b è b;😀\ta-b,è
+< -
+policy 0 1 604800 
+< -
+policy 1 1 3600 
+< -
+policy 1 -5 -3 ;tag\nè b\t😀\tseason:games
+< -
+policy 1 50 3600 \nn0n1;n2,n3,n4;n5,n6, n7,,n8,,n9,,n10n11n12,,n13n14\nn15 n16\nn17\tn18 n19,n20 n21\nn22 n23 n24,n25n26\nn27,n28\nn29\nn30\tn31,n32,,n33 n34 n35\tn36n37n38\nn39,,n40,,n41n42\nn43\tn44,n45;n46,n47;n48\tn49, n50n51,,n52;n53,n54\nn55,n56\nn57 n58, n59,,n60;n61, n62n63,,n64,n65\tn66\nn67\nn68, n69;n70 n71, n72\nn73 n74 n75n76n77\nn78\nn79 n80 n81, n82, n83,,n84, n85\nn86 n87,,n88 n89\nn90 n91n92, n93\nn94n95, n96;n97 n98;n99\nn100n101 n102 n103n104\tn105,,n106, n107,,n108;n109n110n111, n112;n113n114, n115\tn116 n117n118,,n119 n120\nn121,n122n123n124,,n125,,n126 n127\nn128 n129, n130\nn131,,n132,,n133,,n134, n135, n136\tn137n138\tn139 n140\tn141,n142 n143 n144;n145,,n146 n147\tn148n149, n150, n151,,n152;n153, n154n155\tn156,,n157\tn158\tn159 n160n161\nn162,n163;n164\nn165n166\tn167, n168\nn169,,n170\tn171, n172\tn173,n174;n175n176\tn177n178\tn179;n180n181\tn182;n183, n184, n185;n186,,n187, n188\tn189,n190n191,n192\nn193 n194;n195;n196 n197\nn198\tn199;n200\tn201n202,,n203, n204,n205\tn206\tn207, n208\tn209,,n210\tn211,,n212, n213,,n214\tn215, n216,,n217\nn218, n219 n220\tn221\tn222n223 n224,,n225,,n226;n227n228\nn229\tn230n231, n232,,n233, n234\tn235\tn236, n237,n238;n239\nn240\tn241\nn242,,n243,,n244\tn245;n246\nn247,n248 n249\tn250, n251\nn252,n253\nn254,,n255\tn256\tn257;n258,,n259;n260n261,,n262\tn263,n264, n265, n266,n267,,n268\nn269;n270 n271n272;n273,,n274n275,n276n277,n278 n279;n280\tn281;n282;n283n284\tn285 n286,n287 n288,,n289,n290n291,,n292n293 n294,,n295n296;n297,,n298, n299,,n300n301;n302\tn303n304,n305;n306 n307,n308;n309\nn310n311,n312,n313,,n314, n315\tn316, n317,n318;n319,,n320\tn321\nn322;n323n324 n325,n326\nn327, n328n329 n330, n331,,n332,n333,,n334\tn335,,n336,,n337n338,,n339n340,,n341n342n343;n344, n345, n346\tn347\tn348\nn349\nn350, n351,n352,,n353\tn354,n355\nn356, n357\nn358 n359,,n360, n361, n362;n363\nn364\tn365\nn366\tn367,n368\nn369;n370\nn371n372\nn373\tn374;n375\nn376,,n377, n378,,n379\nn380\tn381\tn382, n383\nn384\nn385n386\tn387 n388\nn389n390n391, n392,n393,,n394,n395;n396 n397;n398, n399,n400 n401 n402n403 n404 n405,,n406,,n407 n408 n409 n410\nn411\tn412, n413\nn414,,n415\tn416\nn417,n418\tn419 n420, n421, n422,n423\nn424,n425,,n426,,n427,,n428, n429,,n430, n431, n432, n433, n434, n435n436,n437,n438\tn439;n440\tn441\tn442, n443n444,,n445n446,n447n448n449;n450,,n451n452,n453;n454\nn455, n456n457, n458n459n460\nn461\nn462;n463\nn464\nn465,n466,,n467 n468,,n469 n470\tn471;n472,n473,n474;n475\nn476, n477n478,,n479, n480,n481, n482\tn483\nn484 n485, n486,n487, n488, n489,,n490\nn491\tn492 n493,,n494\tn495, n496,,n497\nn498,n499,n500, n501;n502\tn503n504
+< 50 3600 n0|n1|n10|n100|n101|n102|n103|n104|n105|n106|n107|n108|n109|n11|n110|n111|n112|n113|n114|n115|n116|n117|n118|n119|n12|n120|n121|n122|n123|n124|n125|n126|n127|n128|n129|n13|n130|n131|n132|n133|n134|n135|n136|n137|n138|n139|n14|n140|n141|n142|n143|n144|n145|n146|n147|n148|n149|n15|n150|n151|n152|n153|n154|n155|n156|n157|n158|n159|n16|n160|n161|n162|n163|n164|n165|n166|n167|n168|n169|n17|n170|n171|n172|n173|n174|n175|n176|n177|n178|n179|n18|n180|n181|n182|n183|n184|n185|n186|n187|n188|n189|n19|n190|n191|n192|n193|n194|n195|n196|n197|n198|n199|n2|n20|n200|n201|n202|n203|n204|n205|n206|n207|n208|n209|n21|n210|n211|n212|n213|n214|n215|n216|n217|n218|n219|n22|n220|n221|n222|n223|n224|n225|n226|n227|n228|n229|n23|n230|n231|n232|n233|n234|n235|n236|n237|n238|n239|n24|n240|n241|n242|n243|n244|n245|n246|n247|n248|n249|n25|n250|n251|n252|n253|n254|n255|n256|n257|n258|n259|n26|n260|n261|n262|n263|n264|n265|n266|n267|n268|n269|n27|n270|n271|n272|n273|n274|n275|n276|n277|n278|n279|n28|n280|n281|n282|n283|n284|n285|n286|n287|n288|n289|n29|n290|n291|n292|n293|n294|n295|n296|n297|n298|n299|n3|n30|n300|n301|n302|n303|n304|n305|n306|n307|n308|n309|n31|n310|n311|n312|n313|n314|n315|n316|n317|n318|n319|n32|n320|n321|n322|n323|n324|n325|n326|n327|n328|n329|n33|n330|n331|n332|n333|n334|n335|n336|n337|n338|n339|n34|n340|n341|n342|n343|n344|n345|n346|n347|n348|n349|n35|n350|n351|n352|n353|n354|n355|n356|n357|n358|n359|n36|n360|n361|n362|n363|n364|n365|n366|n367|n368|n369|n37|n370|n371|n372|n373|n374|n375|n376|n377|n378|n379|n38|n380|n381|n382|n383|n384|n385|n386|n387|n388|n389|n39|n390|n391|n392|n393|n394|n395|n396|n397|n398|n399|n4|n40|n400|n401|n402|n403|n404|n405|n406|n407|n408|n409|n41|n410|n411|n412|n413|n414|n415|n416|n417|n418|n419|n42|n420|n421|n422|n423|n424|n425|n426|n427|n428|n429|n43|n430|n431|n432|n433|n434|n435|n436|n437|n438|n439|n44|n440|n441|n442|n443|n444|n445|n446|n447|n448|n449|n45|n450|n451|n452|n453|n454|n455|n456|n457|n458|n459|n46|n460|n461|n462|n463|n464|n465|n466|n467|n468|n469|n47|n470|n471|n472|n473|n474|n475|n476|n477|n478|n479|n48|n480|n481|n482|n483|n484|n485|n486|n487|n488|n489|n49|n490|n491|n492|n493|n494|n495|n496|n497|n498|n499|n5|n50|n51|n52|n53|n54|n55|n56|n57|n58|n59|n6|n60|n61|n62|n63|n64|n65|n66|n67|n68|n69|n7|n70|n71|n72|n73|n74|n75|n76|n77|n78|n79|n8|n80|n81|n82|n83|n84|n85|n86|n87|n88|n89|n9|n90|n91|n92|n93|n94|n95|n96|n97|n98|n99
+policy 1 0 3600 , a-b
+< -
+policy 1 2147483647 -3 
+< -
+policy 1 2147483647 604801 
+< -
+policy 1 0 604800 , 😀;è b\ntag, è,è b
+< -
+policy 1 0 -3 
+< -
+policy 1 0 604800 \tè
+< -
+policy 1 1 604800 , 😀\nLogin a-b
+< 1 604800 Login|a-b|😀
+policy 1 -5 604800 \tè
+< -
+policy 1 1 3600 \nn0;n1;n2 n3\nn4 n5,,n6\nn7,,n8\tn9, n10;n11,,n12 n13 n14n15\tn16n17, n18n19;n20;n21;n22n23,n24n25, n26,n27 n28;n29 n30\nn31 n32,,n33;n34\tn35\nn36 n37n38n39\tn40;n41 n42,n43, n44, n45n46,n47n48,n49n50\tn51;n52,,n53\nn54,,n55\nn56\tn57,n58\tn59,n60n61,,n62,n63\tn64n65\tn66\nn67 n68\tn69\nn70 n71, n72, n73n74,n75, n76\nn77, n78\nn79\tn80\nn81\tn82\nn83,n84;n85,n86,n87, n88\tn89,,n90,n91,,n92;n93, n94,,n95\nn96, n97,n98, n99\tn100, n101,n102\nn103\nn104n105 n106;n107 n108,,n109\tn110,,n111, n112n113n114\nn115n116 n117, n118, n119\nn120,,n121, n122 n123 n124;n125n126, n127,n128,,n129,,n130,,n131;n132,n133n134 n135,n136n137;n138,n139n140 n141;n142;n143,n144,,n145;n146,n147,,n148n149,,n150,n151n152,,n153,n154n155;n156;n157n158,n159, n160, n161\nn162,n163n164,,n165\nn166,n167 n168, n169 n170\nn171\nn172 n173;n174;n175,,n176, n177,,n178\tn179;n180,,n181\tn182\tn183,,n184,,n185;n186n187n188,,n189n190n191,n192;n193,,n194, n195n196;n197\tn198n199,,n200\tn201;n202\nn203,,n204,,n205\nn206,,n207,,n208, n209,n210\tn211, n212;n213,n214\nn215\nn216 n217,n218n219n220,n221, n222 n223 n224, n225,n226, n227, n228;n229n230,n231n232,,n233\nn234,n235 n236\tn237n238,n239;n240,n241;n242, n243, n244\tn245\nn246,,n247\tn248;n249, n250,n251,n252,,n253,,n254;n255\nn256,n257,,n258,n259 n260,,n261, n262,,n263,n264, n265 n266\tn267,n268\tn269;n270,n271;n272\nn273,,n274;n275,n276;n277,n278 n279,n280 n281,n282 n283;n284\tn285,,n286,,n287n288;n289, n290 n291\tn292 n293n294n295n296\tn297, n298n299n300,n301,n302,n303,n304,n305n306;n307, n308\nn309,n310\tn311\nn312,,n313, n314,,n315\tn316,n317\tn318;n319 n320\nn321,n322,,n323n324;n325,n326\tn327\nn328\nn329;n330,,n331, n332;n333,n334;n335;n336\tn337, n338,,n339, n340 n341n342n343,n344\nn345;n346\nn347n348,,n349 n350,,n351;n352n353n354\tn355, n356,,n357,,n358,n359,n360 n361 n362\nn363,n364;n365n366,n367, n368\nn369,,n370, n371\nn372n373\tn374\nn375,n376 n377;n378n379;n380,n381n382;n383 n384 n385n386,,n387;n388n389;n390,n391\tn392;n393\tn394, n395,n396\nn397,n398,,n399,,n400\nn401,,n402 n403,n404,n405,,n406;n407;n408,n409 n410\tn411,n412,,n413\tn414,n415, n416\tn417,,n418n419, n420;n421,,n422,,n423,n424n425n426 n427 n428n429,,n430 n431, n432,n433n434\nn435n436\tn437;n438;n439\tn440\nn441\nn442,,n443\nn444;n445,n446;n447\tn448, n449\nn450,n451 n452 n453, n454;n455n456, n457;n458;n459\nn460 n461, n462;n463\nn464, n465, n466,,n467,n468, n469\tn470,,n471 n472;n473,,n474n475\tn476n477\nn478,,n479\tn480;n481,n482 n483;n484 n485, n486\tn487,,n488\tn489\nn490\nn491 n492,,n493;n494\nn495, n496\nn497\tn498;n499\nn500,n501,n502, n503;n504
+< 1 3600 n0|n1|n10|n100|n101|n102|n103|n104|n105|n106|n107|n108|n109|n11|n110|n111|n112|n113|n114|n115|n116|n117|n118|n119|n12|n120|n121|n122|n123|n124|n125|n126|n127|n128|n129|n13|n130|n131|n132|n133|n134|n135|n136|n137|n138|n139|n14|n140|n141|n142|n143|n144|n145|n146|n147|n148|n149|n15|n150|n151|n152|n153|n154|n155|n156|n157|n158|n159|n16|n160|n161|n162|n163|n164|n165|n166|n167|n168|n169|n17|n170|n171|n172|n173|n174|n175|n176|n177|n178|n179|n18|n180|n181|n182|n183|n184|n185|n186|n187|n188|n189|n19|n190|n191|n192|n193|n194|n195|n196|n197|n198|n199|n2|n20|n200|n201|n202|n203|n204|n205|n206|n207|n208|n209|n21|n210|n211|n212|n213|n214|n215|n216|n217|n218|n219|n22|n220|n221|n222|n223|n224|n225|n226|n227|n228|n229|n23|n230|n231|n232|n233|n234|n235|n236|n237|n238|n239|n24|n240|n241|n242|n243|n244|n245|n246|n247|n248|n249|n25|n250|n251|n252|n253|n254|n255|n256|n257|n258|n259|n26|n260|n261|n262|n263|n264|n265|n266|n267|n268|n269|n27|n270|n271|n272|n273|n274|n275|n276|n277|n278|n279|n28|n280|n281|n282|n283|n284|n285|n286|n287|n288|n289|n29|n290|n291|n292|n293|n294|n295|n296|n297|n298|n299|n3|n30|n300|n301|n302|n303|n304|n305|n306|n307|n308|n309|n31|n310|n311|n312|n313|n314|n315|n316|n317|n318|n319|n32|n320|n321|n322|n323|n324|n325|n326|n327|n328|n329|n33|n330|n331|n332|n333|n334|n335|n336|n337|n338|n339|n34|n340|n341|n342|n343|n344|n345|n346|n347|n348|n349|n35|n350|n351|n352|n353|n354|n355|n356|n357|n358|n359|n36|n360|n361|n362|n363|n364|n365|n366|n367|n368|n369|n37|n370|n371|n372|n373|n374|n375|n376|n377|n378|n379|n38|n380|n381|n382|n383|n384|n385|n386|n387|n388|n389|n39|n390|n391|n392|n393|n394|n395|n396|n397|n398|n399|n4|n40|n400|n401|n402|n403|n404|n405|n406|n407|n408|n409|n41|n410|n411|n412|n413|n414|n415|n416|n417|n418|n419|n42|n420|n421|n422|n423|n424|n425|n426|n427|n428|n429|n43|n430|n431|n432|n433|n434|n435|n436|n437|n438|n439|n44|n440|n441|n442|n443|n444|n445|n446|n447|n448|n449|n45|n450|n451|n452|n453|n454|n455|n456|n457|n458|n459|n46|n460|n461|n462|n463|n464|n465|n466|n467|n468|n469|n47|n470|n471|n472|n473|n474|n475|n476|n477|n478|n479|n48|n480|n481|n482|n483|n484|n485|n486|n487|n488|n489|n49|n490|n491|n492|n493|n494|n495|n496|n497|n498|n499|n5|n50|n51|n52|n53|n54|n55|n56|n57|n58|n59|n6|n60|n61|n62|n63|n64|n65|n66|n67|n68|n69|n7|n70|n71|n72|n73|n74|n75|n76|n77|n78|n79|n8|n80|n81|n82|n83|n84|n85|n86|n87|n88|n89|n9|n90|n91|n92|n93|n94|n95|n96|n97|n98|n99
+policy 1 2147483647 0 
+< -
+policy 1 1 0 ;è 😀\t😀\na-b
+< 1 1 a-b|è|😀
+policy 1 50 604801 ,,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx è b\txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx;😀xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< 50 604800 è b|😀
+policy 0 50 604801 , è b,tag season:games,,a-b,a-b\ntag
+< -
+policy 1 2147483647 1 ,season:games,,Tag;😀Tag è
+< 2147483647 1 Tag|season:games|è|😀
+policy 1 50 1 , Login
+< 50 1 Login
+policy 1 2147483647 1 ;a-b,Tag,è b, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxa-b
+< 2147483647 1 Tag|a-b|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|è b
+limiter 100
+take 0 1 achievement:Tag 2147483647 50 1 50
+take 0 2 achievement:Tag 3 0 1 0
+take 1 1 achievement:Tag 7 2147483647 1 7
+take 1000 1 reward_track:Tag -1 50 1 0
+take 6000 1 achievement:Tag 50 0 1 0
+take 6000 2 achievement:Login 1 50 1 1
+take 11000 -1 reward_track:Tag 2 50 1 0
+take 16000 1 achievement:Login 2 50 1 2
+take 16001 4 reward_track:Tag -1 50 1 0
+take 21001 4 reward_track:Tag 2 50 1 2
+take 21001 1 achievement:Tag 1 50 1 1
+take 22001 2 achievement:Login 50 50 1 50
+take 25001 1 achievement:Tag 7 50 1 7
+take 85001 4 achievement:Tag 0 50 1 0
+take 85001 3 achievement:Login 2147483647 50 1 50
+take 105001 -1 achievement:Login 2147483647 50 1 0
+take 106000 2 reward_track:Tag 2147483647 50 1 50
+take 111000 1 achievement:Tag 0 50 1 0
+take 131000 1 achievement:Tag 1 50 1 1
+take 132000 2 achievement:Tag 7 50 1 7
+take 137000 3 achievement:Tag 7 50 1 7
+take 142000 0 reward_track:Tag 1 0 1 0
+take 142000 4 achievement:Tag 1 50 1 1
+take 162000 1 achievement:Tag 50 50 1 50
+take 162000 2 reward_track:Tag 50 50 1 50
+limiter 2
+take 0 2 reward_track:Tag 0 10 5 0
+take 5000 1 achievement:Tag 2147483647 10 5 10
+take 5200 4 reward_track:Tag 7 10 5 7
+take 25200 3 achievement:Login 1 10 5 1
+take 28200 4 achievement:Tag 2147483647 10 5 10
+take 29200 3 achievement:Tag 1 10 5 0
+take 29200 -1 reward_track:Tag 2147483647 10 5 0
+take 29200 2 achievement:Login 1 10 5 0
+take 30199 3 reward_track:Tag 0 10 5 0
+take 30199 0 achievement:Login 0 10 5 0
+take 30200 0 achievement:Login 0 1 5 0
+take 31199 1 achievement:Login -1 10 5 0
+take 31200 -1 achievement:Tag 1 10 5 0
+take 31201 1 reward_track:Tag 7 10 5 7
+take 34201 3 achievement:Login 2147483647 10 5 10
+take 34201 2 reward_track:Tag 3 10 5 0
+take 37201 1 achievement:Tag 0 10 5 0
+take 38201 3 reward_track:Tag 7 10 5 7
+take 58201 1 reward_track:Tag 0 10 5 0
+take 78201 2 reward_track:Tag 1 10 5 1
+take 83201 1 reward_track:Tag -1 10 5 0
+take 84201 0 achievement:Login 1 10 5 0
+take 144201 1 reward_track:Tag 2 10 5 2
+take 204201 -1 reward_track:Tag 7 10 5 0
+take 209201 1 reward_track:Tag 1 10 5 1
+limiter 1
+take 0 0 reward_track:Tag 1 5 5 0
+take 20000 4 achievement:Login 1 5 5 1
+take 20200 1 achievement:Tag 50 5 5 0
+take 20201 0 achievement:Tag 2147483647 5 5 0
+take 25201 1 achievement:Login 3 5 5 3
+take 25201 1 achievement:Login 0 5 5 0
+take 28201 -1 achievement:Login 1 5 5 0
+take 28201 0 reward_track:Tag 0 5 5 0
+take 28201 2 reward_track:Tag 50 5 5 0
+take 48201 1 achievement:Login 50 5 5 5
+take 51201 3 achievement:Login 0 5 5 0
+take 111201 4 achievement:Login 7 5 5 5
+take 111401 1 achievement:Login 50 5 5 0
+take 131401 1 achievement:Tag 50 5 5 5
+take 132401 0 reward_track:Tag 0 5 5 0
+take 133400 4 achievement:Tag 1 5 5 0
+take 138400 0 achievement:Tag 1 5 5 0
+take 143400 2 achievement:Tag 1 5 5 1
+take 143401 1 reward_track:Tag 0 5 5 0
+take 144401 2 achievement:Tag 1 5 5 1
+take 145400 3 reward_track:Tag 50 5 5 0
+take 205400 4 achievement:Tag 2147483647 5 5 5
+take 205600 3 achievement:Login -1 5 5 0
+take 265600 1 reward_track:Tag 2 1 5 1
+take 265601 4 achievement:Login 2147483647 5 5 0
+limiter 5
+take 3000 -1 achievement:Tag -1 50 5 0
+take 8000 2 achievement:Tag 2147483647 50 5 50
+take 13000 4 reward_track:Tag 0 50 5 0
+take 73000 -1 reward_track:Tag 7 50 5 0
+take 73200 0 achievement:Login 50 50 5 0
+take 73400 -1 reward_track:Tag 2147483647 50 5 0
+take 73400 1 achievement:Login 1 50 5 1
+take 73400 1 achievement:Login 2147483647 50 5 49
+take 74399 0 achievement:Tag 1 50 5 0
+take 74399 2 achievement:Login 2 50 5 2
+take 74399 4 achievement:Tag 0 50 5 0
+take 75398 1 achievement:Tag 2 50 5 2
+take 75398 4 reward_track:Tag 1 50 5 1
+take 75398 -1 achievement:Login 2147483647 50 5 0
+take 75398 1 achievement:Login 3 50 5 0
+take 135398 2 achievement:Login -1 50 5 0
+take 140398 1 achievement:Login 3 50 5 3
+take 160398 -1 achievement:Tag 3 50 5 0
+take 161398 2 achievement:Tag 2 50 5 2
+take 164398 3 achievement:Login 1 50 5 1
+take 164398 -1 reward_track:Tag 0 50 5 0
+take 224398 2 achievement:Login 2 50 5 2
+take 244398 3 achievement:Login 50 50 5 50
+take 244398 0 achievement:Login 1 50 5 0
+take 249398 1 reward_track:Tag 50 50 5 50
+limiter 1
+take 1000 -1 achievement:Login 3 5 60 0
+take 4000 0 achievement:Login 50 2147483647 60 0
+take 4200 -1 reward_track:Tag 0 5 60 0
+take 64200 1 achievement:Login 7 2147483647 60 7
+take 65200 2 achievement:Tag 50 5 60 0
+take 125200 3 achievement:Tag -1 5 60 0
+take 185200 -1 achievement:Login 1 5 60 0
+take 185400 4 achievement:Login 2147483647 5 60 5
+take 205400 3 achievement:Login 7 5 60 0
+take 225400 1 achievement:Tag 7 5 60 0
+take 225401 0 achievement:Tag 50 5 60 0
+take 225401 1 achievement:Tag 2147483647 5 60 0
+take 226400 0 achievement:Tag 7 5 60 0
+take 229400 1 achievement:Login -1 5 60 0
+take 230400 4 achievement:Login 2 1 60 0
+take 290400 -1 achievement:Login 1 5 60 0
+take 290400 3 achievement:Tag -1 5 60 0
+take 291400 1 achievement:Login 50 5 60 5
+take 291400 4 achievement:Login 50 5 60 0
+take 291400 1 achievement:Login -1 5 60 0
+take 291400 -1 reward_track:Tag 1 1 60 0
+take 296400 1 reward_track:Tag 3 5 60 0
+take 296600 2 reward_track:Tag 3 5 60 0
+take 297600 4 reward_track:Tag 2147483647 5 60 0
+take 297601 3 achievement:Login 2 5 60 0
+limiter 100
+take 20000 2 achievement:Tag 7 5 60 5
+take 25000 -1 reward_track:Tag 2 2147483647 60 0
+take 45000 3 achievement:Login 3 0 60 0
+take 45999 -1 achievement:Tag 2147483647 5 60 0
+take 46199 -1 achievement:Tag -1 5 60 0
+take 106199 4 reward_track:Tag 2 5 60 2
+take 106399 1 achievement:Login 1 1 60 1
+take 106399 1 reward_track:Tag 0 5 60 0
+take 106599 0 reward_track:Tag 3 5 60 0
+take 106599 2 achievement:Login 1 5 60 1
+take 107599 -1 achievement:Login 2147483647 5 60 0
+take 110599 0 achievement:Login 1 5 60 0
+take 110599 2 reward_track:Tag 7 5 60 5
+take 115599 3 achievement:Tag 0 5 60 0
+take 115799 4 reward_track:Tag 1 5 60 1
+take 118799 2 achievement:Tag 7 5 60 5
+take 119798 1 achievement:Tag 7 5 60 5
+take 124798 1 reward_track:Tag 3 5 60 3
+take 144798 0 reward_track:Tag 0 5 60 0
+take 164798 1 achievement:Tag 2147483647 5 60 0
+take 164799 1 achievement:Login 2 5 60 2
+take 224799 2 reward_track:Tag 0 5 60 0
+take 224999 1 achievement:Tag 2 2147483647 60 2
+take 225998 -1 achievement:Login 1 5 60 0
+take 225998 1 reward_track:Tag 2147483647 5 60 5
+limiter 1
+take 200 0 achievement:Tag 1 10 5 0
+take 200 3 achievement:Tag 1 10 5 1
+take 400 1 reward_track:Tag 1 10 5 0
+take 1399 1 achievement:Tag 3 10 5 0
+take 61399 1 reward_track:Tag 1 10 5 1
+take 61599 -1 achievement:Tag 2147483647 0 5 0
+take 62598 1 reward_track:Tag 50 10 5 9
+take 62598 1 achievement:Login 3 10 5 0
+take 67598 1 achievement:Tag 7 10 5 7
+take 68597 0 reward_track:Tag 1 10 5 0
+take 88597 1 achievement:Tag 0 10 5 0
+take 89596 -1 achievement:Tag 2147483647 0 5 0
+take 90596 -1 achievement:Tag -1 10 5 0
+take 150596 0 reward_track:Tag 7 10 5 0
+take 153596 2 achievement:Tag 0 10 5 0
+take 156596 -1 reward_track:Tag 1 10 5 0
+take 176596 3 achievement:Login 0 10 5 0
+take 179596 4 achievement:Login 50 10 5 10
+take 180595 1 achievement:Login 3 10 5 0
+take 180595 2 achievement:Login 7 10 5 0
+take 180596 4 achievement:Tag 1 10 5 0
+take 183596 1 achievement:Login 0 10 5 0
+take 186596 1 reward_track:Tag 2 10 5 2
+take 206596 1 achievement:Login 3 10 5 3
+take 266596 -1 achievement:Tag 1 10 5 0
+limiter 1
+take 999 3 achievement:Tag 2 10 5 2
+take 20999 -1 achievement:Tag 2147483647 10 5 0
+take 25999 2 achievement:Login -1 10 5 0
+take 30999 0 reward_track:Tag 1 2147483647 5 0
+take 30999 2 reward_track:Tag 1 10 5 1
+take 35999 0 achievement:Tag 7 10 5 0
+take 38999 -1 achievement:Tag 50 10 5 0
+take 39000 0 achievement:Login 50 10 5 0
+take 39001 1 achievement:Login 1 10 5 1
+take 59001 1 achievement:Tag -1 10 5 0
+take 60001 1 achievement:Tag 2147483647 2147483647 5 2147483647
+take 65001 4 achievement:Login 1 10 5 1
+take 125001 -1 reward_track:Tag -1 10 5 0
+take 145001 2 achievement:Tag 7 10 5 7
+take 148001 -1 reward_track:Tag 1 10 5 0
+take 149001 4 achievement:Tag 50 10 5 0
+take 150001 3 achievement:Login 1 10 5 1
+take 210001 0 achievement:Login 2 2147483647 5 0
+take 270001 0 reward_track:Tag 1 10 5 0
+take 330001 -1 achievement:Login 2147483647 0 5 0
+take 390001 3 reward_track:Tag 1 10 5 1
+take 390002 4 achievement:Login 2 10 5 0
+take 450002 1 achievement:Tag 1 10 5 1
+take 450002 4 reward_track:Tag 2147483647 10 5 0
+take 455002 1 achievement:Login 2147483647 10 5 10
+limiter 100
+take 0 4 achievement:Tag -1 10 5 0
+take 1 1 reward_track:Tag 7 10 5 7
+take 1000 0 reward_track:Tag 2147483647 0 5 0
+take 1000 3 reward_track:Tag 50 10 5 10
+take 1200 4 achievement:Tag 1 10 5 1
+take 1400 1 reward_track:Tag 7 10 5 3
+take 21400 1 achievement:Tag 1 10 5 1
+take 21400 1 achievement:Tag 1 10 5 1
+take 81400 1 achievement:Tag 0 0 5 0
+take 81400 -1 achievement:Login 50 10 5 0
+take 84400 -1 achievement:Tag 50 10 5 0
+take 85399 0 reward_track:Tag -1 10 5 0
+take 85399 -1 achievement:Login 2 10 5 0
+take 86398 2 reward_track:Tag 50 10 5 10
+take 87397 3 reward_track:Tag 2147483647 10 5 10
+take 88397 2 achievement:Tag 7 10 5 7
+take 88397 0 reward_track:Tag -1 10 5 0
+take 88397 4 achievement:Login 1 10 5 1
+take 88398 0 reward_track:Tag 50 10 5 0
+take 148398 1 achievement:Tag 2 10 5 2
+take 149397 4 achievement:Login 3 10 5 3
+take 150396 3 reward_track:Tag 2147483647 1 5 1
+take 150596 3 achievement:Login 7 10 5 7
+take 151596 3 achievement:Tag 2147483647 10 5 10
+take 151596 -1 achievement:Login 7 0 5 0
+limiter 100
+take 1000 -1 achievement:Tag 50 5 1 0
+take 4000 1 achievement:Login 2147483647 5 1 5
+take 4999 1 achievement:Login 7 5 1 0
+take 5998 -1 achievement:Tag 2147483647 5 1 0
+take 5998 4 reward_track:Tag -1 5 1 0
+take 25998 1 reward_track:Tag 3 5 1 3
+take 26198 3 reward_track:Tag 7 5 1 5
+take 31198 1 achievement:Tag 1 5 1 1
+take 34198 -1 achievement:Login 1 5 1 0
+take 34198 -1 achievement:Tag 50 5 1 0
+take 35198 3 achievement:Login 50 0 1 0
+take 55198 1 reward_track:Tag 1 5 1 1
+take 56197 0 achievement:Tag 50 5 1 0
+take 56197 0 reward_track:Tag 50 5 1 0
+take 56197 1 achievement:Login 2 5 1 2
+take 61197 -1 reward_track:Tag -1 5 1 0
+take 66197 0 achievement:Login 2 5 1 0
+take 67196 1 achievement:Tag 50 5 1 5
+take 67396 4 reward_track:Tag 2 5 1 2
+take 67396 4 achievement:Tag 1 5 1 1
+take 68396 2 reward_track:Tag 7 5 1 5
+take 68396 1 achievement:Tag 2 5 1 2
+take 73396 1 achievement:Tag -1 5 1 0
+take 73396 0 reward_track:Tag 2147483647 5 1 0
+take 73397 0 achievement:Login 2147483647 5 1 0
+limiter 3
+take 20000 1 achievement:Tag 3 10 60 3
+take 80000 2 achievement:Tag 3 10 60 3
+take 140000 3 achievement:Tag 50 10 60 10
+take 140200 -1 achievement:Tag 2147483647 10 60 0
+take 145200 -1 reward_track:Tag 3 10 60 0
+take 165200 3 achievement:Login 2147483647 10 60 10
+take 166199 3 achievement:Login -1 10 60 0
+take 167198 0 achievement:Login 50 10 60 0
+take 168197 2 achievement:Tag 2147483647 10 60 10
+take 169197 3 reward_track:Tag 1 10 60 0
+take 174197 -1 achievement:Login 7 10 60 0
+take 177197 4 achievement:Login 2 10 60 0
+take 197197 1 achievement:Tag 7 1 60 0
+take 198197 1 reward_track:Tag -1 10 60 0
+take 203197 0 achievement:Login 50 10 60 0
+take 203197 3 achievement:Login 1 10 60 0
+take 206197 1 reward_track:Tag 0 10 60 0
+take 206397 4 reward_track:Tag 1 10 60 1
+take 226397 -1 reward_track:Tag 1 10 60 0
+take 227397 1 achievement:Tag 3 10 60 3
+take 228396 3 reward_track:Tag 2147483647 10 60 10
+take 228596 2 achievement:Tag 2147483647 10 60 0
+take 228596 3 achievement:Tag -1 10 60 0
+take 228796 1 achievement:Login -1 10 60 0
+take 229795 4 achievement:Login 3 10 60 0
+limiter 3
+take 0 2 achievement:Tag 1 50 1 1
+take 3000 4 reward_track:Tag -1 50 1 0
+take 8000 1 achievement:Login 2 50 1 2
+take 11000 -1 achievement:Login 0 50 1 0
+take 12000 1 reward_track:Tag 1 50 1 1
+take 12000 3 achievement:Tag 7 50 1 7
+take 13000 4 reward_track:Tag -1 50 1 0
+take 13000 -1 achievement:Login -1 50 1 0
+take 13001 1 achievement:Login -1 50 1 0
+take 33001 1 achievement:Login 2147483647 50 1 50
+take 38001 -1 achievement:Tag -1 50 1 0
+take 38001 3 achievement:Tag 50 50 1 50
+take 39001 1 achievement:Tag 3 50 1 3
+take 59001 1 reward_track:Tag 0 50 1 0
+take 64001 -1 reward_track:Tag 3 50 1 0
+take 64001 0 reward_track:Tag 2 50 1 0
+take 64201 2 reward_track:Tag 2147483647 50 1 50
+take 84201 0 achievement:Tag 0 50 1 0
+take 104201 4 reward_track:Tag 50 1 1 1
+take 109201 3 achievement:Login 3 50 1 3
+take 114201 3 achievement:Tag 2147483647 50 1 50
+take 114201 1 achievement:Login -1 50 1 0
+take 114201 0 reward_track:Tag 2147483647 50 1 0
+take 134201 1 achievement:Tag 7 50 1 7
+take 135201 3 reward_track:Tag 0 50 1 0
+limiter 100
+take 999 4 achievement:Tag 2 50 5 2
+take 1199 2 reward_track:Tag 50 50 5 50
+take 4199 1 achievement:Login 0 50 5 0
+take 4399 -1 reward_track:Tag 1 50 5 0
+take 4400 3 achievement:Tag -1 50 5 0
+take 5399 3 achievement:Login -1 50 5 0
+take 5399 1 reward_track:Tag 50 50 5 50
+take 8399 2 reward_track:Tag 2147483647 50 5 50
+take 8399 4 achievement:Login 50 50 5 50
+take 68399 2 reward_track:Tag 2 50 5 2
+take 73399 3 reward_track:Tag 1 50 5 1
+take 73599 2 achievement:Tag 3 50 5 3
+take 78599 2 reward_track:Tag 50 50 5 50
+take 78599 4 achievement:Tag 3 50 5 3
+take 81599 3 achievement:Login -1 50 5 0
+take 141599 0 reward_track:Tag 2 50 5 0
+take 144599 0 achievement:Login -1 50 5 0
+take 144799 3 achievement:Login -1 50 5 0
+take 145799 0 reward_track:Tag 1 50 5 0
+take 165799 2 achievement:Login 7 50 5 7
+take 165799 1 achievement:Login 3 50 5 3
+take 165999 3 achievement:Login 1 50 5 1
+take 168999 0 achievement:Login 2147483647 50 5 0
+take 228999 4 achievement:Login -1 50 5 0
+take 229199 0 achievement:Login 2147483647 50 5 0
+limiter 2
+take 999 1 reward_track:Tag 3 10 1 3
+take 1000 -1 achievement:Tag 1 10 1 0
+take 1001 4 achievement:Tag 2 10 1 2
+take 1201 -1 reward_track:Tag 3 10 1 0
+take 1202 3 achievement:Login 1 10 1 0
+take 6202 3 achievement:Login 1 10 1 1
+take 6402 -1 achievement:Login 1 10 1 0
+take 11402 1 achievement:Tag 2 10 1 2
+take 71402 2 achievement:Tag 3 10 1 3
+take 91402 -1 reward_track:Tag 1 10 1 0
+take 91402 4 reward_track:Tag -1 1 1 0
+take 92402 2 achievement:Login 1 10 1 1
+take 95402 -1 achievement:Tag 1 10 1 0
+take 100402 3 achievement:Tag 1 10 1 1
+take 160402 -1 achievement:Tag 0 10 1 0
+take 160403 1 reward_track:Tag -1 10 1 0
+take 165403 -1 achievement:Tag -1 10 1 0
+take 170403 0 reward_track:Tag -1 10 1 0
+take 170403 3 reward_track:Tag 1 10 1 1
+take 190403 3 achievement:Tag 1 10 1 1
+take 250403 2 achievement:Login -1 10 1 0
+take 251402 3 achievement:Login 3 10 1 3
+take 256402 2 reward_track:Tag -1 10 1 0
+take 259402 1 achievement:Login 7 10 1 7
+take 319402 1 reward_track:Tag 1 10 1 1
+limiter 100
+take 60000 2 reward_track:Tag 1 5 5 1
+take 65000 3 reward_track:Tag 3 5 5 3
+take 68000 1 reward_track:Tag -1 5 5 0
+take 68000 1 reward_track:Tag 50 5 5 5
+take 68000 2 achievement:Login 7 5 5 5
+take 68001 -1 achievement:Login 2147483647 5 5 0
+take 128001 1 achievement:Tag 0 5 5 0
+take 128002 1 achievement:Login 50 2147483647 5 50
+take 128002 -1 achievement:Login 0 1 5 0
+take 131002 0 reward_track:Tag 2147483647 5 5 0
+take 134002 1 reward_track:Tag 3 5 5 3
+take 134003 1 achievement:Login 50 5 5 5
+take 134003 4 reward_track:Tag -1 5 5 0
+take 154003 1 achievement:Login 1 5 5 1
+take 155002 1 reward_track:Tag 50 5 5 5
+take 155202 3 reward_track:Tag -1 5 5 0
+take 155202 1 achievement:Tag -1 5 5 0
+take 175202 2 achievement:Login 2 5 5 2
+take 195202 2 reward_track:Tag 3 5 5 3
+take 195402 3 achievement:Tag 7 5 5 5
+take 215402 4 achievement:Login 7 5 5 5
+take 220402 3 achievement:Login 2 5 5 2
+take 220402 4 achievement:Login 0 2147483647 5 0
+take 240402 -1 achievement:Tag 2147483647 5 5 0
+take 260402 1 reward_track:Tag 3 5 5 3
+limiter 100
+take 1 1 achievement:Login 2147483647 50 1 50
+take 5001 1 achievement:Login 2 50 1 2
+take 8001 0 reward_track:Tag 7 50 1 0
+take 8201 0 reward_track:Tag 1 50 1 0
+take 13201 3 achievement:Login 50 50 1 50
+take 18201 4 achievement:Tag 0 50 1 0
+take 38201 2 achievement:Tag 2 50 1 2
+take 38202 -1 achievement:Tag 50 50 1 0
+take 38202 -1 achievement:Tag 1 50 1 0
+take 39202 0 achievement:Tag 50 50 1 0
+take 39402 2 achievement:Login 3 50 1 3
+take 59402 -1 achievement:Tag 0 50 1 0
+take 119402 -1 reward_track:Tag 2147483647 50 1 0
+take 119403 -1 achievement:Tag -1 50 1 0
+take 119404 -1 achievement:Tag 2 50 1 0
+take 120404 0 achievement:Login 1 50 1 0
+take 140404 1 achievement:Tag 50 50 1 50
+take 160404 0 achievement:Login 1 50 1 0
+take 180404 1 achievement:Login 50 50 1 50
+take 183404 3 reward_track:Tag 2147483647 50 1 50
+take 183405 1 reward_track:Tag 1 50 1 1
+take 186405 1 achievement:Tag 2147483647 50 1 50
+take 186405 -1 achievement:Tag 3 50 1 0
+take 191405 2 reward_track:Tag 1 2147483647 1 1
+take 251405 4 reward_track:Tag -1 50 1 0
+limiter 3
+take 3000 3 achievement:Tag 1 1 5 1
+take 3000 -1 reward_track:Tag 1 1 5 0
+take 3200 3 achievement:Login 2 10 5 2
+take 63200 1 achievement:Tag 50 10 5 10
+take 68200 0 achievement:Tag 2 10 5 0
+take 68400 1 reward_track:Tag 7 10 5 7
+take 68600 1 reward_track:Tag 2147483647 10 5 3
+take 68800 2 achievement:Tag 0 10 5 0
+take 73800 4 reward_track:Tag 3 10 5 3
+take 76800 1 achievement:Tag 2147483647 10 5 10
+take 77000 4 reward_track:Tag 50 10 5 7
+take 82000 1 achievement:Tag -1 10 5 0
+take 142000 2 achievement:Tag 3 10 5 3
+take 145000 2 achievement:Tag 2 10 5 2
+take 145000 0 achievement:Tag 0 10 5 0
+take 145000 4 achievement:Login 1 10 5 1
+take 145200 0 achievement:Login 50 10 5 0
+take 146200 2 reward_track:Tag 0 10 5 0
+take 206200 3 achievement:Tag -1 10 5 0
+take 226200 3 reward_track:Tag 1 10 5 1
+take 286200 1 reward_track:Tag 2 10 5 2
+take 286201 0 achievement:Tag 50 10 5 0
+take 287200 3 achievement:Tag 7 10 5 7
+take 287200 2 reward_track:Tag 1 10 5 1
+take 288199 1 achievement:Tag 0 10 5 0
+limiter 1
+take 60000 -1 achievement:Tag 1 10 60 0
+take 63000 1 achievement:Tag 50 10 60 10
+take 63200 3 achievement:Login 2 10 60 0
+take 63200 4 reward_track:Tag -1 10 60 0
+take 63200 1 achievement:Login 2147483647 10 60 0
+take 83200 -1 reward_track:Tag 7 10 60 0
+take 83201 1 achievement:Login 0 10 60 0
+take 86201 1 reward_track:Tag 3 10 60 0
+take 89201 4 achievement:Tag 1 10 60 0
+take 149201 2 achievement:Login 7 10 60 7
+take 150201 0 reward_track:Tag 2 10 60 0
+take 150201 0 reward_track:Tag 50 10 60 0
+take 170201 -1 reward_track:Tag 1 10 60 0
+take 170201 1 achievement:Login 1 10 60 0
+take 170201 2 achievement:Login 2 10 60 2
+take 173201 4 achievement:Login 7 10 60 0
+take 173401 1 achievement:Login 2 10 60 0
+take 174401 4 reward_track:Tag 1 10 60 0
+take 179401 1 reward_track:Tag 1 2147483647 60 0
+take 180401 1 achievement:Tag -1 10 60 0
+take 181400 0 achievement:Login 0 2147483647 60 0
+take 181401 -1 achievement:Tag 0 10 60 0
+take 181401 0 achievement:Tag 50 10 60 0
+take 182400 1 achievement:Login 7 10 60 0
+take 182400 1 reward_track:Tag 2 10 60 0
+limiter 2
+take 3000 1 reward_track:Tag 50 10 60 10
+take 3001 -1 achievement:Tag 1 10 60 0
+take 8001 1 achievement:Login 7 10 60 7
+take 8002 2 achievement:Tag -1 0 60 0
+take 68002 4 reward_track:Tag 1 10 60 1
+take 88002 2 achievement:Login 1 0 60 0
+take 93002 2 reward_track:Tag 2 10 60 2
+take 93202 -1 achievement:Tag 7 10 60 0
+take 113202 1 achievement:Login 2 10 60 0
+take 133202 1 reward_track:Tag 50 10 60 10
+take 153202 1 achievement:Login 7 10 60 7
+take 173202 0 reward_track:Tag 50 10 60 0
+take 178202 1 reward_track:Tag 1 10 60 0
+take 178402 1 achievement:Login 3 10 60 3
+take 198402 4 reward_track:Tag 7 1 60 1
+take 199402 1 achievement:Login 1 10 60 0
+take 199402 1 reward_track:Tag 1 10 60 0
+take 199403 2 achievement:Tag 50 10 60 0
+take 204403 0 achievement:Tag 1 10 60 0
+take 224403 -1 achievement:Login -1 10 60 0
+take 224403 -1 achievement:Tag 1 10 60 0
+take 224404 3 achievement:Login 1 10 60 1
+take 227404 1 achievement:Tag 7 10 60 0
+take 227404 4 reward_track:Tag 2147483647 10 60 9
+take 227405 4 achievement:Login 2147483647 10 60 0
+limiter 3
+take 5000 1 achievement:Tag 2147483647 50 60 50
+take 5001 1 achievement:Login 2 50 60 2
+take 6000 1 achievement:Login 2 50 60 2
+take 6200 0 achievement:Login 0 50 60 0
+take 7200 1 reward_track:Tag 1 50 60 1
+take 12200 1 reward_track:Tag 1 50 60 1
+take 12201 -1 reward_track:Tag 0 50 60 0
+take 13201 4 reward_track:Tag 0 50 60 0
+take 73201 -1 achievement:Tag 0 50 60 0
+take 133201 0 reward_track:Tag 0 50 60 0
+take 134200 4 achievement:Login 50 50 60 50
+take 134400 -1 achievement:Tag 7 50 60 0
+take 134401 4 achievement:Login 1 50 60 0
+take 139401 1 achievement:Login 3 50 60 3
+take 159401 0 achievement:Tag 50 50 60 0
+take 160401 0 reward_track:Tag 0 50 60 0
+take 161401 2 reward_track:Tag -1 50 60 0
+take 161601 -1 reward_track:Tag 0 50 60 0
+take 221601 -1 achievement:Login 1 50 60 0
+take 221601 1 reward_track:Tag 2147483647 50 60 50
+take 221801 2 achievement:Login 3 50 60 3
+take 221801 2 achievement:Login 2 50 60 2
+take 221801 4 achievement:Login 1 50 60 1
+take 241801 -1 achievement:Tag -1 50 60 0
+take 242001 0 achievement:Login 50 50 60 0
+limiter 5
+take 0 4 achievement:Login 2 5 5 2
+take 999 4 reward_track:Tag 50 5 5 5
+take 3999 -1 reward_track:Tag 7 5 5 0
+take 23999 -1 achievement:Login -1 5 5 0
+take 23999 0 reward_track:Tag 1 5 5 0
+take 83999 1 reward_track:Tag 1 5 5 1
+take 84199 1 achievement:Tag 0 5 5 0
+take 84399 1 achievement:Tag 0 5 5 0
+take 87399 3 achievement:Login 2147483647 5 5 5
+take 87399 3 reward_track:Tag 2147483647 5 5 5
+take 87399 4 achievement:Tag 1 5 5 1
+take 107399 3 reward_track:Tag 2147483647 5 5 5
+take 112399 3 achievement:Tag 3 5 5 3
+take 113399 -1 achievement:Tag 50 5 5 0
+take 114398 1 reward_track:Tag 7 5 5 5
+take 114398 -1 achievement:Tag 1 5 5 0
+take 114398 0 achievement:Tag 0 5 5 0
+take 117398 1 achievement:Login -1 5 5 0
+take 117399 3 achievement:Tag 0 5 5 0
+take 117399 4 achievement:Login 50 5 5 5
+take 117400 3 achievement:Login 7 5 5 5
+take 118400 -1 achievement:Tag 3 5 5 0
+take 138400 1 reward_track:Tag 7 5 5 5
+take 138400 1 reward_track:Tag 2 5 5 0
+take 198400 -1 reward_track:Tag 1 5 5 0
+limiter 1
+take 60000 1 achievement:Tag 3 10 1 3
+take 80000 3 achievement:Tag 2 10 1 2
+take 81000 4 achievement:Tag 1 10 1 1
+take 81000 -1 reward_track:Tag 3 10 1 0
+take 101000 0 achievement:Tag 3 10 1 0
+take 101001 4 reward_track:Tag 3 10 1 3
+take 161001 3 achievement:Tag 3 10 1 3
+take 161201 2 achievement:Login 2 10 1 0
+take 161401 1 achievement:Login 2 10 1 0
+take 181401 3 achievement:Login 3 10 1 3
+take 201401 1 achievement:Login 7 10 1 7
+take 201601 -1 achievement:Login -1 10 1 0
+take 202600 3 achievement:Login 1 10 1 1
+take 202600 4 reward_track:Tag -1 10 1 0
+take 205600 2 achievement:Tag 50 10 1 10
+take 210600 2 achievement:Tag 1 10 1 1
+take 230600 -1 achievement:Login 7 10 1 0
+take 250600 1 reward_track:Tag 2147483647 10 1 10
+take 250600 -1 reward_track:Tag -1 10 1 0
+take 250600 1 reward_track:Tag 0 10 1 0
+take 250601 0 achievement:Tag -1 10 1 0
+take 255601 3 achievement:Login 2147483647 1 1 1
+take 258601 0 reward_track:Tag 3 10 1 0
+take 258601 4 reward_track:Tag 0 10 1 0
+take 263601 -1 achievement:Tag 7 10 1 0
+limiter 5
+take 1000 2 achievement:Tag 0 10 5 0
+take 6000 0 achievement:Tag 1 10 5 0
+take 9000 3 achievement:Tag 2 10 5 2
+take 9000 1 achievement:Login 7 10 5 7
+take 9999 -1 achievement:Tag 1 10 5 0
+take 10999 2 achievement:Tag 7 1 5 1
+take 11000 3 reward_track:Tag 1 10 5 1
+take 11000 0 achievement:Login 50 10 5 0
+take 11000 -1 achievement:Tag 3 10 5 0
+take 11200 0 achievement:Tag 2 10 5 0
+take 12199 3 achievement:Login 2147483647 10 5 10
+take 12199 1 achievement:Tag 2 10 5 0
+take 13198 4 achievement:Tag 50 10 5 0
+take 13198 2 achievement:Login 2 10 5 0
+take 14198 3 achievement:Login -1 10 5 0
+take 74198 1 achievement:Tag 50 10 5 10
+take 74398 0 reward_track:Tag 50 10 5 0
+take 74598 -1 achievement:Login 7 10 5 0
+take 77598 0 achievement:Tag 1 10 5 0
+take 77598 2 achievement:Tag -1 10 5 0
+take 82598 0 reward_track:Tag 1 10 5 0
+take 83598 1 reward_track:Tag 2147483647 10 5 10
+take 103598 4 reward_track:Tag 7 10 5 7
+take 123598 2 reward_track:Tag 0 10 5 0
+take 143598 1 reward_track:Tag 2147483647 10 5 10
+limiter 1
+take 1 1 reward_track:Tag 7 50 60 7
+take 20001 1 reward_track:Tag 7 50 60 7
+take 20001 0 achievement:Login 2147483647 50 60 0
+take 20001 3 reward_track:Tag -1 50 60 0
+take 23001 3 achievement:Tag 3 50 60 0
+take 23001 1 reward_track:Tag 1 50 60 1
+take 23001 4 achievement:Login 0 50 60 0
+take 23001 1 achievement:Tag 1 50 60 0
+take 28001 -1 reward_track:Tag 50 0 60 0
+take 29000 2 reward_track:Tag 2147483647 50 60 0
+take 89000 3 reward_track:Tag -1 50 60 0
+take 109000 2 achievement:Login -1 50 60 0
+take 169000 1 achievement:Tag 3 50 60 3
+take 169200 0 achievement:Tag 2147483647 50 60 0
+take 169200 0 achievement:Tag 1 50 60 0
+take 169201 0 achievement:Login 0 50 60 0
+take 169201 4 reward_track:Tag 0 1 60 0
+take 189201 3 achievement:Login 7 50 60 0
+take 249201 3 reward_track:Tag -1 50 60 0
+take 250200 3 achievement:Login 1 50 60 1
+take 250400 3 achievement:Login 3 0 60 0
+take 253400 3 achievement:Login 2147483647 0 60 0
+take 253400 1 achievement:Tag 7 50 60 0
+take 258400 3 reward_track:Tag 1 50 60 0
+take 258400 1 reward_track:Tag -1 50 60 0
+limiter 3
+take 200 4 achievement:Login 2147483647 50 1 50
+take 200 1 achievement:Login -1 50 1 0
+take 1200 1 reward_track:Tag 50 0 1 0
+take 1200 -1 achievement:Login 2147483647 50 1 0
+take 2199 1 reward_track:Tag 2147483647 50 1 50
+take 3199 3 reward_track:Tag 2147483647 2147483647 1 2147483647
+take 63199 3 achievement:Login 7 50 1 7
+take 64198 -1 achievement:Tag 2 50 1 0
+take 65197 2 reward_track:Tag 7 50 1 7
+take 70197 4 reward_track:Tag 7 50 1 7
+take 90197 3 achievement:Tag 3 50 1 3
+take 150197 4 reward_track:Tag 1 50 1 1
+take 153197 -1 achievement:Login 50 50 1 0
+take 153397 3 achievement:Tag 1 50 1 1
+take 154396 3 achievement:Tag 3 50 1 3
+take 154397 3 reward_track:Tag 50 50 1 50
+take 214397 0 achievement:Tag 2 50 1 0
+take 215397 1 achievement:Tag 1 50 1 1
+take 216397 1 achievement:Tag 50 50 1 50
+take 216597 2 achievement:Tag 7 2147483647 1 7
+take 219597 0 achievement:Login 2147483647 50 1 0
+take 224597 0 achievement:Tag 2 50 1 0
+take 225596 -1 achievement:Tag 2147483647 50 1 0
+take 225796 -1 achievement:Login 2 50 1 0
+take 230796 3 reward_track:Tag 7 50 1 7
+limiter 2
+take 5000 -1 achievement:Tag 0 10 1 0
+take 5999 0 achievement:Login 3 10 1 0
+take 6199 3 achievement:Login 1 10 1 1
+take 6199 2 reward_track:Tag 50 10 1 10
+take 66199 1 achievement:Login 1 10 1 1
+take 69199 -1 achievement:Tag 0 10 1 0
+take 70199 4 achievement:Tag 50 10 1 10
+take 130199 -1 achievement:Login 7 10 1 0
+take 130199 3 achievement:Login 0 10 1 0
+take 130200 1 reward_track:Tag 2147483647 10 1 10
+take 130201 1 reward_track:Tag 1 10 1 0
+take 133201 -1 reward_track:Tag 7 10 1 0
+take 134201 2 reward_track:Tag -1 10 1 0
+take 135201 2 reward_track:Tag -1 10 1 0
+take 135201 1 reward_track:Tag -1 10 1 0
+take 136200 3 reward_track:Tag 2147483647 10 1 10
+take 136201 0 achievement:Login 50 2147483647 1 0
+take 156201 1 achievement:Tag 1 10 1 1
+take 216201 3 achievement:Tag 1 10 1 1
+take 219201 0 achievement:Tag 50 10 1 0
+take 220200 -1 achievement:Login 0 10 1 0
+take 225200 -1 achievement:Login 50 10 1 0
+take 225201 2 achievement:Tag 50 10 1 10
+take 285201 -1 achievement:Login 0 10 1 0
+take 288201 -1 achievement:Tag 3 10 1 0
+limiter 1
+take 60000 1 reward_track:Tag 1 10 1 1
+take 61000 1 reward_track:Tag 3 10 1 3
+take 61999 1 reward_track:Tag -1 10 1 0
+take 62199 0 achievement:Tag 1 10 1 0
+take 62199 0 reward_track:Tag 0 10 1 0
+take 63199 -1 achievement:Tag 3 10 1 0
+take 123199 1 achievement:Login 3 10 1 3
+take 123199 1 achievement:Login 50 10 1 7
+take 143199 -1 achievement:Login 1 10 1 0
+take 143399 1 achievement:Login -1 10 1 0
+take 143400 2 reward_track:Tag 0 10 1 0
+take 203400 0 reward_track:Tag 0 10 1 0
+take 223400 2 reward_track:Tag 2147483647 10 1 10
+take 223600 1 achievement:Tag 1 0 1 0
+take 223800 1 achievement:Tag 1 10 1 0
+take 243800 2 achievement:Tag -1 10 1 0
+take 248800 1 achievement:Tag 2 10 1 2
+take 308800 3 achievement:Login -1 10 1 0
+take 311800 4 achievement:Tag 1 10 1 1
+take 311800 3 achievement:Login 2147483647 10 1 0
+take 311800 0 reward_track:Tag 2 10 1 0
+take 311800 4 reward_track:Tag 7 10 1 0
+take 312000 4 reward_track:Tag 0 10 1 0
+take 312001 3 achievement:Tag 1 10 1 0
+take 312201 1 achievement:Login 2 10 1 0
+limiter 3
+take 5000 3 achievement:Tag 50 10 5 10
+take 5000 -1 achievement:Tag -1 10 5 0
+take 5999 2 achievement:Login 1 10 5 1
+take 6000 3 achievement:Tag -1 10 5 0
+take 6200 1 reward_track:Tag -1 10 5 0
+take 6400 1 reward_track:Tag 7 10 5 7
+take 6400 4 achievement:Login 0 10 5 0
+take 66400 2 reward_track:Tag 2 10 5 2
+take 71400 3 reward_track:Tag 2 10 5 2
+take 71400 1 achievement:Login 3 10 5 3
+take 71400 4 achievement:Tag 0 10 5 0
+take 74400 2 reward_track:Tag 50 10 5 10
+take 75399 2 achievement:Tag 0 10 5 0
+take 76399 -1 achievement:Login 3 10 5 0
+take 77399 3 achievement:Login 2 10 5 2
+take 77399 3 achievement:Tag 1 10 5 1
+take 77400 -1 achievement:Tag 0 10 5 0
+take 78400 3 achievement:Tag 3 10 5 3
+take 78401 1 reward_track:Tag 3 10 5 0
+take 78601 0 reward_track:Tag -1 10 5 0
+take 78602 0 achievement:Login 7 10 5 0
+take 98602 2 achievement:Login 1 10 5 1
+take 98603 1 reward_track:Tag 0 10 5 0
+take 99603 0 reward_track:Tag 0 10 5 0
+take 100603 -1 achievement:Login 1 10 5 0
+limiter 5
+take 60000 4 achievement:Login 2 5 1 2
+take 80000 2 achievement:Login 2 5 1 2
+take 140000 1 achievement:Tag 0 5 1 0
+take 140999 2 achievement:Login 1 5 1 1
+take 140999 3 reward_track:Tag 2 5 1 2
+take 200999 -1 achievement:Login 3 5 1 0
+take 201998 0 reward_track:Tag 2147483647 5 1 0
+take 201998 3 achievement:Login 0 5 1 0
+take 201998 0 achievement:Login -1 5 1 0
+take 201999 3 achievement:Login 7 5 1 5
+take 261999 4 reward_track:Tag 1 5 1 1
+take 261999 1 achievement:Tag 3 5 1 3
+take 261999 4 reward_track:Tag 1 5 1 1
+take 262000 1 achievement:Tag 1 5 1 1
+take 262999 4 reward_track:Tag -1 5 1 0
+take 263199 3 achievement:Login 7 5 1 5
+take 266199 2 reward_track:Tag 3 5 1 3
+take 267198 0 achievement:Tag 2147483647 5 1 0
+take 267398 0 achievement:Tag 50 5 1 0
+take 267598 0 reward_track:Tag 1 5 1 0
+take 267798 1 achievement:Login 1 5 1 1
+take 268798 1 achievement:Login 1 0 1 0
+take 269797 1 achievement:Login 3 5 1 3
+take 289797 -1 achievement:Tag 50 5 1 0
+take 289797 3 achievement:Tag -1 5 1 0
+limiter 2
+take 20000 0 reward_track:Tag 2 10 1 0
+take 20200 3 achievement:Login 0 10 1 0
+take 21199 4 achievement:Tag 50 0 1 0
+take 22199 1 achievement:Login 2 10 1 2
+take 25199 1 achievement:Tag 1 10 1 1
+take 28199 -1 reward_track:Tag 1 10 1 0
+take 33199 1 achievement:Login 7 10 1 7
+take 38199 1 achievement:Tag 2 10 1 2
+take 38199 3 achievement:Tag 3 10 1 3
+take 58199 0 achievement:Login 0 10 1 0
+take 61199 3 achievement:Tag 50 10 1 10
+take 121199 0 achievement:Login 3 10 1 0
+take 124199 -1 achievement:Login 1 2147483647 1 0
+take 129199 3 achievement:Tag 1 10 1 1
+take 129200 0 achievement:Tag 2 10 1 0
+take 134200 1 achievement:Tag 3 10 1 3
+take 134200 0 reward_track:Tag 3 10 1 0
+take 134200 1 reward_track:Tag 1 10 1 1
+take 135199 1 achievement:Login 2 10 1 0
+take 135200 1 achievement:Tag 7 1 1 1
+take 136200 1 reward_track:Tag -1 10 1 0
+take 156200 1 reward_track:Tag 7 10 1 7
+take 156400 3 achievement:Login -1 10 1 0
+take 156400 2 achievement:Login 3 10 1 3
+take 157400 3 achievement:Login -1 10 1 0
+limiter 3
+take 0 2 reward_track:Tag 7 0 5 0
+take 1000 -1 achievement:Login 7 5 5 0
+take 1999 1 achievement:Login 1 5 5 1
+take 2000 0 achievement:Tag 0 5 5 0
+take 3000 0 achievement:Tag 1 5 5 0
+take 3200 1 achievement:Login 1 5 5 1
+take 6200 0 achievement:Login 3 5 5 0
+take 26200 -1 reward_track:Tag 0 5 5 0
+take 27200 2 achievement:Login 1 5 5 1
+take 27201 3 achievement:Login 1 5 5 1
+take 32201 2 reward_track:Tag 3 5 5 3
+take 33201 1 achievement:Login 1 5 5 1
+take 38201 2 reward_track:Tag 2147483647 1 5 1
+take 39201 3 achievement:Login 1 5 5 1
+take 42201 0 achievement:Tag 7 5 5 0
+take 43200 1 achievement:Tag 0 5 5 0
+take 103200 2 reward_track:Tag 1 5 5 1
+take 104199 4 achievement:Tag 2 5 5 2
+take 107199 2 achievement:Tag 3 5 5 3
+take 107199 1 reward_track:Tag 0 5 5 0
+take 108198 -1 reward_track:Tag 3 5 5 0
+take 108398 1 achievement:Login -1 5 5 0
+take 108398 1 achievement:Login 2 5 5 2
+take 113398 3 achievement:Login 1 5 5 1
+take 113399 4 achievement:Tag 7 5 5 5
+limiter 3
+take 3000 2 reward_track:Tag -1 10 60 0
+take 23000 1 achievement:Login 7 10 60 7
+take 23200 3 achievement:Login 2147483647 10 60 10
+take 23200 2 achievement:Login 0 10 60 0
+take 28200 1 achievement:Login -1 10 60 0
+take 28200 1 reward_track:Tag -1 10 60 0
+take 88200 2 reward_track:Tag 1 10 60 1
+take 93200 1 achievement:Login 50 10 60 10
+take 93400 3 achievement:Tag 50 10 60 10
+take 93400 3 reward_track:Tag 1 10 60 0
+take 94400 1 achievement:Tag 0 10 60 0
+take 94400 1 reward_track:Tag 3 10 60 0
+take 97400 2 achievement:Tag 50 10 60 0
+take 98400 3 reward_track:Tag 0 10 60 0
+take 158400 0 achievement:Login 2147483647 10 60 0
+take 161400 1 achievement:Login 1 10 60 1
+take 161400 -1 achievement:Tag 2 10 60 0
+take 181400 1 achievement:Tag -1 0 60 0
+take 182400 4 achievement:Login 1 10 60 1
+take 183399 4 achievement:Login 1 10 60 1
+take 203399 3 achievement:Tag 50 10 60 10
+take 204399 4 achievement:Tag -1 10 60 0
+take 204400 2 achievement:Tag 1 10 60 0
+take 204600 -1 achievement:Login 50 10 60 0
+take 264600 -1 achievement:Tag 3 10 60 0
+limiter 1
+take 20000 -1 achievement:Login 1 5 5 0
+take 40000 3 reward_track:Tag -1 5 5 0
+take 40001 -1 reward_track:Tag 1 5 5 0
+take 60001 1 reward_track:Tag 0 5 5 0
+take 63001 4 reward_track:Tag 3 5 5 3
+take 123001 3 reward_track:Tag 0 5 5 0
+take 143001 -1 achievement:Login 7 5 5 0
+take 143001 3 achievement:Login 2147483647 5 5 5
+take 143201 1 achievement:Login 0 2147483647 5 0
+take 163201 1 achievement:Tag 7 5 5 5
+take 163201 3 achievement:Login 0 0 5 0
+take 163201 -1 achievement:Tag -1 5 5 0
+take 164201 0 achievement:Tag 2 5 5 0
+take 164201 0 reward_track:Tag 3 5 5 0
+take 165201 2 reward_track:Tag 3 5 5 0
+take 165202 4 reward_track:Tag 1 5 5 0
+take 165402 3 reward_track:Tag -1 5 5 0
+take 165602 3 reward_track:Tag 7 5 5 0
+take 165602 4 reward_track:Tag 2 5 5 0
+take 170602 4 achievement:Tag -1 5 5 0
+take 171601 2 reward_track:Tag 2 5 5 2
+take 171601 2 achievement:Tag 2 5 5 0
+take 171801 1 reward_track:Tag -1 5 5 0
+take 172800 4 achievement:Login 2147483647 5 5 0
+take 173000 1 achievement:Login 2 5 5 0
+limiter 2
+take 60000 1 achievement:Tag 1 50 5 1
+take 80000 1 reward_track:Tag 3 50 5 3
+take 85000 4 achievement:Tag 2147483647 50 5 50
+take 90000 0 reward_track:Tag -1 50 5 0
+take 90000 1 reward_track:Tag 50 50 5 50
+take 95000 3 reward_track:Tag 7 50 5 7
+take 95001 1 achievement:Tag -1 50 5 0
+take 95201 0 achievement:Tag 2 50 5 0
+take 95401 0 achievement:Login 0 50 5 0
+take 115401 0 reward_track:Tag 2147483647 50 5 0
+take 115601 4 achievement:Login 0 50 5 0
+take 120601 1 achievement:Login 0 50 5 0
+take 121600 -1 reward_track:Tag 50 50 5 0
+take 121600 1 achievement:Tag 3 50 5 3
+take 122600 -1 achievement:Tag 2 50 5 0
+take 123599 1 achievement:Login 3 50 5 3
+take 123599 -1 reward_track:Tag 1 50 5 0
+take 123600 3 achievement:Tag 0 50 5 0
+take 143600 4 achievement:Login 3 50 5 3
+take 143601 1 reward_track:Tag 2 50 5 2
+take 144600 1 reward_track:Tag 2147483647 50 5 48
+take 147600 1 achievement:Login 2 1 5 0
+take 147601 1 achievement:Tag 1 50 5 0
+take 207601 2 achievement:Tag 1 50 5 1
+take 207601 -1 reward_track:Tag 0 50 5 0
+limiter 3
+take 1000 -1 reward_track:Tag 7 1 60 0
+take 1200 2 reward_track:Tag 1 50 60 1
+take 6200 1 reward_track:Tag 7 2147483647 60 7
+take 11200 3 reward_track:Tag -1 50 60 0
+take 11201 3 achievement:Tag 7 50 60 7
+take 31201 -1 achievement:Tag 1 50 60 0
+take 32200 2 reward_track:Tag 50 50 60 49
+take 33199 -1 achievement:Login 3 50 60 0
+take 93199 3 reward_track:Tag -1 50 60 0
+take 93199 4 reward_track:Tag 3 50 60 3
+take 93199 1 achievement:Login 2 50 60 2
+take 93199 4 achievement:Login 2147483647 50 60 50
+take 93200 1 achievement:Tag 7 50 60 0
+take 94199 3 achievement:Tag 1 50 60 0
+take 94199 -1 achievement:Tag 1 0 60 0
+take 95198 1 achievement:Login 3 50 60 3
+take 95398 1 reward_track:Tag 2 50 60 0
+take 95398 4 reward_track:Tag 1 1 60 0
+take 95399 1 achievement:Login 0 50 60 0
+take 100399 1 reward_track:Tag 2 50 60 0
+take 105399 4 reward_track:Tag 2147483647 50 60 47
+take 110399 1 reward_track:Tag 2147483647 50 60 0
+take 111398 1 reward_track:Tag 7 50 60 0
+take 111598 2 achievement:Login 2 50 60 0
+take 116598 -1 achievement:Login 50 50 60 0
+limiter 3
+take 5000 4 achievement:Login -1 5 1 0
+take 5000 0 achievement:Tag 7 5 1 0
+take 10000 4 reward_track:Tag -1 5 1 0
+take 10000 0 reward_track:Tag 2147483647 5 1 0
+take 30000 4 achievement:Login 2147483647 5 1 5
+take 90000 3 reward_track:Tag 1 5 1 1
+take 90000 2 achievement:Tag 2 2147483647 1 2
+take 90000 2 achievement:Tag -1 5 1 0
+take 90999 2 reward_track:Tag 2 1 1 1
+take 95999 0 achievement:Tag 2147483647 5 1 0
+take 95999 -1 reward_track:Tag 7 5 1 0
+take 96998 3 achievement:Tag 2147483647 2147483647 1 2147483647
+take 116998 2 achievement:Tag 0 5 1 0
+take 176998 1 achievement:Login 2 5 1 2
+take 176998 -1 achievement:Login 1 5 1 0
+take 236998 1 achievement:Tag 0 5 1 0
+take 237198 2 achievement:Login 2147483647 5 1 5
+take 297198 0 achievement:Login 1 5 1 0
+take 300198 0 achievement:Login 2147483647 5 1 0
+take 305198 0 achievement:Tag 0 5 1 0
+take 305198 1 achievement:Login 50 5 1 5
+take 305198 1 achievement:Login -1 5 1 0
+take 306197 1 achievement:Login 1 0 1 0
+take 306197 2 achievement:Login 2 5 1 2
+take 311197 0 achievement:Tag -1 5 1 0
+limiter 1
+take 5000 0 achievement:Login 50 5 5 0
+take 5000 3 achievement:Login 1 5 5 1
+take 5000 4 achievement:Login 2 5 5 0
+take 5001 -1 achievement:Login 2 5 5 0
+take 25001 1 achievement:Login 1 5 5 1
+take 25002 -1 achievement:Login 1 5 5 0
+take 25202 -1 achievement:Login 2147483647 5 5 0
+take 30202 2 achievement:Login 2147483647 5 5 5
+take 30202 1 achievement:Tag 2147483647 5 5 0
+take 50202 1 achievement:Login -1 5 5 0
+take 110202 2 achievement:Tag 50 5 5 5
+take 170202 0 reward_track:Tag -1 5 5 0
+take 170203 0 reward_track:Tag 2147483647 5 5 0
+take 170204 2 achievement:Login 2 5 5 2
+take 171204 3 achievement:Login -1 5 5 0
+take 176204 2 achievement:Login 50 5 5 5
+take 177203 4 achievement:Tag 2 5 5 0
+take 182203 -1 achievement:Login 1 5 5 0
+take 182203 3 achievement:Login 2147483647 5 5 5
+take 183202 2 reward_track:Tag 1 5 5 0
+take 183202 1 achievement:Login 0 5 5 0
+take 184201 1 achievement:Tag 7 5 5 0
+take 185200 2 achievement:Tag 2147483647 1 5 0
+take 245200 1 achievement:Tag 1 5 5 1
+take 248200 3 achievement:Login 2 5 5 0
+limiter 5
+take 3000 2 achievement:Login 1 50 5 1
+take 4000 3 reward_track:Tag 0 50 5 0
+take 9000 4 achievement:Login 1 50 5 1
+take 29000 2 achievement:Login 1 0 5 0
+take 29000 3 achievement:Tag 1 50 5 1
+take 49000 3 achievement:Login 2147483647 50 5 50
+take 50000 -1 reward_track:Tag 3 50 5 0
+take 55000 3 reward_track:Tag 7 50 5 7
+take 55000 3 achievement:Login 7 50 5 7
+take 55001 0 reward_track:Tag -1 50 5 0
+take 60001 1 reward_track:Tag 50 50 5 50
+take 60002 0 reward_track:Tag -1 50 5 0
+take 61002 3 reward_track:Tag 2147483647 50 5 50
+take 66002 1 achievement:Tag 0 1 5 0
+take 126002 1 achievement:Tag 50 50 5 50
+take 127001 4 achievement:Tag 7 50 5 7
+take 187001 3 reward_track:Tag 2147483647 50 5 50
+take 187201 1 achievement:Tag 50 50 5 50
+take 192201 4 reward_track:Tag 2147483647 50 5 50
+take 192201 1 reward_track:Tag 2147483647 50 5 50
+take 192201 1 achievement:Login -1 50 5 0
+take 193200 4 achievement:Tag 2 50 5 2
+take 194199 -1 achievement:Tag 2 50 5 0
+take 214199 4 achievement:Tag 3 50 5 3
+take 214199 4 achievement:Login 0 50 5 0
+limiter 1
+take 1000 4 achievement:Login 50 50 1 50
+take 1000 0 achievement:Tag 7 50 1 0
+take 2000 1 achievement:Tag 7 50 1 7
+take 2200 0 reward_track:Tag 2 50 1 0
+take 62200 2 achievement:Tag 3 50 1 3
+take 63200 1 achievement:Login 1 50 1 1
+take 63400 -1 reward_track:Tag 7 50 1 0
+take 64399 0 reward_track:Tag 50 50 1 0
+take 64599 0 achievement:Login 7 50 1 0
+take 67599 1 reward_track:Tag 3 50 1 3
+take 67799 1 reward_track:Tag 50 50 1 47
+take 87799 3 achievement:Tag 50 50 1 50
+take 87799 0 achievement:Login -1 50 1 0
+take 88799 -1 reward_track:Tag -1 1 1 0
+take 88799 1 reward_track:Tag 50 50 1 50
+take 108799 1 reward_track:Tag 1 50 1 1
+take 168799 -1 reward_track:Tag -1 50 1 0
+take 228799 0 achievement:Login 0 50 1 0
+take 288799 3 achievement:Tag 50 50 1 50
+take 308799 2 achievement:Login 2 50 1 2
+take 328799 0 achievement:Tag 50 50 1 0
+take 331799 0 reward_track:Tag 0 50 1 0
+take 351799 4 achievement:Login 0 50 1 0
+take 351999 0 achievement:Login 0 50 1 0
+take 371999 0 reward_track:Tag 0 50 1 0
+limiter 2
+take 60000 3 achievement:Login 2 50 60 2
+take 60000 4 achievement:Login 3 50 60 3
+take 60999 0 achievement:Login 2 50 60 0
+take 63999 -1 achievement:Tag 3 50 60 0
+take 66999 1 achievement:Login 0 50 60 0
+take 67199 3 reward_track:Tag 2 50 60 0
+take 67199 -1 achievement:Tag 2147483647 50 60 0
+take 127199 4 achievement:Login -1 50 60 0
+take 127399 -1 achievement:Tag 2147483647 50 60 0
+take 128399 1 achievement:Login 0 50 60 0
+take 129398 4 reward_track:Tag 50 50 60 50
+take 130397 0 achievement:Tag 2147483647 50 60 0
+take 130597 1 achievement:Login 50 50 60 50
+take 131597 3 reward_track:Tag 7 50 60 0
+take 191597 3 reward_track:Tag 1 50 60 1
+take 191597 1 reward_track:Tag 50 0 60 0
+take 251597 2 achievement:Login -1 50 60 0
+take 251597 1 achievement:Tag 7 50 60 7
+take 251598 4 achievement:Tag 2 50 60 2
+take 271598 1 achievement:Tag 1 50 60 1
+take 274598 0 reward_track:Tag 50 50 60 0
+take 274598 -1 reward_track:Tag 50 50 60 0
+take 274599 4 achievement:Tag 2 50 60 2
+take 279599 3 achievement:Tag 1 50 60 0
+take 282599 1 achievement:Tag 2 50 60 2

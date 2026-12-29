@@ -28,4 +28,11 @@ pub trait PrizeRecords {
     ///
     /// [`StoreError`] when the database does not take it.
     fn add_respect(&self, user: i32, amount: i32) -> Result<(), StoreError>;
+
+    /// Somebody has got more points for the best people of the hotel, of which there are never too many to count.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn add_fame(&self, user: i32, amount: i32) -> Result<(), StoreError>;
 }

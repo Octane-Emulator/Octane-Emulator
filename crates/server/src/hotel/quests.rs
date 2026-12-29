@@ -33,7 +33,9 @@ impl Hotel {
             QuestRequest::List => self.list_quests(id, false, now),
             QuestRequest::Seasonal => self.list_quests(id, true, now),
             &QuestRequest::OfToday(is_easy, index) => self.show_daily(id, (is_easy, index), now),
-            &QuestRequest::Accept(quest) => self.take_quest(id, quest, now),
+            &QuestRequest::Accept(quest) => {
+                self.take_quest(id, quest, now);
+            }
             QuestRequest::Start(campaign) => {
                 let next = self.guest(id).and_then(|guest| {
                     let pursuits = &guest.account.quests;
@@ -123,6 +125,7 @@ impl Hotel {
             let shown = self.quests.show(quest, pursuits, now.seconds());
             self.tell(id, packet::stopped(&shown, is_over));
         }
+        self.tell_headway(id, None, now);
     }
 
     /// Looks whether the time of the quest somebody is on is over.
@@ -142,16 +145,16 @@ impl Hotel {
         );
     }
 
-    /// Somebody goes on this quest, if they can. They are on no other then.
-    fn take_quest(&mut self, id: ConnectionId, quest: i32, now: Moment) {
+    /// Somebody goes on this quest, and is on no other then. Says whether they can.
+    pub(super) fn take_quest(&mut self, id: ConnectionId, quest: i32, now: Moment) -> bool {
         let seconds = now.seconds();
         let quest = self.quests.get(quest).cloned();
         let (Some(quest), Some(guest)) = (quest, self.guest(id)) else {
-            return;
+            return false;
         };
         let pursuits = &guest.account.quests;
         if !self.quests.can_take(&quest, pursuits, seconds) {
-            return;
+            return false;
         }
         self.expire_quest(id, now);
         let before = self.guest(id).and_then(|g| g.account.quests.accepted());
@@ -159,7 +162,7 @@ impl Hotel {
             self.stop_quest(id, before, false, now);
         }
         let Some(guest) = self.guest_mut(id) else {
-            return;
+            return false;
         };
         let user = guest.account.id;
         let pursuit = guest.account.quests.0.entry(quest.id).or_default();
@@ -172,6 +175,8 @@ impl Hotel {
         let pursuit = *pursuit;
         self.keep_quest(user, quest.id, pursuit);
         self.show_quest(id, &quest, now);
+        self.tell_headway(id, None, now);
+        true
     }
 
     /// Somebody wants to see the quest they are on, or, if they are on none, goes on with the campaign they were at last.
@@ -219,19 +224,44 @@ impl Hotel {
         };
         self.expire_quest(id, now);
         let tracked = self.tracked_quest(id).filter(|quest| quest.goal == goal);
-        let Some(quest) = tracked.cloned() else {
-            return;
-        };
+        if let Some(quest) = tracked.cloned() {
+            let progress = self
+                .guest(id)
+                .map(|guest| guest.account.quests.of(quest.id));
+            let progress = progress.unwrap_or_default().progress;
+            self.go_on_with(id, quest, progress.max(0).saturating_add(1), now);
+        }
+    }
+
+    /// Wired has somebody have done a quest they are on so many times, which may be less than they had.
+    pub(super) fn set_quest(&mut self, id: ConnectionId, quest: i32, progress: i32, now: Moment) {
+        self.expire_quest(id, now);
+        let tracked = self.tracked_quest(id).filter(|known| known.id == quest);
+        if let Some(quest) = tracked.cloned() {
+            let progress = progress.clamp(0, quest.needed);
+            let is_news = self
+                .guest(id)
+                .is_some_and(|guest| guest.account.quests.of(quest.id).progress != progress);
+            if is_news {
+                self.go_on_with(id, quest, progress, now);
+            }
+        }
+    }
+
+    /// Somebody has done the quest they are on so many times. They are rewarded if that is enough.
+    fn go_on_with(&mut self, id: ConnectionId, quest: Arc<Quest>, progress: i32, now: Moment) {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
+        let user = guest.account.id;
         let pursuit = guest.account.quests.0.entry(quest.id).or_default();
         let before = *pursuit;
-        pursuit.progress = pursuit.progress.max(0).saturating_add(1);
+        pursuit.progress = progress;
         if pursuit.progress < quest.needed {
             let pursuit = *pursuit;
             self.keep_quest(user, quest.id, pursuit);
             self.show_quest(id, &quest, now);
+            self.tell_headway(id, None, now);
             return;
         }
         *pursuit = Pursuit {
@@ -266,6 +296,7 @@ impl Hotel {
                 })))
             },
         );
+        self.tell_headway(id, None, now);
     }
 
     /// The database has given somebody what there is for a quest, or could not.
@@ -285,6 +316,7 @@ impl Hotel {
             refused => {
                 tracing::error!(user, quest = quest.id, ?refused, "a quest is not completed");
                 self.take_back_quest(id, &completion, before);
+                self.tell_headway(id, None, now);
                 return;
             }
         };

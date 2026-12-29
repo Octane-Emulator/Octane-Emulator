@@ -16,6 +16,7 @@ use super::pet::Words;
 use super::pocket::Pocket;
 use super::profile::Profile;
 use super::rights::Rights;
+use super::syllabus::Headway;
 use super::wired::{Ration, Understanding, WiredPass};
 use crate::floor::Position;
 use crate::furniture::ItemId;
@@ -111,6 +112,10 @@ pub(super) struct Visitor<C> {
     pub(super) understands: Understanding,
     /// What they have in their pocket.
     pub(super) pocket: Arc<Pocket>,
+    /// How far they are with quests and the tasks of the day.
+    pub(super) headway: Headway,
+    /// How much the hotel is still to do of what boxes have had become of that.
+    pub(super) expects: u32,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
     /// The teleporter they came in by, if they did.

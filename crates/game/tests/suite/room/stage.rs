@@ -244,6 +244,19 @@ fn of_screen(header: u16, body: &mut PacketReader<'_>) -> String {
     }
 }
 
+/// What clients have to know of the wired of a room.
+fn environment(body: &mut PacketReader<'_>) -> String {
+    let clicks = body.read_bool().unwrap();
+    let [achievements, inputs] = [(); 2].map(|()| {
+        let count = body.read_i32().unwrap();
+        let names = (0..count).map(|_| body.read_string().unwrap().into_owned());
+        names.collect::<Vec<_>>().join(", ")
+    });
+    let [windows, menus] = [(); 2].map(|()| body.read_bool().unwrap());
+    assert!(!clicks && inputs.is_empty() && !windows && !menus);
+    format!("wired here: {achievements}")
+}
+
 /// What is told of a jukebox.
 fn of_music(header: u16, body: &mut PacketReader<'_>) -> String {
     if header == 105 {
@@ -320,6 +333,7 @@ fn in_words(packet: &Packet) -> String {
         34 | 105 | 469 => of_music(packet.header().get(), &mut body),
         558 => "heights have changed".to_owned(),
         596 => "a box waits no more".to_owned(),
+        347 => environment(&mut body),
         3201 => "a box waits".to_owned(),
         1301 => "floor".to_owned(),
         1369 => "things on the walls".to_owned(),
@@ -814,7 +828,7 @@ fn of_gauges(header: u16, body: &mut PacketReader<'_>) -> String {
 }
 
 /// A floor five squares by three, its door in the middle of the left side, facing in.
-const MODEL: &str = "00000\r\n00000\r\n00000";
+pub(super) const MODEL: &str = "00000\r\n00000\r\n00000";
 pub(super) const DOOR: Position = Position::new(0, 1);
 
 pub(super) fn at(x: u16, y: u16) -> Position {
@@ -900,6 +914,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         wired: WiredPass::default(),
         understands: Understanding::default(),
         pocket: Arc::default(),
+        headway: polaris_game::Headway::default(),
         muted_until: 0,
         effect: 0,
         effect_for: 0,

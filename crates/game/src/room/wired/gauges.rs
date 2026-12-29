@@ -345,7 +345,7 @@ impl<C: Client> Room<C> {
         to: Viewers,
     ) -> Option<Entry> {
         let gauge = drawn.gauge;
-        let held = self.wired.values.get((keeper, variable))?;
+        let held = self.kept_today((keeper, variable))?;
         let points = held.number.unwrap_or_default();
         let number = i64::from(points);
         let standing = trimmings.and_then(|trimmings| trimmings.standing(points));

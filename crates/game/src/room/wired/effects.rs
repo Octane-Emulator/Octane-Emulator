@@ -130,6 +130,8 @@ impl<C: Client> Room<C> {
             Deed::Deal(dealing) => self.deal(scene, id, dealing),
             Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
             Deed::Play(play) => self.play_along(scene, id, play),
+            Deed::Progress(progress) => self.advance(scene, progress),
+            Deed::Enrol(enrolling) => self.enrol_by_wired(scene, id, *enrolling),
             Deed::Look(look) => self.change_looks(scene, look),
             Deed::Tune(tuning) => self.tune(scene, id, tuning),
             Deed::Style(style) => self.style(scene, style),

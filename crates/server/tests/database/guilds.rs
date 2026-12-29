@@ -4,6 +4,7 @@ use polaris_server::guild::affairs;
 use polaris_server::guild::badge::PartKind;
 use polaris_server::guild::forum::records::ForumRecords;
 use polaris_server::guild::forum::{Condition, Reader, Rules, Totals};
+use polaris_server::guild::invitation::affairs as invitations;
 use polaris_server::guild::invitation::records::InvitationRecords;
 use polaris_server::guild::invitation::{Invitation, Openness as MayAsk, Search};
 use polaris_server::guild::records::GuildRecords;
@@ -275,6 +276,45 @@ fn people_are_asked_to_join_and_do() {
     let last = store.invite(&ask(4, 1)).unwrap();
     assert!(store.drop_invitation(last).unwrap());
     assert!(!store.drop_invitation(last).unwrap());
+}
+
+#[test]
+fn wired_asks_people_to_join_and_puts_them_out() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    let own = |user| {
+        let own = store.guilds_owned_by(user).unwrap().into_iter();
+        own.map(|guild| (guild.id, guild.name)).collect::<Vec<_>>()
+    };
+    assert_eq!(own(1), [(id, "Zoë's & co".to_owned())]);
+    assert_eq!(own(2), []);
+
+    affairs::join(store, id, 3, 1000).unwrap();
+    affairs::let_in(store, id, Some(3), actor(1), 1000).unwrap();
+    let guild = store.guild(id).unwrap().unwrap();
+    let askable = || invitations::askable(store, &guild, vec![1, 2, 3, 4]);
+    assert_eq!(askable(), [2, 4]);
+    let asked = invitations::invite_by_wired(store, (id, 5), 2, 2000).unwrap();
+    let (invitation, _, count) = asked.unwrap();
+    assert_eq!((invitation.user, invitation.inviter, count), (2, 0, 1));
+    assert_eq!(askable(), [4]);
+    let again = invitations::invite_by_wired(store, (id, 5), 2, 3000).unwrap();
+    assert!(again.is_none(), "the one they have stays as it is");
+    // It is there as any other, although nobody has asked them.
+    let of_them = store.invitations_of(2).unwrap();
+    let [kept] = &of_them[..] else {
+        panic!("they have one: {of_them:?}");
+    };
+    assert_eq!((kept.id, kept.room, kept.since), (invitation.id, 5, 2000));
+    assert_eq!((kept.inviter, kept.inviter_name.as_str()), (0, ""));
+
+    let gone = |user| affairs::dismiss(store, &guild, user).unwrap();
+    assert!(gone(1).is_none() && gone(2).is_none());
+    assert_eq!(gone(3).map(|removed| removed.user), Some(3));
+    assert_eq!(store.tie(id, 3).unwrap(), None);
 }
 
 #[test]

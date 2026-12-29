@@ -27,6 +27,7 @@ use super::entrance::key;
 use super::furniture::{may_build_high, shown_rights};
 use super::ledger::{Books, MOVABLES};
 use super::music::{discs, jukebox_in};
+use super::progress::headway;
 use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
@@ -669,6 +670,7 @@ impl Hotel {
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
             pocket: guest.pocket(&self.house, &self.handouts),
+            headway: headway(&guest.account, now),
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open.mutes.get(&user).copied().unwrap_or_default(),

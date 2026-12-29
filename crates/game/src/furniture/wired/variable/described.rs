@@ -4,6 +4,7 @@ use std::borrow::Cow;
 
 use super::part::Trimmings;
 use super::{Captions, Echo, Holder, Maker, Naming, Variable};
+use crate::furniture::wired::pursuit::{Aim, Pursuit};
 use crate::furniture::wired::setup::Setup;
 use crate::furniture::wired::shared::{Offered, Offers, Reference};
 use crate::furniture::wired::table::Layout;
@@ -20,6 +21,8 @@ pub(super) enum Origin {
     WorkedOut,
     /// A box that has it stand for whichever is called for while a stack goes off.
     Pointed,
+    /// The hotel, which knows how far people are with what a box is about.
+    Pursued,
 }
 
 /// What a variable that an echo stands for is like.
@@ -119,7 +122,7 @@ impl<'a> Described<'a> {
     /// Whether nothing can be done with it but read it.
     pub(super) const fn is_fixed(&self) -> bool {
         match self.origin {
-            Origin::Written | Origin::Pointed => false,
+            Origin::Written | Origin::Pointed | Origin::Pursued => false,
             Origin::Read => true,
             Origin::WorkedOut => !self.is_set,
         }
@@ -157,6 +160,11 @@ impl<'a> Described<'a> {
         !self.is_worked_out() && !self.is_pointer() && !self.is_echo
     }
 
+    /// Whether it is taken for one whose numbers are called nothing, though names for them lie beside it.
+    pub(super) const fn is_unnamed(&self) -> bool {
+        matches!(self.origin, Origin::Pointed | Origin::Pursued)
+    }
+
     /// Whether it is worked out of another.
     pub(super) const fn is_worked_out(&self) -> bool {
         matches!(self.origin, Origin::WorkedOut)
@@ -164,7 +172,7 @@ impl<'a> Described<'a> {
 
     /// Whether its numbers are called something.
     pub(in crate::furniture::wired) const fn has_names(&self) -> bool {
-        self.has_number && !self.is_pointer() && self.naming.is_there()
+        self.has_number && !self.is_unnamed() && self.naming.is_there()
     }
 
     /// The one a box makes, `naming` being what its numbers are called.
@@ -184,6 +192,24 @@ impl<'a> Described<'a> {
             is_echo: false,
             naming,
             table: maker.table.as_deref(),
+            captions: Vec::new(),
+        }
+    }
+
+    /// How far people are with a quest, a row of quests or a task of the day. How many of a row are completed only changes
+    /// when one is.
+    fn pursued(id: ItemId, pursuit: &'a Pursuit, naming: Naming<'a>) -> Self {
+        Self {
+            id,
+            name: Cow::Borrowed(&pursuit.name),
+            of: Holder::User,
+            availability: 0,
+            has_number: true,
+            is_set: pursuit.of != Aim::Chain,
+            origin: Origin::Pursued,
+            is_echo: false,
+            naming,
+            table: None,
             captions: Vec::new(),
         }
     }
@@ -294,7 +320,10 @@ impl<'a> Described<'a> {
     ) -> Vec<Self> {
         let (mut all, mut echoes) = (Vec::new(), Vec::new());
         for id in boxes {
-            let own = setup(id).filter(|setup| setup.made().is_some());
+            let own = setup(id).filter(|setup| match setup {
+                Setup::Pursuit(pursuit) => pursuit.is_linked(),
+                setup => setup.made().is_some(),
+            });
             let (Some(own), Some(lies)) = (own, arrangement.floor_item(id)) else {
                 continue;
             };
@@ -302,6 +331,9 @@ impl<'a> Described<'a> {
             match own {
                 Setup::Echo(echo) if echo.made.is_named() => {
                     echoes.push((id, echo, trimmings.naming));
+                }
+                Setup::Pursuit(pursuit) => {
+                    all.push(Self::pursued(id, pursuit, trimmings.naming));
                 }
                 _ => all.extend(Self::of(id, own, trimmings)),
             }

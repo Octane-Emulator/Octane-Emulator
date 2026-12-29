@@ -14,12 +14,12 @@ a hotel to try things out in, and not one to open.
 |---|---:|---:|---:|
 | Requests of a client that are read | 469 | 719 | 65% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 263 | 327 | 80% |
+| Wired boxes | 274 | 330 | 83% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2774 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2826 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -49,7 +49,7 @@ There are 2774 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates, the game of wired, the boards for the best scores | whether somebody may wear the clothes of a kit |
 | 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
 | 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
-| 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward, the boxes of wired |
+| 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward |
 | ✅ | Camera | photos that clients or the hotel draw: taking, buying and publishing them, the competition, reporting them, pictures of rooms for the navigator | |
 | ✅ | Crafting | making things by their recipes, finding out secret ones, what can only be made so often | |
 | ✅ | The recycler | giving furniture for a box, what that costs and how long one waits, prizes that are furniture or bubbles, opening the boxes | |
@@ -65,9 +65,9 @@ There are 2774 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 29 | 45 |
-| 🟡 | Effects | 83 | 123 |
+| 🟡 | Effects | 90 | 122 |
 | 🟡 | Conditions | 86 | 90 |
-| 🟡 | Extras | 45 | 49 |
+| 🟡 | Extras | 49 | 53 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -87,6 +87,8 @@ show what it is. Bots walk, talk, dance, bring things and go after people as box
 People get badges, money, respect and prizes out of boxes, and conditions ask what they have. Chests keep coins and
 furniture, which boxes give away and count, and people deal with them by contracts. Boxes put people in teams, give them
 points, start and set clocks, and hear of rounds that begin and end, of who wins and of what is scored. Boards show the best of it.
+Boxes get people further with achievements and on reward tracks where the hotel lets them, have quests and tasks of the day be
+variables, and ask people into groups or put them out.
 Conditions ask for the time of the day, for days and dates, and how far away, how high and in which state furniture is. Boxes
 have furniture and people be seen less, or shine, for everybody or only for some. They roll dice, start the jukebox and set how
 fast rollers go.
