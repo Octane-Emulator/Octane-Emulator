@@ -34,6 +34,7 @@ pub mod account;
 pub mod achievement;
 pub mod badge;
 pub mod bot;
+pub mod broadcast;
 pub mod bundle;
 pub mod camera;
 pub mod chat;

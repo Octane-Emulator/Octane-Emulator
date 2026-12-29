@@ -1,5 +1,6 @@
 //! Which boxes there are.
 
+use super::approach::ApproachKind;
 use super::bot::{ActKind, CastSource};
 use super::contract::ContractKind;
 use super::enrolling::EnrollingKind;
@@ -7,12 +8,15 @@ use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
 use super::hours::TimingKind;
 use super::look::LookKind;
+use super::media::MediaKind;
 use super::person::{Company, PersonKind};
 use super::place::PlaceCheckKind;
 use super::progress::ProgressKind;
 use super::pursuit::Aim;
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::style::StyleKind;
+use super::supply::SupplyKind;
+use super::treat::TreatKind;
 use super::tuning::TuningKind;
 use super::variable::Holder;
 use crate::furniture::chest::Keeps;
@@ -234,6 +238,14 @@ pub enum EffectKind {
     Rescind,
     /// Something is done in the games of the room.
     Play(PlayKind),
+    /// Furniture comes into the room or goes out of it, or people get some.
+    Supply(SupplyKind),
+    /// The room is heard and seen.
+    Media(MediaKind),
+    /// Something is done for people.
+    Treat(TreatKind),
+    /// Something finds its own way to something else.
+    Approach(ApproachKind),
     /// People get further with something they achieve, or on a reward track.
     Progress(ProgressKind),
     /// They are asked to join a group, or put out of one.
@@ -756,6 +768,56 @@ const FOUND_LOT: &[Lot] = &[Lot {
     usual: FurniSource::Picked.number(),
 }];
 
+/// The furniture there are to be doubles of, which is always what was picked, what they come to, and the furniture
+/// whose variable says what theirs is.
+const DOUBLE_LOTS: &[Lot] = &[
+    Lot {
+        allowed: &[0, 100, 101, MODELS_NOW, 200, 201],
+        usual: MODELS_NOW,
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Selector.number(),
+    },
+];
+
+/// The number the client knows furniture by that is recorded as it is when a box is set.
+const MODELS_NOW: i32 = 110;
+
+/// The furniture that goes somewhere, and that which it goes to.
+const APPROACH_LOTS: &[Lot] = &[
+    Lot {
+        allowed: ANY_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+];
+
+/// The packs of sounds, and the furniture whose variable says which sound it is.
+const SOUND_LOTS: &[Lot] = &[
+    Lot {
+        allowed: ANY_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+];
+
+/// The people who hear a sound, and those whose variable says which it is.
+const SOUND_PEOPLE: &[Lot] = &[Lot {
+    allowed: SOME_PEOPLE,
+    usual: UserSource::Trigger.number(),
+}; 2];
+
 /// What is counted.
 const COUNTED_LOT: &[Lot] = &[Lot {
     allowed: COUNTED_FURNI,
@@ -1009,6 +1071,10 @@ impl EffectKind {
             Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
             Self::Style(kind) => kind.traits(),
             Self::Play(play) => play.traits(),
+            Self::Supply(supply) => supply.traits(),
+            Self::Media(media) => media.traits(),
+            Self::Treat(treat) => treat.traits(),
+            Self::Approach(approach) => approach.traits(),
             Self::Progress(ProgressKind::Achieve) => Traits::of(1_123, 0),
             Self::Progress(ProgressKind::Advance) => Traits::of(51, 0),
             Self::Progress(ProgressKind::Track) => Traits::of(58, 0),
@@ -1028,12 +1094,63 @@ impl EffectKind {
     }
 }
 
+impl SupplyKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Double => Traits::of(55, PICKS)
+                .about(DOUBLE_LOTS)
+                .and(OWNERS)
+                .and_walls()
+                .starting_with(&[0, 0, 0, 0, 0, 0, 0, 0, 0, -20]),
+            Self::Dissolve => Traits::of(56, PICKS).about(COUNTED_LOT),
+            Self::Make => Traits::of(1_155, 0),
+            Self::Return => Traits::of(1_156, PICKS),
+            Self::Endow => Traits::of(1_091, 0),
+        }
+    }
+}
+
 impl TimingKind {
     const fn traits(self) -> Traits {
         match self {
             Self::Dates => Traits::of(24, IDLE_PICKS).starting_with(&[0; 2]),
             Self::Hours => Traits::of(28, IDLE_PICKS).starting_with(&[0; 9]),
             Self::Days => Traits::of(29, IDLE_PICKS).starting_with(&[0, 0, 127, 1, 1, 4_095, 0, 0]),
+        }
+    }
+}
+
+impl MediaKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Jingle => Traits::of(85, PICKS)
+                .about(SOUND_LOTS)
+                .and(SOUND_PEOPLE)
+                .starting_with(&[80, 0, 1, 0, 0, 0]),
+            Self::Broadcast => Traits::of(1_092, 0),
+            Self::Advert => Traits::of(1_094, 0),
+        }
+    }
+}
+
+impl TreatKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Hold => Traits::of(1_157, 0),
+            Self::Dress | Self::Open => Traits::of(1_123, 0),
+            Self::SendOff => Traits::of(44, PICKS).about(ONE_LOT).and_people(),
+        }
+    }
+}
+
+impl ApproachKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Furniture => Traits::of(81, PICKS)
+                .about(APPROACH_LOTS)
+                .and_people()
+                .starting_with(&[0, 1]),
+            Self::People => Traits::of(78, PICKS).about(ONE_LOT).and_people(),
         }
     }
 }
@@ -1671,6 +1788,29 @@ fn effect_of_an_area_named(name: &str) -> Option<EffectKind> {
         "give_effect" | "give_enable" => EffectKind::Style(StyleKind::Effect),
         "give_user_effect" => EffectKind::Style(StyleKind::Outfit),
         "give_user_effect_sandbox" => EffectKind::Style(StyleKind::AnyOutfit),
+        _ => return provider_named(name),
+    })
+}
+
+/// The same for those that provide a room or people with something.
+fn provider_named(name: &str) -> Option<EffectKind> {
+    Some(match name {
+        "place_furni" => EffectKind::Supply(SupplyKind::Double),
+        "remove_furni" => EffectKind::Supply(SupplyKind::Dissolve),
+        "spawn_furni" => EffectKind::Supply(SupplyKind::Make),
+        "pickup_furni" => EffectKind::Supply(SupplyKind::Return),
+        "give_or_take_furni" => EffectKind::Supply(SupplyKind::Endow),
+        "play_trax_sound" => EffectKind::Media(MediaKind::Jingle),
+        "play_youtube_sound" => EffectKind::Media(MediaKind::Broadcast),
+        "set_room_ad" => EffectKind::Media(MediaKind::Advert),
+        "give_handitem" => EffectKind::Treat(TreatKind::Hold),
+        "give_look" => EffectKind::Treat(TreatKind::Dress),
+        "open_habbo_pages" => EffectKind::Treat(TreatKind::Open),
+        "teleport_to_room" | "forward_user_to_room" | "tele_room" => {
+            EffectKind::Treat(TreatKind::SendOff)
+        }
+        "move_furni_towards" => EffectKind::Approach(ApproachKind::Furniture),
+        "user_walk_to_furni" => EffectKind::Approach(ApproachKind::People),
         _ => return None,
     })
 }

@@ -8,9 +8,9 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Goal, Keys, Layout,
-    Ledger, Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Step, Understanding,
-    VisitId, Voice, WiredPass,
+    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Goal, ItemId, Keys,
+    Layout, Ledger, Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Step,
+    Understanding, VisitId, Voice, WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -201,7 +201,19 @@ fn of_rules(packet: &Packet) -> Option<(String, bool)> {
 fn refused(body: &mut PacketReader<'_>) -> String {
     match &*body.read_string().unwrap() {
         "cannon.png" => return "a cannonball".to_owned(),
-        "wired.error" => return "notice of wired.error".to_owned(),
+        "wired.error" => {
+            let mut texts = (0..2 * body.read_i32().unwrap()).map(|_| body.read_string().unwrap());
+            let why = texts.find_map(|text| {
+                let why = text.strip_prefix("${room.error.wired.")?;
+                Some(why.trim_end_matches('}').to_owned())
+            });
+            let why = why
+                .filter(|why| !["transaction_failure", "trigger_text_capture"].contains(&&**why));
+            return why.map_or_else(
+                || "notice of wired.error".to_owned(),
+                |why| format!("wired fails: {why}"),
+            );
+        }
         _ => {}
     }
     body.read_i32().unwrap();
@@ -543,7 +555,6 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             let (_count, chosen) = (body.read_i32().unwrap(), body.read_i32().unwrap());
             format!("lights, {chosen} of them on")
         }
-        1534 => format!("put down {}", body.read_i32().unwrap()),
         3776 => changed(body),
         10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
@@ -590,9 +601,50 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             body.read_i32().unwrap();
             format!("item {id} says {}", body.read_string().unwrap())
         }
-        1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
+        1451 | 1534 | 2023 | 2303 => of_supplies(header, body),
         _ => of_boxes(header, body),
     }
+}
+
+/// Reads a packet about what boxes put down and take away, or have people hear and see.
+fn of_supplies(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        1451 => {
+            let count = body.read_i32().unwrap();
+            for _ in 0..count {
+                body.read_i32().unwrap();
+            }
+            let by = match body.read_i32().unwrap() {
+                0 => String::new(),
+                other => format!(" by {other}"),
+            };
+            format!("{count} are picked up at once{by}")
+        }
+        2023 => format!("opens {}", body.read_string().unwrap()),
+        1534 => put_down(body),
+        _ => {
+            let room = body.read_i32().unwrap();
+            format!("sound {} in {room}", body.read_i32().unwrap())
+        }
+    }
+}
+
+/// Something new is on the floor. Of what is only a double more is said.
+fn put_down(body: &mut PacketReader<'_>) -> String {
+    let id = body.read_i32().unwrap();
+    if !ItemId::new(id).is_double() {
+        return format!("put down {id}");
+    }
+    let [_sprite, x, y, way] = std::array::from_fn(|_| body.read_i32().unwrap());
+    let [z, _tall] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+    let [_, _form] = std::array::from_fn(|_| body.read_i32().unwrap());
+    let state = body.read_string().unwrap().into_owned();
+    // The time left, who may use it, and whose it is.
+    let [_, _, owner] = std::array::from_fn(|_| body.read_i32().unwrap());
+    let name = body.read_string().unwrap();
+    assert_eq!((owner, &*name), (0, ""), "it is nobody's");
+    let number = id - ItemId::FIRST_DOUBLE;
+    format!("double {number} at {x},{y},{z} turned {way}: {state}")
 }
 
 /// What a chest is like is said name by name, as it is of some other furniture.
@@ -921,6 +973,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         pace: Pace::Walk,
         welcome: Vec::new(),
         afterword: Vec::new(),
+        sent: None,
         poll: None,
         client: client.clone(),
     }

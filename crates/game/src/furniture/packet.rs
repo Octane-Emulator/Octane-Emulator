@@ -108,6 +108,8 @@ fn owners<'a>(
     items: impl Iterator<Item = &'a Item>,
 ) -> Result<(), WriteError> {
     let owners: BTreeMap<i32, &str> = items
+        // What is only a double is nobody's.
+        .filter(|item| !item.id.is_double())
         .map(|item| (item.owner.id, &*item.owner.name))
         .collect();
     packet.write_i32(length(owners.len()));
@@ -178,7 +180,16 @@ fn floor_item_gone(item: &FloorItem, to: i32) -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when there are more of them than a packet holds.
 pub fn floor_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
-    items_removed(FLOOR_ITEMS_REMOVED, items)
+    items_removed(FLOOR_ITEMS_REMOVED, items, NOBODY)
+}
+
+/// These were only doubles, and wired has taken them away.
+///
+/// # Errors
+///
+/// [`WriteError`] when there are more of them than a packet holds.
+pub fn doubles_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
+    items_removed(FLOOR_ITEMS_REMOVED, items, WIRED)
 }
 
 /// These are gone from the walls, all at once.
@@ -187,17 +198,21 @@ pub fn floor_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when there are more of them than a packet holds.
 pub fn wall_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
-    items_removed(WALL_ITEMS_REMOVED, items)
+    items_removed(WALL_ITEMS_REMOVED, items, NOBODY)
 }
 
-fn items_removed(header: Header, items: &[ItemId]) -> Result<Packet, WriteError> {
+/// Whom clients are told that several things were taken by: nobody in particular, for they have all gone back to
+/// their owner, or wired.
+const NOBODY: i32 = 0;
+const WIRED: i32 = -1;
+
+fn items_removed(header: Header, items: &[ItemId], by: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(header, items.len() * 4 + 9);
     packet.write_i32(length(items.len()));
     for item in items {
         packet.write_i32(item.get());
     }
-    // Who took them, which is nobody in particular: they have all gone back to their owner.
-    packet.write_i32(0);
+    packet.write_i32(by);
     // Whether it was done through the list of furniture nobody can see.
     packet.write_bool(false);
     Packet::seal(packet)

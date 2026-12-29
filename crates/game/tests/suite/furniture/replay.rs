@@ -181,6 +181,7 @@ impl Stage {
         for (who, (ear, rights)) in ears.iter().zip(rights).enumerate() {
             room.apply(Command::Enter(Box::new(Arrival {
                 by: None,
+                sent: None,
                 visit: visit(who),
                 profile: profile(who),
                 rights,

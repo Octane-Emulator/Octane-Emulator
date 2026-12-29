@@ -20,6 +20,7 @@ pub mod placing;
 pub mod wired;
 
 mod arrangement;
+mod articles;
 mod crest;
 mod definition;
 mod dial;
@@ -35,6 +36,7 @@ mod service;
 mod totem;
 
 pub use arrangement::Arrangement;
+pub use articles::Articles;
 pub use crest::{Crest, CrestLook};
 pub use definition::{Definition, MYSTERY_BOX, Mount, RECYCLER_BOX};
 pub use dial::Dial;

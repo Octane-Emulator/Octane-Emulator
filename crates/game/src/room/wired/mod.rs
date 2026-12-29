@@ -43,6 +43,7 @@
 //! done in a second and how often one person may set something off all have [limits](meter); what goes
 //! beyond them does not happen.
 
+mod approaching;
 mod bidding;
 mod bots;
 mod chests;
@@ -63,6 +64,7 @@ mod gravity;
 mod links;
 mod look_packet;
 mod looks;
+mod media;
 mod memory;
 mod meter;
 mod monitor;
@@ -76,6 +78,7 @@ mod passes;
 mod persons;
 mod places;
 mod progress;
+pub(super) mod provisions;
 mod pushing;
 mod restoring;
 mod riders;
@@ -87,7 +90,9 @@ mod signals;
 mod sources;
 mod stack;
 mod styling;
+mod supplies;
 mod teleport;
+mod treating;
 mod triggers;
 mod tuning;
 mod variables;
@@ -99,6 +104,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use approaching::Search;
 use bots::{Delivery as Carrying, Tail};
 use clock::Clock;
 pub use command::WiredCommand;
@@ -120,6 +126,7 @@ pub use monitor::{About, LogLevel, LogQuery, Monitor, MonitorRules, MonitorWish,
 use news::News;
 use passes::Passed;
 pub use progress::{Advancement, Gain};
+pub use provisions::{Bequest, Dispatch, Exit, OtherRoom, Provision, Stock};
 use pushing::{Arrival, Departing};
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
@@ -140,7 +147,7 @@ use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::contract::Wares;
 use crate::furniture::wired::{Action, Bounty, FormLimits, Freeze, Setup, Wardrobe};
-use crate::furniture::{FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
+use crate::furniture::{Articles, FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -168,6 +175,10 @@ pub struct WiredRules {
     pub own_chests_only: bool,
     /// The furniture there is in the hotel, for contracts.
     pub wares: Arc<Wares>,
+    /// The same, for boxes that have more of it made.
+    pub articles: Articles,
+    /// Whether whoever comes in does not see the boxes, and none of them lights up.
+    pub hides_boxes: bool,
     /// The achievements wired may get people further with, if an extra of the room names them as well.
     pub achievements: Arc<BTreeSet<String>>,
     /// The quests and the tasks of the day there are.
@@ -193,6 +204,8 @@ impl Default for WiredRules {
             gauges: gauges::USUAL_MOST,
             own_chests_only: false,
             wares: Arc::default(),
+            articles: Articles::default(),
+            hides_boxes: false,
             achievements: Arc::default(),
             syllabus: Arc::default(),
             looks: LookLimits::default(),
@@ -334,6 +347,8 @@ enum Job {
     Deliver(Carrying),
     /// One that goes after somebody does.
     Tail(Tail),
+    /// Somebody goes to another room, or to another teleporter.
+    Go(VisitId, Exit),
     /// A dice comes to rest that was to do so in this pulse, if it has not been picked up.
     Settle(ItemId, u64),
 }
@@ -392,6 +407,13 @@ pub(super) struct Wired {
     ration: Ration,
     /// When the room was last told that a box can use none of its chests.
     warned_at: Option<u64>,
+    /// When whoever has rights was last told that a box cannot do something, by the key of what they read.
+    failed_at: BTreeMap<&'static str, u64>,
+    /// How much furniture has been asked of the hotel that is not there yet, by times.
+    orders: u8,
+    search: Search,
+    /// What those looked like before that a box has dressed.
+    undressed: BTreeMap<VisitId, String>,
     census: Arc<Census>,
     values: Values,
     commons: Commons,
@@ -456,6 +478,10 @@ impl Wired {
             stepped_in: 0,
             ration: Ration::default(),
             warned_at: None,
+            failed_at: BTreeMap::new(),
+            orders: 0,
+            search: Search::default(),
+            undressed: BTreeMap::new(),
             census: Arc::default(),
             values: Values::default(),
             commons: Commons::default(),
@@ -1022,6 +1048,7 @@ impl<C: Client> Room<C> {
             Job::Thaw(visit) => self.thaw(visit),
             Job::Deliver(delivery) => self.go_on_delivering(delivery),
             Job::Tail(tail) => self.go_on_tailing(tail),
+            Job::Go(visit, exit) => self.go_away(visit, exit),
             Job::Settle(id, due) => {
                 if self.wired.rolling.get(&id) == Some(&due) {
                     self.wired.rolling.remove(&id);

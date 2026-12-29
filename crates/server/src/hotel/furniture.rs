@@ -323,6 +323,7 @@ impl Hotel {
             | Entry::Declared(..)
             | Entry::Shared(_)
             | Entry::Consulted(..)
+            | Entry::Provided(_)
             | Entry::Granted(..)
             | Entry::Raffled(..)
             | Entry::Advanced(_)
@@ -356,6 +357,12 @@ impl Hotel {
         let owner = item.owner.id;
         let taker = self.visits.get(&visit).map(|visit| visit.id);
         let took_it_themselves = taker == self.connections.get(&owner).copied();
+        self.back_with_owner(item, took_it_themselves);
+    }
+
+    /// The same, if it is known whether its owner has taken it.
+    pub(super) fn back_with_owner(&mut self, item: Item, took_it_themselves: bool) {
+        let owner = item.owner.id;
         let catalogue = Arc::clone(&self.catalogue);
         let Some(session) = self.session_of(owner) else {
             return;

@@ -99,6 +99,7 @@ impl Stage {
             welcome: Vec::new(),
             poll: None,
             afterword: Vec::new(),
+            sent: None,
             client: ear.clone(),
         })));
         (visit, ear)

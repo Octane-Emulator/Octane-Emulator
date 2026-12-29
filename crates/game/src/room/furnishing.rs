@@ -50,7 +50,7 @@ fn put_at_rest(item: &mut Item) {
 }
 
 /// The way something comes to face that somebody puts down facing some way.
-fn put_down(item: &Item, rotation: Direction) -> Direction {
+pub(super) fn put_down(item: &Item, rotation: Direction) -> Direction {
     let facings = item.definition.drawing.facings();
     facings.map_or(rotation, |facings| facings.placed(rotation))
 }
@@ -96,6 +96,24 @@ impl<C: Client> Room<C> {
         let mut item = item.clone();
         // It is up to whoever puts it down again whether people may walk under it.
         item.allows_underpass = self.tools_of(visit).allows_underpass;
+        let placed = self.put_new(item, (position, rotation, z), |placed| {
+            Entry::Placed(visit, placed.into())
+        });
+        if is_box(&placed.item) || placed.item.chest.is_some() {
+            self.offer_box(visit, placed.item.id);
+        }
+        self.count_furniture(&placed.item);
+        Ok(())
+    }
+
+    /// Puts something new on the floor where there is a place for it, for everybody to see, and enters that in the
+    /// ledger. Gives it back as it stands there.
+    pub(super) fn put_new(
+        &mut self,
+        mut item: Item,
+        (position, rotation, z): (Position, Direction, f64),
+        entry: impl FnOnce(&FloorItem) -> Entry,
+    ) -> FloorItem {
         item.stage = Stage::Untouched;
         if is_box(&item) {
             DARK.clone_into(&mut item.state);
@@ -130,8 +148,10 @@ impl<C: Client> Room<C> {
         self.tell_heights(&squares);
         self.chest_put_down(placed.item.id);
         self.tell(packet::floor_item_added(&placed));
-        self.restoring.note((&placed).into());
-        self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        if !placed.item.id.is_double() {
+            self.restoring.note((&placed).into());
+        }
+        self.ledger.enter(entry(&placed));
         self.settle_people(&squares);
         let placed = self.as_it_is(placed);
         self.heed(&placed.item);
@@ -139,12 +159,8 @@ impl<C: Client> Room<C> {
         if placed.item.definition.kind.conduct == Conduct::SetPace {
             self.light_dial();
         }
-        if is_box(&placed.item) || placed.item.chest.is_some() {
-            self.offer_box(visit, placed.item.id);
-        }
         self.note_placed(placed.item.id);
-        self.count_furniture(&placed.item);
-        Ok(())
+        placed
     }
 
     fn place_on_wall(
@@ -279,6 +295,12 @@ impl<C: Client> Room<C> {
         });
         let item = arrangement.wall_item(id);
         let is_note = item.is_some_and(|i| i.item.definition.kind.nature == Nature::Note);
+        if id.is_double() {
+            if self.may_dissolve(visit, id) && !self.is_going(id) {
+                self.do_away_with(id);
+            }
+            return;
+        }
         if !may_take || is_note || self.is_going(id) {
             return;
         }
@@ -343,6 +365,7 @@ impl<C: Client> Room<C> {
         self.stop_work(id);
         self.take_fence_down(id);
         self.take_out_of_play(id);
+        self.doubles.forget(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.end_games_without(&taken.item);
             self.stir(&taken.item);
@@ -414,8 +437,18 @@ impl<C: Client> Room<C> {
             }
         }
 
+        self.take_lots(leaving.into_values(), packet::floor_items_removed);
+    }
+
+    /// Takes furniture out in lots, for everybody to see `news` of each lot on the floor. Each belongs to one owner,
+    /// and goes back to them.
+    pub(super) fn take_lots(
+        &mut self,
+        lots: impl IntoIterator<Item = Vec<ItemId>>,
+        news: fn(&[ItemId]) -> Result<Packet, WriteError>,
+    ) {
         let (mut squares, mut missed) = (Vec::new(), Vec::new());
-        for items in leaving.into_values() {
+        for items in lots {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
                 self.free_fixture(id);
@@ -429,6 +462,7 @@ impl<C: Client> Room<C> {
                 self.cracked.retain(|cracked| cracked.item != id);
                 self.stop_work(id);
                 self.take_out_of_play(id);
+                self.doubles.forget(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
                     self.end_games_without(&item.item);
                     squares.extend(item.footprint());
@@ -447,7 +481,7 @@ impl<C: Client> Room<C> {
                 }
             }
             if !from_floor.is_empty() {
-                self.tell(packet::floor_items_removed(&from_floor));
+                self.tell(news(&from_floor));
             }
             if !from_walls.is_empty() {
                 self.tell(packet::wall_items_removed(&from_walls));

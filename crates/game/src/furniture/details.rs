@@ -5,9 +5,12 @@
 
 use polaris_protocol::{PacketWriter, WriteError};
 
+use super::definition::Definition;
+use super::kind::Shown;
 use super::packet::length;
 use super::parcel::rarity;
 use super::promise::Engraving;
+use super::wired::SendOff;
 use crate::wall_clock::now;
 
 /// What says that a state is made up of names and what each stands for, a list of texts, one text with a
@@ -188,6 +191,29 @@ impl Values {
             settings.tidy_hidden_area();
         }
         Some(settings.saved())
+    }
+}
+
+impl Definition {
+    /// The setting that names a room, if this has one.
+    const fn way_out(&self) -> Option<Values> {
+        match self.kind.shown {
+            Shown::Details(Details::Values(values @ (Values::Terminal | Values::Link))) => {
+                Some(values)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether this is something that can name a room to go to.
+    pub(crate) const fn can_name_a_room(&self) -> bool {
+        self.way_out().is_some()
+    }
+
+    /// The room that it names in some state.
+    pub(crate) fn room_named(&self, state: &str) -> Option<i32> {
+        let link = self.way_out()?.read(state);
+        SendOff::room(link.get(LINK)?)
     }
 }
 

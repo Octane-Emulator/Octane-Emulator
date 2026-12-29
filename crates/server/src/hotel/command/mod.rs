@@ -220,7 +220,7 @@ impl Hotel {
             Verb::SellRoom => self.put_up_room(by, typed),
             Verb::SetMax => self.set_max(by, typed, now),
             Verb::SetSpeed => return self.set_speed(by, typed),
-            Verb::Diagonal => return self.toggle_diagonals(by),
+            Verb::Diagonal | Verb::HideWired => return self.turn_over(by, verb),
             Verb::Multi => self.tell(by.id, polaris_game::room::packet::leave_a_note(None)),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),

@@ -45,6 +45,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   rule about where they are has to hold for all of them.
 - **Look for every way something changes hands.** Staff give rooms to somebody else, and what is rented runs out. Whatever goes by
   whose a room or a thing is has to hear of both.
+- **A room that is closing is still listed, but hears nothing any more.** Commands to it are dropped without a word. Furniture that was
+  made for one meanwhile was with its owner from then on, for nothing. Whatever comes back from the database for a room has to ask
+  whether that is closing, and not only whether it is there.
+- **Leave out before counting.** "A hundred at a time" was taken off the list first, and what always stays was skipped after that. With
+  enough of the latter at the front nothing ever went back.
 - **What cannot be reached is still what it is.** A table of another room that had changed there was taken for a plain
   variable, and boxes read a zero of it. Ask what something is apart from whether there is a way to it.
 - **Odd behaviour is often what the emulator does.** Whoever stops at the bar of a fence is only sent on if the square beyond is

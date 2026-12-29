@@ -47,6 +47,7 @@ mod command;
 mod cracking;
 mod curios;
 mod dimming;
+mod doubles;
 mod feat;
 mod fence;
 mod furnishing;
@@ -143,12 +144,12 @@ pub use survey::{Answer, Question, Survey};
 pub use syllabus::{
     Assignment, Exercise, Headway, OpenTo, PursuitDeed, QuestHeadway, Syllabus, TaskHeadway,
 };
-pub use visitor::{Client, Departure, VisitId};
+pub use visitor::{Client, Departure, Entrance, VisitId};
 pub use wired::{
-    About, Advancement, Census, Delivery, Errand, Gain, Held, Keeper, LinkRules, LinkStanding,
-    LinkWish, Loan, LogLevel, LogQuery, LookLimits, Monitor, MonitorRules, MonitorWish, Needs,
-    SharedNews, Shipment, Sway, TableEntry, Told, Trouble, Understanding, VariableEntry, Who,
-    WiredCommand, WiredPass, WiredRules,
+    About, Advancement, Bequest, Census, Delivery, Dispatch, Errand, Exit, Gain, Held, Keeper,
+    LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits, Monitor, MonitorRules,
+    MonitorWish, Needs, OtherRoom, Provision, SharedNews, Shipment, Stock, Sway, TableEntry, Told,
+    Trouble, Understanding, VariableEntry, Who, WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -167,6 +168,7 @@ use clock::Countdown;
 use ground::Ground;
 use idle::Idleness;
 use intent::Act;
+use ledger::Register;
 use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
 use wired::{Cause, Event, Ration, Wired};
@@ -333,6 +335,7 @@ pub struct Room<C> {
     chance: Chance,
     /// Who looks into which chests.
     chests: Chests,
+    doubles: doubles::Doubles,
     /// How it was when it opened.
     restoring: restoring::Restoring,
 }
@@ -347,6 +350,9 @@ impl<C> fmt::Debug for Room<C> {
             .finish_non_exhaustive()
     }
 }
+
+/// Where somebody stands: the square, how high that is, and which way they face.
+type Standpoint = (Position, f64, Direction);
 
 impl<C: Client> Room<C> {
     /// A room with nobody in it yet. What happens to its furniture, its bots and its pets is entered in the
@@ -363,10 +369,11 @@ impl<C: Client> Room<C> {
         let restoring = restoring::Restoring::of(&arrangement);
         let mut room = Self {
             id,
-            ledger: Box::new(ledger),
+            ledger: Box::new(Register::new(ledger)),
             ground: Ground::new(layout, arrangement, settings.walking),
             chance: Chance::from_seed(settings.seed),
             chests: Chests::default(),
+            doubles: doubles::Doubles::default(),
             restoring,
             settings,
             visitors: Vec::new(),
@@ -415,7 +422,8 @@ impl<C: Client> Room<C> {
         self.show_out(Departure::Replaced, |visitor| visitor.profile.id == user);
 
         let landing = arrival.by.and_then(|by| Some((by, self.landing_on(by)?)));
-        let (at, height, facing) = landing.map_or_else(|| self.at_the_door(), |(_, at)| at);
+        let sent = arrival.sent.filter(|_| landing.is_none());
+        let (by, (at, height, facing)) = self.entrance_of(landing, sent);
         let mut unit = Unit::new(self.next_unit, at, height, facing)
             .with_status(Status::FlatControl, arrival.rights.level().to_string());
         unit.set_pace(arrival.pace);
@@ -439,12 +447,14 @@ impl<C: Client> Room<C> {
             colours_at: 0,
             understands: arrival.understands,
             pocket: arrival.pocket,
+            warned_at: None,
+            is_guided: false,
             headway: arrival.headway,
             expects: 0,
             ration: Ration::default(),
             tools: building::Tools::default(),
             leaps: false,
-            by: landing.map(|(by, _)| by),
+            by,
             is_travelling: false,
             muted_until: arrival.muted_until,
             cycles_to_go: None,
@@ -486,6 +496,9 @@ impl<C: Client> Room<C> {
                 newcomer.client.send(packet);
             }
         }
+        if sent.is_some() {
+            self.arrive_glowing(arrival.visit);
+        }
         self.meet_owner(arrival.visit);
         self.greet(user);
         let who = Who::Visitor(arrival.visit);
@@ -504,6 +517,28 @@ impl<C: Client> Room<C> {
         {
             self.strive_for(user, Goal::UseTeleporter);
         }
+    }
+
+    /// How somebody comes in who comes out of a teleporter or was sent by a box, or does neither, and where that is.
+    fn entrance_of(
+        &self,
+        landing: Option<(ItemId, Standpoint)>,
+        sent: Option<Entrance>,
+    ) -> (Entrance, Standpoint) {
+        let beside = match sent {
+            Some(Entrance::Teleporter(by)) => self.landing_at(by).map(|at| (by, at)),
+            _ => None,
+        };
+        if let Some((by, at)) = landing.or(beside) {
+            return (Entrance::Teleporter(by), at);
+        }
+        let is_by_link = sent == Some(Entrance::Link);
+        let by = if is_by_link {
+            Entrance::Link
+        } else {
+            Entrance::Door
+        };
+        (by, self.at_the_door())
     }
 
     /// Where people come in, how high they stand there, and which way they face.
@@ -580,7 +615,7 @@ impl<C: Client> Room<C> {
         if let Some(walls) = self.sound(furniture_packet::wall_items(arrangement.wall_items())) {
             newcomer.client.send(&walls);
         }
-        let hides_wired = arrangement.rules(Rule::HiddenWired);
+        let hides_wired = self.settings.wired.hides_boxes || arrangement.rules(Rule::HiddenWired);
         let floor = arrangement.floor_items().filter(|item| {
             let nature = item.item.definition.kind.nature;
             !hides_wired || !matches!(nature, Nature::Wired(_) | Nature::Chest(_))

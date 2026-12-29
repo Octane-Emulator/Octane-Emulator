@@ -132,6 +132,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
     let (visit, ear) = (VisitId::new(u64::from(user)), Ear::default());
     room.apply(Command::Enter(Box::new(Arrival {
         by: None,
+        sent: None,
         visit,
         profile: Profile {
             id: i32::from(user),

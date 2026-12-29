@@ -9,6 +9,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
 use super::badges::{self, BadgeRequest};
+use super::broadcast::{self, VideoRequest};
 use super::camera::{self, CameraRequest};
 use super::chest::{self, ChestRequest};
 use super::club::{self, ClubRequest};
@@ -149,6 +150,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             market::pause_after(header),
             collectibles::pause_after(header),
             soundboard::pause_after(header),
+            broadcast::pause_after(header),
             polls::pause_after(header),
             wheel::pause_after(header),
         ]),
@@ -327,6 +329,8 @@ pub enum Request {
     Poll(PollRequest),
     /// Something about the soundboard.
     Sound(SoundRequest),
+    /// Something about the video that is on in the room.
+    Video(VideoRequest),
     /// Something about the marketplace.
     Market(MarketRequest),
     /// Something about reward tracks.
@@ -462,6 +466,17 @@ impl Request {
     }
 }
 
+/// The same for what is about sounds and videos for everybody in a room.
+fn heard_or_seen(
+    header: Header,
+    body: &mut PacketReader<'_>,
+) -> Result<Option<Request>, ReadError> {
+    if let Some(request) = SoundRequest::read(header, body)? {
+        return Ok(Some(Request::Sound(request)));
+    }
+    Ok(VideoRequest::read(header, body)?.map(Request::Video))
+}
+
 /// Reads a request that is in another file, with those like it.
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
@@ -488,8 +503,8 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = PollRequest::read(header, body)? {
         return Ok(Some(Request::Poll(request)));
     }
-    if let Some(request) = SoundRequest::read(header, body)? {
-        return Ok(Some(Request::Sound(request)));
+    if let Some(request) = heard_or_seen(header, body)? {
+        return Ok(Some(request));
     }
     if let Some(request) = MarketRequest::read(header, body)? {
         return Ok(Some(Request::Market(request)));

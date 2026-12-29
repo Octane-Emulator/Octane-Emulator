@@ -3,14 +3,15 @@
 use std::collections::BTreeSet;
 
 use super::{Fault, FormLimits, Holdings};
-use crate::furniture::ItemId;
 use crate::furniture::wired::enrolling::OwnGuild;
 use crate::furniture::wired::gift::Bounty;
+use crate::furniture::wired::media::SoundPack;
 use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
 use crate::furniture::wired::style::Tailor;
 use crate::furniture::wired::table::Layout;
 use crate::furniture::wired::variable::{Described, Holder, Maker, Naming, Subject, Variable};
+use crate::furniture::{Articles, ItemId};
 
 /// What holds for somebody who sets a box in a room.
 #[derive(Debug, Clone, Default)]
@@ -45,12 +46,16 @@ pub struct Terms<'a> {
     stacked: Vec<&'a Setup>,
     /// What there is of the variable the box makes, if it makes one.
     pub(super) holdings: Holdings,
+    /// The furniture there is in the hotel.
+    pub(super) articles: Articles,
+    /// The packs of sounds that the songs in the jukebox of the room are made of.
+    pub(super) packs: BTreeSet<SoundPack>,
 }
 
 impl<'a> Terms<'a> {
     /// What holds where people may go this far, for somebody who may say who has rights in the room or may not.
     #[must_use]
-    pub const fn new(limits: FormLimits, may_give_rights: bool) -> Self {
+    pub fn new(limits: FormLimits, may_give_rights: bool) -> Self {
         Self {
             limits,
             may_give_rights,
@@ -71,7 +76,27 @@ impl<'a> Terms<'a> {
             known: Vec::new(),
             stacked: Vec::new(),
             holdings: Holdings::NONE,
+            articles: Articles::default(),
+            packs: BTreeSet::new(),
         }
+    }
+
+    /// The same where there is this furniture in the hotel.
+    #[must_use]
+    pub fn furnished_from(self, articles: Articles) -> Self {
+        Self { articles, ..self }
+    }
+
+    /// The same where the songs in the jukebox are made of these packs of sounds.
+    #[must_use]
+    pub fn hearing(self, packs: BTreeSet<SoundPack>) -> Self {
+        Self { packs, ..self }
+    }
+
+    /// Whether a number goes with a variable that furniture can have, if it can be given to any.
+    pub(super) fn can_be_had_by_furniture(&self, variable: ItemId) -> Option<bool> {
+        let known = self.described(Holder::Furni, &Variable::Made(variable))?;
+        (!known.is_fixed()).then(|| known.has_number())
     }
 
     /// The same for somebody who may have boxes give people this.

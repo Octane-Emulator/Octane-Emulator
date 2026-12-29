@@ -5,11 +5,14 @@
 
 mod packet;
 
+use std::collections::BTreeSet;
+
 use super::Room;
 use super::feat::Step;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use super::wired::clock::PULSE;
+use crate::furniture::wired::SoundPack;
 use crate::furniture::{Item, ItemId, Nature};
 
 /// The states of a jukebox.
@@ -52,6 +55,8 @@ pub struct Disc {
     pub song: i32,
     /// How many seconds it lasts.
     pub lasts: i32,
+    /// The packs its sounds are of.
+    pub packs: BTreeSet<SoundPack>,
 }
 
 /// The jukebox of a room that opens.
@@ -110,6 +115,17 @@ fn is_jukebox(item: &Item) -> bool {
 }
 
 impl Music {
+    /// Whether any song in it has sounds of a pack.
+    pub(super) fn has_sounds_of(&self, pack: SoundPack) -> bool {
+        self.discs.iter().any(|disc| disc.packs.contains(&pack))
+    }
+
+    /// The packs that all songs in it have sounds of.
+    pub(super) fn packs(&self) -> BTreeSet<SoundPack> {
+        let packs = self.discs.iter().flat_map(|disc| &disc.packs);
+        packs.copied().collect()
+    }
+
     /// The place after this one, or this one if there are no discs.
     fn after(&self, place: usize) -> usize {
         let next = place.saturating_add(1);

@@ -614,6 +614,11 @@ impl PetFixture {
 }
 
 impl Nature {
+    /// Whether this is a teleporter that leads to one of its own, and not to any other of its kind.
+    pub(crate) const fn leads_to_its_own(self) -> bool {
+        matches!(self, Self::Teleporter(which) if !which.is_hopper())
+    }
+
     /// Whether it puts whoever walks onto it in a team, or in the clothes of one.
     pub(crate) const fn is_team_gate(self) -> bool {
         matches!(

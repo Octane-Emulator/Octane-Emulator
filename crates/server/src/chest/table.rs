@@ -343,17 +343,34 @@ impl ChestRecords for MySqlStore {
     }
 }
 
+/// What has come of giving back what was in a chest.
+pub(crate) enum Release {
+    /// Whoever it belonged to has it, if there was anything in it and somebody to have it.
+    Done(Option<(i32, Emptied)>),
+    /// They cannot have it, and what has been done so far has to be undone.
+    Refused,
+}
+
 /// Gives everything in a chest to whoever it belongs to, and forgets the chest. Says who has what now, if there was
 /// anything in it. Nothing becomes of one that is nobody's.
 pub(crate) fn release(conn: &mut Conn, chest: i32) -> Result<Option<(i32, Emptied)>, StoreError> {
     let mut work = conn.transaction(TxOpts::default())?;
+    if let Release::Done(released) = release_within(&mut work, chest)? {
+        work.commit()?;
+        return Ok(released);
+    }
+    work.rollback()?;
+    Ok(None)
+}
+
+/// The same as [`release`] with whatever else is to be done together.
+pub(crate) fn release_within(work: &mut Work<'_>, chest: i32) -> Result<Release, StoreError> {
     let found: Option<(i32, i32)> = work.exec_first(
         "SELECT coins, owner_id FROM wired_chests WHERE item_id = ? FOR UPDATE",
         (chest,),
     )?;
     let Some((coins, last_owner)) = found else {
-        work.rollback()?;
-        return Ok(None);
+        return Ok(Release::Done(None));
     };
     let mut released = None;
     let items: Vec<i32> = work.exec(
@@ -369,8 +386,7 @@ pub(crate) fn release(conn: &mut Conn, chest: i32) -> Result<Option<(i32, Emptie
         )?;
         let Some(owner) = owner else {
             tracing::warn!(chest, "what is in a chest is nobody's, and stays there");
-            work.rollback()?;
-            return Ok(None);
+            return Ok(Release::Done(None));
         };
         let booking = (coins > 0).then(|| refund(chest, owner, coins));
         let emptying = Emptying {
@@ -382,16 +398,14 @@ pub(crate) fn release(conn: &mut Conn, chest: i32) -> Result<Option<(i32, Emptie
             }],
             booking,
         };
-        let Some(emptied) = empty_within(&mut work, &emptying)? else {
+        let Some(emptied) = empty_within(work, &emptying)? else {
             tracing::error!(chest, owner, "what is in a chest cannot be given back");
-            work.rollback()?;
-            return Ok(None);
+            return Ok(Release::Refused);
         };
         released = Some((owner, emptied));
     }
     work.exec_drop("DELETE FROM wired_chests WHERE item_id = ?", (chest,))?;
-    work.commit()?;
-    Ok(released)
+    Ok(Release::Done(released))
 }
 
 fn refund(chest: i32, owner: i32, coins: i32) -> Booking {

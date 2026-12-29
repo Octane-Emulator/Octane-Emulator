@@ -38,7 +38,7 @@ use polaris_game::furniture::wired::{
     Tailor, Terms, Trigger, Wardrobe,
 };
 use polaris_game::furniture::{
-    Arrangement, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
+    Arrangement, Articles, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
 };
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::{Packet, PacketReader, WriteError};
@@ -67,6 +67,7 @@ const CHESTS: &str = include_str!("../golden/wired_chests.txt");
 const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
 const GAMES: &str = include_str!("../golden/wired_games.txt");
 const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
+const SUPPLIES: &str = include_str!("../golden/wired_supplies.txt");
 const PROGRESS: &str = include_str!("../golden/wired_progress.txt");
 const PLACES: &str = include_str!("../golden/wired_places.txt");
 const LOOKS: &str = include_str!("../golden/wired_looks.txt");
@@ -81,7 +82,7 @@ const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
 
 /// The furniture in the room the boxes are in.
-const FLOOR: [Standing; 18] = [
+const FLOOR: [Standing; 23] = [
     (101, 1, "default", "1", (1, 1), 0.0, 2),
     (102, 1, "default", "0", (2, 1), 0.5, 4),
     (103, 2, "default", "0", (3, 1), 0.0, 0),
@@ -100,7 +101,16 @@ const FLOOR: [Standing; 18] = [
     (163, 15, "wf_highscore", "0", (1, 4), 0.0, 0),
     (164, 15, "wf_highscore", "0", (2, 4), 0.0, 0),
     (165, 15, "wf_highscore", "0", (3, 4), 0.0, 0),
+    (166, 11, "crackable", "0", (4, 5), 0.0, 0),
+    (167, 11, "wf_room_linker", "0", (5, 5), 0.0, 0),
+    (168, 11, "step_link", "internalLink=12;", (6, 5), 0.0, 0),
+    (169, 11, "information_terminal", "", (6, 4), 0.0, 0),
+    (172, 11, "hopper", "0", (6, 3), 0.0, 0),
 ];
+
+/// The packs of sounds that are in it: the number of each, what it is called, and its square.
+const PACKS: [(i32, &str, (u16, u16)); 2] =
+    [(170, "sound_set_3", (5, 4)), (171, "Sound_Set_80", (4, 4))];
 
 /// What the furniture that was picked for a box is written down as.
 const PICKS: [&str; 15] = [
@@ -150,8 +160,18 @@ const MAKERS: [(i32, &str, &str); 5] = [
     ),
 ];
 
+/// What rooms are listed under there in which something is on.
+const EVENTS: &str =
+    "1,Hottest Events,false;2,Parties & Music,true;5,Trading,true;11,Group Events,true";
+
 /// The boxes for which the emulator has what was picked in no order.
-const IN_NO_ORDER: [&str; 4] = ["owns_furni", "in_range", "same_height", "adjacent_state"];
+const IN_NO_ORDER: [&str; 5] = [
+    "owns_furni",
+    "in_range",
+    "same_height",
+    "adjacent_state",
+    "pickup_furni",
+];
 
 fn is_in_no_order(behaviour: &str) -> bool {
     IN_NO_ORDER.iter().any(|name| behaviour.contains(name))
@@ -275,6 +295,25 @@ fn chests(golden: &'static str) -> impl Iterator<Item = FloorItem> {
     })
 }
 
+/// What furniture there is in the hotel of a file, as far as boxes there are about any: the number of each article, and
+/// whether it is for the floor or for walls.
+fn articles(golden: &'static str) -> Articles {
+    let articles = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("article "));
+    let articles = articles.map(|line| {
+        let (article, mount) = line.split_once(' ').unwrap();
+        let mount = if mount == "I" {
+            Mount::Wall
+        } else {
+            Mount::Floor
+        };
+        let made = item(0, article.parse().unwrap(), "default", "0", mount);
+        made.definition
+    });
+    articles.collect()
+}
+
 /// The furniture in the room of a file that gives people effects.
 fn dressers(golden: &'static str) -> impl Iterator<Item = FloorItem> {
     let dressers = golden.lines().filter_map(|line| line.strip_prefix("fx "));
@@ -367,11 +406,16 @@ pub(crate) fn arrangement(boxes: &[Box]) -> Arrangement {
     let boxes = boxes.iter().map(|&(id, behaviour, square, _)| {
         floor_item(item(id, 10, behaviour, "0", Mount::Floor), square, 0.0, 0)
     });
+    let packs = PACKS.map(|(id, name, square)| {
+        let mut pack = item(id, 11, "default", "0", Mount::Floor);
+        name.clone_into(&mut Arc::make_mut(&mut pack.definition).name);
+        floor_item(pack, square, 0.0, 0)
+    });
     let walls = WALLS.map(|(id, state, place)| WallItem {
         item: item(id, 8, "default", state, Mount::Wall),
         place: WallPlace::parse(place).unwrap(),
     });
-    Arrangement::new(floor.into_iter().chain(boxes), walls, false)
+    Arrangement::new(floor.into_iter().chain(packs).chain(boxes), walls, false)
 }
 
 /// Whoever fills in the forms: they may do anything.
@@ -397,6 +441,8 @@ struct Bench {
     boxes: HashMap<ItemId, Setup>,
     /// What the other rooms of the owner offer.
     neighbours: Vec<Neighbour>,
+    /// What furniture there is in the hotel.
+    articles: Articles,
     /// The groups of whoever has the box.
     guilds: Vec<OwnGuild>,
     behaviour: &'static str,
@@ -428,7 +474,10 @@ impl Bench {
     /// One for a file, with nothing on it yet.
     fn new(golden: &'static str) -> Self {
         // The hotel the file is from has room for longer goodbyes than most.
-        let settings = [("hotel.wired.message.max_length", "512")];
+        let settings = [
+            ("hotel.wired.message.max_length", "512"),
+            ("navigator.eventcategories", EVENTS),
+        ];
         let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
         let house = House::new(&Settings::new(settings.into()));
         let lies = boxes(golden);
@@ -453,6 +502,7 @@ impl Bench {
             author: author(),
             boxes: boxes.collect(),
             neighbours: neighbours(golden),
+            articles: articles(golden),
             guilds: guilds(golden),
             arrangement,
             behaviour: "",
@@ -566,9 +616,13 @@ impl Bench {
         let named = |name: &str| BoxKind::named(name).unwrap();
         let hears = Setup::fresh(named("wf_trg_says_something"));
         let sends = stored::read(named("wf_act_send_signal"), SENDER, &self.arrangement).unwrap();
-        // One that sends a message lies by itself.
-        let is_alone = ["wf_act_send_message", "wf_act_give_effect"].contains(&self.behaviour);
-        let beside = (!is_alone).then_some(&hears);
+        // One that sends a message lies by itself, and so does one that hands people something.
+        let is_alone = [
+            "wf_act_send_message",
+            "wf_act_give_effect",
+            "wf_act_give_handitem",
+        ];
+        let beside = (!is_alone.contains(&self.behaviour)).then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
         let around = around.among(&self.neighbours).with_guilds(&self.guilds);
         let around = around.offering(&self.wardrobe);
@@ -625,6 +679,13 @@ impl Bench {
             "wf_act_furni_to_user",
             "wf_act_user_to_furni",
         ];
+        // These forget it, if it is one to the thousandth of a second.
+        let forgets_short_delay = [
+            "wf_act_play_youtube_sound",
+            "wf_act_set_room_ad",
+            "wf_act_teleport_to_room",
+            "wf_act_give_handitem",
+        ];
         let gives = matches!(
             self.kind(),
             BoxKind::Effect(EffectKind::Grant(_) | EffectKind::Raffle | EffectKind::Progress(_))
@@ -659,6 +720,7 @@ impl Bench {
                 && text.contains(r#""delay":-4"#))
             || (keeps_any_delay.contains(&self.behaviour)
                 && (text == "-3" || text.starts_with("4000\t")))
+            || (forgets_short_delay.contains(&self.behaviour) && text.contains(r#""delay":-50"#))
             // It keeps what is no direction and no detour.
             || (is_patrol && text.starts_with("1\t0\t9"))
             || (is_patrol && text.starts_with('{') && !text.contains("start_direction"))
@@ -702,6 +764,7 @@ impl Bench {
             let stacked = stacked.filter_map(|item| self.boxes.get(&item.item.id));
             let terms = terms.stacked_with(stacked).holding(self.holdings);
             let terms = terms.among(&self.neighbours).with_guilds(&self.guilds);
+            let terms = terms.furnished_from(self.articles.clone());
             form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
@@ -1099,7 +1162,8 @@ fn replay(golden: &'static str) {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" | "lies" | "near" | "there" | "chest" | "guild" | "fx" | "allowed" | "blocked" => {}
+            "#" | "lies" | "near" | "there" | "chest" | "article" | "guild" | "fx" | "allowed"
+            | "blocked" => {}
             "rank" => bench.rank = rest.parse().unwrap(),
             "look" => {
                 let (id, has) = rest.split_once(' ').unwrap();
@@ -1209,4 +1273,9 @@ fn a_box_that_switches_the_dimmer_is_shown_the_same() {
         assert_eq!(line_of(&ours.unwrap()), theirs);
         assert_eq!(stored::write(&setup), written);
     }
+}
+
+#[test]
+fn boxes_that_provide_something_are_too() {
+    replay(SUPPLIES);
 }

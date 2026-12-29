@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use jiff::tz::TimeZone;
 
-use crate::furniture::ItemId;
+use crate::floor::{Direction, Position};
 use crate::furniture::wired::contract::{Draft, Outcome};
 use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle};
+use crate::furniture::{Item, ItemId};
 use crate::room::syllabus::Headway;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
-use crate::room::wired::{Delivery, LinkWish, Loan, MonitorWish, SharedNews};
+use crate::room::wired::{Delivery, Exit, LinkWish, Loan, MonitorWish, SharedNews};
 use crate::room::{Command, Room};
 
 /// Something for the wired in a room to do.
@@ -63,6 +64,12 @@ pub enum WiredCommand {
     /// Something has come of a contract, or of what a box gives, or nothing has. This is whom triggers are to hear of it about,
     /// if anybody.
     Conclude(Option<Who>, ItemId, Outcome),
+    /// Whoever comes in from now on does not see the boxes, and none of them lights up, or they do again.
+    HideBoxes(bool),
+    /// This is what the room has [asked for](crate::room::Provision::Make), for this square, facing this way.
+    PutOut(Vec<Item>, Position, Direction),
+    /// Somebody may go whom the room has [wanted to go](crate::room::Provision::SendOff).
+    SendOff(VisitId, Exit),
     /// Somebody who builds with wired wants to see how it gets on.
     Watch(VisitId, MonitorWish),
     /// Somebody has the furniture of a box put back as it was when that was set.
@@ -86,6 +93,11 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
             WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
+            WiredCommand::HideBoxes(are_hidden) => self.settings.wired.hides_boxes = are_hidden,
+            WiredCommand::PutOut(items, square, facing) => {
+                self.put_out_made(items, square, facing);
+            }
+            WiredCommand::SendOff(visit, exit) => self.begin_to_go(visit, exit),
             WiredCommand::Watch(visit, wish) => self.show_monitor(visit, &wish),
             WiredCommand::ApplySnapshot(visit, id) => self.apply_snapshot(visit, id),
             WiredCommand::RollBack => self.roll_back(),

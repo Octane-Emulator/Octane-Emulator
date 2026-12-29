@@ -15,11 +15,15 @@ use crate::furniture::wired::{
 };
 use crate::room::chests::{ChestGift, ChestShare, Reason};
 use crate::room::ledger::Entry;
+use crate::room::rights::Rights;
 use crate::room::visitor::Client;
 use crate::room::{Room, packet as room_packet};
 
 /// For how many pulses the room is not told again that a box can use none of its chests.
 const BETWEEN_WARNINGS: u64 = 20 * PULSES;
+
+/// For how many pulses nobody is told again that a box cannot do some one thing.
+const BETWEEN_FAILURES: u64 = 40 * PULSES;
 
 /// The number of credits among the currencies.
 const CREDITS: i32 = -1;
@@ -238,7 +242,23 @@ impl<C: Client> Room<C> {
         let is_due = |at: u64| now.saturating_sub(at) >= BETWEEN_WARNINGS;
         if self.wired.warned_at.is_none_or(is_due) {
             self.wired.warned_at = Some(now);
-            self.tell(room_packet::chests_fail());
+            self.tell(room_packet::wired_fails("transaction_failure"));
+        }
+    }
+
+    /// A box cannot do what it is to. Whoever has rights here is told why, each thing only once in a while.
+    pub(super) fn fail(&mut self, key: &'static str) {
+        let now = self.wired.clock.now();
+        let last = self.wired.failed_at.get(key);
+        if last.is_some_and(|&at| now.saturating_sub(at) < BETWEEN_FAILURES) {
+            return;
+        }
+        self.wired.failed_at.insert(key, now);
+        let Some(packet) = self.sound(room_packet::wired_fails(key)) else {
+            return;
+        };
+        for visitor in self.visitors.iter().filter(|v| v.rights > Rights::None) {
+            visitor.client.send(&packet);
         }
     }
 

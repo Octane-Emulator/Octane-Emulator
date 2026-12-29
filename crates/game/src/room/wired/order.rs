@@ -5,7 +5,7 @@
 //! order, and none at all in a stack that is to go off as it lies.
 
 use super::stack::{self, Laid};
-use crate::furniture::wired::{ClockShift, Deed, Delay, Play};
+use crate::furniture::wired::{Approach, ClockShift, Deed, Delay, Play};
 
 /// Effects that go off after others.
 struct Rule {
@@ -15,7 +15,7 @@ struct Rule {
 
 /// What goes off after what. What one of these puts in order another may put out of it, so they are gone
 /// through until all of them hold.
-const RULES: [Rule; 8] = [
+const RULES: [Rule; 9] = [
     Rule {
         waits: |deed| matches!(deed, Deed::Restore(_)),
         waits_for: |deed| matches!(deed, Deed::Toggle { .. } | Deed::Shift { .. }),
@@ -53,6 +53,10 @@ const RULES: [Rule; 8] = [
         waits: |deed| matches!(deed, Deed::PutOn { .. }),
         waits_for: moves,
     },
+    Rule {
+        waits: walks,
+        waits_for: |deed| !walks(deed),
+    },
 ];
 
 const fn shifts(deed: &Deed) -> Option<ClockShift> {
@@ -60,6 +64,11 @@ const fn shifts(deed: &Deed) -> Option<ClockShift> {
         Deed::Play(Play::ShiftClock { shift, .. }) => Some(*shift),
         _ => None,
     }
+}
+
+/// Whether it has people walk who are shown around, which they do once everything is where it is to be.
+fn walks(deed: &Deed) -> bool {
+    matches!(deed, Deed::Approach(approach) if matches!(**approach, Approach::People { .. }))
 }
 
 const fn writes(deed: &Deed) -> bool {
