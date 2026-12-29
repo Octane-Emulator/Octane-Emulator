@@ -35,10 +35,10 @@ const NOT_BOUGHT: u16 = 10327;
 const DIAMONDS: Currency = Currency::DIAMONDS;
 
 /// A folder of a test's own, which is gone when the test is.
-struct Folder(PathBuf);
+pub(crate) struct Folder(pub(crate) PathBuf);
 
 impl Folder {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let name = format!("polaris-camera-{name}-{}", std::process::id());
         Self(std::env::temp_dir().join(name))
     }

@@ -318,15 +318,7 @@ impl Reception {
 
     /// Whoever's pass a page shows, if it is good.
     pub(super) fn shows_pass(&self, page: &Page<'_>) -> Result<Option<Holder>, Trouble> {
-        let key = self.admits.key(&*self.store)?;
-        let Some(pass) = key.read::<Pass>(page.pass(), page.at) else {
-            return Ok(None);
-        };
-        let holder = self.store.holder(pass.user)?;
-        Ok(holder.filter(|holder| {
-            holder.version == pass.version
-                && key.credential(holder.user, &holder.password.0) == pass.credential
-        }))
+        Ok(self.guard().holder(page.pass(), page.at)?)
     }
 
     /// Lets somebody have a ticket.

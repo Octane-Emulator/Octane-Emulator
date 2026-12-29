@@ -18,6 +18,7 @@ pub mod care;
 mod change;
 pub mod cookie;
 mod form;
+pub mod guard;
 mod joining;
 pub mod limiter;
 mod lobby;
@@ -37,10 +38,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use polaris_net::{Answers, Origins, WebReply, WebRequest};
 use polaris_session::Ticket;
-use serde::Serialize;
 
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
+use crate::pages::{reply, wrong};
+use crate::purse::{Booked, Booking};
 use crate::store::{Store, StoreError};
 
 pub use care::ReceptionCare;
@@ -67,6 +69,10 @@ pub enum Enquiry {
     CameWith(Ticket, SyncSender<Option<i32>>),
     /// Somebody has logged out, and is to be shown out if they are in.
     LoggedOut(i32),
+    /// Whether somebody is in, and if they are, whether they may spend anything.
+    MaySpend(i32, SyncSender<Option<bool>>),
+    /// Somebody has other badges, and may have paid for that.
+    Decorated(i32, Option<Box<(Booking, Booked)>>),
     /// Somebody has another name, and has to come in again with it.
     Renamed(i32, String),
 }
@@ -95,11 +101,11 @@ pub struct Reception {
     /// The pages a link may go to.
     origins: Origins,
     postman: Postman,
-    limiter: Limiter,
+    limiter: Arc<Limiter>,
     /// What tokens are signed with that let a page come back.
     remembers: Seal,
     /// What tokens are signed with that let it ask for things.
-    admits: Seal,
+    admits: Arc<Seal>,
     known: Known,
     queues: Queues,
     paper: Paper,
@@ -114,12 +120,6 @@ impl fmt::Debug for Reception {
     }
 }
 
-/// A page is told what is wrong.
-#[derive(Serialize)]
-struct Wrong<'a> {
-    error: &'a str,
-}
-
 impl Reception {
     /// Opens one for the hotel that takes in these messages.
     #[must_use]
@@ -132,9 +132,12 @@ impl Reception {
         Self {
             postman: Postman::new(care.mail.clone()),
             origins,
-            limiter: Limiter::new(care.limits),
+            limiter: Arc::new(Limiter::new(care.limits)),
             remembers: Seal::new("login.remember.jwt.secret", care.remember_secret.clone()),
-            admits: Seal::new("login.access.jwt.secret", care.access_secret.clone()),
+            admits: Arc::new(Seal::new(
+                "login.access.jwt.secret",
+                care.access_secret.clone(),
+            )),
             known: Known::new(care.known),
             queues: Queues::default(),
             paper: Paper::default(),
@@ -280,25 +283,13 @@ struct Page<'a> {
     at: i64,
 }
 
-fn reply(status: u16, what: &impl Serialize) -> WebReply {
-    WebReply {
-        status,
-        headers: vec![("Content-Type", "application/json; charset=utf-8".to_owned())],
-        body: serde_json::to_vec(what).unwrap_or_default(),
-    }
-}
-
-fn wrong(status: u16, error: &str) -> WebReply {
-    reply(status, &Wrong { error })
-}
-
 /// A page has to wait.
 fn wrong_for(seconds: u64, of_what: &str) -> WebReply {
     let error = format!("Too many {of_what}. Try again in {seconds}s.");
     wrong(429, &error)
 }
 
-fn unix_now() -> i64 {
+pub(crate) fn unix_now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| {
         i64::try_from(since.as_secs()).unwrap_or(i64::MAX)

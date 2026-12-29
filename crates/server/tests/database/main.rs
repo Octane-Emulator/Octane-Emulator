@@ -28,6 +28,7 @@ mod crafting;
 mod drawing;
 mod earnings;
 mod effects;
+mod emblem;
 mod estate;
 mod events;
 mod finery;

@@ -47,6 +47,8 @@ mod earnings;
 mod earnings_memory;
 mod echoes;
 mod effects;
+mod emblem;
+mod emblem_memory;
 mod entrance;
 mod errands;
 mod estate;

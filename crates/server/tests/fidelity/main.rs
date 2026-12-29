@@ -24,6 +24,7 @@ mod craft;
 mod deals;
 mod door;
 mod drawing;
+mod emblem;
 mod estate;
 mod events;
 mod facings;

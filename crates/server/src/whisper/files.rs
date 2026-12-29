@@ -248,10 +248,10 @@ const fn is_gap(sign: char) -> bool {
 
 /// What follows the `?` in what is asked for.
 #[derive(Debug)]
-pub(super) struct Asked(Vec<(String, String)>);
+pub(crate) struct Asked(Vec<(String, String)>);
 
 impl Asked {
-    pub(super) fn read(target: &str) -> Option<Self> {
+    pub(crate) fn read(target: &str) -> Option<Self> {
         let target = target.split('#').next().unwrap_or_default();
         let asked = target.split_once('?').map_or("", |(_, asked)| asked);
         let parts = asked.split(['&', ';']).filter(|part| !part.is_empty());
@@ -265,9 +265,14 @@ impl Asked {
     }
 
     /// The first of this name, or nothing.
-    pub(super) fn first(&self, name: &str) -> &str {
+    pub(crate) fn first(&self, name: &str) -> &str {
+        self.any(name).unwrap_or_default()
+    }
+
+    /// The first of this name, if there is one.
+    pub(crate) fn any(&self, name: &str) -> Option<&str> {
         let found = self.0.iter().find(|(key, _)| key == name);
-        found.map_or("", |(_, value)| value)
+        found.map(|(_, value)| value.as_str())
     }
 }
 

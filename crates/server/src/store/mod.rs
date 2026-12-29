@@ -47,6 +47,7 @@ use crate::contest::records::ContestRecords;
 use crate::craft::{Made, Making, Recipes};
 use crate::earnings::records::EarningsRecords;
 use crate::effect::{Gift as EffectGift, Given};
+use crate::emblem::records::EmblemRecords;
 use crate::event::records::EventRecords;
 use crate::finery::records::FineryRecords;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
@@ -101,6 +102,7 @@ use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
 use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound};
+use crate::standing::records::StandingRecords;
 use crate::studio::records::StudioRecords;
 use crate::sundry::records::SundryRecords;
 use crate::talent::{Climb, Rewards, StoredLevel};
@@ -175,6 +177,8 @@ pub trait Store:
     + CalendarRecords
     + SundryRecords
     + WebsiteRecords
+    + EmblemRecords
+    + StandingRecords
     + LoanRecords
     + ComposerRecords
     + RefitRecords

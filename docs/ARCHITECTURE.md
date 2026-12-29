@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1530 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1536 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -298,7 +298,7 @@ The hotel's key follows from `nitro.secure.master_key`, and is the same as the e
 `golden/whisper.txt` has 300 secrets, 60 keys of pages, 3,000 requests whole and broken, and what became of some 270 questions for files, all from the emulator's own handlers. Two more recordings
 with other chances agreed as well.
 
-Not here yet: the emulator's other pages, such as those for badges, profile pictures and the hotel's website.
+Not here yet: the emulator's other pages: pictures for a profile, and how the hotel is doing.
 
 ## Where the settings come from
 
@@ -1333,6 +1333,24 @@ and nobody waits for it: the first who comes in has none.
 | What is not paid after all | is stored, and taken out again | is not stored: paying and having are one change |
 | An icon that the database has and the hotel does not | is bought, and refused by the database | is theirs already |
 | The settings a client is told | each is asked of the database by itself | all are of one moment |
+
+### Badges that people draw
+
+Somebody draws a badge of 40 by 40 points in the client, which sends it to `/api/badges/custom` with what it was let in with ([`emblem`](../crates/server/src/emblem/mod.rs)). It becomes a GIF in the folder that
+`users_custom_badge_settings` names, a row in `user_custom_badge` and a badge of theirs, for the price in that table. Somebody may have five and do five things a minute. Drawn anew it has another
+code, so that no client shows the old one. `/api/badges/custom/texts` has what all of them are called, for clients to put with their texts.
+
+`/api/badges/leaderboard` says who has the most badges, the most of each rarity, and has achieved the most ([`standing`](../crates/server/src/standing/mod.rs)). It is made at most once every 15 seconds.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying, the row and the badge | one after the other, and money is given back when the row fails | all of it or nothing |
+| Somebody who has too little | is charged before the file is written | the file is written first, and goes again |
+| A picture that is only grey | becomes lighter: Java reads grey otherwise than colour | stays as it is. No client sends one |
+| A file with a wrong checksum | is read | is not |
+| An error of the database when the codes of badges are read | leaves the texts empty until the hotel opens again | is one, and it is asked again |
+
+`golden/emblems.txt` has 180 pictures whole and broken with every point the emulator makes of them, texts, codes, and the lists of 12 crowds, from its own classes.
 
 ### Badges that people wear
 

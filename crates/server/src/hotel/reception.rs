@@ -2,6 +2,7 @@
 
 use super::{Hotel, Moment};
 use crate::reception::Enquiry;
+use crate::session::InsigniaRequest;
 use crate::session::packet::{Dismissal, dismissed};
 use crate::session::{Session, Stage};
 
@@ -29,6 +30,22 @@ impl Hotel {
                     Some(guest.account.id)
                 });
                 answer.try_send(who).ok();
+            }
+            Enquiry::MaySpend(user, answer) => {
+                let guest = self.here(user).and_then(|id| self.guest(id));
+                let may = guest.map(|guest| !guest.account.is_safety_locked);
+                answer.try_send(may).ok();
+            }
+            Enquiry::Decorated(user, paid) => {
+                if let Some((booking, line)) = paid.map(|paid| *paid) {
+                    if let Some(guest) = self.guest_called(user) {
+                        guest.account.purse.settle(booking.currency, &line);
+                    }
+                    self.tell_balance(user, booking.currency, booking.amount);
+                }
+                if let Some(id) = self.here(user) {
+                    self.see_to_insignia(id, InsigniaRequest::All);
+                }
             }
             Enquiry::LoggedOut(user) => self.log_out(user, now),
             Enquiry::Renamed(user, name) => {

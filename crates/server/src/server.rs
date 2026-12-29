@@ -14,14 +14,16 @@ use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
+use crate::emblem::page::Emblems;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::knowledge::Knowledge;
-use crate::pages::Pages;
+use crate::pages::{Page, Pages};
 use crate::rcon::RconCare;
 use crate::rcon::listen::listen;
 use crate::reception::{Reception, ReceptionCare};
 use crate::session::{ENTRY_BURST, PONG, packet};
+use crate::standing::Standings;
 use crate::store::{Store, StoreError};
 use crate::website::{Website, WebsiteCare};
 use crate::whisper::Whisper;
@@ -186,9 +188,14 @@ impl Front {
             self.hotel.clone(),
         );
         website.warn();
-        let reception = Reception::new(self.store, self.hotel, self.reception, self.origins);
-        let pages: Arc<dyn Answers> =
-            Arc::new(Pages::new(vec![Box::new(website)], Arc::new(reception)));
+        let (store, hotel) = (Arc::clone(&self.store), self.hotel.clone());
+        let reception = Reception::new(store, hotel, self.reception, self.origins);
+        let guard = reception.guard();
+        let standings = Standings::new(Arc::clone(&self.store), guard.clone());
+        let emblems = Emblems::new(self.store, self.hotel, guard);
+        let pages: Vec<Box<dyn Page>> =
+            vec![Box::new(website), Box::new(emblems), Box::new(standings)];
+        let pages: Arc<dyn Answers> = Arc::new(Pages::new(pages, Arc::new(reception)));
         match Whisper::new(Arc::clone(&pages), whisper) {
             Some(whisper) => Arc::new(whisper),
             None => pages,

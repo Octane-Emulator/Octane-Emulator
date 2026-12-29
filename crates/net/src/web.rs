@@ -336,7 +336,10 @@ impl Manner {
             header("Access-Control-Allow-Origin", page.as_bytes());
             header("Access-Control-Allow-Credentials", b"true");
         }
-        header("Access-Control-Allow-Methods", b"GET, HEAD, POST, OPTIONS");
+        header(
+            "Access-Control-Allow-Methods",
+            b"GET, HEAD, POST, PUT, DELETE, OPTIONS",
+        );
         let asked = self.asked.as_ref().map_or(USUAL, HeaderValue::as_bytes);
         header("Access-Control-Allow-Headers", asked);
         header(

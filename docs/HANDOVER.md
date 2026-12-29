@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The website's orders over HTTP (`crates/server/src/website/`), and `crates/server/src/pages.rs`, where whoever answers another page is added.
+Badges that people draw (`crates/server/src/emblem/`) and who has the most of all (`crates/server/src/standing/`). `reception/guard.rs` tells other pages who asks.
+
+Before that the website's orders over HTTP (`crates/server/src/website/`), and `crates/server/src/pages.rs`, where whoever answers another page is added.
 
 Before that requests that are encrypted one by one, and files that are (`crates/server/src/whisper/`).
 
@@ -208,6 +210,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `emblems.txt`: `POLARIS_EMBLEMS_GOLDEN`, for `-p polaris-server --test fidelity emblem -- --ignored`.
 - `website.txt`: `POLARIS_WEBSITE_GOLDEN`, for `-p polaris-server --test fidelity website -- --ignored`.
 - `buy.txt` was made anew: the emulator has other numbers for how rare a badge is since. If the older one was uploaded, replace it.
 - `whisper.txt`: `POLARIS_WHISPER_GOLDEN`, for `-p polaris-server --test fidelity whisper -- --ignored`.

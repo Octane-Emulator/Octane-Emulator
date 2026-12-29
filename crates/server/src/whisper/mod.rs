@@ -19,6 +19,7 @@ use base64::engine::general_purpose::GeneralPurpose;
 use base64::engine::{DecodePaddingMode, GeneralPurposeConfig};
 use polaris_net::{Answers, WebReply, WebRequest};
 
+pub(crate) use files::Asked;
 pub use files::Files;
 use heard::Heard;
 pub(crate) use key::hex;
@@ -30,7 +31,7 @@ use crate::reception::care::Secret;
 use crate::reception::limiter::bucket;
 
 /// Reads what Java reads: the end may be filled up or not.
-const READS: GeneralPurpose = GeneralPurpose::new(
+pub(crate) const READS: GeneralPurpose = GeneralPurpose::new(
     &STANDARD,
     GeneralPurposeConfig::new()
         .with_decode_padding_mode(DecodePaddingMode::Indifferent)
@@ -324,7 +325,7 @@ impl Whisper {
         if !matches!(request.method.as_str(), "GET" | "HEAD") {
             return Err(Refusal::of(405, "Use GET."));
         }
-        let asked = files::Asked::read(&request.target).ok_or_else(|| Refusal::of(400, ""))?;
+        let asked = Asked::read(&request.target).ok_or_else(|| Refusal::of(400, ""))?;
         let page = match request.header("x-nitro-key") {
             "" => asked.first("key"),
             page => page,

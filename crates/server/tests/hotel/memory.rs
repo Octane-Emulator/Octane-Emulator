@@ -287,6 +287,10 @@ pub(crate) struct Tables {
     pub(crate) calendars: crate::calendar_memory::Calendars,
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
+    /// The badges people have drawn.
+    pub(crate) emblems: Vec<polaris_server::emblem::Emblem>,
+    /// Where those go and what they cost.
+    pub(crate) emblem_terms: Option<polaris_server::emblem::Terms>,
     /// What the owner has set for the hotel's website.
     pub(crate) website: HashMap<String, String>,
     pub(crate) loans: crate::lending_memory::Loans,

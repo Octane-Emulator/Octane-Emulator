@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use polaris_net::{Answers, WebReply, WebRequest};
+use serde::Serialize;
 
 /// Whoever answers some of what is asked.
 pub trait Page: fmt::Debug + Send + Sync + 'static {
@@ -35,4 +36,24 @@ impl Answers for Pages {
     fn busy(&self) -> WebReply {
         self.rest.busy()
     }
+}
+
+/// A page is told what is wrong.
+#[derive(Serialize)]
+struct Wrong<'a> {
+    error: &'a str,
+}
+
+/// An answer in JSON.
+pub(crate) fn reply(status: u16, what: &impl Serialize) -> WebReply {
+    WebReply {
+        status,
+        headers: vec![("Content-Type", "application/json; charset=utf-8".to_owned())],
+        body: serde_json::to_vec(what).unwrap_or_default(),
+    }
+}
+
+/// An answer that something is wrong.
+pub(crate) fn wrong(status: u16, error: &str) -> WebReply {
+    reply(status, &Wrong { error })
 }
