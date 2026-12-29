@@ -56,9 +56,7 @@ impl Hotel {
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Called(visit, text, beasts) => {
-                if let Some(id) = self.visits.get(&visit).map(|visit| visit.id) {
-                    self.name_people(room, id, &text, &beasts, now);
-                }
+                self.name_people(room, visit, &text, &beasts, now);
             }
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
             Entry::Feat(feat) => self.did(&feat),
@@ -99,6 +97,7 @@ impl Hotel {
             Entry::Redrawn(visit, drawn) => self.redrawn(room, visit, drawn),
             Entry::Hindered(visit, why) => self.hindered(visit, why),
             Entry::TagsAsked(visit, unit, user) => self.tell_tags(visit, unit, user),
+            Entry::Sought(visit, item) => self.find_treasure(visit, item, now),
             Entry::LookedInto(findings) => self.describe_furniture(&findings),
             Entry::Identified(visit, unit, user, look) => self.tell_worn(visit, unit, user, look),
             Entry::UsedUp(_, End::Prize, item) => self.open_box(room, &item, now),
@@ -254,6 +253,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Awake(..)
         | Entry::Identified(..)
         | Entry::LookedInto(_)
+        | Entry::Sought(..)
         | Entry::Respects(..)
         | Entry::TagsAsked(..)
         | Entry::Redrawn(..)

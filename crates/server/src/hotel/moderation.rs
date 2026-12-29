@@ -14,8 +14,8 @@ use super::{Hotel, Message, Moment};
 use crate::moderation::packet::{self, Clock, Scene};
 use crate::moderation::records::{Log, Sanction};
 use crate::moderation::{
-    Dossier, Drawer, Handbook, Kind, Line, Measure, Outcome, Portrait, Record, Ticket, Visit,
-    highlight,
+    Dossier, Drawer, Handbook, Kind, Line, Manual, Measure, Outcome, Portrait, Record, Ticket,
+    Visit, highlight,
 };
 use crate::room::regime::{AMBASSADOR, UNKICKABLE};
 use crate::room::{Access, RoomRecord};
@@ -46,6 +46,20 @@ pub(super) struct Watch {
     pub(super) calling: HashSet<i32>,
     /// The calls that are answered by themselves, the soonest first.
     pub(super) answers: VecDeque<Answering>,
+}
+
+impl Watch {
+    /// With what they go by, and the calls for help that are still to be seen to.
+    pub(super) fn with(manual: Manual, tickets: Vec<Ticket>) -> Self {
+        Self {
+            book: Handbook::new(manual),
+            tickets: tickets
+                .into_iter()
+                .map(|ticket| (ticket.id, ticket))
+                .collect(),
+            ..Self::default()
+        }
+    }
 }
 
 /// Something that has been looked up for somebody.

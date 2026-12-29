@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2726 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2730 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -71,6 +71,7 @@ There are 2726 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Raids | a room notices them, shows raiders out or bans them, keeps others out, tells the owner | |
 | ✅ | Small windows | looks to begin with, worth of rarities, the two quizzes, Discord, things for nothing, furniture by room, ambassadors | |
 | ✅ | The window for earnings | daily gifts, sales, paydays, steps of the score, levels of talents, the notice | wired putting credits into it |
+| ✅ | Treasure hunts | furniture hidden in rooms, what there is for finding it all, who was first | |
 | ✅ | The calendar | doors, rewards, closing again, `:calendar`, `:update_calendar`, the offer of the day | |
 | ✅ | The front of the hotel | the scene and its slots, choosing there, news, the bonus rare, countdowns, badges by name, goals for everybody and what is won by them, `:update_hotel_view`, `:update_all` | |
 

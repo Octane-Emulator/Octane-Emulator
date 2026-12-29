@@ -297,6 +297,8 @@ pub struct House {
     pub drawings: Drawings,
     /// How it deals with what clients know of furniture.
     pub gamedata: GamedataCare,
+    /// Whether people can look for treasure.
+    pub hides_treasure: bool,
     /// How it deals with people whose line drops.
     pub returning: ReturnCare,
     /// Where the hotel is, for the time of day.
@@ -447,6 +449,7 @@ impl House {
             translation: TranslationCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),
+            hides_treasure: settings.flag("hotel.treasurehunt.enabled", true),
             returning: ReturnCare::new(settings),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),

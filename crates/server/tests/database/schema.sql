@@ -2324,6 +2324,7 @@ CREATE TABLE `custom_prefix_settings` (
   `value` varchar(255) NOT NULL,
   PRIMARY KEY (`key_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `infostand_backgrounds` (
   `id` int(11) NOT NULL,
   `category` enum('background','stand','overlay','card','border','banner','accent') NOT NULL,
@@ -2736,3 +2737,46 @@ CREATE TABLE `users_custom_badge_settings` (
   `currency_type` int(11) NOT NULL DEFAULT -1,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `treasure_hunts` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(64) NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `required_level` int(11) NOT NULL DEFAULT 0,
+  `required_level_paying` int(11) NOT NULL DEFAULT 0,
+  `reward_badge` varchar(64) NOT NULL DEFAULT '',
+  `reward_item_id` int(11) NOT NULL DEFAULT 0,
+  `reward_points` int(11) NOT NULL DEFAULT 0,
+  `reward_points_type` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `treasure_hunt_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `hunt_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `item_id` int(11) NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `item_id` (`item_id`),
+  KEY `hunt_id` (`hunt_id`,`enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `treasure_hunt_finds` (
+  `hunt_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `found_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`hunt_id`,`user_id`,`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `treasure_hunt_progress` (
+  `hunt_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `steps_completed` int(11) NOT NULL DEFAULT 0,
+  `completed` tinyint(1) NOT NULL DEFAULT 0,
+  `completed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`hunt_id`,`user_id`),
+  KEY `completed` (`hunt_id`,`completed`,`completed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

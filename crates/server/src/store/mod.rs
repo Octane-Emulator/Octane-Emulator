@@ -114,6 +114,7 @@ use crate::task::{Effort, OnDay, Task};
 use crate::track::edit::Edit;
 use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
+use crate::treasure::records::TreasureRecords;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 use crate::website::records::WebsiteRecords;
 use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
@@ -201,6 +202,7 @@ pub trait Store:
     + HabbiconRecords
     + LikenessRecords
     + ReturnRecords
+    + TreasureRecords
     + ProfileRecords
     + LooksRecords
     + PlanRecords

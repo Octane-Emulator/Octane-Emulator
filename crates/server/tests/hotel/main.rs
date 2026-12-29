@@ -152,6 +152,8 @@ mod tasks;
 mod track_memory;
 mod tracks;
 mod trading;
+mod treasure;
+mod treasure_memory;
 mod trying;
 mod website;
 mod website_memory;

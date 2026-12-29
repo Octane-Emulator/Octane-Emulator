@@ -192,7 +192,7 @@ impl Hotel {
                     for badge in std::mem::take(&mut receipt.badges) {
                         self.tell(id, notice::badge(&badge));
                     }
-                    self.hand_thanks(id, *receipt, now);
+                    self.hand_thanks(id, *receipt, "", now);
                     if let Some((joining, standing)) = club {
                         self.let_in(id, &joining, standing, now);
                     }

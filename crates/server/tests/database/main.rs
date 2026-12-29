@@ -89,6 +89,7 @@ mod talents;
 mod tasks;
 mod tracks;
 mod trading;
+mod treasure;
 mod website;
 mod wheel;
 mod wired;

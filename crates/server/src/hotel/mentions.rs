@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use polaris_game::Command;
+use polaris_game::{Command, VisitId};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -46,11 +46,14 @@ impl Hotel {
     pub(super) fn name_people(
         &mut self,
         room: i32,
-        id: ConnectionId,
+        visit: VisitId,
         text: &str,
         beasts: &[String],
         now: Moment,
     ) {
+        let Some(id) = self.visits.get(&visit).map(|visit| visit.id) else {
+            return;
+        };
         let care = &self.house.mentions;
         let Some(guest) = self.guest(id).filter(|_| care.is_on) else {
             return;

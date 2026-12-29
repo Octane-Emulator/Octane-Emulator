@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Coming back after the line has dropped (`crates/server/src/returning/`).
+Treasure hunts (`crates/server/src/treasure/`).
+
+Before that coming back after the line has dropped (`crates/server/src/returning/`).
 
 Before that the page about how the hotel is doing (`crates/server/src/gauges/`).
 
@@ -216,6 +218,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
 - `monsters.txt`, which goes into `crates/game/tests/golden`: `POLARIS_MONSTERS_GOLDEN`, for `-p polaris-game --test suite monsters -- --ignored`.
+- `treasure.txt`: `POLARIS_TREASURE_GOLDEN`, for `-p polaris-server --test database treasure -- --ignored`, with a database.
 - `returning.txt`: `POLARIS_RETURNING_GOLDEN`, for `-p polaris-server --test fidelity returning -- --ignored`.
 - `gauges.txt`: `POLARIS_GAUGES_GOLDEN`, for `-p polaris-server --test fidelity gauges -- --ignored`.
 - `likeness.txt`: `POLARIS_LIKENESS_GOLDEN`, for `-p polaris-server --test fidelity likeness -- --ignored`.

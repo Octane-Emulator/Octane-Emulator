@@ -114,6 +114,8 @@ pub enum Entry {
     Identified(VisitId, i32, i32, String),
     /// Somebody asked by [`Command::LookInto`](super::Command::LookInto) how a piece of furniture is.
     LookedInto(Box<Findings>),
+    /// Somebody has clicked this by [`Command::Seek`](super::Command::Seek), and it is there.
+    Sought(VisitId, ItemId),
     /// They have said this aloud, which has an `@` in it, in a room with bots and pets of these names.
     Called(VisitId, String, Vec<String>),
     /// Somebody wants to respect somebody who is here too. It is answered with

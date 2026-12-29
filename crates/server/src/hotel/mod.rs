@@ -103,6 +103,7 @@ mod tickets;
 mod tracks;
 mod trade;
 mod translation;
+mod treasure;
 mod voucher;
 mod wheel;
 mod wired;
@@ -145,7 +146,6 @@ use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::link::{Granted, Networks};
 use crate::looks::figures::Figures;
 use crate::market::Shelf;
-use crate::moderation::{Handbook, Ticket};
 use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
@@ -671,6 +671,8 @@ pub struct Hotel {
     callers: mentions::Callers,
     /// What people see who are in no room.
     lobby: front::Lobby,
+    /// What is hidden in the rooms.
+    treasure: crate::treasure::Map,
     /// Who may come back.
     returning: returning::Returning,
     sundry: sundry::Sundry,
@@ -751,12 +753,6 @@ fn after(wait: Duration) -> Instant {
     now.checked_add(wait).unwrap_or(now)
 }
 
-/// Calls for help, to be found by their number.
-fn numbered(tickets: impl IntoIterator<Item = Ticket>) -> HashMap<i32, Ticket> {
-    let by_number = |ticket: Ticket| (ticket.id, ticket);
-    tickets.into_iter().map(by_number).collect()
-}
-
 impl Hotel {
     /// Opens a hotel that knows this much and takes in what is sent to `inbox`.
     ///
@@ -781,11 +777,7 @@ impl Hotel {
             studio: Studio::open(house.drawings.clone())?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
-            watch: Watch {
-                book: Handbook::new(knowledge.manual),
-                tickets: numbered(knowledge.tickets),
-                ..Watch::default()
-            },
+            watch: Watch::with(knowledge.manual, knowledge.tickets),
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
             vocabulary: Vocabulary::new(&knowledge.texts),
             texts: knowledge.texts,
@@ -837,6 +829,7 @@ impl Hotel {
             sundry: sundry::Sundry::default(),
             raids: raid::Raids::default(),
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
+            treasure: knowledge.hunts.into(),
             returning: returning::Returning::default(),
             visits: HashMap::new(),
             open: HashMap::new(),
@@ -1185,7 +1178,7 @@ impl Hotel {
             Request::Horse(horse, request) => self.with_horse(id, horse, request),
             Request::Screen(screen, request) => self.with_screen(id, screen, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),
-            Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
+            Request::Click(item) => self.click_furniture(id, item),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             // Nowhere there is.
             Request::Walk(None)

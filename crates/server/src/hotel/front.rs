@@ -296,7 +296,7 @@ impl Hotel {
             move |store| store.choose_in_front(&ballot, &fauna, at),
             move |hotel, chosen, now| match chosen {
                 Ok(Some(receipt)) => {
-                    hotel.hand_thanks(id, receipt, now);
+                    hotel.hand_thanks(id, receipt, GIVER, now);
                     let next = after(BETWEEN_COUNTS);
                     hotel.lobby.counts_at.get_or_insert(next);
                 }
@@ -307,8 +307,14 @@ impl Hotel {
     }
 
     /// Somebody gets what comes of what everybody works for.
-    pub(super) fn hand_thanks(&mut self, id: ConnectionId, receipt: Receipt, now: Moment) {
-        self.tell_new_badges(id, &receipt.badges, GIVER);
+    pub(super) fn hand_thanks(
+        &mut self,
+        id: ConnectionId,
+        receipt: Receipt,
+        giver: &str,
+        now: Moment,
+    ) {
+        self.tell_new_badges(id, &receipt.badges, giver);
         let items = self.catalogue.items(receipt.furniture, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
         let new: Vec<_> = items.iter().map(|item| item.id).collect();

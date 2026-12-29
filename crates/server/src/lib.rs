@@ -115,6 +115,7 @@ pub mod task;
 pub mod track;
 pub mod trade;
 pub mod translation;
+pub mod treasure;
 pub mod video;
 pub mod voucher;
 pub mod website;

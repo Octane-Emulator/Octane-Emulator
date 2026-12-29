@@ -137,6 +137,13 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Tells whether what somebody has clicked is there.
+    pub(super) fn seek_treasure(&self, visit: VisitId, id: ItemId) {
+        if self.ground.arrangement.floor_item(id).is_some() {
+            self.ledger.enter(Entry::Sought(visit, id));
+        }
+    }
+
     /// Says how a piece of furniture is, for somebody who looks into it.
     pub(super) fn look_into(&self, visit: VisitId, id: ItemId, clicked: i32) {
         let arrangement = &self.ground.arrangement;

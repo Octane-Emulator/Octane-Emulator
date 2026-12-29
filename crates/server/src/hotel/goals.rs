@@ -8,7 +8,7 @@ use super::ledger::MOVABLES;
 use super::{Hotel, Moment};
 use crate::front::{COMPETITION, packet::best};
 use crate::furniture::Make;
-use crate::goal::{CROWD, CrowdState, Share, Won, packet};
+use crate::goal::{CROWD, CrowdState, GIVER, Share, Won, packet};
 use crate::session::FrontRequest;
 use crate::shop::Good;
 use crate::store::StoreError;
@@ -123,7 +123,7 @@ impl Hotel {
             move |store| store.fetch_prize(&name, user, &goods, &fauna, at),
             move |hotel, receipt, now| {
                 match receipt {
-                    Ok(Some(receipt)) => hotel.hand_thanks(id, receipt, now),
+                    Ok(Some(receipt)) => hotel.hand_thanks(id, receipt, GIVER, now),
                     Ok(None) => {}
                     Err(error) => tracing::error!(user, %error, "a prize is not given"),
                 }

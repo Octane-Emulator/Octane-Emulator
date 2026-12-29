@@ -321,6 +321,9 @@ pub enum Command<C> {
     /// Somebody wants to know everything about a piece of furniture, which they have clicked for it to have this state.
     /// The room answers with [`Entry::LookedInto`](super::Entry::LookedInto).
     LookInto(VisitId, ItemId, i32),
+    /// Somebody has clicked a piece of furniture that may be hidden from them. If it is on the floor, the room answers
+    /// with [`Entry::Sought`](super::Entry::Sought).
+    Seek(VisitId, ItemId),
     /// Whether nobody who comes in sees the wired of the room from now on.
     HideWired(bool),
     /// Somebody wants to know what a square is like.

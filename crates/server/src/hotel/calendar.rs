@@ -171,7 +171,7 @@ impl Hotel {
                     }
                 };
                 hotel.tell(id, packet::door(Some(&reward), hotel.eyes(id, now)));
-                hotel.hand_thanks(id, receipt, now);
+                hotel.hand_thanks(id, receipt, "", now);
                 if let Some((joining, club)) = joining.zip(club) {
                     hotel.let_in(id, &joining, club, now);
                 }

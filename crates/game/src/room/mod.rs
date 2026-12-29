@@ -1014,6 +1014,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::TakeShape(visit, shape) => self.take_shape(visit, shape),
             Command::LeadOn(visit, whom) => self.lead_on(visit, whom),
             Command::LookInto(visit, item, clicked) => self.look_into(visit, item, clicked),
+            Command::Seek(visit, item) => self.seek_treasure(visit, item),
             Command::HideWired(are_hidden) => self.hide_wired(are_hidden),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),

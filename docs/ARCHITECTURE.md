@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1560 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1564 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1474,6 +1474,14 @@ written down in one transaction. A door that stays closed is answered as well, w
 
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Nobody
 has tried it in a real client.
+
+### Treasure hunts
+
+Furniture that is hidden in rooms ([`treasure`](../crates/server/src/treasure/mod.rs), [`hotel/treasure.rs`](../crates/server/src/hotel/treasure.rs)): `treasure_hunts` says what there is for whoever finds it all,
+`treasure_hunt_items` what is hidden. Both are read when the hotel opens, and only then. A client asks for nothing: whoever clicks a piece that is in their room has found it, if they have the points for
+achievements it takes, of which there may be fewer for the club. What they get is written down together with the find. The first who is through is made known to everybody. A hotel without the tables has no hunts.
+
+`golden/treasure.txt` has 40 hotels with 1200 clicks, everything that is said and given for each, and what is left in the database.
 
 ### Guides and guardians
 

@@ -290,6 +290,7 @@ pub(crate) struct Tables {
     pub(crate) sundry: crate::sundry_memory::Sundry,
     pub(crate) wall: crate::likeness_memory::Wall,
     pub(crate) returning: crate::returning_memory::Returning,
+    pub(crate) treasure: crate::treasure_memory::Chest,
     /// The badges people have drawn.
     pub(crate) emblems: Vec<polaris_server::emblem::Emblem>,
     /// Where those go and what they cost.

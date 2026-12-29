@@ -275,7 +275,7 @@ impl Hotel {
     fn hand_claim(&mut self, id: ConnectionId, mut receipt: Receipt, now: Moment) {
         let pets = std::mem::take(&mut receipt.pets);
         let badges = std::mem::take(&mut receipt.badges);
-        self.hand_thanks(id, receipt, now);
+        self.hand_thanks(id, receipt, "", now);
         for pet in pets {
             self.tell(id, pet_packet::added(&pet));
             self.tell(id, pet_packet::bought(&pet, false));

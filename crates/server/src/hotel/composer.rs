@@ -176,7 +176,7 @@ impl Hotel {
             }
             self.tell_price(id, currency, amount);
         }
-        self.hand_thanks(id, receipt, now);
+        self.hand_thanks(id, receipt, "", now);
     }
 
     fn keep_song(&self, id: ConnectionId, song: i32, (name, notes): (&str, String), now: Moment) {

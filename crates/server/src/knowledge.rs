@@ -30,6 +30,7 @@ use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
 use crate::task::Tasks;
 use crate::track::{Track, Tracks};
+use crate::treasure::Hunts;
 use crate::wheel::{Wheel, WheelCare};
 
 /// Everything the hotel has to know before anybody comes in.
@@ -91,6 +92,8 @@ pub struct Knowledge {
     pub goal: Option<Goal>,
     /// What clients know of furniture.
     pub gamedata: Gamedata,
+    /// What is hidden in the rooms.
+    pub hunts: Hunts,
 }
 
 /// What people see who are in no room. A hotel can do without any part of it.
@@ -164,6 +167,10 @@ impl Knowledge {
                 None
             }),
             gamedata: Gamedata::default(),
+            hunts: store.hunts().unwrap_or_else(|error| {
+                tracing::warn!(%error, "there are no treasure hunts");
+                Hunts::default()
+            }),
         })
     }
 
