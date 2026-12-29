@@ -2,6 +2,7 @@
 
 use super::setup::Keyword;
 use super::source::Picks;
+use super::window::{Answers, windows_of};
 
 /// What sort of thing that is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,6 +33,12 @@ pub enum HappeningKind {
     ChangesGroup,
     /// Somebody chooses a button that boxes have put in a menu.
     ChoosesButton,
+    /// Somebody skips it that their view is shown around.
+    SkipsScene,
+    /// Somebody does something in a window that wired has opened.
+    AnswersWindow,
+    /// Somebody is done with one.
+    EndsWindow,
 }
 
 /// What has to happen for such a trigger to go off.
@@ -63,6 +70,12 @@ pub enum Happening {
     ChangesGroup(GroupChange),
     /// Somebody chooses a button that boxes have put in a menu.
     ChoosesButton(ButtonChoice),
+    /// Somebody skips it that their view is shown around.
+    SkipsScene,
+    /// Somebody does one of these things in a window that wired has opened.
+    AnswersWindow(Answers),
+    /// Somebody is done with one of these windows.
+    EndsWindow(Picks),
 }
 
 /// What a click on somebody does not do then, which it does otherwise.
@@ -138,6 +151,12 @@ impl Happening {
             HappeningKind::ClicksSomebody => Self::ClicksSomebody(Tap::default()),
             HappeningKind::ChangesGroup => Self::ChangesGroup(GroupChange::default()),
             HappeningKind::ChoosesButton => Self::ChoosesButton(ButtonChoice::default()),
+            HappeningKind::SkipsScene => Self::SkipsScene,
+            HappeningKind::AnswersWindow => Self::AnswersWindow(Answers {
+                picks: windows_of(Vec::new()),
+                inputs: Vec::new(),
+            }),
+            HappeningKind::EndsWindow => Self::EndsWindow(windows_of(Vec::new())),
         }
     }
 
@@ -156,6 +175,9 @@ impl Happening {
             Self::ClicksSomebody(_) => HappeningKind::ClicksSomebody,
             Self::ChangesGroup(_) => HappeningKind::ChangesGroup,
             Self::ChoosesButton(_) => HappeningKind::ChoosesButton,
+            Self::SkipsScene => HappeningKind::SkipsScene,
+            Self::AnswersWindow(_) => HappeningKind::AnswersWindow,
+            Self::EndsWindow(_) => HappeningKind::EndsWindow,
         }
     }
 
@@ -167,14 +189,18 @@ impl Happening {
     /// The furniture that was picked for it.
     pub(super) const fn picks(&self) -> Option<&Picks> {
         match self {
-            Self::ClicksTile(picks) => Some(picks),
+            Self::ClicksTile(picks)
+            | Self::EndsWindow(picks)
+            | Self::AnswersWindow(Answers { picks, .. }) => Some(picks),
             _ => None,
         }
     }
 
     pub(super) const fn picks_mut(&mut self) -> Option<&mut Picks> {
         match self {
-            Self::ClicksTile(picks) => Some(picks),
+            Self::ClicksTile(picks)
+            | Self::EndsWindow(picks)
+            | Self::AnswersWindow(Answers { picks, .. }) => Some(picks),
             _ => None,
         }
     }

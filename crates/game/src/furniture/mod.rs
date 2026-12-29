@@ -8,6 +8,7 @@
 //! - [`placing`] holds the rules on what may be put where.
 //! - [`details`] is what some furniture shows instead of a number.
 //! - [`highscore`] is about the boards that show who was best.
+//! - [`window`] is about furniture with windows that wired opens for people.
 //! - [`wired`] is about the boxes that have a room do things by itself.
 //! - [`packet`] is how all of it is written down for the clients.
 
@@ -17,6 +18,7 @@ pub mod highscore;
 pub mod note;
 pub mod packet;
 pub mod placing;
+pub mod window;
 pub mod wired;
 
 mod arrangement;

@@ -134,6 +134,8 @@ pub(crate) async fn enter<const COUNT: usize>(
         clients.push(client);
     }
     for client in &mut clients {
+        // The last of all that comes with being in a room.
+        client.until(9405).await;
         client.so_far().await;
     }
     clients.try_into().ok().unwrap()

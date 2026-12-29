@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use polaris_game::furniture::window::Order;
 use polaris_game::furniture::wired::contract::Draft;
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::{
@@ -18,6 +19,14 @@ const KEEP_MENU: Header = Header::new(1226);
 const CLEAR: Header = Header::new(1632);
 const SET_RULES: Header = Header::new(1936);
 const STATS: Header = Header::new(1957);
+const SKIP_SCENE: Header = Header::new(628);
+const SHUT_WINDOW: Header = Header::new(727);
+const ANSWER_WINDOW: Header = Header::new(1372);
+const CONCLUDE_SPEECH: Header = Header::new(1992);
+const SET_WINDOW: Header = Header::new(2196);
+const WRITE_LABEL: Header = Header::new(2638);
+const SET_LABEL: Header = Header::new(2970);
+const ASK_WINDOW: Header = Header::new(9487);
 const APPLY_SNAPSHOT: Header = Header::new(3373);
 const REOPEN: Header = Header::new(3761);
 const PAGE: Header = Header::new(3882);
@@ -51,12 +60,12 @@ const MOST_VARIABLES: usize = 4_096;
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     let pause = match header {
         SUM_UP_VARIABLES | TAP_FOR_MENU => 50,
-        CHOOSE | PRESS_KEY => 100,
+        CHOOSE | PRESS_KEY | ASK_WINDOW => 100,
         SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER
-        | EVERYTHING | STATS | TROUBLES => 200,
+        | EVERYTHING | STATS | TROUBLES | SET_WINDOW => 200,
         OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT | PAGE | SHOW_RULES | SET_RULES
-        | SET_RULES_OF_OLD | COMPARE_VARIABLES => 250,
-        UNDERSTAND | CLEAR | APPLY_SNAPSHOT => 500,
+        | SET_RULES_OF_OLD | COMPARE_VARIABLES | WRITE_LABEL | SET_LABEL => 250,
+        UNDERSTAND | CLEAR | APPLY_SNAPSHOT | SKIP_SCENE => 500,
         REOPEN => 5_000,
         _ if link::has_pause(header) => link::PAUSE,
         _ => match wired_tools::pause_after(header) {
@@ -92,6 +101,22 @@ pub enum WiredRequest {
     Tap(i32, Telling),
     /// Somebody has chosen a button in one of the menus that boxes make.
     Choose(MenuOf, ItemId),
+    /// Somebody wants to know what is in the window of a piece, to set it.
+    AskWindow(ItemId),
+    /// Somebody sets one.
+    SetWindow(Box<Order>),
+    /// Somebody has done something in one: the number their client gives that, what it is, and what goes with it.
+    AnswerWindow(ItemId, i32, String, String),
+    /// Somebody has shut one.
+    ShutWindow(ItemId),
+    /// Somebody writes this on a label.
+    WriteLabel(ItemId, String),
+    /// Somebody gives one a colour, and has some people read it, be it open all the time or not.
+    SetLabel(ItemId, (i32, i32), bool),
+    /// Something that was said on somebody's view in the room of this number is over: which it was, and how it ended.
+    ConcludeSpeech(i32, (i32, i32)),
+    /// Somebody wants to have their view back that wired shows around.
+    SkipScene,
     /// Somebody wants to know who may do what with the boxes in a room, and by which clocks they go.
     ShowRules,
     /// Somebody says so. A client of old says nothing of the clocks.
@@ -150,6 +175,29 @@ impl WiredRequest {
                 };
                 Self::Choose(of, ItemId::new(body.read_i32()?))
             }
+            ASK_WINDOW => Self::AskWindow(ItemId::new(body.read_i32()?)),
+            SET_WINDOW => Self::SetWindow(Box::new(Order::read(body)?)),
+            ANSWER_WINDOW => Self::AnswerWindow(
+                ItemId::new(body.read_i32()?),
+                body.read_i32()?,
+                body.read_string()?.into_owned(),
+                body.read_string()?.into_owned(),
+            ),
+            SHUT_WINDOW => Self::ShutWindow(ItemId::new(body.read_i32()?)),
+            WRITE_LABEL => Self::WriteLabel(
+                ItemId::new(body.read_i32()?),
+                body.read_string()?.into_owned(),
+            ),
+            SET_LABEL => {
+                let label = ItemId::new(body.read_i32()?);
+                let looks = (body.read_i32()?, body.read_i32()?);
+                Self::SetLabel(label, looks, body.read_bool()?)
+            }
+            CONCLUDE_SPEECH => {
+                let room = body.read_i32()?;
+                Self::ConcludeSpeech(room, (body.read_i32()?, body.read_i32()?))
+            }
+            SKIP_SCENE => Self::SkipScene,
             SHOW_RULES => Self::ShowRules,
             SET_RULES => {
                 let (modify, inspect) = (body.read_i32()?, body.read_i32()?);

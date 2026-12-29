@@ -58,6 +58,7 @@ impl<C: Client> Room<C> {
         let repeats = |setup: &Setup| match stack::effect(setup).map(|effect| &effect.deed) {
             Some(Deed::Say { message, .. }) => message.text.contains(&said),
             Some(Deed::Message(letter)) => letter.text.contains(&said),
+            Some(Deed::Film(film)) => film.shot.text().contains(&said),
             Some(Deed::Direct(directive)) => {
                 matches!(&**directive, Directive::Alert(message) if message.text.contains(&said))
             }

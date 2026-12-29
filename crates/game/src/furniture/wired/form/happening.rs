@@ -49,6 +49,9 @@ impl Reading<'_> {
                 }
                 Happening::ChoosesButton(choice)
             }
+            HappeningKind::SkipsScene => Happening::SkipsScene,
+            HappeningKind::AnswersWindow => Happening::AnswersWindow(self.answers()?),
+            HappeningKind::EndsWindow => Happening::EndsWindow(self.windows()?),
         })
     }
 

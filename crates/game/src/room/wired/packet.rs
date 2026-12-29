@@ -8,9 +8,11 @@ use super::moves::Slide;
 use super::news::Ride;
 use crate::floor::{Direction, Position, height};
 use crate::furniture::ItemId;
-use crate::furniture::wired::Bend;
+use crate::furniture::wired::{Bend, Label};
 
 const ENVIRONMENT: Header = Header::new(347);
+const LABELS_CHANGED: Header = Header::new(796);
+const LABELS: Header = Header::new(2237);
 const MOVEMENTS: Header = Header::new(3999);
 const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
@@ -112,6 +114,65 @@ pub(super) fn not_their_link() -> Result<Packet, WriteError> {
     packet.write_i32(1);
     packet.write_string("message")?;
     packet.write_string("${wiredfurni.error.link.not_owner}")?;
+    Packet::seal(packet)
+}
+
+/// What a label is among what clients can be told of here. There is nothing else.
+const LABEL: i32 = 0;
+
+fn write_labels(packet: &mut PacketWriter, labels: &[(ItemId, &Label)]) -> Result<(), WriteError> {
+    packet.write_i32(i32::try_from(labels.len()).unwrap_or(i32::MAX));
+    for (id, label) in labels {
+        packet.write_i32(LABEL);
+        packet.write_i32(id.get());
+        packet.write_string(&label.text)?;
+        packet.write_i32(label.colour);
+        packet.write_i32(label.readers());
+        packet.write_bool(label.stays_open);
+    }
+    Ok(())
+}
+
+/// All labels of a room that somebody may read.
+///
+/// # Errors
+///
+/// [`WriteError`] when there is too much on them for one packet.
+pub(super) fn labels(labels: &[(ItemId, &Label)]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LABELS, 4 + 32 * labels.len());
+    write_labels(&mut packet, labels)?;
+    Packet::seal(packet)
+}
+
+/// Some are there now or read otherwise, and some are gone.
+///
+/// # Errors
+///
+/// [`WriteError`] when there is too much on them for one packet.
+pub(super) fn labels_changed(
+    changed: &[(ItemId, &Label)],
+    gone: &[ItemId],
+) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LABELS_CHANGED, 40);
+    write_labels(&mut packet, changed)?;
+    packet.write_i32(i32::try_from(gone.len()).unwrap_or(i32::MAX));
+    for id in gone {
+        packet.write_i32(id.get());
+    }
+    Packet::seal(packet)
+}
+
+/// Some words of what somebody has typed for wired are left out, as nobody may read them here. The texts are the client's.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub(super) fn words_left_out() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTICE, 64);
+    packet.write_string("content_moderation.message_blocked")?;
+    packet.write_i32(1);
+    packet.write_string("context")?;
+    packet.write_string("WIRED_CHAT")?;
     Packet::seal(packet)
 }
 
@@ -356,10 +417,14 @@ mod tests {
 
 #[cfg(test)]
 mod told {
-    use super::{Environment, Row, alert, clicks, environment, furniture_menu, hushed, menu, open};
+    use super::{
+        Environment, Row, alert, clicks, environment, furniture_menu, hushed, menu, open,
+        words_left_out,
+    };
     use crate::furniture::ItemId;
-    use crate::room::packet::{Balloon, line_in};
+    use crate::room::packet::{Balloon, line_in, wired_fails, wired_overdoes};
     use crate::room::profile::NameStyle;
+    use crate::room::wired::chests::TOO_MANY_ASKED;
     use crate::room::{Emotion, Line, Voice};
     use polaris_protocol::Packet;
 
@@ -409,6 +474,17 @@ mod told {
                 has_menus: menu == 1,
                 ..Environment::default()
             }),
+            ("windows" | "waits", _) => {
+                let inputs = rest.split(';').filter(|input| !input.is_empty());
+                environment(&Environment {
+                    inputs: inputs.map(str::to_owned).collect(),
+                    has_windows: true,
+                    ..Environment::default()
+                })
+            }
+            ("fails", _) if rest == TOO_MANY_ASKED => wired_overdoes(rest),
+            ("fails", _) => wired_fails(rest),
+            ("filtered", _) => words_left_out(),
             ("hushed", &[seconds]) => hushed(i64::from(seconds)),
             ("clicks", &[people, furniture]) => clicks([people, furniture]),
             ("follow", _) => open(rest),
@@ -437,12 +513,12 @@ mod told {
         let mut count = 0;
         for line in lines {
             let (about, theirs) = line.split_once('\t').unwrap_or_default();
-            let (what, rest) = about.split_once(' ').unwrap_or_default();
+            let (what, rest) = about.split_once(' ').unwrap_or((about, ""));
             let ours =
                 told(what, rest).map(|packet| packet.frame().iter().skip(4).copied().collect());
             assert_eq!(ours, Some(bytes(theirs)), "{about}");
             count += 1;
         }
-        assert_eq!(count, 27);
+        assert_eq!(count, 36);
     }
 }

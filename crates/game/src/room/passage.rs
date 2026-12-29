@@ -44,8 +44,10 @@ impl<C: Client> Room<C> {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        let may_go =
-            visitor.unit.may_walk() && visitor.cycles_to_go.is_none() && !visitor.is_travelling;
+        let may_go = visitor.unit.may_walk()
+            && visitor.view.may_walk()
+            && visitor.cycles_to_go.is_none()
+            && !visitor.is_travelling;
         let has_way_out = beyond.is_some_and(|beyond| self.ground.lets_onto(&visitor.unit, beyond));
         if !is_free || !may_go || !has_way_out || before != Some(visitor.unit.position()) {
             return;

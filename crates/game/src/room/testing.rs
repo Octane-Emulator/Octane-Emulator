@@ -19,7 +19,16 @@ use crate::furniture::{ItemId, Usage, packet};
 impl<C: Client> Room<C> {
     /// What of a command is left to do. That is nothing if somebody wants to build who only tries the room out, and they are
     /// told so as whoever has no rights is.
+    ///
+    /// Nor is anything if somebody wants to use something whose view wired shows around without letting them, and they are told
+    /// nothing.
     pub(super) fn hold_back(&mut self, command: Command<C>) -> Option<Command<C>> {
+        if let Command::Use(visit, _) | Command::UseAt(visit, ..) | Command::Handle(visit, ..) =
+            &command
+            && self.visitor(*visit).is_some_and(|v| !v.view.may_use())
+        {
+            return None;
+        }
         let is_refused = match &command {
             Command::Place(visit, ..)
             | Command::Stick(visit, ..)
@@ -37,7 +46,9 @@ impl<C: Client> Room<C> {
             | Command::PlacePet(visit, ..)
             | Command::MovePet(visit, ..)
             | Command::TakePet(visit, ..) => self.is_testing(*visit),
-            Command::Use(visit, item) => self.is_testing(*visit) && !self.is_for_everybody(*item),
+            Command::Use(visit, item) | Command::UseAt(visit, item, _) => {
+                self.is_testing(*visit) && !self.is_for_everybody(*item)
+            }
             _ => false,
         };
         if !is_refused {

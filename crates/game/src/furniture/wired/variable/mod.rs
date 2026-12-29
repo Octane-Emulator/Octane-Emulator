@@ -196,6 +196,17 @@ impl Holder {
         }
     }
 
+    /// What has a variable that the client names like this, if the name says so.
+    pub(in crate::furniture::wired) fn sent_with(name: &str) -> Option<Self> {
+        let name = trimmed(name);
+        let written = || {
+            Self::ALL
+                .into_iter()
+                .find(|holder| name.starts_with(holder.prefix()))
+        };
+        built_in::holder_of(name).or_else(written)
+    }
+
     /// What the client writes before a name.
     const fn prefix(self) -> &'static str {
         match self {

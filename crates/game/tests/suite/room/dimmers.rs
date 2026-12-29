@@ -54,6 +54,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         },
         place: WallPlace::parse(":w=1,1 l=1,1 l").unwrap(),
     }

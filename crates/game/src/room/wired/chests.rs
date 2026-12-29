@@ -25,6 +25,9 @@ const BETWEEN_WARNINGS: u64 = 20 * PULSES;
 /// For how many pulses nobody is told again that a box cannot do some one thing.
 const BETWEEN_FAILURES: u64 = 40 * PULSES;
 
+/// The key of what clients say when boxes ask people into a group too often.
+pub(super) const TOO_MANY_ASKED: &str = "group_invitation_limit";
+
 /// The number of credits among the currencies.
 const CREDITS: i32 = -1;
 
@@ -248,18 +251,38 @@ impl<C: Client> Room<C> {
 
     /// A box cannot do what it is to. Whoever has rights here is told why, each thing only once in a while.
     pub(super) fn fail(&mut self, key: &'static str) {
-        let now = self.wired.clock.now();
-        let last = self.wired.failed_at.get(key);
-        if last.is_some_and(|&at| now.saturating_sub(at) < BETWEEN_FAILURES) {
+        if !self.is_failure_told(key) {
             return;
         }
-        self.wired.failed_at.insert(key, now);
         let Some(packet) = self.sound(room_packet::wired_fails(key)) else {
             return;
         };
         for visitor in self.visitors.iter().filter(|v| v.rights > Rights::None) {
             visitor.client.send(&packet);
         }
+    }
+
+    /// Boxes ask people into a group more often than the hotel lets a room do. Whoever has the room is told, once in a while.
+    pub(super) fn warn_of_invitations(&mut self) {
+        let owner = self.settings.owner.id;
+        if self.is_failure_told(TOO_MANY_ASKED)
+            && let Some(visitor) = self.visitors.iter().find(|v| v.profile.id == owner)
+        {
+            self.tell_one(visitor.visit, room_packet::wired_overdoes(TOO_MANY_ASKED));
+        }
+    }
+
+    /// Whether it is time to tell of something again that boxes cannot do. The monitor counts it if so.
+    fn is_failure_told(&mut self, key: &'static str) -> bool {
+        let now = self.wired.clock.now();
+        let last = self.wired.failed_at.get(key);
+        if last.is_some_and(|&at| now.saturating_sub(at) < BETWEEN_FAILURES) {
+            return false;
+        }
+        self.wired.failed_at.insert(key, now);
+        let time = self.wired.time();
+        self.wired.monitor.count_failure(key, time);
+        true
     }
 
     /// The furniture that stands for whatever is like it.

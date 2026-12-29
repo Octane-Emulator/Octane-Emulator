@@ -197,10 +197,8 @@ impl<C: Client> Room<C> {
         let mut guided = Vec::new();
         for who in people {
             let Who::Visitor(visit) = who else { continue };
-            if self.visitor(visit).is_some_and(|visitor| visitor.is_guided) {
+            if self.is_guided_or_told(visit) {
                 guided.push(who);
-            } else {
-                self.fail(NOT_GUIDED);
             }
         }
         // No piece is dealt twice before each has been.
@@ -215,9 +213,6 @@ impl<C: Client> Room<C> {
         }
     }
 }
-
-/// The key of what clients say when somebody is to walk whose view nothing shows around.
-const NOT_GUIDED: &str = "camera_not_controlled";
 
 #[cfg(test)]
 mod tests {

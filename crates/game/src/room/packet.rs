@@ -101,12 +101,25 @@ pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
 ///
 /// Never.
 pub fn wired_fails(why: &str) -> Result<Packet, WriteError> {
+    wired_warns(why, "WIRD2")
+}
+
+/// The same for a box that does too much of something, with another picture.
+///
+/// # Errors
+///
+/// Never.
+pub fn wired_overdoes(what: &str) -> Result<Packet, WriteError> {
+    wired_warns(what, "WIRD0")
+}
+
+fn wired_warns(why: &str, picture: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(BUBBLE);
     packet.write_string("wired.error")?;
     packet.write_i32(2);
     for text in [
         "image",
-        "${image.library.url}album1584/WIRD2.png",
+        &format!("${{image.library.url}}album1584/{picture}.png"),
         "message",
         &format!("${{room.error.wired.{why}}}"),
     ] {

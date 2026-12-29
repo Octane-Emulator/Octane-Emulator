@@ -10,6 +10,7 @@ use super::definition::Definition;
 use super::dial::Dial;
 use super::highscore::HighScores;
 use super::kind::{Clock, Footing, Nature, Usage};
+use super::window::Window;
 use crate::floor::{Direction, Position};
 
 /// The state of a piece that is open, or on.
@@ -137,6 +138,8 @@ pub struct Item {
     pub chest: Option<Arc<Chest>>,
     /// What is on it, if it is a board for the best scores.
     pub scores: Option<Arc<HighScores>>,
+    /// The window it has, if it has one and somebody has said what is in that.
+    pub window: Option<Arc<Window>>,
 }
 
 /// How long a plant still has, in seconds.
@@ -173,7 +176,19 @@ impl Item {
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         }
+    }
+
+    /// The window it has, if it has any: a new one, if nobody has said what is in it.
+    #[must_use]
+    pub fn window(&self) -> Option<Arc<Window>> {
+        let Nature::Window(kind) = self.definition.kind.nature else {
+            return None;
+        };
+        let own = self.window.clone();
+        let own = own.filter(|window| window.kind() == kind);
+        Some(own.unwrap_or_else(|| Arc::new(Window::new(kind))))
     }
 
     /// Its state as it is written down: with its colour, if it has one.

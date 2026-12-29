@@ -8,6 +8,7 @@ use jiff::tz::TimeZone;
 use polaris_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
 use polaris_game::furniture::details::{Details, coloured};
 use polaris_game::furniture::highscore::{self, HighScores, Marks};
+use polaris_game::furniture::window::Window;
 use polaris_game::furniture::wired::contract::{Ware, Wares};
 use polaris_game::furniture::{
     Articles, Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity,
@@ -15,7 +16,7 @@ use polaris_game::furniture::{
 };
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
-use super::{Category, Make};
+use super::{Category, Make, window};
 use crate::chest::{self, ChestCare, StoredChest, StoredPiece, settings};
 
 /// What the piece is called that every poster is a copy of.
@@ -213,7 +214,7 @@ pub struct StoredItem {
     pub chest: Option<StoredChest>,
     /// What is written on it, if it is a board for the best scores with anything on it.
     pub scores: Option<Box<Marks>>,
-    /// What it is set to, if it is a wired box that somebody has set.
+    /// What it is set to, if it is a wired box that somebody has set, or what is in its window, if it has one.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
     pub limited: Option<Limited>,
@@ -257,6 +258,14 @@ fn luck(item: i32) -> u64 {
     let mut mixed = u64::from(item.unsigned_abs()).wrapping_mul(0x9e37_79b9_7f4a_7c15);
     mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     mixed ^ (mixed >> 31)
+}
+
+/// The window a copy has that is written down with this, if it is furniture with one.
+fn window_of(nature: Nature, text: &str) -> Option<Window> {
+    let Nature::Window(kind) = nature else {
+        return None;
+    };
+    (!text.is_empty()).then(|| window::read(kind, text))
 }
 
 impl Catalogue {
@@ -510,6 +519,7 @@ impl Catalogue {
             stage: polaris_game::furniture::Stage::default(),
             leads_to: stored.leads_to.map(ItemId::new),
             crest: stored.crest.filter(|_| article.is_of_a_guild),
+            window: window_of(article.definition.kind.nature, &stored.setup).map(Arc::new),
         };
         Some((item, stored.place))
     }

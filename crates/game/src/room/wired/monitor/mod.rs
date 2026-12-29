@@ -11,7 +11,7 @@ mod report;
 mod rules;
 mod unmet;
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 pub use crate::furniture::wired::LogLevel;
 pub use report::{LogQuery, MonitorWish};
@@ -238,6 +238,9 @@ pub struct Monitor {
     stopped_until: i64,
     /// How often each has come up, in the order of [`Trouble::ALL`].
     tallies: [Tally; Trouble::ALL.len()],
+    /// How often whoever has rights has been told that a box cannot do something, by the key of what they read, and when
+    /// that was last.
+    failures: BTreeMap<&'static str, (u32, i64)>,
     /// What has come up, the last first.
     lines: VecDeque<Line>,
 }
@@ -261,6 +264,7 @@ impl Monitor {
             is_heavy: false,
             stopped_until: 0,
             tallies: Default::default(),
+            failures: BTreeMap::new(),
             lines: VecDeque::new(),
         }
     }
@@ -470,7 +474,15 @@ impl Monitor {
     /// Forgets what has come up. How busy the room is stays as it is.
     pub fn clear(&mut self) {
         self.tallies = Default::default();
+        self.failures.clear();
         self.lines.clear();
+    }
+
+    /// Whoever has rights is told that a box cannot do something. That is only counted, and in no line.
+    pub fn count_failure(&mut self, key: &'static str, now: i64) {
+        let (count, last) = self.failures.entry(key).or_default();
+        *count = count.saturating_add(1);
+        *last = now;
     }
 
     fn tally(&self, trouble: Trouble) -> Option<&Tally> {

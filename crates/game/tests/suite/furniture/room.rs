@@ -65,6 +65,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         growth: None,
         chest: None,
         scores: None,
+        window: None,
     }
 }
 

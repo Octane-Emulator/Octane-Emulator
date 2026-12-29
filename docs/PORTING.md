@@ -7,12 +7,12 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**486 of 719** headers a client may send are read.
+**494 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
 | rooms/items | 54 | 55 | RoomPickupChooser |
-| wired | 38 | 49 | WiredArrayInspectionRequest, WiredArrayInspectionUpdate, WiredFurniRuntimeStateRequest, WiredLabelSaveSettings, WiredLabelSaveText, WiredSetupExport and 5 more |
+| wired | 40 | 49 | WiredArrayInspectionRequest, WiredArrayInspectionUpdate, WiredFurniRuntimeStateRequest, WiredSetupExport, WiredSetupImport, WiredUserInspectMove and 3 more |
 | users | 13 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 26 more |
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
@@ -52,8 +52,8 @@ for, such as wired, games and what happens by the clock.
 | mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
 | rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
 | traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
-| wiredofficial | 2 | 4 | CinematicSpeechCompleted, SkipCameraControl |
-| wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
+| wiredofficial | 4 | 4 |  |
+| wiredui | 4 | 4 |  |
 | earnings | 0 | 3 | ClaimAllEarningsRewards, ClaimEarningsReward, RequestEarningsCenter |
 | floorplaneditor | 0 | 3 | FloorPlanEditorRequestBlockedTiles, FloorPlanEditorRequestDoorSettings, FloorPlanEditorSave |
 | guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |

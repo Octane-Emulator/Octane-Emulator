@@ -39,6 +39,13 @@ impl Hotel {
             hold(&mut open.mutes, user, until);
         }
     }
+
+    /// Wired shows somebody's view around who may say nothing while it does, or does so no longer.
+    pub(super) fn gagged(&mut self, visit: VisitId, is_gagged: bool) {
+        if let Some(visit) = self.visits.get_mut(&visit) {
+            visit.is_gagged = is_gagged;
+        }
+    }
 }
 
 /// Notes until when somebody may say nothing, unless that is so for longer already.

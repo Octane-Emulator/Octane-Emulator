@@ -173,7 +173,7 @@ use intent::Act;
 use ledger::Register;
 use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
-use wired::{Cause, Event, Ration, Taps, Wired};
+use wired::{Cause, Event, Ration, Taps, View, Wired};
 
 /// How many cycles a room stays open with nobody in it: half a minute.
 const EMPTY_CYCLES: u32 = 60;
@@ -451,7 +451,7 @@ impl<C: Client> Room<C> {
             understands: arrival.understands,
             pocket: arrival.pocket,
             warned_at: None,
-            is_guided: false,
+            view: View::default(),
             headway: arrival.headway,
             expects: 0,
             ration: Ration::default(),
@@ -659,7 +659,8 @@ impl<C: Client> Room<C> {
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
-        if self.is_frozen(visit) {
+        let may_walk = self.visitor(visit).is_some_and(|v| v.view.may_walk());
+        if self.is_frozen(visit) || !may_walk {
             return;
         }
         self.note_figures();
@@ -736,6 +737,7 @@ impl<C: Client> Room<C> {
             news.extend(visitor.bearing.pass(unit, cycles, self.settings.hold_for));
             news.extend(visitor.bearing.pass_effect(unit, cycles));
             if let Some(to) = visitor.clicks.renew()
+                && visitor.view.may_walk()
                 && !fence::is_jumping(&self.companions, visitor.visit)
             {
                 let walked = visitor.walk(&mut self.ground, to);
@@ -843,6 +845,7 @@ impl<C: Client> Room<C> {
             let keeper = self.keeper_of(Who::Visitor(who));
             let visitor = self.visitors.remove(index);
             self.wired.part_with(who);
+            self.end_speeches_of(visitor.unit.id());
             self.leave_variables(keeper);
             let last_at = visitor.unit.position();
             self.ground.occupied.remove(last_at);

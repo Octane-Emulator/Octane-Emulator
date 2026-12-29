@@ -61,7 +61,7 @@ impl Client for Ear {
             self.1.lock().unwrap().push("variables".to_owned());
             return;
         }
-        let words = in_words(packet);
+        let words = of_scenes(packet).unwrap_or_else(|| in_words(packet));
         // Everybody who comes in is told which groups are shown there, which mostly is none, and what looks otherwise than it
         // is.
         if words != "groups:" && !words.is_empty() {
@@ -197,6 +197,11 @@ fn of_rules(packet: &Packet) -> Option<(String, bool)> {
             let are_tied = body.read_bool().unwrap();
             (format!("hands are tied: {are_tied}"), !are_tied)
         }
+        2237 => {
+            let labels = labels(&mut body);
+            let is_usual = labels.is_empty();
+            (format!("labels:{labels}"), is_usual)
+        }
         354 => {
             let (unit, item) = (body.read_i32().unwrap(), body.read_i32().unwrap());
             (format!("handed {item} by {unit}"), false)
@@ -280,14 +285,92 @@ fn environment(body: &mut PacketReader<'_>) -> String {
         names.collect::<Vec<_>>().join(", ")
     });
     let [windows, menus] = [(); 2].map(|()| body.read_bool().unwrap());
-    assert!(inputs.is_empty() && !windows);
+    let inputs = if inputs.is_empty() {
+        inputs
+    } else {
+        format!("; {inputs} is waited for")
+    };
+    let windows = if windows { "; there are windows" } else { "" };
     let clicks = if clicks {
         "; clicks are asked after"
     } else {
         ""
     };
     let menus = if menus { "; furniture has a menu" } else { "" };
-    format!("wired here: {achievements}{clicks}{menus}")
+    format!("wired here: {achievements}{clicks}{menus}{inputs}{windows}")
+}
+
+/// What is done with the view of whoever a client belongs to: each by its number, with all that goes with it.
+fn of_views(body: &mut PacketReader<'_>) -> String {
+    assert_eq!(body.read_i32().unwrap(), 1, "the room");
+    let count = body.read_i32().unwrap();
+    let done = (0..count).map(|_| {
+        let code = body.read_i32().unwrap();
+        let numbers = (0..body.read_i32().unwrap()).map(|_| body.read_i32().unwrap());
+        let numbers: Vec<i32> = numbers.collect();
+        let text = if code == 80 {
+            format!(" {}", body.read_string().unwrap())
+        } else {
+            String::new()
+        };
+        format!("{code}{numbers:?}{text}")
+    });
+    format!("view: {}", done.collect::<Vec<String>>().join(" "))
+}
+
+/// What is told of windows.
+fn of_windows(header: u16, body: &mut PacketReader<'_>) -> String {
+    let id = body.read_i32().unwrap();
+    match header {
+        1873 => format!("window {id} shuts"),
+        2991 => format!("window {id} is to be set"),
+        3596 => format!("window {id} is kept: {}", body.read_i32().unwrap()),
+        3271 => {
+            let request = body.read_i32().unwrap();
+            let name = body.read_string().unwrap().into_owned();
+            let result = body.read_i32().unwrap();
+            let value = body.read_string().unwrap();
+            format!("window {id}: {request} {name} {result} {value}")
+        }
+        _ => {
+            let kind = body.read_i16().unwrap();
+            let [group, title] = [(); 2].map(|()| body.read_string().unwrap().into_owned());
+            let what = if header == 1271 { "opens" } else { "has" };
+            format!("window {id} {what} {kind} '{group}' '{title}'")
+        }
+    }
+}
+
+/// What is told of windows, of labels and of what is done with somebody's view, if it is any of that.
+fn of_scenes(packet: &Packet) -> Option<String> {
+    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        .unwrap()
+        .unwrap();
+    let mut body = PacketReader::new(frame.body);
+    Some(match packet.header().get() {
+        796 => {
+            let labels = labels(&mut body);
+            let gone = (0..body.read_i32().unwrap()).map(|_| body.read_i32().unwrap());
+            format!("labels now:{labels} without {:?}", gone.collect::<Vec<_>>())
+        }
+        848 => of_views(&mut body),
+        header @ (1271 | 1873 | 2991 | 3271 | 3596 | 9486) => of_windows(header, &mut body),
+        _ => return None,
+    })
+}
+
+fn labels(body: &mut PacketReader<'_>) -> String {
+    let labels = (0..body.read_i32().unwrap()).map(|_| {
+        assert_eq!(body.read_i32().unwrap(), 0);
+        let (id, text) = (
+            body.read_i32().unwrap(),
+            body.read_string().unwrap().into_owned(),
+        );
+        let [colour, readers] = [(); 2].map(|()| body.read_i32().unwrap());
+        let stays = body.read_bool().unwrap();
+        format!(" {id}:{text}/{colour}/{readers}/{stays}")
+    });
+    labels.collect()
 }
 
 /// What is told of a jukebox.
@@ -533,7 +616,18 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
 /// then what has come up, the last first.
 fn of_monitor(header: u16, body: &mut PacketReader<'_>) -> String {
     if header == 15 {
-        return "how often everything has come up".to_owned();
+        let rows = (0..body.read_i32().unwrap()).filter_map(|_| {
+            let id = body.read_i32().unwrap();
+            let name = body.read_string().unwrap().into_owned();
+            body.read_string().unwrap();
+            let count = body.read_i32().unwrap();
+            let ago = [(); 2].map(|()| body.read_i32().unwrap());
+            // Of the others there are lines as well.
+            let is_told = (9..=12).contains(&id) && count > 0;
+            is_told.then(|| format!("; {name} {count}, {} ago", ago[1]))
+        });
+        let rows: String = rows.collect();
+        return format!("how often everything has come up{rows}");
     }
     let (work, _) = (body.read_i32().unwrap(), body.read_i32().unwrap());
     let is_heavy = body.read_bool().unwrap();

@@ -6,6 +6,7 @@ mod bot;
 mod chest;
 mod contract;
 mod directive;
+mod film;
 mod game;
 mod gauge;
 mod gift;
@@ -28,6 +29,7 @@ mod terms;
 mod treat;
 mod variable;
 mod web;
+mod window;
 mod wording;
 
 pub use table::{Holdings, TableFault};
@@ -38,11 +40,13 @@ use super::bot::CueFault;
 use super::chest::ChestFault;
 use super::directive::DirectiveKind;
 use super::enrolling::GuildFault;
+use super::film::{FilmFault, Speech as FilmSpeech};
 use super::flight::{Curve, Shape, Throw};
 use super::game::{GameFault, PlayKind};
 use super::gift::{GiftFault, GiftLimits};
 use super::hours::Zone;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+use super::label::Label;
 use super::leaderboard::LeaderboardFault;
 use super::letters::length;
 use super::link::LinkFault;
@@ -65,6 +69,7 @@ use super::supply::SupplyFault;
 use super::table::{LayoutFault, TableLimits};
 use super::treat::TreatFault;
 use super::variable::{Captions, Holder, NameFault, Variable};
+use super::window::WindowFault;
 use super::wording::InsertFault;
 use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
@@ -138,6 +143,8 @@ pub struct Form {
     pub commander: Option<i32>,
     /// What was typed, as a room may be advertised with it in this hotel.
     pub advert: Advert,
+    /// What was typed, line by line as anybody may be shown it in this hotel.
+    pub script: String,
     /// The clocks somebody has typed the name of, if there are any by that.
     pub zone: Option<Zone>,
 }
@@ -278,6 +285,10 @@ pub enum Fault {
     Style(StyleFault),
     /// Something about buttons in menus.
     Menu(MenuFault),
+    /// Something about the view of people.
+    Film(FilmFault),
+    /// Something about windows.
+    Window(WindowFault),
     /// Something other than tiles that are there to be clicked was picked for a trigger that waits for that.
     NotClickTiles,
     /// There is no such colour for the mark on what somebody says.
@@ -395,6 +406,8 @@ impl Fault {
             Self::Look(fault) => fault.text().to_owned(),
             Self::Style(fault) => fault.text().to_owned(),
             Self::Menu(fault) => fault.text().to_owned(),
+            Self::Film(fault) => fault.text().to_owned(),
+            Self::Window(fault) => fault.text().to_owned(),
             Self::NotClickTiles => "wiredfurni.error.require_click_tiles".to_owned(),
             Self::Colour => "wiredfurni.error.speech_visibility.invalid_color".to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
@@ -428,6 +441,7 @@ impl Fault {
     pub(super) const fn bound(&self) -> Option<(&'static str, usize)> {
         Some(match self {
             Self::TooMuchText => ("limit", selector::NAMES_LENGTH),
+            Self::Film(FilmFault::TooMuchText) => ("limit", FilmSpeech::LONGEST),
             Self::TooManyCaptions => ("limit", Captions::LONGEST),
             Self::NameTooLong => ("max_username_length", selector::NAME_LENGTH),
             Self::TooManyNames => ("max_usernames", selector::NAMES),
@@ -905,6 +919,8 @@ impl Reading<'_> {
             EffectKind::Treat(kind) => Deed::Treat(Box::new(self.treat(kind, terms)?)),
             EffectKind::Approach(kind) => Deed::Approach(Box::new(self.approach(kind)?)),
             EffectKind::Direct(kind) => Deed::Direct(Box::new(self.directive(kind)?)),
+            EffectKind::Film(kind) => Deed::Film(Box::new(self.film(kind, terms)?)),
+            EffectKind::Window { opens } => Deed::Window(self.window_deed(opens)?),
         })
     }
 
@@ -1226,6 +1242,11 @@ impl Reading<'_> {
             CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
             CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
             CheckKind::Person(kind) => Check::Person(Box::new(self.person(kind, terms)?)),
+            CheckKind::Filmed => Check::Filmed {
+                users: self.users(),
+                quantifier: self.quantifier(),
+            },
+            CheckKind::Windows => Check::Windows(self.window_check()?),
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
             CheckKind::Holding => self.people(Being::Holding(self.being()?)),
@@ -1346,6 +1367,11 @@ impl Reading<'_> {
             ExtraKind::WebApi => Extra::WebApi(Box::new(self.web_keys(before, terms))),
             ExtraKind::Button => Extra::Button(Box::new(self.button(terms)?)),
             ExtraKind::Achievements => Extra::Achievements(self.achievements(terms)?),
+            // It is not set by a form, and any that comes changes nothing.
+            ExtraKind::Label => match before {
+                Setup::Extra(label @ Extra::Label(_)) => label.clone(),
+                _ => Extra::Label(Label::default()),
+            },
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
             ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking(terms)?)),

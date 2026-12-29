@@ -101,6 +101,13 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **When a list of packets no longer fits, look up the order first.** The tests that name everything a client is sent on its way into a room failed over
   the soundboard's packet, and they were right: it had to come after the furniture and the badges (`sendRoomExtras`), not before them.
 
+- **Forbid what clients send, and not only what is called the same.** Whoever tried a room out could still use everything in it: `Command::Use` was refused, and the hotel
+  sends `Command::UseAt`. The tests used the first. When something is refused, look at which commands come out of `hotel/`, and try each.
+
+- **See whether something may be done before working on it.** The words of a window were looked through on the hotel's thread, and only then did the room find that
+  whoever had sent it might not set any, or that it was far too long. With a long list of words one packet held everybody up for seconds. Whatever takes longer
+  the more somebody sends belongs behind the checks of rights and lengths.
+
 - **Compare what other subjects made as well.** The packet of a badge had been in use for months with two of its levels swapped. No golden file had a badge
   that two people had, until that of polls. Where a number is looked up by ranges, a test names both ends of each.
 - **Look at everything in one query.** A test that opened a connection for each of nine tables after each of thousands of steps used up all ports of the machine, and

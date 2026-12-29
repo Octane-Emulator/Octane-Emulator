@@ -17,12 +17,13 @@ impl Sheet {
             | Happening::WakesUp
             | Happening::BeginsDancing
             | Happening::StopsDancing
+            | Happening::SkipsScene
             | Happening::RoomOpens => Self::default(),
             Happening::TakesItem(number)
             | Happening::DiceRests(number)
             | Happening::PressesKey(number) => Self::default().and(&[*number]),
             Happening::SaysOwnName(keyword) => Self::of_keyword(keyword),
-            Happening::ClicksTile(picks) => Self::with(picks),
+            Happening::ClicksTile(picks) | Happening::EndsWindow(picks) => Self::with(picks),
             Happening::ClicksSomebody(tap) => {
                 Self::default().and(&[tap.blocks_menu.into(), tap.keeps_still.into()])
             }
@@ -33,6 +34,10 @@ impl Sheet {
             Happening::ChoosesButton(choice) => {
                 Self::written(&choice.button).and(&[choice.is_for_people.into()])
             }
+            Happening::AnswersWindow(answers) => Self {
+                text: answers.inputs.join("\t"),
+                ..Self::with(&answers.picks)
+            },
         }
     }
 }

@@ -13,11 +13,13 @@ mod bot;
 mod chest;
 mod contract;
 mod directive;
+mod film;
 mod finding;
 mod game;
 mod gauge;
 mod gift;
 mod happening;
+mod label;
 mod leaderboard;
 mod link;
 mod log;
@@ -36,6 +38,7 @@ mod supply;
 mod table;
 mod treat;
 mod variable;
+mod window;
 mod wording;
 
 pub(crate) use leaderboard::keys;
@@ -45,9 +48,9 @@ use polaris_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
     Detour, Directive, DirectiveKind, Effect, EffectKind, Extra, ExtraKind, Flock, Freeze,
     FurniSource, Heading, Holder, Keyword, Lift, LiftWay, Looks, Matching, MediaKind, Message,
-    Patrol, Physics, Picks, PlayKind, Push, Quantifier, Reach, Rule, SelectorKind, Setup, Shape,
-    Snapshot, SupplyKind, Tally, Throw, Treat, TreatKind, Trigger, TriggerKind, TuningKind, Turn,
-    UserSource, Variable, Watch,
+    Patrol, Physics, Picks, PlayKind, Push, Quantifier, Reach, Resume, Rule, SelectorKind, Setup,
+    Shape, Snapshot, SupplyKind, Tally, Throw, Treat, TreatKind, Trigger, TriggerKind, TuningKind,
+    Turn, UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -448,6 +451,9 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     || happening::has_own_text(kind)
                     || directive::has_own_text(kind)
                     || menu::has_own_text(kind)
+                    || film::has_own_text(kind)
+                    || window::has_own_text(kind)
+                    || label::has_own_text(kind)
                 {
                     link::common(text)
                 } else {
@@ -523,6 +529,9 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| happening::write(setup));
     let own = own.or_else(|| directive::write(setup));
     let own = own.or_else(|| menu::write(setup));
+    let own = own.or_else(|| film::write(setup));
+    let own = own.or_else(|| window::write(setup));
+    let own = own.or_else(|| label::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -802,6 +811,8 @@ impl Source<'_> {
             | EffectKind::Enrol(_)
             | EffectKind::Look(_)
             | EffectKind::Tune(_)
+            | EffectKind::Film(_)
+            | EffectKind::Window { .. }
             | EffectKind::Frame => ("", 0),
             EffectKind::Progress(kind) => (progress::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
@@ -857,26 +868,7 @@ impl Source<'_> {
         } else {
             LONGEST_DELAY
         };
-        let least = if matches!(
-            kind,
-            EffectKind::Message
-                | EffectKind::Frame
-                | EffectKind::Cue(_)
-                | EffectKind::Approach(_)
-                | EffectKind::Media(MediaKind::Jingle)
-                | EffectKind::Look(_)
-                | EffectKind::Tune(TuningKind::Height | TuningKind::Rollers | TuningKind::Music)
-                | EffectKind::Play(
-                    PlayKind::Discharge { .. }
-                        | PlayKind::ShiftClock
-                        | PlayKind::RaiseHighScores
-                        | PlayKind::WipeHighScores
-                )
-        ) {
-            0
-        } else {
-            i32::MIN
-        };
+        let least = if can_be_fine(kind) { i32::MIN } else { 0 };
         Delay::of(delay.clamp(least, longest)).unwrap_or_default()
     }
 
@@ -1021,6 +1013,8 @@ impl Source<'_> {
             EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
             EffectKind::Style(kind) => Deed::Style(Box::new(self.style(kind))),
             EffectKind::Direct(kind) => Deed::Direct(Box::new(self.directive(kind))),
+            EffectKind::Film(kind) => Deed::Film(Box::new(self.film(kind))),
+            EffectKind::Window { opens } => Deed::Window(self.window_deed(opens)),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -1261,6 +1255,8 @@ impl Source<'_> {
             CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
             CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
             CheckKind::Person(kind) => Check::Person(Box::new(self.person(kind))),
+            CheckKind::Filmed => self.filmed(),
+            CheckKind::Windows => Check::Windows(self.window_check()),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1463,6 +1459,7 @@ impl Source<'_> {
             ExtraKind::Leaderboard => Extra::Leaderboard(self.leaderboard()),
             ExtraKind::WebApi => Extra::WebApi(Box::new(self.web_keys())),
             ExtraKind::Achievements => Extra::Achievements(self.achievements()),
+            ExtraKind::Label => Extra::Label(self.label()),
         }
     }
 
@@ -1591,6 +1588,28 @@ impl Source<'_> {
             },
         }
     }
+}
+
+/// Whether an effect may wait for less than half a second. The others are never set that way.
+const fn can_be_fine(kind: EffectKind) -> bool {
+    !matches!(
+        kind,
+        EffectKind::Message
+            | EffectKind::Frame
+            | EffectKind::Cue(_)
+            | EffectKind::Approach(_)
+            | EffectKind::Media(MediaKind::Jingle)
+            | EffectKind::Look(_)
+            | EffectKind::Film(_)
+            | EffectKind::Window { .. }
+            | EffectKind::Tune(TuningKind::Height | TuningKind::Rollers | TuningKind::Music)
+            | EffectKind::Play(
+                PlayKind::Discharge { .. }
+                    | PlayKind::ShiftClock
+                    | PlayKind::RaiseHighScores
+                    | PlayKind::WipeHighScores
+            )
+    )
 }
 
 const fn quantifier(is_for_any: bool) -> Quantifier {
@@ -1792,7 +1811,9 @@ impl Text {
             | Deed::Play(_)
             | Deed::Look(_)
             | Deed::Tune(_)
-            | Deed::Style(_) => Self::default(),
+            | Deed::Style(_)
+            | Deed::Film(_)
+            | Deed::Window(_) => Self::default(),
             Deed::Direct(directive) => Self::of_directive(directive),
             Deed::Treat(treat) => Self::of_treat(treat),
             Deed::Say { message, .. } => Self::of_message(message),
@@ -1857,11 +1878,15 @@ impl Text {
                 picks,
                 users,
                 resume,
-            } => Self {
-                walk_mode: Some(resume.number()),
-                ..Self::with_and_about(picks, *users)
-            },
+            } => Self::of_putting_on(picks, *users, *resume),
             Deed::Gather { picks, onto } => Self::of_gathering(picks, onto),
+        }
+    }
+
+    fn of_putting_on(picks: &Picks, users: UserSource, resume: Resume) -> Self {
+        Self {
+            walk_mode: Some(resume.number()),
+            ..Self::with_and_about(picks, users)
         }
     }
 
@@ -1966,7 +1991,9 @@ impl Text {
             | Check::Game(_)
             | Check::Timing(_)
             | Check::Place(_)
-            | Check::Person(_) => Self::default(),
+            | Check::Person(_)
+            | Check::Filmed { .. }
+            | Check::Windows(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),
@@ -2053,7 +2080,8 @@ impl Text {
             | Extra::WebApi(_)
             | Extra::Button(_)
             | Extra::Gauge(_)
-            | Extra::Achievements(_) => Self::default(),
+            | Extra::Achievements(_)
+            | Extra::Label(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

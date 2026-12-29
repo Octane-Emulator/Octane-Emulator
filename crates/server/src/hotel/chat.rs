@@ -76,6 +76,11 @@ impl Hotel {
             self.write_down_said(entry);
             return;
         }
+        // Whose view wired shows around may have no line to type in. They are told nothing.
+        if self.is_gagged(id) {
+            self.write_down_said(entry);
+            return;
+        }
         // It counts when somebody is there to hear it, whatever becomes of it.
         if self.open.get(&room).is_some_and(|open| open.crowd > 1) {
             self.strive(entry.from, Goal::Talk, now);
@@ -143,6 +148,13 @@ impl Hotel {
                     && self.open.get(&stay.room).is_some_and(|open| open.is_muted)
             }) && !guest.account.rank.holds(NEVER_MUTED)
         })
+    }
+
+    /// Whether somebody may say nothing in the room they are in, as wired shows their view of it around.
+    fn is_gagged(&self, id: ConnectionId) -> bool {
+        let stay = self.guest(id).and_then(|guest| guest.stay());
+        let visit = stay.and_then(|stay| self.visits.get(&stay.visit));
+        visit.is_some_and(|visit| visit.is_gagged)
     }
 
     /// Mutes somebody for so many seconds more, unless they never are. Says whether it did. The room they are in is told as well.

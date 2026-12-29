@@ -66,6 +66,12 @@ impl Hotel {
         Some(self.house.wired.access(record, stay.standing, rights))
     }
 
+    /// Whether somebody may set the boxes in the room they are in.
+    pub(super) fn may_set_boxes(&self, id: ConnectionId) -> bool {
+        self.wired_access(id)
+            .is_some_and(|(access, _)| access.modify)
+    }
+
     /// Tells somebody who may do what with the boxes in the room they are in.
     pub(super) fn show_wired_rules(&self, id: ConnectionId) {
         let (Some((access, is_owner)), Some((room, _))) =

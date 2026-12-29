@@ -13,6 +13,7 @@ use super::chests::keep_chest;
 use super::commons::Written;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
+use crate::furniture::window;
 use crate::store::Desk;
 use crate::wired::stored;
 
@@ -115,6 +116,7 @@ impl Hotel {
                     visit.plays = plays;
                 }
             }
+            Entry::Gagged(visit, is_gagged) => self.gagged(visit, is_gagged),
             Entry::WiredStopped(minutes) => self.wired_stopped(room, minutes),
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
@@ -204,6 +206,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.wire(item, &setup)
             });
         }
+        Entry::WindowSet(item, window) => {
+            let (item, window) = (*item, window::write(window));
+            desk.note(MOVABLES, "what is in a window", move |store| {
+                store.wire(item, &window)
+            });
+        }
         Entry::Variable(entry) => {
             let entry = entry.clone();
             desk.note(MOVABLES, "what a variable is", move |store| {
@@ -267,6 +275,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         // Who may do what in a room is for the hotel to see to, and where something goes.
         Entry::Rights(..)
         | Entry::Muted(..)
+        | Entry::Gagged(..)
         | Entry::Commanded { .. }
         | Entry::Sent(_)
         | Entry::Wished(..)

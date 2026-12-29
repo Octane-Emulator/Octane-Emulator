@@ -5,6 +5,7 @@ use std::sync::Arc;
 use jiff::tz::TimeZone;
 
 use crate::floor::{Direction, Position};
+use crate::furniture::window::{Order, Window};
 use crate::furniture::wired::contract::{Draft, Outcome};
 use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle, WebKey};
 use crate::furniture::{Item, ItemId};
@@ -101,6 +102,27 @@ pub enum WiredCommand {
     Choose(VisitId, MenuOf, ItemId),
     /// Somebody has come to be in the group of this number, or, if this is so, is not in it any more.
     ChangeGroup(VisitId, i32, bool),
+    /// Somebody wants to know what is in the window of a piece, to set it.
+    AskWindow(VisitId, ItemId),
+    /// Somebody sets one: as they have sent it, and without the words that nobody may be shown. The latter is missing if nobody
+    /// has looked for them, and then it is not set.
+    SetWindow(VisitId, Box<Order>, Option<Box<Window>>),
+    /// Somebody has done something in one that is open for them: the number their client gives that, what it is, and what
+    /// goes with it.
+    AnswerWindow(VisitId, ItemId, i32, String, String),
+    /// Somebody has shut one.
+    ShutWindow(VisitId, ItemId),
+    /// Somebody writes this on a label.
+    WriteLabel(VisitId, ItemId, String),
+    /// Somebody gives one this colour, and has these people read it, by the client's numbers, be it open all the time or not.
+    SetLabel(VisitId, ItemId, (i32, i32), bool),
+    /// Something that was said on somebody's view in the room of this number is over: which bubble it was, and how it ended, by
+    /// the client's numbers.
+    ConcludeSpeech(VisitId, i32, (i32, i32)),
+    /// Somebody wants to have their view back that wired shows around.
+    SkipScene(VisitId),
+    /// The boxes of the room ask people into a group more often than the hotel lets them.
+    WarnOfInvitations,
 }
 
 impl<C> From<WiredCommand> for Command<C> {
@@ -127,6 +149,23 @@ impl<C: Client> Room<C> {
             WiredCommand::ChangeGroup(visit, group, has_left) => {
                 self.change_group(visit, group, has_left);
             }
+            WiredCommand::AskWindow(visit, id) => self.show_window_form(visit, id),
+            WiredCommand::SetWindow(visit, order, clean) => {
+                self.set_window(visit, &order, clean.map(|clean| *clean));
+            }
+            WiredCommand::AnswerWindow(visit, id, request, name, value) => {
+                self.answer_window(visit, id, (request, &name, &value));
+            }
+            WiredCommand::ShutWindow(visit, id) => self.shut_window(visit, id),
+            WiredCommand::WriteLabel(visit, id, text) => self.write_label(visit, id, &text),
+            WiredCommand::SetLabel(visit, id, looks, stays_open) => {
+                self.set_label(visit, id, looks, stays_open);
+            }
+            WiredCommand::ConcludeSpeech(visit, room, speech) => {
+                self.conclude_speech(visit, room, speech);
+            }
+            WiredCommand::SkipScene(visit) => self.skip_scene(visit),
+            WiredCommand::WarnOfInvitations => self.warn_of_invitations(),
             WiredCommand::HideBoxes(are_hidden) => self.settings.wired.hides_boxes = are_hidden,
             WiredCommand::PutOut(items, square, facing) => {
                 self.put_out_made(items, square, facing);

@@ -132,6 +132,7 @@ fn piece(id: i32, behaviour: &str, (x, y): (&str, &str), service: Service) -> Fl
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::North,

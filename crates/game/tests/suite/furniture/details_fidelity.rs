@@ -67,6 +67,7 @@ pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
         growth: None,
         chest: None,
         scores: None,
+        window: None,
     };
     FloorItem {
         item,

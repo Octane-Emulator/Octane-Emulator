@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 use polaris_game::{
     Advancement, Entry, Gain, Headway, PursuitDeed, Step, Syllabus, VisitId, WiredCommand,
@@ -26,8 +25,6 @@ use crate::wired::progress::{Ration, Rations};
 pub(super) struct Gains {
     /// What rooms have to know of the quests and the tasks of the day there are.
     pub(super) syllabus: Arc<Syllabus>,
-    /// When whoever has a room was last told that its wired asks people to join groups too often, by the rooms.
-    pub(super) warned: HashMap<i32, Instant>,
     rations: Rations,
     /// How far somebody is to be with an achievement, as long as the database has not said so.
     expected: HashMap<(i32, String), i32>,
@@ -38,7 +35,6 @@ impl Gains {
         let syllabus = Syllabus::new(quests.assignments(), tasks.exercises());
         Self {
             syllabus: Arc::new(syllabus),
-            warned: HashMap::new(),
             rations: Rations::default(),
             expected: HashMap::new(),
         }

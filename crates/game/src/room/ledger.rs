@@ -26,6 +26,7 @@ use super::wired::{
 };
 use crate::furniture::chest::Chest;
 use crate::furniture::highscore::Marking;
+use crate::furniture::window::Window;
 use crate::furniture::wired::contract::Withdrawal;
 use crate::furniture::wired::{Boon, Enrolling, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
@@ -104,6 +105,7 @@ impl Entry {
             | Self::HighScores(id, _)
             | Self::Grown(id, _)
             | Self::Wired(id, _)
+            | Self::WindowSet(id, _)
             | Self::Raffled(_, id, _)
             | Self::PrizesChanged(id)
             | Self::Wished(_, id, ..)
@@ -218,6 +220,10 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// This is in the window of a piece from now on.
+    WindowSet(ItemId, Arc<Window>),
+    /// Whether somebody may say nothing in the room now, as wired shows their view around.
+    Gagged(VisitId, bool),
     /// Wired keeps somebody from saying anything in the room until then, in seconds since 1970.
     Muted(VisitId, i64),
     /// Wired has these people carry out a command, if this user may have boxes do that. It is not said by anybody.

@@ -48,7 +48,16 @@ impl<C: Client> Room<C> {
             | Happening::BeginsDancing
             | Happening::StopsDancing
             | Happening::ClicksSomebody(_)
+            | Happening::SkipsScene
             | Happening::RoomOpens => true,
+            Happening::EndsWindow(picks) => self.is_clicked(id, picks, event),
+            Happening::AnswersWindow(answers) => {
+                let is_awaited = match &event.detail {
+                    Some(Detail::Input(input)) => answers.inputs.iter().any(|own| **own == **input),
+                    _ => false,
+                };
+                is_awaited && self.is_clicked(id, &answers.picks, event)
+            }
             Happening::TakesItem(item) => {
                 let held = event.who.map(|who| self.bearing_of(who).holding());
                 *item == 0 || held == Some(*item)

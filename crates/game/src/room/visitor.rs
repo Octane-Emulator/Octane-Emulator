@@ -17,7 +17,7 @@ use super::pocket::Pocket;
 use super::profile::Profile;
 use super::rights::Rights;
 use super::syllabus::Headway;
-use super::wired::{Ration, Taps, Understanding, WiredPass};
+use super::wired::{Ration, Taps, Understanding, View, WiredPass};
 use crate::floor::Position;
 use crate::furniture::ItemId;
 use crate::walking::{Status, Unit};
@@ -95,10 +95,6 @@ pub enum Entrance {
 
 /// Somebody in the room.
 #[derive(Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a thing of its own that is so of them or not"
-)]
 pub(super) struct Visitor<C> {
     pub(super) visit: VisitId,
     pub(super) profile: Profile,
@@ -132,8 +128,8 @@ pub(super) struct Visitor<C> {
     pub(super) pocket: Arc<Pocket>,
     /// When they last heard that a box could not put something down.
     pub(super) warned_at: Option<u64>,
-    /// Whether wired shows their view around, so that boxes can have them walk. Nothing takes hold of it yet.
-    pub(super) is_guided: bool,
+    /// What wired does with their view of the room.
+    pub(super) view: View,
     /// How far they are with quests and the tasks of the day.
     pub(super) headway: Headway,
     /// How much the hotel is still to do of what boxes have had become of that.

@@ -556,6 +556,9 @@ impl<C: Client> Room<C> {
         if used.is_some_and(|used| used.item.chest.is_some()) {
             return self.touch_chest(visit, id);
         }
+        if used.is_some_and(|used| matches!(used.item.definition.kind.nature, Nature::Window(_))) {
+            return self.touch_window(visit, id);
+        }
         let used = self.ground.arrangement.item(id);
         if used.is_some_and(|used| used.definition.kind.nature == Nature::StickyPole) {
             self.ledger.enter(Entry::TouchedPole(visit));

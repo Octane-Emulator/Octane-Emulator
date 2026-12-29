@@ -276,7 +276,7 @@ pub(super) fn users(number: i32) -> UserSource {
     UserSource::of(number).unwrap_or_default()
 }
 
-const fn number_of(quantifier: Quantifier) -> i32 {
+pub(super) const fn number_of(quantifier: Quantifier) -> i32 {
     match quantifier {
         Quantifier::All => 0,
         Quantifier::Any => 1,

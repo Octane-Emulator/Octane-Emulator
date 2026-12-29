@@ -315,6 +315,7 @@ fn a_variable_is_only_taken_from_everybody_by_whoever_has_its_box() {
         is_unkickable: false,
         bounty: polaris_game::furniture::wired::Bounty::Nothing,
         is_testing: false,
+        tries_out: false,
         owns_all: false,
     };
     stage.room.apply(Command::Enter(Box::new(guest)));

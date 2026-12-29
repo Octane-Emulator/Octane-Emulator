@@ -60,6 +60,7 @@ fn teleporter(
             growth: None,
             chest: None,
             scores: None,
+            window: None,
         },
         position,
         z: 0.0,

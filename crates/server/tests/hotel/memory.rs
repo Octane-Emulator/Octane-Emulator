@@ -8,7 +8,7 @@ use polaris_game::furniture::highscore::{Mark, Marking};
 use polaris_game::furniture::wired::{
     Advert, BoxKind, Extra, Rows, Setup, SharedId, StoredRows, WebKeys,
 };
-use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
+use polaris_game::furniture::{Crest, Gift, Lights, Nature, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::room::profile::Gender;
@@ -2151,7 +2151,10 @@ impl Store for Memory {
         let stored = tables.furniture.get_mut(&item.id.get()).unwrap();
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
-        stored.setup.clear();
+        // What is in a window goes along with it.
+        if !matches!(item.definition.kind.nature, Nature::Window(_)) {
+            stored.setup.clear();
+        }
         tables.forget_link(item.id);
         Ok(())
     }
