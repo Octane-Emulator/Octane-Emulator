@@ -37,7 +37,7 @@ pub struct Statistics {
 /// What somebody reads about the hotel, with how it is doing if they may know.
 #[must_use]
 pub fn about(statistics: Option<&Statistics>) -> String {
-    let version = env!("CARGO_PKG_VERSION");
+    let version = crate::VERSION;
     let mut text = format!("{FOR_THE_WINDOW}\r<b>Octane-Emulator {version}</b>\r\n");
     if let Some(statistics) = statistics {
         // Writing to a string cannot fail.

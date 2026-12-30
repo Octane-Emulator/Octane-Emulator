@@ -101,6 +101,10 @@ impl NewcomerCare {
 
 /// How far somebody is with the tour that a new user gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is so or not whatever the others are"
+)]
 pub struct Tour {
     /// Whether they are through with it.
     pub is_over: bool,
@@ -110,6 +114,8 @@ pub struct Tour {
     pub is_shown: bool,
     /// Whether they have had the gift that comes after it, or never will.
     pub is_rewarded: bool,
+    /// Whether they have chosen that gift. It is made a moment later, and until then nothing else can be chosen.
+    pub has_chosen: bool,
 }
 
 impl Default for Tour {
@@ -118,6 +124,7 @@ impl Default for Tour {
             is_over: false,
             step: 1,
             is_shown: false,
+            has_chosen: false,
             is_rewarded: false,
         }
     }
@@ -133,6 +140,7 @@ impl Tour {
             is_over,
             step,
             is_shown: false,
+            has_chosen: false,
             is_rewarded: is_rewarded || (is_over && step == 1),
         }
     }

@@ -1,0 +1,153 @@
+name: Release
+
+# Has the program ready for whoever runs a hotel, so that nobody has to compile it. Every push to main that has passed CI and
+# changes the program is a release: v1.00 is the first, and each after it is one more (v1.01, ... v1.99, v2.00).
+#
+# What a release has, under the same names each time, so that the newest is always at
+# https://github.com/<owner>/<repository>/releases/latest/download/<name>:
+#
+#   octane-emulator-linux-x64          the program, for Ubuntu 24.04 and 26.04
+#   octane-emulator-linux-x64.sha256   its sum, to hold a download to
+#   config.example.ini                 a config.ini to begin with
+#
+# The All-in-1 Manager goes by these names. The number is counted from the tags: nothing is written back to main. To go on from
+# another number, make a release of that name by hand, as in v3.00.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# One at a time, or two would take the same number.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  PROGRAM: octane-emulator-linux-x64
+
+jobs:
+  build:
+    name: Linux x64
+    # A pull request can come from a branch that is called main as well, and is no reason for a release.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # A program runs on the glibc it was built with and on newer ones. So this has to be the oldest Ubuntu it is for.
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: octane
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # What CI has looked at, and not what has come to main since.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Number
+        id: version
+        run: |
+          last=$(git tag --list 'v[0-9]*.[0-9][0-9]' | sort -V | tail -n 1)
+          if [ -z "$last" ]; then
+            version=1.00
+          elif git merge-base --is-ancestor HEAD "$last"; then
+            echo "::notice::$last has this already."
+            exit 0
+          elif git diff --quiet "$last" HEAD -- crates database/emulator example/config.ini Cargo.toml Cargo.lock rust-toolchain.toml; then
+            echo "::notice::The program is the same as in $last."
+            exit 0
+          else
+            number=${last#v}
+            # 10# because 08 would be read as an octal number.
+            next=$((10#${number%.*} * 100 + 10#${number#*.} + 1))
+            version=$(printf '%d.%02d' $((next / 100)) $((next % 100)))
+          fi
+          echo "This is v$version."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.version.outputs.version
+      - uses: Swatinem/rust-cache@v2
+        if: steps.version.outputs.version
+
+      - name: Build
+        if: steps.version.outputs.version
+        env:
+          OCTANE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cargo build --release --locked -p octane-server --bin octane
+          mkdir dist
+          strip -o "dist/$PROGRAM" target/release/octane
+          chmod 755 "dist/$PROGRAM"
+          cp example/config.ini dist/config.example.ini
+          cd dist
+          sha256sum "$PROGRAM" > "$PROGRAM.sha256"
+          ls -l
+
+      # A new hotel on each Ubuntu, with nothing installed: it has to open, and to close when it is asked to.
+      - name: Open a hotel on every Ubuntu
+        if: steps.version.outputs.version
+        run: |
+          for ubuntu in 24.04 26.04; do
+            echo "== Ubuntu $ubuntu"
+            database="hotel_${ubuntu/./_}"
+            docker exec "${{ job.services.mariadb.id }}" mariadb -uroot -poctane -e "CREATE DATABASE $database"
+            docker run -d --name "$database" --network host -v "$PWD/dist:/hotel:ro" \
+              -e OCTANE_DB_USER=root -e OCTANE_DB_PASSWORD=octane -e OCTANE_DB_NAME="$database" -e OCTANE_BIND=127.0.0.1:2096 \
+              "ubuntu:$ubuntu" "/hotel/$PROGRAM"
+            for _ in $(seq 120); do
+              if docker logs "$database" 2>&1 | grep -q "the hotel is open"; then break; fi
+              if [ "$(docker inspect -f '{{.State.Running}}' "$database")" != true ]; then break; fi
+              sleep 1
+            done
+            docker stop -t 30 "$database" > /dev/null
+            docker logs "$database" 2>&1 | tail -n 15
+            docker logs "$database" 2>&1 | grep -q "the hotel is open"
+            [ "$(docker inspect -f '{{.State.ExitCode}}' "$database")" = 0 ]
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.version
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    if: needs.build.outputs.version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      # It is seen once all of its files are there, and not before.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh release create "v$VERSION" --target "$COMMIT" --title "Octane-Emulator v$VERSION" --generate-notes --latest \
+            "dist/$PROGRAM" "dist/$PROGRAM.sha256" dist/config.example.ini

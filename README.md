@@ -27,7 +27,7 @@ hotel with a different engine underneath.
 | [`octane-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 1495 tests, held to the emulator's own classes |
 | [`octane-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java |
 | [`octane-photo`](crates/photo) | Photos: what a client says there is to see, and the picture of it | Complete — 17 tests, point for point what the Java draws |
-| [`octane-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1986 tests, 917 over real connections and 359 against a real MariaDB in CI |
+| [`octane-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1987 tests, 918 over real connections and 359 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -58,6 +58,17 @@ All three run in CI and all three must pass. The lint set is deliberately strict
 `unwrap` or `expect` in library code, no slice indexing, no lossy casts — because the packet layer
 parses hostile input and the class of bug this rewrite exists to leave behind is mostly sign and
 width mistakes.
+
+## Without compiling it
+
+Every push to `main` that passes CI and changes the program is a [release](https://github.com/Octane-Emulator/Octane-Emulator/releases):
+`v1.00`, `v1.01` and so on. It has the program for Ubuntu 24.04 and 26.04 on x64, with its SHA-256 and a `config.ini` to begin with. The newest is always here:
+
+```bash
+curl -fLO https://github.com/Octane-Emulator/Octane-Emulator/releases/latest/download/octane-emulator-linux-x64
+```
+
+[`release.yml`](.github/workflows/release.yml) makes them, and says how they are numbered. The All-in-1 Manager goes by the names of the files, so do not change those.
 
 ## Running it
 

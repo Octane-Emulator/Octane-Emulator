@@ -262,3 +262,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Whoever writes to itself never hears that all others have gone.** The hotel's thread holds a sender to its own inbox, so a test that ended left its hotel and all of its workers behind. After some 770 tests the machine that checks every
   push had no threads left, and all that came after failed at once with "Connection reset by peer". It never showed on a larger machine. When many tests fail together, look at what they share and at how many threads there are.
 - **What is written down in a moment is not there at all before.** A test that waits for a number to be right has to put up with its entry being absent: `get`, not `[...]`.
+- **What waits for different rooms does not come back in the order it was asked.** Somebody who chose two gifts one after the other got the second now and then, and a test that failed
+  one time in 25 was right about it. What may happen once only is taken note of when it is asked for, and not when it is done.
