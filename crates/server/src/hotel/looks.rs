@@ -13,7 +13,7 @@ use crate::account::Account;
 use crate::account::packet::looks_like;
 use crate::habits::CROCODILE;
 use crate::looks::pattern::Wearer;
-use crate::looks::{Fitting, Look, is_figure, is_kept, not_theirs, packet};
+use crate::looks::{Fancy, Fitting, Look, is_figure, is_kept, not_theirs, packet};
 use crate::navigator::trim;
 use crate::session::LooksRequest;
 
@@ -101,28 +101,15 @@ impl Hotel {
         let account = &guest.account;
         let user = account.id;
         let care = &self.house.looks;
-        let sold = if care.checks_sold {
-            let theirs = self.sets_of(account);
-            let is_sold = |set| self.clothing.iter().any(|cloth| cloth.sets.contains(&set));
-            not_theirs(&figure, is_sold, &theirs)
-        } else {
-            Vec::new()
-        };
-        let may_need_club = care.checks_club && !account.is_in_club(now.seconds());
-        if sold.is_empty() && !may_need_club {
+        if !care.checks_sold && !care.checks_club {
             self.wears(id, gender, figure, now);
             return;
         }
-        // What the client gives away is in a file, which the hotel's thread does not wait for.
-        let figures = Arc::clone(&self.figures);
-        let worn = figure.clone();
+        // What the client gives away and sells is in a file, which the hotel's thread does not wait for.
+        let fancy = self.fancy(&figure, Some(account), now);
         self.ask_then(
             key(user),
-            move |_| {
-                let is_refused = sold.iter().any(|&set| !figures.is_free(set))
-                    || may_need_club && figures.needs_club(&worn);
-                Ok(!is_refused)
-            },
+            move |_| Ok(fancy.is_granted()),
             move |hotel, may_wear, now| {
                 if hotel.here(user) != Some(id) {
                     return;
@@ -135,6 +122,32 @@ impl Hotel {
                 }
             },
         );
+    }
+
+    /// What there is to find out before somebody wears something, as far as the hotel looks at that. Whoever is not in
+    /// yet has nothing.
+    pub(super) fn fancy(&self, figure: &str, account: Option<&Account>, now: Moment) -> Fancy {
+        let care = &self.house.looks;
+        let is_in_club = account.is_some_and(|account| account.is_in_club(now.seconds()));
+        let without_club = (care.checks_club && !is_in_club).then(|| figure.to_owned());
+        let sets = if care.checks_sold {
+            self.lacking(figure, account)
+        } else {
+            Vec::new()
+        };
+        Fancy {
+            figures: Arc::clone(&self.figures),
+            sets,
+            without_club,
+        }
+    }
+
+    /// The sets of a figure that somebody does not have, each with whether some furniture holds it.
+    pub(super) fn lacking(&self, figure: &str, account: Option<&Account>) -> Vec<(i32, bool)> {
+        let theirs = account.map_or_else(Vec::new, |account| self.sets_of(account));
+        let is_held = |set| self.clothing.iter().any(|cloth| cloth.sets.contains(&set));
+        let sets = not_theirs(figure, |_| true, &theirs).into_iter();
+        sets.map(|set| (set, is_held(set))).collect()
     }
 
     /// The sets that are sold and that somebody has.

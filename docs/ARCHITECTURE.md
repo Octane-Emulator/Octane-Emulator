@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1998 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2002 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -365,6 +365,9 @@ Where somebody is watching it shows a console: what it is doing, what is wrong a
 the emulator's commands `info`, `rconcommands`, `thankyou` and `stop`. It never closes by itself while there is something to read. Where nobody is, because its input
 or output is no terminal, it only reports, and ends with an error when it cannot go on. Two of the emulator's are not here: `interactions`,
 which lists the names of its classes, and `test`, which does nothing.
+
+It listens for whoever wants it closed (Ctrl-C, or `SIGTERM` as a service or a container is stopped with) from before it opens, and closes at once if it is
+not open yet. In a container it is the first program there is, for which the system throws away what nobody listens for.
 
 ## The hotel
 
@@ -1336,8 +1339,8 @@ The packets are held to the emulator's own classes, those of talents and statues
 ### What people look like and say of themselves
 
 [`looks/`](../crates/server/src/looks/mod.rs) checks a figure somebody sends, keeps it, and has the looks in their wardrobe. A figure
-that is none is reported as a forgery. One with clothing in it that some furniture holds is only for those who have that, unless the client's
-`FigureData.json` says that it is free; `hotel.users.clothingvalidation.clubsets` has the hotel mind what is for the club as
+that is none is reported as a forgery. What is `sellable` in the client's `FigureData.json` is only for those who have it, and what is not is for
+everybody. Of what that file does not know, clothing that some furniture holds is only for those who have that; `hotel.users.clothingvalidation.clubsets` has the hotel mind what is for the club as
 well, and keep looks only for those in it. That file is looked at when somebody wants to wear something that depends on it, at the desk and not on
 the hotel's thread, and is read again once it has changed. Whoever is refused is shown what they look like.
 
@@ -1349,10 +1352,14 @@ somebody's own, and wardrobes. All agree.
 | | The emulator | Here |
 |---|---|---|
 | A figure with blanks around it that is longer than there is room for | worn, and not kept by the database | none |
+| Clothing that is `sellable` in `FigureData.json`, and that no furniture holds | worn by everybody | worn by nobody who does not have it as a collectible |
+| `:mimic` | goes by the furniture alone | goes by `FigureData.json` as well, and counts collectibles |
+| An account made with a figure that has something sold in it | wears it | looks as `register.default.look` says |
+| `FigureData.json` that is split into many files | not found | read, as the client does |
 | Two looks at one place of a wardrobe, as an old database may have | whichever comes last | the one that was written last |
 
-`items.figuredata.path` says where the client's `FigureData.json` is, as a file or as an address on the web. Without it the hotel looks beside what the client knows of
-furniture, wherever that is. Without the file sold clothing has to be somebody's own, which the hotel says as it starts. One on the web is fetched while the hotel opens.
+`items.figuredata.path` says where the client's `FigureData.json` is, as a file, as an address on the web, or as the folder it is split into. Without it the hotel looks beside what the client knows of
+furniture, wherever that is, for the file and then for a folder `figuredata`. Without either sold clothing has to be somebody's own, which the hotel says as it starts. One on the web is fetched while the hotel opens.
 
 #### Making clothes over
 

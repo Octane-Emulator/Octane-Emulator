@@ -2,8 +2,10 @@
 
 use octane_protocol::PacketReader;
 use octane_server::clothing::Cloth;
+use octane_server::house::House;
 use octane_server::looks::{Look, LooksCare};
 
+use crate::memory::Tables;
 use crate::people::*;
 use crate::world::{Client, World};
 
@@ -107,4 +109,78 @@ async fn keeping_looks_can_be_for_the_club() {
     assert_eq!(one.until(WARDROBE).await, [0, 0, 0, 1, 0, 0, 0, 0]);
     let kept: Vec<Look> = world.change(|tables| tables.looks.values().cloned().collect());
     assert_eq!(kept, []);
+}
+
+/// What the client knows of figures: a coat everybody may have, though some furniture holds it, and two that are sold,
+/// of which only one is in any.
+pub(crate) fn data_of_figures(name: &str) -> String {
+    let file = format!("octane-looks-{name}-{}.json", std::process::id());
+    let file = std::env::temp_dir().join(file);
+    let data = r#"{"setTypes": [{"type": "ch", "sets": [
+        {"id": 30, "sellable": false}, {"id": 31, "sellable": true}, {"id": 32, "sellable": true}
+    ]}]}"#;
+    std::fs::write(&file, data).unwrap();
+    file.to_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn what_the_client_sells_has_to_be_somebodys_own() {
+    let figures = data_of_figures("sold");
+    let house = House {
+        looks: LooksCare {
+            figures: figures.clone(),
+            ..LooksCare::default()
+        },
+        ..World::house()
+    };
+    let world = World::open(house, |tables| {
+        rooms(tables);
+        tables.clothing = vec![Cloth {
+            id: 5,
+            name: "coat".to_owned(),
+            sets: vec![30, 31],
+        }];
+        with(tables, 1, |one| {
+            one.clothing.push(5);
+            grant(one, "cmd_mimic");
+            grant(one, "acc_chat_no_flood");
+        });
+        with(tables, 2, |two| {
+            grant(two, "cmd_mimic");
+            grant(two, "acc_chat_no_flood");
+        });
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    // Nothing is known of the last, and no furniture holds it.
+    for (figure, has_it, has_not) in [
+        ("hd-1-1.ch-30", true, true),
+        ("hd-2-1.ch-31", true, false),
+        ("hd-3-1.ch-32", false, false),
+        ("hd-4-1.ch-33", true, true),
+    ] {
+        for (client, may_wear) in [(&mut one, has_it), (&mut two, has_not)] {
+            wear(client, "F", figure).await;
+            assert_eq!(own(client).await == figure, may_wear, "{figure}");
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(520)).await;
+    }
+
+    // Nor does anybody get it by copying somebody.
+    let copied = |tables: &Tables| tables.looks.get(&(2, 0)).map(|look| look.figure.clone());
+    wear(&mut one, "F", "hd-5-1.ch-31").await;
+    assert_eq!(own(&mut one).await, "hd-5-1.ch-31");
+    talk(&mut two, ":mimic user-1").await;
+    let refused = "The other user has clothing that you do not own yet.";
+    told(&mut two, refused).await;
+    assert_eq!(
+        world.change(|tables: &mut Tables| copied(tables)).unwrap(),
+        "hd-4-1.ch-33"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(520)).await;
+    wear(&mut one, "F", "hd-6-1.ch-30").await;
+    assert_eq!(own(&mut one).await, "hd-6-1.ch-30");
+    talk(&mut two, ":mimic user-1").await;
+    world.keeps(copied, Some("hd-6-1.ch-30".to_owned())).await;
+    std::fs::remove_file(figures).unwrap();
 }

@@ -14,7 +14,7 @@ use crate::clothing::sets_in;
 const TIERS: [&str; 3] = ["core", "custom", "seasonal"];
 
 /// What a file is called that says which others there are.
-const MANIFESTS: [&str; 2] = ["manifest.jsonc", "manifest.json"];
+pub(crate) const MANIFESTS: [&str; 2] = ["manifest.jsonc", "manifest.json"];
 
 /// The two parts of a file, and which furniture they are of.
 pub(super) const SECTIONS: [(&str, Mount); 2] = [
@@ -86,7 +86,7 @@ pub fn read(source: &Path, longest: u64) -> Reading {
 }
 
 /// The files of a folder that has several, in the order in which they count. `look` reads those that say which.
-pub(super) fn files_in(
+pub(crate) fn files_in(
     folder: &Path,
     look: impl Fn(&Path) -> Result<Option<String>, Unreadable>,
 ) -> Vec<PathBuf> {
@@ -103,7 +103,7 @@ pub(super) fn files_in(
 }
 
 /// The files of one folder in such a folder.
-pub(super) fn files_of(
+pub(crate) fn files_of(
     base: &Path,
     tier: &Path,
     look: impl Fn(&Path) -> Result<Option<String>, Unreadable>,
@@ -122,7 +122,7 @@ pub(super) fn within(base: &Path, folder: &Path, name: &str) -> Option<PathBuf> 
 }
 
 /// A path from the root on, without steps back in it.
-pub(super) fn plain(path: &Path) -> PathBuf {
+pub(crate) fn plain(path: &Path) -> PathBuf {
     let path = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let mut plain = PathBuf::new();
     for part in path.components() {
@@ -159,7 +159,7 @@ fn listed(
     let mut files = files.into_iter().filter(|file| file.exists());
     files.find_map(|file| {
         named(&file).unwrap_or_else(|error| {
-            tracing::warn!(file = %file.display(), %error, "a list of files about furniture cannot be read");
+            tracing::warn!(file = %file.display(), %error, "a list of files cannot be read");
             None
         })
     })

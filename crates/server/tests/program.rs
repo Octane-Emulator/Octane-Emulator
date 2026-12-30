@@ -7,8 +7,8 @@ use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
-/// Starts it with this file, and nothing of whoever runs the tests.
-fn start(file: &str) -> Output {
+/// The program with this file, and nothing of whoever runs the tests.
+fn program(file: &str) -> Command {
     let mut program = Command::new(env!("CARGO_BIN_EXE_octane"));
     for name in ["HOST", "PORT", "USER", "PASSWORD", "NAME"] {
         program.env_remove(format!("OCTANE_DB_{name}"));
@@ -19,9 +19,12 @@ fn start(file: &str) -> Output {
         .env_remove("OCTANE_BIND")
         .env_remove("POLARIS_BIND")
         .env_remove("RUST_LOG")
-        .stdin(Stdio::null())
-        .output()
-        .unwrap()
+        .stdin(Stdio::null());
+    program
+}
+
+fn start(file: &str) -> Output {
+    program(file).output().unwrap()
 }
 
 #[test]
@@ -50,4 +53,28 @@ fn a_database_that_is_not_there_is_named_with_the_file_that_says_so() {
         "{said}"
     );
     assert!(!said.contains('\u{1b}'), "{said:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn it_closes_when_it_is_asked_to_before_it_is_open() {
+    // Somebody answers, and never says anything, so the hotel goes on opening.
+    let database = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = database.local_addr().unwrap().port();
+    let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("silent.ini");
+    fs::write(&file, format!("db.hostname=127.0.0.1\ndb.port={port}\n")).unwrap();
+    let hotel = program(file.to_str().unwrap())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _line = database.accept().unwrap();
+    let asked = Command::new("kill")
+        .args(["-TERM", &hotel.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(asked.success());
+    let output = hotel.wait_with_output().unwrap();
+    let said = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{said}");
+    assert!(said.contains("before it was open"), "{said}");
 }

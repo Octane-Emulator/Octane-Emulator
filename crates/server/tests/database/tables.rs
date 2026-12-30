@@ -254,7 +254,7 @@ const NEW_HOTEL: [(&str, &str, &str); 27] = [
 
 #[test]
 fn what_an_old_hotel_has_finds_its_place() {
-    let (Some(old), Some(new)) = (Fixture::new(), new_hotel()) else {
+    let (Some(old), Some(new)) = (Fixture::plain(), new_hotel()) else {
         return;
     };
     old.run(OLD_HOTEL);

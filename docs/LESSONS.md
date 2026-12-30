@@ -274,3 +274,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   for 30 credits, with a copy of everything in it. Whatever names something by a number it is to get later has to be let go of before anybody can make it.
 - **What somebody is owed must not hang on a thing that somebody else has.** Sales were read together with what was sold. As soon as the buyer had made credits of it, the seller was owed nothing any more, and no test noticed, for in all of
   them the buyer kept what they had bought. An inner join is a condition: ask what is no longer found once the other row is gone.
+- **A future does nothing until somebody waits for it.** The hotel said that it was open, read what it needs for some tenths of a second, and only then began to listen for whoever wanted it closed. A release was given up over it: the hotel
+  was asked to stop in between, as the first program of a container, where a signal nobody listens for is thrown away. Whatever must not be missed is listened for before anybody is told that they may ask.
+- **A hotel's tables do not all compare texts alike.** Nobody could enter a room in one: `room_models` was `utf8mb4_unicode_ci` and `rooms` `utf8mb4_general_ci`, and MariaDB takes no question that holds a text of one to that of the
+  other. The emulator's migrations leave such tables as they are, so there are more of those hotels. The tests never saw it, as both of their databases happened to match there. Now each table in them compares in another way, which
+  brought up three more.
+- **What a file says is only heeded where it is asked.** The hotel read `sellable` in `FigureData.json`, and asked for it only of clothing that some furniture holds, as the emulator does. What was marked sellable and in no furniture
+  everybody could wear. The question has to be asked of everything somebody wears, not of what another list already took for sold.

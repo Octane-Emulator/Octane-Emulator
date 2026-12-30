@@ -22,6 +22,26 @@ const NOT_THERE_YET: [&str; 3] = [
     "wired_chest_notifications",
 ];
 
+/// How the tables compare texts in the tests, each in another way. A hotel that has been running for years has tables with
+/// this and with that, and MariaDB takes no question in which two of those meet unless it says what goes.
+/// These put plain letters in the order everybody does; others have `ch` come after `co`.
+const COLLATIONS: [&str; 14] = [
+    "general",
+    "unicode",
+    "unicode_520",
+    "icelandic",
+    "romanian",
+    "slovenian",
+    "polish",
+    "estonian",
+    "spanish",
+    "swedish",
+    "persian",
+    "sinhala",
+    "german2",
+    "myanmar",
+];
+
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -50,8 +70,18 @@ impl Fixture {
         if Self::is_old() {
             fixture.run(&old_schema());
         } else {
-            fixture.run(SCHEMA);
+            fixture.run(&mixed_schema());
         }
+        Some(fixture)
+    }
+
+    /// The same, but its tables compare texts as they do in a new hotel.
+    pub(crate) fn plain() -> Option<Self> {
+        if Self::is_old() {
+            return Self::new();
+        }
+        let fixture = Self::empty()?;
+        fixture.run(SCHEMA);
         Some(fixture)
     }
 
@@ -192,6 +222,26 @@ impl Fixture {
         kept.get_or_insert_with(|| Database::migration_conn(&self.access()).expect("a connection"));
         kept
     }
+}
+
+/// The tables of [`SCHEMA`], no two in a row of which compare texts alike.
+fn mixed_schema() -> String {
+    let mut collations = COLLATIONS.iter().cycle();
+    let mut schema = String::with_capacity(SCHEMA.len());
+    for line in SCHEMA.lines() {
+        let ends = line.starts_with(") ENGINE") && !line.contains("_bin");
+        match line.split_once("COLLATE=utf8mb4_").filter(|_| ends) {
+            Some((before, after)) => {
+                let after =
+                    after.trim_start_matches(|sign: char| sign.is_alphanumeric() || sign == '_');
+                let collation = collations.next().unwrap();
+                schema.extend([before, "COLLATE=utf8mb4_", collation, "_ci", after]);
+            }
+            None => schema.push_str(line),
+        }
+        schema.push('\n');
+    }
+    schema
 }
 
 /// The tables of [`SCHEMA`], as [`OLD_SCHEMA`] has them.

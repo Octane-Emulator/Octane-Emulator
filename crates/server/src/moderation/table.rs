@@ -207,12 +207,14 @@ fn bans(conn: &mut Conn, user: i32, drawer: Drawer) -> Result<Vec<Record>, Store
          WHERE bans.user_id = ?"
     } else {
         // The last there of everybody else who was banned on this machine.
-        "FROM users me JOIN bans ON bans.machine_id = me.machine_id \
+        "FROM users me JOIN bans \
+             ON bans.machine_id = CONVERT(me.machine_id USING utf8mb4) COLLATE utf8mb4_unicode_ci \
          LEFT JOIN users target ON target.id = bans.user_id \
          LEFT JOIN users staff ON staff.id = bans.user_staff_id \
          WHERE me.id = ? AND me.machine_id <> '' AND bans.user_id <> me.id \
          AND bans.id = (SELECT MAX(newest.id) FROM bans newest \
-             WHERE newest.user_id = bans.user_id AND newest.machine_id = me.machine_id)"
+             WHERE newest.user_id = bans.user_id \
+             AND newest.machine_id = CONVERT(me.machine_id USING utf8mb4) COLLATE utf8mb4_unicode_ci)"
     };
     let rows: Vec<(i64, String, String, String, String, i64)> = conn.exec(
         format!("{BANS}{which} ORDER BY bans.timestamp DESC, bans.id DESC LIMIT 100"),
@@ -501,7 +503,8 @@ impl ModerationRecords for MySqlStore {
                  COALESCE((SELECT MAX(timestamp) FROM logs_shop_purchases \
                      WHERE user_id = u.id), 0) AS last_purchase, \
                  (SELECT COUNT(DISTINCT user_id) FROM bans \
-                     WHERE machine_id = u.machine_id AND u.machine_id <> '' AND user_id <> u.id) \
+                     WHERE machine_id = CONVERT(u.machine_id USING utf8mb4) COLLATE utf8mb4_unicode_ci \
+                         AND u.machine_id <> '' AND user_id <> u.id) \
                      AS linked_bans, \
                  GREATEST( \
                      COALESCE((SELECT MAX(created_at) FROM user_cautions WHERE user_id = u.id), 0), \

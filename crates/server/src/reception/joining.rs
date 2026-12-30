@@ -12,7 +12,7 @@ use super::form::{is_look, is_mail, is_name, length};
 use super::login::LONGEST_PASSWORD;
 use super::records::{Newcomer, Objection, Trait};
 use super::reset::TOO_SHORT;
-use super::{Answered, Page, Reception, Trouble, reply, wrong, wrong_for};
+use super::{Answered, Enquiry, Page, Reception, Trouble, reply, wrong, wrong_for};
 
 /// How much work it is to find out whether a password is the right one.
 const COST: u32 = 12;
@@ -230,6 +230,14 @@ impl Reception {
                     },
                 ),
             });
+        }
+        if newcomer.look != welcome.look {
+            // What is sold or for the club nobody has from the start.
+            let look = newcomer.look.clone();
+            let fancy = self.ask(|answer| Enquiry::Fancies(look, answer))?;
+            if !fancy.is_granted() {
+                newcomer.look.clone_from(&welcome.look);
+            }
         }
         newcomer.password = hash(&password)?;
         let user = self.store.join(&newcomer, welcome)?;

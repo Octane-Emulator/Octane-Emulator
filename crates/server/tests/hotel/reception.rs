@@ -662,3 +662,23 @@ async fn robots_out(settings: &[(&str, &str)], address: String) -> World {
     house.reception.turnstile.address = address;
     World::open(house, |tables| tables.reception.enrol(7, "secret-7")).await
 }
+
+#[tokio::test]
+async fn nobody_starts_out_in_what_is_sold() {
+    let figures = crate::looks::data_of_figures("newcomers");
+    let mut house = house_with(&[("register.default.look", "hd-9-9")]);
+    house.looks.figures.clone_from(&figures);
+    let world = World::open(house, |_| ()).await;
+    for (name, figure, look) in [
+        ("Ada", "hd-1-2.ch-30", "hd-1-2.ch-30"),
+        ("Bea", "hd-1-2.ch-32", "hd-9-9"),
+    ] {
+        let mut form = newcomer(name, &format!("{name}@example.com"));
+        form["figure"] = json!(figure);
+        let made = world.send(REGISTER, &form).await;
+        assert_eq!(made.status, 200, "{:?}", made.body);
+        let made = world.change(|tables| tables.reception.newcomers.pop());
+        assert_eq!(made.unwrap().look, look, "{name}");
+    }
+    std::fs::remove_file(figures).unwrap();
+}

@@ -46,6 +46,7 @@ use crate::command::Statistics;
 use crate::gauges::Figures;
 use crate::hotel::Message;
 use crate::housekeeping::maintenance::Maintenance;
+use crate::looks::Fancy;
 use crate::pages::{reply, wrong};
 use crate::profile::Chooser;
 use crate::purse::{Booked, Booking};
@@ -78,6 +79,8 @@ pub enum Enquiry {
     IsIn(i32, SyncSender<bool>),
     /// Who came in with this ticket and is still in. It is told once.
     CameWith(Ticket, SyncSender<Option<i32>>),
+    /// What somebody without an account would like to look like, to find out whether they may.
+    Fancies(String, SyncSender<Fancy>),
     /// Somebody has logged out, and is to be shown out if they are in.
     LoggedOut(i32),
     /// Whether somebody is in, and if they are, whether they may spend anything.
