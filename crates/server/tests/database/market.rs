@@ -230,6 +230,39 @@ fn something_is_bought_and_paid_for_later() {
 }
 
 #[test]
+fn a_seller_is_paid_for_what_is_no_longer_there() {
+    let Some(hotel) = market() else { return };
+    assert!(matches!(
+        hotel.store.buy_offer(&errand(1, 8)).unwrap(),
+        Upshot::Sold(_)
+    ));
+    // The buyer has used it up. What is not sold is nothing without its furniture, and a collectible is paid at once.
+    hotel.run(
+        "DELETE FROM items WHERE id IN (1, 2, 25); \
+         UPDATE marketplace_items SET seller_claimed = 0, user_id = 7 WHERE id = 25",
+    );
+    let theirs = hotel.store.offers_of(7).unwrap();
+    let find = |id| theirs.iter().find(|offer| offer.id == id);
+    let sold = find(1).expect("they are owed for it");
+    assert_eq!((sold.state, sold.price), (State::Sold, 150));
+    assert!(sold.ware.is_gone());
+    assert!(find(2).is_none() && find(25).is_none());
+    assert!(!find(30).unwrap().ware.is_gone());
+
+    let told = |offers: &[&Offer]| packet::own_offers(offers, &care(true), now()).unwrap();
+    // It is on no list, for nobody can say what it was, and what it brought is counted all the same.
+    assert_eq!(told(&[sold]).frame()[6..], [0, 0, 0, 150, 0, 0, 0, 0]);
+    let pay = || {
+        let earned = (Currency::CREDITS, 150);
+        hotel.store.collect_sales(7, &[1], earned).unwrap()
+    };
+    assert_eq!(pay().unwrap().after, 1150);
+    assert_eq!(pay(), None);
+    let theirs = hotel.store.offers_of(7).unwrap();
+    assert!(theirs.iter().all(|offer| offer.id != 1));
+}
+
+#[test]
 fn what_somebody_cannot_have_is_offered_to_them_elsewhere() {
     let Some(hotel) = market() else { return };
     let buy = |offer, buyer| hotel.store.buy_offer(&errand(offer, buyer)).unwrap();

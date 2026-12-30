@@ -58,14 +58,17 @@ fn edition(text: &str) -> Option<Limited> {
     (number != 0).then_some(Limited { number, of })
 }
 
-/// What somebody has put up for sale and has not been paid for.
+/// What somebody has put up for sale and has not been paid for. What they have sold is among it even if whoever bought
+/// it has used it up since, for they are owed for it all the same.
 pub(crate) fn offers_of(conn: &mut Conn, user: i32) -> Result<Vec<Offer>, StoreError> {
     let rows: Vec<Row> = conn.exec(
         format!(
             "SELECT b.type, b.sprite_id, b.item_name, i.limited_data AS ltd_data, {} AS poster, m.id, \
-             m.price, m.timestamp, m.sold_timestamp, m.state, m.nft FROM marketplace_items m \
-             INNER JOIN items i ON m.item_id = i.id INNER JOIN items_base b ON i.item_id = b.id \
-             WHERE m.user_id = ? AND m.seller_claimed = 0",
+             m.price, m.timestamp, m.sold_timestamp, m.state, m.nft, b.id IS NOT NULL AS is_there \
+             FROM marketplace_items m \
+             LEFT JOIN items i ON m.item_id = i.id LEFT JOIN items_base b ON i.item_id = b.id \
+             WHERE m.user_id = ? AND m.seller_claimed = 0 \
+                 AND (b.id IS NOT NULL OR (m.state = 2 AND m.nft = 0))",
             poster("b", "i")
         ),
         (user,),
@@ -74,7 +77,11 @@ pub(crate) fn offers_of(conn: &mut Conn, user: i32) -> Result<Vec<Offer>, StoreE
         let mut row = Columns(row);
         Ok(Offer {
             id: row.get("id")?,
-            ware: ware(&mut row)?,
+            ware: if row.flag("is_there")? {
+                ware(&mut row)?
+            } else {
+                Ware::gone()
+            },
             price: row.get("price")?,
             state: State::of(row.get("state")?),
             posted: row.get("timestamp")?,

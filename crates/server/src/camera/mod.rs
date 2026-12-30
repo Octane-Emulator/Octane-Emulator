@@ -197,8 +197,6 @@ pub(crate) struct Album {
     pub(crate) photo: Option<Photo>,
     /// Whether they are buying it, and it is not known what comes of that.
     pub(crate) is_buying: bool,
-    /// When they last published one, in seconds since 1970.
-    pub(crate) published_at: i64,
 }
 
 /// Fills in what the furniture says of a photo: when it was taken, in which room and where it is, and who took it. Their
@@ -284,6 +282,8 @@ pub(crate) struct Takes {
     tried_thumbnail: Option<i64>,
     /// When their day began, and how many photos they have taken since.
     day: (i64, i32),
+    /// When they last published one, in seconds since 1970.
+    pub(crate) published_at: i64,
     /// Whether the hotel is making something for them.
     pub(crate) is_drawing: bool,
 }

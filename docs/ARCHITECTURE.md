@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1993 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1998 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -542,6 +542,7 @@ A room without a paper says `0.0`, but clients that are in it are told the numbe
 |---|---|---|
 | Putting a paper up | shows it, and saves the room and takes the piece away later | shows it once the room has it and the piece is gone, both in one transaction |
 | A paper whose number is longer than the five characters a room has for it | is used up and shown, and not saved | stays with whoever has it |
+| A rented paper | is put up, and stays there for good | stays with whoever has it, who is told why (`room.paper.rented`) |
 | A piece that is not theirs any more in the database | is put up all the same | is taken out of their inventory, and nothing is put up |
 
 The packet is held to the emulator's own class. The rest was read from the Java and tested over a real connection and in both structures of the database.
@@ -914,6 +915,7 @@ A search for nothing in particular is answered from memory for a minute, until s
 | Putting something up, taking it back | is told of along the way | is told of once it is written down |
 | Something that is not the seller's in the database any more | is put up for sale all the same | is not |
 | How something sells, when that cannot be read | half of an answer | no answer |
+| Something that was sold, and that the buyer has used up, thrown away or put in a chest before the seller came back | is not found, so the seller is never paid for it | is paid for. It counts for what they have earned, and is not on their list, for nobody can say what it was |
 | Somebody's own offers | are read when they come in | are read with their belongings, and whoever asks sooner is told as soon as they are |
 
 What is told, the commission, what the hotel keeps, and what is found for 607 questions over the same rows are held to the emulator's own classes, over both structures of the database.
@@ -985,6 +987,7 @@ somebody who claims the reward of one level gets those of all.
 |---|---|---|
 | Paying, the token and what it stands for | one after the other: who paid for what has just run out gets it back, and the ledger has two lines | one transaction, so nothing is written down |
 | Furniture that is given up for something | is deleted afterwards | goes in the same transaction, and has to be theirs and where they say |
+| Rented furniture that a relic could be made of | becomes one, which is theirs for good | stays what it is, as with everything else furniture is given up for |
 | A claim that comes to nothing | leaves a row that says 0 | leaves none |
 | A token of a product that is gone | can make a packet fail | is left out |
 | A token given by a name with other capitals | is written down as it was typed | is written down as the product is called |
@@ -1803,6 +1806,7 @@ The packets are held to what the emulator's own managers answer, with each kind 
 hotel to draw. `camera.render.mode` says which of them the hotel wants, and what is sent is known by its first bytes.
 
 **Taking a photo is limited for a user, not for a visit.** There are some seconds between two and fifty in a day, and neither is forgotten when somebody leaves.
+Nor is when they last published one (`camera.publish.delay`): coming in again would be a way around the wait.
 A photo that was no good costs its turn. One that this hotel does not take in at all does not, since the client could not have known.
 
 **The last photo somebody took is theirs for as long as they are here.** They can buy it, as often as they like, publish it and enter it into the competition, but
@@ -1838,6 +1842,7 @@ wall that ends has only its first drawing; and `overlay` adds up.
 |---|---|---|
 | Buying a photo | takes the money, makes the furniture, writes its number into it, and gives the money back when one fails | all of it is done or nothing |
 | Publishing a photo | takes the money, and gives it back when it cannot be published | the same |
+| How long there is between two photos somebody publishes | is forgotten when they leave, so logging in again is a way around it | is remembered until the hotel closes |
 | A photo with sixteen bits to a colour, or in shades of grey | is written as it came | is written with eight bits and in colour, as it looks |
 | The folder of the pictures for the navigator | is made at the start, and its name has to end with a slash | is made when it is needed, with or without one |
 | Pictures from elsewhere on photos | anything Java reads | PNG, GIF and JPEG; a JPEG may differ by a shade, and grey ones are as they look |

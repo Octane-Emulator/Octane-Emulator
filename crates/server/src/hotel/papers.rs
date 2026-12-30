@@ -81,6 +81,14 @@ impl Hotel {
         let Some(surface) = Surface::of(&paper.definition.name) else {
             return;
         };
+        // It would stay up for good, long after the rent is over.
+        if paper.rented_for >= 0 {
+            let text = self.texts.say(
+                "room.paper.rented",
+                "This is only rented. You can put up what you have bought.",
+            );
+            return self.put_before(id, &text);
+        }
         let Some(from) = guest.furniture.discard(item) else {
             return;
         };

@@ -156,7 +156,8 @@ pub fn offers(offers: &[Lot]) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// What somebody has put up for sale, at this time.
+/// What somebody has put up for sale, at this time. What was sold and is no longer there counts for what they have
+/// earned, and is not on the list.
 ///
 /// # Errors
 ///
@@ -166,8 +167,9 @@ pub fn own_offers(offers: &[&Offer], care: &MarketCare, now: i64) -> Result<Pack
     let earned = offers.iter().filter(waits).map(|offer| offer.price);
     let mut packet = PacketWriter::new(OWN_OFFERS);
     packet.write_i32(earned.fold(0, i32::saturating_add));
-    packet.write_i32(length(offers.len()));
-    for offer in offers {
+    let shown = || offers.iter().filter(|offer| !offer.ware.is_gone());
+    packet.write_i32(length(shown().count()));
+    for offer in shown() {
         packet.write_i32(offer.id);
         packet.write_i32(offer.state.number());
         write_ware(&mut packet, &offer.ware)?;
