@@ -395,6 +395,28 @@ async fn furniture_becomes_a_relic_for_stamps() {
 }
 
 #[tokio::test]
+async fn what_is_rented_becomes_no_relic() {
+    let world = World::open(house(), |tables| {
+        hub(tables);
+        tables.furniture.get_mut(&21).unwrap().rented_until = Some(i64::from(i32::MAX));
+        tables.cabinet.relics[0].price = 0;
+    })
+    .await;
+    let mut client = world.log_in(2).await;
+    client.say(3150, |_| {}).await;
+    client.until(994).await;
+    pass_time(1010).await;
+    client
+        .say(3779, |body| {
+            body.write_i32(21);
+            body.write_string("").unwrap();
+        })
+        .await;
+    assert_eq!(client.until(MINTED).await, [0, 0]);
+    world.change(|tables| assert!(tables.furniture.contains_key(&21)));
+}
+
+#[tokio::test]
 async fn everything_is_passed_on_for_a_fee() {
     let world = World::open(house(), |tables| {
         hub(tables);

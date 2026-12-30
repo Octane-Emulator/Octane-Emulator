@@ -5,7 +5,7 @@ use std::sync::Arc;
 use octane_protocol::PacketReader;
 use octane_server::friend::Friend;
 use octane_server::house::House;
-use octane_server::market::{CollectibleCare, MarketCare};
+use octane_server::market::{CollectibleCare, MarketCare, State, Ware};
 use octane_server::purse::{Currency, Purse};
 use octane_server::sample;
 
@@ -196,6 +196,25 @@ async fn something_is_sold_and_paid_for() {
 }
 
 #[tokio::test]
+async fn a_seller_who_was_away_is_paid_for_what_is_used_up() {
+    let world = World::open(market(), |tables| {
+        people(tables);
+        tables.put_up(1, 10, (1, 150), 1000);
+        let kept = tables.market.offers.get_mut(&1).unwrap();
+        (kept.offer.state, kept.offer.sold) = (State::Sold, 1001);
+        kept.offer.ware = Ware::gone();
+        tables.furniture.remove(&10);
+    })
+    .await;
+    let mut seller = come(&world, 1).await;
+    assert_eq!(own(&mut seller).await, (150, vec![]));
+    ask(&mut seller, 2650, &[]).await;
+    seller.until(CREDITS).await;
+    assert_eq!(world.change(|tables| tables.has(1, -1)), 650);
+    assert_eq!(own(&mut seller).await, (0, vec![]));
+}
+
+#[tokio::test]
 async fn whoever_cannot_have_it_is_told_why() {
     let world = World::open(market(), |tables| {
         people(tables);
@@ -351,7 +370,7 @@ async fn what_is_sold_is_not_taken_back() {
     // Another hotel over the same database has sold it.
     world.change(|tables| {
         let kept = tables.market.offers.get_mut(&1).unwrap();
-        kept.offer.state = octane_server::market::State::Sold;
+        kept.offer.state = State::Sold;
     });
     ask(&mut seller, 434, &[1]).await;
     assert_eq!(seller.until(TAKEN_BACK).await, [0, 0, 0, 1, 0]);

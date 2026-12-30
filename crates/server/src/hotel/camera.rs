@@ -464,7 +464,7 @@ impl Hotel {
         if !self.is_where_taken(id, &photo) {
             return None;
         }
-        let before = guest.album.published_at;
+        let before = self.takes.get(&user).map_or(0, |takes| takes.published_at);
         let since = now.saturating_sub(before);
         if since < pause {
             let wait = Published::Wait(pause.saturating_sub(since), &photo.address);
@@ -486,7 +486,7 @@ impl Hotel {
             address: photo.address,
             now,
         };
-        self.guest_mut(id)?.album.published_at = now;
+        self.takes.entry(user).or_default().published_at = now;
         let shown = photo.clone();
         self.desk.ask(
             key(user),
@@ -514,6 +514,10 @@ impl Hotel {
     ) {
         let care = &self.house.camera;
         let (points, currency) = (care.publish_points, care.publish_currency);
+        if !matches!(paid, Ok(Some(_))) {
+            // Whether they are still here or not: nothing came of it.
+            self.takes.entry(photo.user).or_default().published_at = before;
+        }
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
@@ -528,7 +532,6 @@ impl Hotel {
             self.tell(id, packet::published(Published::Done(&photo.address)));
             return;
         }
-        guest.album.published_at = before;
         match paid {
             Err(error) => {
                 tracing::error!(user = photo.user, %error, "nobody can see a photo");

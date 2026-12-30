@@ -13,6 +13,7 @@ use crate::world::{Client, World, number};
 const PAPER: u16 = 2454;
 const REMOVED: u16 = 159;
 
+const ALERT: u16 = 3801;
 const HANG: u16 = 711;
 const STRIP_LANDSCAPE: u16 = 7020;
 const STRIP: u16 = 7021;
@@ -143,6 +144,35 @@ async fn only_who_may_decorate_does() {
     let mut staff = come(&world, 3, 1).await;
     hang(&mut staff, 30).await;
     assert_eq!(shown(&mut guest).await, is("wallpaper", "102"));
+}
+
+#[tokio::test]
+async fn a_rented_paper_is_not_put_up() {
+    let world = World::with(|tables| {
+        papers(tables);
+        for item in [10, 11, 12] {
+            tables.furniture.get_mut(&item).unwrap().rented_until = Some(i64::from(i32::MAX));
+        }
+    })
+    .await;
+    let mut owner = come(&world, 1, 1).await;
+    for item in [10, 11, 12] {
+        hang(&mut owner, item).await;
+        // They are told why.
+        let told = owner.until(ALERT).await;
+        assert!(String::from_utf8_lossy(&told).contains("rented"), "{item}");
+    }
+    let told = owner.so_far().await;
+    assert!(
+        !told.contains(&PAPER) && !told.contains(&REMOVED),
+        "{told:?}"
+    );
+    assert_eq!(world.change(|t| papers_of(t)), ["0.0", "0.0", "0.0"]);
+    assert!(world.change(|t| {
+        [10, 11, 12]
+            .iter()
+            .all(|item| t.furniture.contains_key(item))
+    }));
 }
 
 #[tokio::test]

@@ -272,3 +272,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   in a single transaction all along.
 - **A number that nothing has yet is not harmless.** A new hotel had seven pages that sell rooms 50 to 56, and no rooms. That looked like offers that do nothing. The fifty-second room somebody made would have been for sale to everybody
   for 30 credits, with a copy of everything in it. Whatever names something by a number it is to get later has to be let go of before anybody can make it.
+- **What somebody is owed must not hang on a thing that somebody else has.** Sales were read together with what was sold. As soon as the buyer had made credits of it, the seller was owed nothing any more, and no test noticed, for in all of
+  them the buyer kept what they had bought. An inner join is a condition: ask what is no longer found once the other row is gone.

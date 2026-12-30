@@ -251,6 +251,25 @@ impl Ware {
         }
     }
 
+    /// What is left of furniture that was sold and is no longer there: nobody can say what it was.
+    #[must_use]
+    pub const fn gone() -> Self {
+        Self {
+            sprite: 0,
+            is_on_wall: false,
+            name: String::new(),
+            limited: None,
+            poster: String::new(),
+            is_collectible: false,
+        }
+    }
+
+    /// Whether it is no longer there.
+    #[must_use]
+    pub const fn is_gone(&self) -> bool {
+        self.name.is_empty()
+    }
+
     /// What the buyer pays for it who is asked for this.
     #[must_use]
     pub const fn for_buyer(&self, price: i32) -> i32 {

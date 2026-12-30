@@ -479,6 +479,11 @@ impl Hotel {
     fn mint_relic(&mut self, id: ConnectionId, user: i32, item: ItemId, wallet: &str) {
         let may = self.house.collectibles.mints && is_wallet_of(user, wallet);
         let guest = self.guest_mut(id).filter(|_| may);
+        // What is only rented is not theirs to give up for something they keep.
+        let guest = guest.filter(|guest| {
+            let held = guest.furniture.get(item);
+            held.is_some_and(|held| held.rented_for < 0)
+        });
         let Some(item) = guest.and_then(|guest| guest.furniture.discard(item)) else {
             return self.tell(id, packet::minted(false));
         };

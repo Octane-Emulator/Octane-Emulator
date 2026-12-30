@@ -10,6 +10,7 @@ use flate2::write::ZlibEncoder;
 use octane_game::furniture::{Kind, Mount};
 use octane_photo::{Limits, Places, seal};
 use octane_protocol::PacketReader;
+use octane_server::account::Account;
 use octane_server::camera::Mode;
 use octane_server::camera::darkroom::DarkroomCare;
 use octane_server::camera::fetch::FetchCare;
@@ -17,6 +18,7 @@ use octane_server::camera::picture::Picture;
 use octane_server::house::House;
 use octane_server::purse::{Currency, Purse};
 use octane_server::sample;
+use serde_json::json;
 
 use crate::memory::Tables;
 use crate::people::{grant, rooms, with};
@@ -73,6 +75,12 @@ fn studio(folder: &Folder) -> House {
     house
 }
 
+/// Lets somebody take photos, and gives them money for it.
+fn equip(account: &mut Account) {
+    grant(account, "acc_camera");
+    account.purse = Purse::new([(Currency::CREDITS, 5), (DIAMONDS, 3)]);
+}
+
 /// User 1 may take photos, has 5 credits and 3 diamonds, and room 1.
 fn photographer(tables: &mut Tables) {
     rooms(tables);
@@ -80,10 +88,7 @@ fn photographer(tables: &mut Tables) {
     let definition = Arc::make_mut(&mut article.definition);
     (definition.kind, definition.mount) = (Kind::named("external_image"), Mount::Wall);
     tables.catalogue.push(article);
-    with(tables, 1, |account| {
-        grant(account, "acc_camera");
-        account.purse = Purse::new([(Currency::CREDITS, 5), (DIAMONDS, 3)]);
-    });
+    with(tables, 1, equip);
     tables.money.insert((1, -1), 5);
     tables.money.insert((1, DIAMONDS.get()), 3);
 }
@@ -222,6 +227,31 @@ async fn a_photo_is_published_once_in_a_while() {
             .collect()
     };
     world.keeps(shown, vec![(1, 1, address)]).await;
+}
+
+#[tokio::test]
+async fn coming_in_again_does_not_shorten_the_wait_to_publish() {
+    let folder = Folder::new("again");
+    let world = World::open(studio(&folder), photographer).await;
+    let publish = async |one: &mut Client| {
+        one.go_to(1).await;
+        snap(one).await;
+        one.say(2068, |_| {}).await;
+        let told = one.until(PUBLISHED).await;
+        let mut told = PacketReader::new(&told);
+        (told.read_bool().unwrap(), told.read_i32().unwrap())
+    };
+    let mut one = world.let_in(1).await;
+    assert_eq!(publish(&mut one).await, (true, 0));
+    // Whoever only loses their line goes on with the same visit, so they have to be gone for good.
+    let (status, _) = world.order("disconnect", json!({"user_id": 1})).await;
+    assert_eq!(status, 0);
+    world.change(|tables| with(tables, 1, equip));
+    let mut one = world.let_in(1).await;
+    let (is_shown, wait) = publish(&mut one).await;
+    assert!(!is_shown);
+    assert!((170..=180).contains(&wait), "{wait}");
+    world.keeps(|tables| tables.published.len(), 1).await;
 }
 
 #[tokio::test]
