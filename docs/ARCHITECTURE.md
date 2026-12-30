@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 78 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1495 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1497 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1987 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1993 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -406,6 +406,9 @@ holds for bots and pets.
 
 **Everything about furniture, bots and pets is written by one clerk**, in the order it happened. When the
 hotel closes, the rooms go first and what they still had to say is written after them.
+That clerk does nothing else, so nobody who logs in waits for a room that is being emptied. What there is a great deal of at once, as when somebody picks up
+all of a room, is written in transactions of 500; if one of them cannot be, its pieces are tried one at a time, and one that is refused does not keep the others
+from being written. The emulator saves them one at a time.
 
 **The crate is laid out by subject.** An account, a room, furniture, bots, pets, chat and a session
 each keep together what they are, what a client is told of them and how they are read from the database. A
@@ -716,6 +719,7 @@ above, go by the order of its hash maps. Players see that order.
 | How many limited copies somebody bought today | is counted while they are in, and read when they come | is counted by the database when they buy one |
 | Where a draw is for a copy | everybody is asked at once | one after the other, and the next is asked when the database has answered |
 | The numbers of a limited edition | shuffled, or highest first | shuffled, or lowest first |
+| An offer without end that says some were sold, as one that was limited before | is left out of the shop | is sold. There are 14 in a new hotel, all on pages for staff |
 | What somebody bought lately | is kept while they are in, and is read when they come | is read when they open the page |
 
 Buying is in [`hotel/buying.rs`](../crates/server/src/hotel/buying.rs), and begins with everything that can be told at
@@ -1183,6 +1187,8 @@ there are only so many of: the copy is an ordinary one.
 | Somebody who has as many rooms as they may | is told before they pay, by a count from before | is told by a count in that transaction |
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
 | Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
+| A page for a room there is not, as the seven that a new hotel has for rooms 50 to 56 | sells whichever room gets the number later, with all that its owner has in it | is closed for good when the shop is read, and is for no room |
+| A page that sells a room of somebody whose rank has no `acc_supporttool` | is like any other | is told of in the log whenever the shop is read, and is for sale: it may be meant |
 
 ## Events in rooms
 
@@ -2695,7 +2701,7 @@ On four processors, of the 500 ms there are for a cycle:
 
 | | Takes |
 |---|---|
-| 1500 people in one room | 103 ms, at worst 163 |
+| 1500 people in one room | 36 ms, at worst 48 |
 | 7000 boxes, as much of it as the emulator allows | 4 ms |
 | 7000 boxes, all of which go off: 70000 times a second | 152 ms, at worst 161; 8800 packets for 20 people, where one for each stack were 1.4 million |
 | both at once | 253 ms, at worst 271 |

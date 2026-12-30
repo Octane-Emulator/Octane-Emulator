@@ -390,9 +390,9 @@ impl Hotel {
                     items.retain(|item| {
                         item.owner.id == user && item.definition.kind.nature != Nature::Note
                     });
-                    for item in &items {
-                        store.put_away(item)?;
-                    }
+                    let (away, outcome) = store.put_all_away(items);
+                    outcome?;
+                    items = away;
                 }
                 Ok((count, items))
             },

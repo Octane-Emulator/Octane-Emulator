@@ -211,7 +211,7 @@ pub use settings::Change;
 pub use teleporters::Way;
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
-const CLERKS: usize = 8;
+const CLERKS: usize = 9;
 
 /// Something the hotel has to know.
 #[derive(Debug)]

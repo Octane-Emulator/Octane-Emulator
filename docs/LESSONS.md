@@ -264,3 +264,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **What is written down in a moment is not there at all before.** A test that waits for a number to be right has to put up with its entry being absent: `get`, not `[...]`.
 - **What waits for different rooms does not come back in the order it was asked.** Somebody who chose two gifts one after the other got the second now and then, and a test that failed
   one time in 25 was right about it. What may happen once only is taken note of when it is asked for, and not when it is done.
+- **Look at a profile before saying what is slow.** A full room was thought to be busy telling everybody everything. Six tenths of it went into finding the way, and most of that into looking all over the floor for a way to
+  squares that somebody stood on. What can be known from the target alone is asked first, and whether a step would be of any use before whether it may be taken. The old search was run beside the new one over 4.5 million questions to
+  see that nobody walks any other way.
+- **A list that stops at the first thing that is refused loses the rest.** Three thousand pieces out of a room were written down one at a time, each with a wait for the disk, while every purchase in the hotel waited behind them for two
+  seconds. If one was refused, those after it were in the room again once the hotel had been restarted. Many of a kind go in one transaction, and one at a time only if that fails. Copying a room looked worse and was not: it had been
+  in a single transaction all along.
+- **A number that nothing has yet is not harmless.** A new hotel had seven pages that sell rooms 50 to 56, and no rooms. That looked like offers that do nothing. The fifty-second room somebody made would have been for sale to everybody
+  for 30 credits, with a copy of everything in it. Whatever names something by a number it is to get later has to be let go of before anybody can make it.

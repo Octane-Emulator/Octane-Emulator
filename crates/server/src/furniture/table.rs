@@ -477,7 +477,10 @@ pub(crate) fn put<C: Queryable>(
 
 /// Writes down that a copy is in no room, and its state. A box is no longer set to anything then, and a Link is on no
 /// network.
-pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
+pub(crate) fn put_away<C: Queryable>(
+    conn: &mut Prepared<C>,
+    item: &Item,
+) -> Result<(), StoreError> {
     let nature = item.definition.kind.nature;
     if nature == Nature::Link {
         link::forget(conn, item.id)?;

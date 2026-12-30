@@ -12,7 +12,7 @@ use octane_game::{Command, Item, ItemId, Purpose};
 use octane_net::ConnectionId;
 
 use super::entrance::key;
-use super::ledger::MOVABLES;
+use super::ledger::{MOVABLES, put_away};
 use super::{Hotel, Message, Moment};
 use crate::furniture::packet::out_of_date;
 use crate::purse::{Booking, Currency, MoneyCare, Payout, Verdict, Worth, packet};
@@ -300,13 +300,7 @@ impl Hotel {
             self.tell_balance(user, currency, amount);
         }
         // The room is rid of it, so it has to be with them.
-        for item in &kept {
-            let item = item.clone();
-            self.desk
-                .note(MOVABLES, "whose furniture is", move |store| {
-                    store.put_away(&item)
-                });
-        }
+        put_away(&self.desk, kept.clone());
         self.given_back(kept);
     }
 

@@ -2,11 +2,12 @@
 
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use octane_game::furniture::{Record, Spot};
 use octane_game::{Held, ItemId, Keeper, VariableEntry};
 use octane_server::sample;
-use octane_server::store::{Change, Desk, Store};
+use octane_server::store::{ALONE, Change, Desk, Store};
 
 use crate::memory::Memory;
 
@@ -76,4 +77,55 @@ fn what_changes_all_the_time_is_written_down_once_the_desk_gets_to_it() {
     let state = |id: i32| tables.furniture[&id].state.as_str();
     assert_eq!((state(1), state(2)), ("1999", "999"));
     assert_eq!(seen.lock().unwrap().as_deref(), Some("999"));
+}
+
+#[test]
+fn nobody_waits_for_what_goes_from_hand_to_hand() {
+    let store: Arc<dyn Store> = Arc::new(Memory::default());
+    let (inbox, _answers) = channel();
+    let desk = Desk::open(3, &store, inbox).unwrap();
+    let (done, dones) = channel();
+    let report = |key: u64| {
+        let done = done.clone();
+        desk.note(key, "a report", move |_| {
+            done.send(key).ok();
+            Ok(())
+        });
+    };
+
+    let (go_on, waits) = channel::<()>();
+    desk.note(ALONE, "a room that is emptied", move |_| {
+        waits.recv().ok();
+        Ok(())
+    });
+    report(ALONE);
+    // Whatever a user is called, and whatever else has a key of its own.
+    let others: Vec<u64> = (0..12).chain(ALONE - 12..ALONE).collect();
+    for &key in &others {
+        report(key);
+    }
+    let mut seen: Vec<u64> = (0..others.len())
+        .map(|_| dones.recv_timeout(Duration::from_secs(20)).unwrap())
+        .collect();
+    seen.sort_unstable();
+    assert_eq!(seen, others);
+    assert!(
+        dones.try_recv().is_err(),
+        "what is asked by the same key does"
+    );
+    go_on.send(()).unwrap();
+    assert_eq!(dones.recv_timeout(Duration::from_secs(20)), Ok(ALONE));
+}
+
+#[test]
+fn a_clerk_who_is_the_only_one_does_everything() {
+    let store: Arc<dyn Store> = Arc::new(Memory::default());
+    let (inbox, _answers) = channel();
+    let desk = Desk::open(1, &store, inbox).unwrap();
+    for key in [0, 1, 7, ALONE - 1, ALONE] {
+        desk.note(key, "something", |_| Ok(()));
+    }
+    let book = desk.errands();
+    assert_eq!(book.given, 5);
+    drop(desk);
 }

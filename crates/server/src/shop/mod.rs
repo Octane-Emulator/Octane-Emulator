@@ -36,6 +36,7 @@ pub use purchase::{
 
 use octane_game::furniture::Limited;
 
+use crate::bundle::PlayersRoom;
 use crate::club::{Plan, Plans};
 use crate::furniture::Catalogue;
 use crate::order::{self, Slots};
@@ -189,6 +190,8 @@ pub struct Assortment {
     pub plans: Vec<Plan>,
     /// What the hotel may hold out to everybody.
     pub deals: Vec<Deal>,
+    /// The rooms of players that are for sale, which may not be meant.
+    pub players_rooms: Vec<PlayersRoom>,
 }
 
 /// The pages of one of the two shops, and what they sell.
@@ -249,6 +252,8 @@ impl Shop {
             wrapping,
             plans,
             deals,
+            // Whoever runs the hotel has been told.
+            players_rooms: _,
         } = assortment;
 
         for offer in &mut offers {

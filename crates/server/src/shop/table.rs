@@ -40,7 +40,7 @@ pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
         "an offer",
         offer,
     );
-    let pages = read(
+    let mut pages = read(
         conn.exec(
             "SELECT id, parent_id, caption_save, caption, page_layout, icon_image, min_rank, \
                      order_num, visible, enabled, club_only, catalog_mode, page_headline, \
@@ -52,9 +52,14 @@ pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
         "a page",
         page,
     );
-    bundles::look_into_rooms(conn, &pages, &mut offers)?;
+    bundles::look_into_rooms(conn, &mut pages, &mut offers)?;
+    let players_rooms = bundles::players_rooms(conn, &pages).unwrap_or_else(|error| {
+        tracing::error!(%error, "it is not known whose rooms are for sale");
+        Vec::new()
+    });
     Ok(Assortment {
         pages,
+        players_rooms,
         builders_pages: read(
             conn.exec(
                 "SELECT id, parent_id, caption AS caption_save, caption, page_layout, icon_image, \

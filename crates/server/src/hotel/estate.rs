@@ -439,16 +439,17 @@ fn clear_away(
 ) -> Result<(), StoreError> {
     let belongings = &mut cleared.belongings;
     store.end_loans(room)?;
-    for mut item in catalogue.items(store.furniture_in(room)?, now) {
+    let mut items = catalogue.items(store.furniture_in(room)?, now);
+    items.retain(|item| item.definition.kind.nature != Nature::Note);
+    for item in &mut items {
         // One that is taken out of a room shows nothing until it is somewhere again.
         if let Some(board) = &mut item.scores {
             Arc::make_mut(board).go_blank();
         }
-        if item.definition.kind.nature != Nature::Note {
-            store.put_away(&item)?;
-            belongings.furniture.push(item);
-        }
     }
+    let (away, outcome) = store.put_all_away(items);
+    belongings.furniture.extend(away);
+    outcome?;
     for lodger in store.bots_in(room)? {
         let mut bot = lodger.bot;
         bot.dance = 0;

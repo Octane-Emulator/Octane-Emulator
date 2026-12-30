@@ -144,6 +144,16 @@ impl MySqlStore {
         Ok(work.commit()?)
     }
 
+    /// Notes of all of these that they are in no room, or of none of them.
+    fn put_together_away(&self, items: &[Item]) -> Result<(), StoreError> {
+        let mut conn = self.database.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        for item in items {
+            furniture::put_away(&mut work, item)?;
+        }
+        Ok(work.commit()?)
+    }
+
     /// A connection to it.
     #[track_caller]
     pub(crate) fn conn(&self) -> Result<Prepared<PooledConn>, StoreError> {
@@ -955,6 +965,25 @@ impl Store for MySqlStore {
         furniture::put_away(&mut self.database.conn()?, item)
     }
 
+    fn put_all_away(&self, items: Vec<Item>) -> (Vec<Item>, Result<(), StoreError>) {
+        let mut outcome = Ok(());
+        let mut away = Vec::with_capacity(items.len());
+        for some in items.chunks(CHANGES_AT_ONCE) {
+            // One at a time has the database write to its disk for each, which is what takes long.
+            if some.len() > 1 && self.put_together_away(some).is_ok() {
+                away.extend_from_slice(some);
+                continue;
+            }
+            for item in some {
+                match self.put_away(item) {
+                    Ok(()) => away.push(item.clone()),
+                    Err(error) => outcome = outcome.and(Err(error)),
+                }
+            }
+        }
+        (away, outcome)
+    }
+
     fn discard_run_out(
         &self,
         item: ItemId,
@@ -1097,10 +1126,15 @@ impl Store for MySqlStore {
 
     fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError> {
         let mut conn = self.database.conn()?;
-        Ok(conn.exec_batch(
-            "DELETE FROM items WHERE id = ? AND room_id <= 0",
-            items.iter().map(|item| (item.get(),)),
-        )?)
+        for some in items.chunks(CHANGES_AT_ONCE) {
+            let mut work = conn.transaction(TxOpts::default())?;
+            work.exec_batch(
+                "DELETE FROM items WHERE id = ? AND room_id <= 0",
+                some.iter().map(|item| (item.get(),)),
+            )?;
+            work.commit()?;
+        }
+        Ok(())
     }
 
     fn fauna(&self) -> Result<Fauna, StoreError> {

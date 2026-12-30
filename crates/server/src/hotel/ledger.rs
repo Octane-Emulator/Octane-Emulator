@@ -14,12 +14,12 @@ use super::commons::Written;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::furniture::window;
-use crate::store::{Change, Desk};
+use crate::store::{ALONE, Change, Desk};
 use crate::wired::stored;
 
 /// The key at the desk for everything that goes from hand to hand and from room to room. It is one
-/// for all of it: whoever looks something up next has to find it where it was last put.
-pub(super) const MOVABLES: u64 = u64::MAX;
+/// for all of it: whoever looks something up next has to find it where it was last put. Nothing else waits for it.
+pub(super) const MOVABLES: u64 = ALONE;
 
 /// Passes on to the hotel what a room writes down.
 ///
@@ -369,9 +369,9 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
 }
 
 /// Has it taken down that things are with whom they belong to.
-fn put_away(desk: &Desk, items: Vec<Item>) {
+pub(super) fn put_away(desk: &Desk, items: Vec<Item>) {
     desk.note(MOVABLES, "whose furniture is", move |store| {
-        items.iter().try_for_each(|item| store.put_away(item))
+        store.put_all_away(items).1
     });
 }
 

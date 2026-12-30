@@ -64,7 +64,9 @@ impl StoredOffer {
         if self.amount <= 0 {
             return Some("there is less than one of it");
         }
-        if self.sold < 0 || self.edition < 0 || self.sold > self.edition {
+        // Of what there is no end to it says nothing how many are sold. It is what is left of when there was one.
+        let is_oversold = self.edition > 0 && self.sold > self.edition;
+        if self.sold < 0 || self.edition < 0 || is_oversold {
             return Some("there cannot be this many sold");
         }
         None
@@ -202,5 +204,28 @@ impl Offer {
             .split(';')
             .find_map(|part| part.strip_prefix("figure:"))
             .unwrap_or(details)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StoredOffer;
+
+    #[test]
+    fn only_what_there_is_an_end_to_can_be_sold_too_often() {
+        let is_sold = |edition, sold| {
+            let offer = StoredOffer {
+                id: 1,
+                amount: 1,
+                edition,
+                sold,
+                ..StoredOffer::default()
+            };
+            offer.problem().is_none()
+        };
+        assert!(is_sold(10, 0) && is_sold(10, 10));
+        assert!(!is_sold(10, 11), "more than there are");
+        assert!(is_sold(0, 14), "it was limited once, and is no more");
+        assert!(!is_sold(0, -1) && !is_sold(-1, 0));
     }
 }
