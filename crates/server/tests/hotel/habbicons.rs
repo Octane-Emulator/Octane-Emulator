@@ -214,7 +214,7 @@ async fn somebody_buys_a_collection_and_claims_what_there_is_for_it() {
     ask(&mut one, 9466, 71).await;
     assert_eq!(numbers(&one.until(CHANGED).await), [71, 2]);
     ask(&mut one, 9466, 71).await;
-    assert_eq!(one.so_far().await, [OWNED, NEW_THINGS, OWNED, NEW_THINGS]);
+    assert_eq!(one.hear(4).await, [OWNED, NEW_THINGS, OWNED, NEW_THINGS]);
 }
 
 #[tokio::test]

@@ -108,6 +108,43 @@ async fn the_tour_ends_with_a_gift() {
 }
 
 #[tokio::test]
+async fn the_first_gift_that_is_chosen_is_the_one_that_is_given() {
+    let world = World::open(generous(), |tables| {
+        hotel(tables);
+        tables.newcomers.gifts = ["1", "2"]
+            .map(|room| StarterGift {
+                what: Starter::Room(room.to_owned()),
+                picture: String::new(),
+            })
+            .into();
+        tables.sold = Some(Sold::Done {
+            room: 1,
+            name: String::new(),
+            paid: Vec::new(),
+            badges: Vec::new(),
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    // Room 1 is open and has things to write down before it can be copied. Room 2 has not.
+    one.go_to(1).await;
+    for place in [0, 1] {
+        one.say(1822, |body| {
+            for number in [1, 1, 3, place] {
+                body.write_i32(number);
+            }
+        })
+        .await;
+    }
+    assert_eq!(number(&one.until(FORWARD).await), 1);
+    let sales = |tables: &Tables| {
+        let sales = tables.sales.iter();
+        sales.map(|sale| sale.room).collect::<Vec<_>>()
+    };
+    world.keeps(sales, vec![1]).await;
+}
+
+#[tokio::test]
 async fn whoever_has_seen_enough_is_left_alone() {
     let world = World::open(generous(), hotel).await;
     let mut one = world.log_in(1).await;

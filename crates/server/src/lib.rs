@@ -135,3 +135,11 @@ pub use hotel::Hotel;
 pub use house::{House, Settings};
 pub use knowledge::Knowledge;
 pub use server::{Doors, RunError, Window, run};
+
+/// Which release this is, as in `1.04`. Whoever builds it for themselves has what `Cargo.toml` says instead.
+///
+/// `release.yml` numbers them, and tells it to the compiler in `OCTANE_VERSION`. Cargo knows no versions of two parts.
+pub const VERSION: &str = match option_env!("OCTANE_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};

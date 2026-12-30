@@ -81,6 +81,7 @@ fn toured(row: &[&str], line: &str) {
         is_over: row[1] == "1",
         step: number(row[2]),
         is_shown: false,
+        has_chosen: false,
         is_rewarded: row[3] == "1",
     };
     let gifts = shown(row[5]);

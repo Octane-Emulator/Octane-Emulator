@@ -211,13 +211,18 @@ impl Hotel {
         );
     }
 
-    fn give_starter(&self, id: ConnectionId, what: Starter, now: Moment) {
-        let Some(guest) = self
-            .guest(id)
-            .filter(|guest| !guest.account.tour.is_rewarded)
-        else {
+    fn give_starter(&mut self, id: ConnectionId, what: Starter, now: Moment) {
+        let Some(guest) = self.guest_mut(id) else {
             return;
         };
+        let tour = &mut guest.account.tour;
+        if tour.is_rewarded || tour.has_chosen {
+            return;
+        }
+        // The first they choose is what they get. Rooms take longer over writing down what is in them the one time than the
+        // other, so what is chosen after it could be made before it.
+        tour.has_chosen = true;
+        let Some(guest) = self.guest(id) else { return };
         let account = &guest.account;
         let user = account.id;
         let making = match what {

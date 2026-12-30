@@ -132,7 +132,7 @@ impl<W: Write> Console<W> {
         mut open: impl AsyncFnMut() -> Result<H, Trouble>,
         asked: impl AsyncFn(),
     ) -> ExitCode {
-        self.say(concat!("Octane-Emulator ", env!("CARGO_PKG_VERSION")));
+        self.say(&format!("Octane-Emulator {}", octane_server::VERSION));
         loop {
             self.say("Opening the hotel...");
             let opened = tokio::select! {
