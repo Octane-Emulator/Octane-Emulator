@@ -2,6 +2,7 @@
 
 pub(super) mod gifts;
 mod homes;
+mod luck;
 mod people;
 mod reading;
 mod rooms;
@@ -66,6 +67,7 @@ impl Hotel {
             Order::Host(hosting) => return self.host_for_site(by, &hosting, now),
             Order::SendRoom { user, page } => return self.send_room_of(by, user, page),
             Order::CopyRoom { user, room } => return self.copy_room_for(by, user, room),
+            Order::Raffle { user, item } => return self.raffle_for(by, user, item),
             Order::Admit {
                 user,
                 guild,

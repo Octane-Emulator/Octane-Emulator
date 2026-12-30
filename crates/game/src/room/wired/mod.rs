@@ -127,6 +127,7 @@ pub(super) use event::{Cause, Event};
 pub(super) use filming::View;
 use following::Follower;
 use gauges::Gauges;
+pub use gifts::PrizeCall;
 use gravity::Gravity;
 pub use gravity::GravityRules;
 use jiff::tz::TimeZone;

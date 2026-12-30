@@ -9,6 +9,7 @@ use octane_server::purse::Purse;
 use octane_server::sample;
 use octane_server::shop::{Assortment, StoredOffer, StoredPage};
 use octane_server::wired::Masks;
+use serde_json::json;
 
 use crate::achievements::count;
 use crate::memory::Tables;
@@ -123,6 +124,67 @@ async fn everybody_wins_each_prize_once() {
         let won: Vec<i32> = tables.won.iter().map(|(_, _, claim)| claim.prize).collect();
         assert_eq!(won, [1, 2, 3, 4]);
     });
+}
+
+#[tokio::test]
+async fn a_website_has_a_box_give_somebody_its_prize_wherever_they_are() {
+    let setup = raffle(0, 1, false, &[("credits#50", 100)]);
+    let lie = boxes(("wf_act_give_reward", setup), None);
+    let world = World::with(|tables| {
+        lie(tables);
+        tables.ranks_of = (1..=3).map(|user| (user, 1)).collect();
+        let nothing = raffle(0, 0, false, &[]);
+        lay(tables, ASKS, "wf_act_give_reward", nothing, 3);
+        let never = raffle(9, 0, false, &[("credits#50", 0)]);
+        lay(tables, 13, "wf_act_give_reward", never, 4);
+        // Somebody has this one with them.
+        lay(
+            tables,
+            14,
+            "wf_act_give_reward",
+            raffle(0, 0, false, &[]),
+            5,
+        );
+        tables.furniture.get_mut(&14).unwrap().place.room = 0;
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut two = world.log_in(2).await;
+    let give = |user: i32, item: i32| {
+        let data = json!({"user_id": user, "wired_item_id": item});
+        world.order("givewiredreward", data)
+    };
+    let refused = |why: &str| (1, why.to_owned());
+    assert_eq!(give(3, GIVES).await, refused("user is offline"));
+    assert_eq!(give(99, GIVES).await, (2, "user not found".to_owned()));
+    for other in [SAYS, 14, 99] {
+        assert_eq!(
+            give(1, other).await,
+            refused("wired reward box not found"),
+            "{other}"
+        );
+    }
+    let empty = refused("wired reward box has no prizes");
+    assert_eq!(give(1, ASKS).await, empty);
+
+    // Nobody is in the room, nor has been.
+    assert_eq!(give(1, GIVES).await, (0, String::new()));
+    one.until(CREDITS).await;
+    assert_eq!(number(&one.until(OUTCOME).await), 6);
+    assert_eq!(world.change(|tables| tables.has(1, -1)), 50);
+    let none = refused("no reward given");
+    assert_eq!(give(2, GIVES).await, none);
+    assert_eq!(number(&two.until(OUTCOME).await), 0, "there was only one");
+    assert_eq!(give(2, 13).await, none);
+    assert_eq!(number(&two.until(OUTCOME).await), 4, "nothing was drawn");
+    world
+        .wait_for(|tables| tables.furniture[&GIVES].setup.contains("\"given\":1"))
+        .await;
+
+    // The same while the room is open.
+    one.go_to(1).await;
+    assert_eq!(give(1, 13).await, none);
+    assert_eq!(number(&one.until(OUTCOME).await), 4);
 }
 
 #[tokio::test]

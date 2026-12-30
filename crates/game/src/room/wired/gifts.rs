@@ -1,5 +1,6 @@
 //! What boxes give people, and what conditions ask of what they have.
 
+use std::fmt;
 use std::sync::Arc;
 
 use super::event::Who;
@@ -10,7 +11,63 @@ use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
 
+/// What the hotel does once it knows what there is to win.
+type Told = Box<dyn FnOnce(Option<Raffle>) + Send>;
+
+/// The hotel wants to know what there is to win in a box.
+///
+/// It always hears something: that there is no such box if the room is gone before it gets to this.
+pub struct PrizeCall {
+    item: ItemId,
+    tell: Option<Told>,
+}
+
+impl PrizeCall {
+    /// A question about this box. `tell` is given what is in it, or nothing if it is not here or has no prizes to give.
+    pub fn new(item: ItemId, tell: impl FnOnce(Option<Raffle>) + Send + 'static) -> Self {
+        Self {
+            item,
+            tell: Some(Box::new(tell)),
+        }
+    }
+
+    fn answer(mut self, raffle: Option<Raffle>) {
+        if let Some(tell) = self.tell.take() {
+            tell(raffle);
+        }
+    }
+}
+
+impl Drop for PrizeCall {
+    fn drop(&mut self) {
+        if let Some(tell) = self.tell.take() {
+            tell(None);
+        }
+    }
+}
+
+impl fmt::Debug for PrizeCall {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PrizeCall")
+            .field("item", &self.item)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<C: Client> Room<C> {
+    /// Says what there is to win in a box.
+    pub(super) fn tell_of_prizes(&self, call: PrizeCall) {
+        let placed = self.wired.boxes.get(&call.item);
+        let raffle = placed.and_then(|placed| match &*placed.setup {
+            Setup::Effect(Effect {
+                deed: Deed::Raffle(raffle),
+                ..
+            }) => Some(Raffle::clone(raffle)),
+            _ => None,
+        });
+        call.answer(raffle);
+    }
+
     /// Has the hotel give people something, or take it from them.
     pub(super) fn grant(&mut self, scene: &Scene, gift: &Gift) {
         for visit in self.visitors_for(gift.users, scene) {

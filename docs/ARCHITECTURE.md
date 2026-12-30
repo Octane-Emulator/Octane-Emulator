@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1973 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1975 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1095,7 +1095,7 @@ sees it at once, and of whoever is not only the database is changed.
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
 These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `executecommand`, `forwarduser`, `giveroomad`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
-`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givehabbicon`, `givemarketplacetokens`, `givenickicon`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giveprefix`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `housekeeping`, `ignoreuser`,
+`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givehabbicon`, `givemarketplacetokens`, `givenickicon`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giveprefix`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `givewiredreward`, `hotelalert`, `housekeeping`, `ignoreuser`,
 `imagealertuser`, `imagehotelalert`, `livecamticket`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `reloadcontent`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser`, `updatecatalog`, `updateitems`, `updatesoundboard`, `updateuser`, `updatewheel` and `updatewordfilter`.
 
 | | The emulator | Here |
@@ -1143,7 +1143,8 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `stressstart`, `stressstatus` and `stressstop` have a room filled to see how much it carries; see "Filling rooms to measure". They are unknown unless `stress.enabled` is on.
 
-Not here yet: `givewiredreward`, by which a website has a wired box give somebody its prize. It is an unknown command.
+`givewiredreward` has a wired box give somebody a prize, as if it had gone off for them ([`rcon/luck.rs`](../crates/server/src/hotel/rcon/luck.rs)). They have to be in the hotel, in whatever room. The room of the box is opened for it if it is not, is asked
+what there is to win (`WiredCommand::TellOfPrizes`), and closes again. From there it goes the way of every other prize: the same limits hold, and the same window tells them. The website hears only whether they have won. This was read from the Java and tested, not compared.
 
 Nobody has tried it with a real website.
 
@@ -1156,7 +1157,6 @@ ask is `*`, a group (`economy:*`) or one order. The orders are those of RCON and
 | | The emulator | Here |
 |---|---|---|
 | `::1` in `cms.api.allowed`, as it is unless somebody says otherwise | is no address anybody has: Java writes it in full | is this machine |
-| `GET /api/cms/commands` | names `givewiredreward` too | names what the hotel does |
 | Something else than a text for the name of an order | ends the connection | is no name |
 | A page in a browser that may read the hotel's answers (`ws.whitelist`) | may not read these | may, if it can sign |
 | What a key may do in a second (`rate_limit.*`), once it is changed | holds for who has not asked for ten minutes | holds at once |

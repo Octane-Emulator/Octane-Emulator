@@ -35,6 +35,11 @@ impl PrizeRecords for MySqlStore {
         Ok(drawn)
     }
 
+    fn room_with(&self, item: ItemId) -> Result<Option<i32>, StoreError> {
+        let room = "SELECT room_id FROM items WHERE id = ? LIMIT 1";
+        Ok(self.conn()?.exec_first(room, (item.get(),))?)
+    }
+
     fn forget_prizes(&self, item: ItemId) -> Result<(), StoreError> {
         Ok(self.conn()?.exec_drop(
             "DELETE FROM wired_rewards_given WHERE wired_item = ?",

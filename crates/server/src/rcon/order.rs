@@ -162,6 +162,13 @@ pub enum Order {
         /// Which other.
         room: i32,
     },
+    /// Have a wired box give somebody a prize.
+    Raffle {
+        /// Whom.
+        user: i32,
+        /// Which.
+        item: i32,
+    },
     /// Have somebody be in a guild.
     Admit {
         /// Whom.
@@ -707,6 +714,11 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
             let user = data.user();
             data.verdict().map(|()| Order::SendRoom { user, page })
         }
+        "givewiredreward" => {
+            let user = data.user();
+            let item = data.positive("wired_item_id", "invalid wired item");
+            data.verdict().map(|()| Order::Raffle { user, item })
+        }
         "givegroupmembership" => {
             let runs_it = data.flag("admin");
             let guild = data.positive("group_id", "invalid group");
@@ -796,7 +808,7 @@ fn stress(key: &str, data: &mut Data<'_>, limits: &StressLimits) -> Result<Order
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 66] = [
+    pub const KEYS: [&'static str; 67] = [
         "alertuser",
         "banuser",
         "changeroomowner",
@@ -836,6 +848,7 @@ impl Order {
         "givetrophy",
         "giveuserclothing",
         "givewheelspins",
+        "givewiredreward",
         "hotelalert",
         "housekeeping",
         "ignoreuser",
@@ -994,7 +1007,7 @@ mod tests {
         assert_eq!(ask(&care, data), Ok(Order::Fill(wanted)));
         let stop = Order::read("stress_stop", &json!({"room_id": 4}), &care);
         assert_eq!(stop, Ok(Order::EmptyFilled(4)));
-        assert_eq!(Order::keys(&care).count(), 69);
+        assert_eq!(Order::keys(&care).count(), 70);
     }
 
     #[test]

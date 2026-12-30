@@ -117,6 +117,12 @@ impl PrizeRecords for Memory {
         Ok(Drawn::Won(winnings))
     }
 
+    fn room_with(&self, item: ItemId) -> Result<Option<i32>, StoreError> {
+        let tables = self.tables()?;
+        let stored = tables.furniture.get(&item.get());
+        Ok(stored.map(|stored| stored.place.room))
+    }
+
     fn forget_prizes(&self, item: ItemId) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.won.retain(|(from, _, _)| *from != item.get());

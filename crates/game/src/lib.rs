@@ -37,12 +37,12 @@ pub use room::{
     Keys, Lead, Lease, Ledger, Lens, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan,
     LogLevel, LogQuery, LookLimits, MenuOf, Monitor, MonitorRules, MonitorWish, Moved, MusicOrder,
     MusicRules, Naming, Needs, Objection, Ongoing, Order, OtherRoom, Outfit, Pad, Pair, PieceWish,
-    Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket, Presence, Profile,
-    PromiseWish, Provision, Purpose, Question, Redrawing, Rests, Results, Rights, RollerRules,
-    Room, Score, ScreenOrder, SetNumber, Settings, Shape, SharedNews, Shipment, Shove, Space,
-    Stage, Step, Stock, Survey, Sway, TableEntry, Talker, Telling, Told, Tool, ToolWish, Trouble,
-    Understanding, Unpacked, Upkeep, VariableEntry, Video, VisitId, Voice, Wanted, WebCall,
-    WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules, Writing,
+    Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket, Presence, PrizeCall,
+    Profile, PromiseWish, Provision, Purpose, Question, Redrawing, Rests, Results, Rights,
+    RollerRules, Room, Score, ScreenOrder, SetNumber, Settings, Shape, SharedNews, Shipment, Shove,
+    Space, Stage, Step, Stock, Survey, Sway, TableEntry, Talker, Telling, Told, Tool, ToolWish,
+    Trouble, Understanding, Unpacked, Upkeep, VariableEntry, Video, VisitId, Voice, Wanted,
+    WebCall, WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules, Writing,
     mystery_colour, squares_taken,
 };
 pub use room::{

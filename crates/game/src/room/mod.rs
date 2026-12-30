@@ -163,9 +163,10 @@ pub use wired::{
     Change, Construction, Delivery, Dispatch, Errand, Exit, Face, Fate, Finding, Gain,
     GravityRules, Held, HolderQuery, Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel,
     LogQuery, LookLimits, Material, MenuOf, Monitor, MonitorRules, MonitorWish, Needs, OtherRoom,
-    PieceWish, Provision, Rests, SetNumber, SharedNews, Shipment, Spare, Stock, Supplies, Sway,
-    TableEntry, Telling, Told, ToolWish, Trouble, Understanding, Upkeep, VariableEntry, WebCall,
-    WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules,
+    PieceWish, PrizeCall, Provision, Rests, SetNumber, SharedNews, Shipment, Spare, Stock,
+    Supplies, Sway, TableEntry, Telling, Told, ToolWish, Trouble, Understanding, Upkeep,
+    VariableEntry, WebCall, WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass,
+    WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position, Tells};

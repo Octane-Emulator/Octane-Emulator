@@ -15,8 +15,8 @@ use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::contracts::DEALING;
 use crate::room::wired::event::Who;
 use crate::room::wired::{
-    BoardWish, Construction, Delivery, Exit, Face, LinkWish, Loan, MenuOf, MonitorWish, SharedNews,
-    Supplies, Telling, ToolWish, WebCall,
+    BoardWish, Construction, Delivery, Exit, Face, LinkWish, Loan, MenuOf, MonitorWish, PrizeCall,
+    SharedNews, Supplies, Telling, ToolWish, WebCall,
 };
 use crate::room::{Command, Room};
 
@@ -103,6 +103,8 @@ pub enum WiredCommand {
     KeepTime(TimeZone),
     /// Somebody has won something out of a box, which was set to this.
     CountPrize(ItemId, Box<Raffle>),
+    /// The hotel wants to know what there is to win in a box.
+    TellOfPrizes(PrizeCall),
     /// Somebody has pressed a key, by the client's number.
     PressKey(VisitId, i32),
     /// Somebody has clicked whoever goes by this number in the room, and their client tells of it in one of two ways.
@@ -145,6 +147,7 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
             WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
+            WiredCommand::TellOfPrizes(call) => self.tell_of_prizes(call),
             WiredCommand::Tool(visit, wish) => self.see_to_tools(visit, wish),
             WiredCommand::Board(visit, wish) => self.see_to_boards(visit, wish),
             WiredCommand::Browse(call) => self.browse(call),

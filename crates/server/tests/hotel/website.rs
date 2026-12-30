@@ -84,7 +84,14 @@ async fn a_website_that_signs_has_the_hotel_do_what_its_key_is_for() {
         ),
         (json!({"data": {}}), (400, "missing command key")),
         (json!([]), (400, "invalid json body")),
-        (json!({"key": "givewiredreward"}), (404, "unknown command")),
+        (
+            json!({"key": "givewireprize"}),
+            (403, "command not in scope"),
+        ),
+        (
+            json!({"key": "givewiredreward", "data": {"user_id": 7}}),
+            (400, "invalid wired item"),
+        ),
     ] {
         let body = body.to_string();
         let answer = ask(&world, command, &body, &body.replace('"', ""), "the secret").await;

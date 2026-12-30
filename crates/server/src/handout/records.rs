@@ -15,6 +15,13 @@ pub trait PrizeRecords {
     /// [`StoreError`] when the database does not take it.
     fn draw_prize(&self, draw: &Draw, fauna: &Fauna) -> Result<Drawn, StoreError>;
 
+    /// The room a box is in, or 0 if it is in none. `None` is that there is no such box.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn room_with(&self, item: ItemId) -> Result<Option<i32>, StoreError>;
+
     /// Forgets who has won what out of a box.
     ///
     /// # Errors

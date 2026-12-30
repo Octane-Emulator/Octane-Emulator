@@ -17,6 +17,7 @@ use crate::furniture::StoredItem;
 use crate::furniture::packet::{items_are_new, out_of_date};
 use crate::handout::{Draw, Drawn, Winnings, packet};
 use crate::purse::{Booking, Currency, Verdict};
+use crate::rcon::{Reply, Waiting};
 use crate::shop::notice;
 use crate::store::{Desk, Store, StoreError};
 
@@ -35,6 +36,8 @@ pub enum News {
         draw: Box<Draw>,
         /// What comes of it.
         drawn: Result<Drawn, StoreError>,
+        /// The hotel's own website, if that has them try their luck and waits to hear of it.
+        by: Option<Waiting>,
     },
     /// So much of something is written down as somebody's.
     Given {
@@ -307,6 +310,17 @@ impl Handouts {
     }
 }
 
+/// Tells a website whether somebody has won anything.
+fn answer(by: Option<Waiting>, has_won: bool) {
+    if let Some(by) = by {
+        by.tell(if has_won {
+            Reply::done()
+        } else {
+            Reply::refused("no reward given")
+        });
+    }
+}
+
 fn write_down(desk: &Desk, user: i32, what: Ware, amount: i32) {
     desk.ask(
         key(user),
@@ -357,7 +371,12 @@ impl Hotel {
     /// Something has become of what a box gives.
     pub(super) fn prize_moved(&mut self, news: News, now: Moment) {
         match news {
-            News::Drawn { room, draw, drawn } => self.prize_drawn(room, *draw, drawn, now),
+            News::Drawn {
+                room,
+                draw,
+                drawn,
+                by,
+            } => self.prize_drawn(room, *draw, drawn, by, now),
             News::Given {
                 user,
                 what,
@@ -415,8 +434,20 @@ impl Hotel {
         let Some(&Visit { user, room, .. }) = self.visits.get(&visit) else {
             return;
         };
+        self.have_drawn((user, room), item, raffle, None, now);
+    }
+
+    /// Has it seen what somebody wins out of a box in this room. A website that waits for that hears whether it is anything.
+    pub(super) fn have_drawn(
+        &mut self,
+        (user, room): (i32, i32),
+        item: ItemId,
+        raffle: Raffle,
+        by: Option<Waiting>,
+        now: Moment,
+    ) {
         if !self.handouts.draw(user, item) {
-            return;
+            return answer(by, false);
         }
         let luck = RandomState::new().hash_one(user).rem_euclid(100);
         let draw = Draw {
@@ -427,17 +458,24 @@ impl Hotel {
             now: now.seconds(),
             order: None,
         };
-        self.draw_prize(room, draw);
+        self.draw_prize(room, draw, by);
     }
 
-    fn draw_prize(&self, room: i32, draw: Draw) {
+    fn draw_prize(&self, room: i32, draw: Draw, by: Option<Waiting>) {
         let fauna = self.fauna.clone();
         let asked = Box::new(draw);
         let draw = asked.clone();
         self.desk.ask(
             MOVABLES,
             move |store| store.draw_prize(&asked, &fauna),
-            move |drawn| Message::Handout(Box::new(News::Drawn { room, draw, drawn })),
+            move |drawn| {
+                Message::Handout(Box::new(News::Drawn {
+                    room,
+                    draw,
+                    drawn,
+                    by,
+                }))
+            },
         );
     }
 
@@ -447,6 +485,7 @@ impl Hotel {
         room: i32,
         draw: Draw,
         drawn: Result<Drawn, StoreError>,
+        by: Option<Waiting>,
         now: Moment,
     ) {
         let user = draw.user;
@@ -461,9 +500,10 @@ impl Hotel {
             && let Some(order) = id.and_then(|id| self.order_for(id, offer, Means::Luck, now))
         {
             let order = Some(order);
-            return self.draw_prize(room, Draw { order, ..draw });
+            return self.draw_prize(room, Draw { order, ..draw }, by);
         }
         self.handouts.drawn(user, draw.item);
+        answer(by, matches!(drawn, Drawn::Won(_)));
         let told = match drawn {
             Drawn::Won(winnings) => {
                 let told = packet::won(&winnings);

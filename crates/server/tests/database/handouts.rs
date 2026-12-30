@@ -219,3 +219,16 @@ fn what_has_been_won_counts_for_everybody_until_it_is_forgotten() {
                   FROM users_settings WHERE user_id = 1";
     assert_eq!(hotel.ask(praise), "7 2147483647 2147483647");
 }
+
+#[test]
+fn it_is_known_which_room_a_box_is_in() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id, wall_pos, extra_data) \
+             VALUES (70, 1, 5, 3, '', ''), (71, 1, 0, 3, '', '')",
+    );
+    let rooms = [70, 71, 72].map(|item| hotel.store.room_with(ItemId::new(item)).unwrap());
+    assert_eq!(rooms, [Some(5), Some(0), None]);
+}
