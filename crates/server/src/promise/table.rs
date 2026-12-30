@@ -1,8 +1,8 @@
 //! Promises in the database.
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Row, Transaction, TxOpts};
-use octane_persistence::Prepared;
+use mysql::{Row, Transaction, TxOpts};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Kept, Look, Promise, Seen};
 use crate::store::{Columns, StoreError};

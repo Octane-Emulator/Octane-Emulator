@@ -397,6 +397,6 @@ fn how_many_people_are_in_a_room_is_forgotten_when_the_hotel_opens() {
     hotel.run(ROOMS);
     hotel.store.count_people(1, 12).unwrap();
     assert_eq!(count(&hotel, "rooms WHERE users = 12 AND id = 1"), "1");
-    hotel.store.nobody_is_in().unwrap();
+    hotel.store.begin_anew(0).unwrap();
     assert_eq!(count(&hotel, "rooms WHERE users > 0"), "0");
 }

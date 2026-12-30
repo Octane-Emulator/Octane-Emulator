@@ -28,6 +28,8 @@ GitHub, and `repository` in `Cargo.toml` says so.
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
 
+- what a comparison of every setting, text, packet, behaviour and page of both left over: the pool of connections (`pool.rs` in `persistence`), the look at the database when the hotel opens (`upgrade/audit.rs`, `upgrade/indexes.rs`), what is
+  cleared away then, limits for connections that are not the game's yet (`caller.rs` in `net`), the bubbles somebody has bought (946) and the empty list of plugins. What is left out on purpose is what needs plugins in Java, and clients that are no web page
 - the last six settings of wired, and a comparison of pet tricks, Frank, the commands of the staff, the builders' club and the orders of RCON: what of it was different is mended or in the tables of
   ARCHITECTURE.md. After that `givewiredreward`, the last order of RCON that was missing
 - small things that a comparison of six parts of both hotels brought up: what is bought and given, what counts for goals, what boxes hear of gates, cannons and terminals, what stays picked,

@@ -65,3 +65,33 @@ fn effects_begin_once_and_are_over_one_by_one() {
     store.end_effect(7, 4, 2_000).unwrap();
     assert_eq!(hotel.ask(HAS), "5:0:-1:1");
 }
+
+#[test]
+fn what_is_over_is_gone_when_the_hotel_opens() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO rooms (id, owner_id, model) VALUES (1, 7, 'model_a');\n\
+         INSERT INTO users_favorite_rooms (user_id, room_id) VALUES (7, 1), (7, 2);\n\
+         INSERT INTO room_bans (room_id, user_id, ends) VALUES (1, 8, 999), (1, 9, 1000);\n\
+         INSERT INTO room_mutes (room_id, user_id, ends) VALUES (1, 8, 999), (1, 9, 1000);\n\
+         INSERT INTO users_effects (user_id, effect, total, duration, activation_timestamp) VALUES \
+         (7, 1, 2, 50, 949), (7, 2, 1, 50, 949), (7, 3, 1, 50, 950), (7, 4, 1, 0, 10), (7, 5, 1, 50, -1);\n",
+    );
+    hotel.store.begin_anew(1_000).unwrap();
+    assert_eq!(hotel.ask(HAS), "1:50:-1:1,3:50:950:1,4:0:10:1,5:50:-1:1");
+    assert_eq!(
+        hotel.ask("SELECT GROUP_CONCAT(room_id) FROM users_favorite_rooms"),
+        "1"
+    );
+    for table in ["room_bans", "room_mutes"] {
+        assert_eq!(
+            hotel.ask(&format!("SELECT GROUP_CONCAT(user_id) FROM {table}")),
+            "9"
+        );
+    }
+
+    // A table that is not there keeps nobody from opening it.
+    hotel.run("DROP TABLE room_mutes;\nUPDATE users_effects SET total = 0 WHERE effect = 5;\n");
+    hotel.store.begin_anew(1_000).unwrap();
+    assert_eq!(hotel.ask(HAS), "1:50:-1:1,3:50:950:1,4:0:10:1");
+}

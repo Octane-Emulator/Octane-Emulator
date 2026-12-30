@@ -1,8 +1,8 @@
 //! Friends, those who would like to be, and the headings they are kept under.
 
-use mysql::{PooledConn, Row, TxOpts, params};
+use mysql::{Row, TxOpts, params};
 use octane_game::room::profile::Gender;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Asker, Friend, FriendList, Heading, Person, Prospect, Whom};
 use crate::account::Rank;

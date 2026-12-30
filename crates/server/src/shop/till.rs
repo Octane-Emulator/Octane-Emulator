@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use mysql::{PooledConn, Transaction, TxOpts, params};
-use octane_persistence::Prepared;
+use mysql::{Transaction, TxOpts, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use octane_game::furniture::Gift;
 

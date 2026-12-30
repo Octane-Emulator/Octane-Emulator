@@ -1,5 +1,7 @@
 //! What the program can be asked to do about its database when it is started, in the words the emulator has for it.
 
+use octane_server::upgrade::Strictness;
+
 /// Something that is done instead of opening the hotel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Errand {
@@ -20,6 +22,8 @@ pub(crate) struct Wish {
     pub(crate) errand: Option<Errand>,
     /// Whether the database is brought up to date first, even if the settings say no.
     pub(crate) is_migrated: bool,
+    /// What comes of it if what is in the database does not go together, whatever the settings say.
+    pub(crate) strictness: Option<Strictness>,
 }
 
 impl Wish {
@@ -45,10 +49,13 @@ impl Wish {
                     }
                     _ => return Err(unknown(&word)),
                 };
-                wish = Self {
-                    errand,
-                    is_migrated: errand.is_none(),
-                };
+                wish.errand = errand;
+                wish.is_migrated = errand.is_none();
+            } else if let Some(mode) = word.strip_prefix("--integrity=") {
+                let strictness = Strictness::named(mode).ok_or_else(|| {
+                    format!("{word} is not known. There are --integrity=off, --integrity=warn and --integrity=strict.")
+                })?;
+                wish.strictness = Some(strictness);
             } else if word.to_lowercase().starts_with("--migration") {
                 // To open the hotel is not what somebody wants who has mistyped one.
                 return Err(unknown(&word));
@@ -69,6 +76,7 @@ fn unknown(word: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -100,9 +108,21 @@ mod tests {
             let wish = Wish {
                 errand,
                 is_migrated,
+                strictness: None,
             };
             assert_eq!(read(words), Ok(wish), "{words}");
         }
+    }
+
+    #[test]
+    fn how_strict_it_is_can_be_said_beside_the_rest() {
+        let wish = read("--integrity=Strict --migrations=apply --migrations-only").unwrap();
+        assert_eq!(wish.strictness, Some(Strictness::Strict));
+        assert_eq!(
+            (wish.errand, wish.is_migrated),
+            (Some(Errand::Migrate), true)
+        );
+        assert!(read("--integrity=very").is_err());
     }
 
     #[test]

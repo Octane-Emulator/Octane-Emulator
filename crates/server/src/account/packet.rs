@@ -13,6 +13,7 @@ const SAFETY: Header = Header::new(1243);
 const PERKS: Header = Header::new(2586);
 const LOOKS_LIKE: Header = Header::new(2429);
 const USER_DATA: Header = Header::new(2725);
+const BUBBLES: Header = Header::new(946);
 const HOME_ROOM: Header = Header::new(2875);
 
 /// Whether an account is locked for safety, which a client keeps showing for as long as it is.
@@ -201,6 +202,22 @@ pub fn permissions(account: &Account, now: i64) -> Result<Packet, WriteError> {
 pub fn achievement_score(account: &Account) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(ACHIEVEMENT_SCORE);
     packet.write_i32(account.achievement_score);
+    Packet::seal(packet)
+}
+
+/// The bubbles they have bought to speak in, with the lowest number first.
+///
+/// # Errors
+///
+/// None that can happen, as nobody can buy that many.
+pub fn bubbles(account: &Account) -> Result<Packet, WriteError> {
+    let mut owned: Vec<i32> = account.chat.owned_bubbles.iter().copied().collect();
+    owned.sort_unstable();
+    let mut packet = PacketWriter::new(BUBBLES);
+    packet.write_i32(i32::try_from(owned.len()).unwrap_or(i32::MAX));
+    for bubble in owned {
+        packet.write_i32(bubble);
+    }
     Packet::seal(packet)
 }
 

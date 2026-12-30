@@ -23,7 +23,7 @@ use crate::house::House;
 use crate::knowledge::Knowledge;
 use crate::likeness::AlbumCare;
 use crate::likeness::page::Likenesses;
-use crate::pages::{Page, Pages};
+use crate::pages::{Page, Pages, Plugins};
 use crate::profile::ProfileCare;
 use crate::rcon::RconCare;
 use crate::rcon::listen::listen;
@@ -109,6 +109,8 @@ pub async fn run(
             config: KeepaliveConfig::default(),
         }),
         rate_limit: house.pace,
+        web_patience: house.web_patience,
+        web_per_address: house.web_per_address,
         ..ServerConfig::default()
     };
     let reception = house.reception.clone();
@@ -247,6 +249,7 @@ impl Front {
             Box::new(standings),
             Box::new(likenesses),
             Box::new(gauges),
+            Box::new(Plugins),
         ];
         let pages: Arc<dyn Answers> = Arc::new(Pages::new(pages, Arc::new(reception)));
         match Whisper::new(Arc::clone(&pages), whisper) {

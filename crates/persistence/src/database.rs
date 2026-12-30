@@ -14,18 +14,16 @@
 //! for anything blocking.
 
 use std::borrow::Cow;
+use std::panic::Location;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::pool::{Lifetimes, Pool, PooledConn};
 use crate::slow::{self, Slowness};
 
 use mysql::prelude::{FromRow, Queryable};
-use mysql::{
-    Binary, Conn, OptsBuilder, Params, Pool, PoolConstraints, PoolOpts, PooledConn, QueryResult,
-    SslOpts, Transaction, TxOpts,
-};
+use mysql::{Binary, Conn, OptsBuilder, Params, QueryResult, SslOpts, Transaction, TxOpts};
 
 /// How many connections the pool holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +116,8 @@ pub struct DatabaseConfig {
     pub trusts: Option<PathBuf>,
     /// How long to wait for a connection when all are being used.
     pub waits: Duration,
+    /// How long connections are kept, and lent.
+    pub lifetimes: Lifetimes,
     /// What a transaction sees of others.
     pub isolation: Isolation,
     /// Which statements are reported for being slow, if any are.
@@ -155,6 +155,7 @@ impl Default for DatabaseConfig {
             tls: Tls::Off,
             trusts: None,
             waits: Duration::from_secs(10),
+            lifetimes: Lifetimes::default(),
             isolation: Isolation::default(),
             slowness: Some(Slowness::default()),
         }
@@ -180,18 +181,13 @@ pub enum DatabaseError {
 /// A pool of connections to one database.
 #[derive(Debug, Clone)]
 pub struct Database {
-    pool: Pool,
     uses: Arc<Uses>,
 }
 
-/// Who has connections of the pool, which the driver does not tell.
+/// The connections, and which statements over them are reported.
 #[derive(Debug)]
 struct Uses {
-    sizes: PoolSizes,
-    waiting: AtomicUsize,
-    lent: AtomicUsize,
-    most: AtomicUsize,
-    waits: Duration,
+    pool: Arc<Pool>,
     slowness: Option<Slowness>,
 }
 
@@ -206,7 +202,7 @@ impl Uses {
             Some(mysql::Error::MySqlError(error)) => (error.state.as_str(), error.code),
             _ => ("-", 0),
         };
-        let pool = self.now();
+        let pool = self.pool.now();
         tracing::warn!(
             target: "database.slow_query",
             duration_ms = took.as_millis(),
@@ -224,16 +220,6 @@ impl Uses {
             "the database took long"
         );
     }
-
-    fn now(&self) -> PoolUse {
-        let PoolSizes { idle, maximum } = self.sizes;
-        PoolUse {
-            active: self.lent.load(Ordering::Relaxed),
-            open: self.most.load(Ordering::Relaxed).max(idle),
-            waiting: self.waiting.load(Ordering::Relaxed),
-            maximum,
-        }
-    }
 }
 
 /// How busy the pool is.
@@ -241,7 +227,7 @@ impl Uses {
 pub struct PoolUse {
     /// How many connections are being used.
     pub active: usize,
-    /// How many there are. The pool makes them as they are needed and keeps them.
+    /// How many there are.
     pub open: usize,
     /// How many are waited for.
     pub waiting: usize,
@@ -249,26 +235,15 @@ pub struct PoolUse {
     pub maximum: usize,
 }
 
-/// A connection that is out of the pool, for as long as this lives.
-#[derive(Debug)]
-struct Loan(Arc<Uses>);
-
-impl Drop for Loan {
-    fn drop(&mut self) {
-        self.0.lent.fetch_sub(1, Ordering::Relaxed);
-    }
-}
-
 impl Database {
     /// Opens the pool.
     ///
-    /// The pool is lazy about filling itself, so this failing means the settings are wrong rather
-    /// than that the server is down.
+    /// It makes as many connections as it keeps when the hotel is quiet, and the others as they are needed.
     ///
     /// # Errors
     ///
     /// [`DatabaseError::PoolSizes`] if the sizes contradict each other, [`DatabaseError::Driver`]
-    /// if the driver refuses them.
+    /// if the driver refuses them or the server cannot be reached.
     pub fn connect(config: &DatabaseConfig) -> Result<Self, DatabaseError> {
         if config.pool.idle > config.pool.maximum || config.pool.maximum == 0 {
             return Err(DatabaseError::PoolSizes {
@@ -276,13 +251,6 @@ impl Database {
                 maximum: config.pool.maximum,
             });
         }
-
-        let constraints = PoolConstraints::new(config.pool.idle, config.pool.maximum).ok_or(
-            DatabaseError::PoolSizes {
-                idle: config.pool.idle,
-                maximum: config.pool.maximum,
-            },
-        )?;
 
         let opts = OptsBuilder::new()
             .ip_or_hostname(Some(config.host.clone()))
@@ -295,23 +263,13 @@ impl Database {
             .read_timeout(Some(config.socket_timeout))
             .write_timeout(Some(config.socket_timeout))
             .stmt_cache_size(config.statement_cache)
-            .init(config.isolation.statement().into_iter().collect::<Vec<_>>())
-            // Nothing is left behind on a connection that the next one could trip over, and it keeps the statements it
-            // knows.
-            .pool_opts(
-                PoolOpts::new()
-                    .with_constraints(constraints)
-                    .with_reset_connection(false),
-            );
+            .init(config.isolation.statement().into_iter().collect::<Vec<_>>());
 
+        // Nothing is left behind on a connection that the next one could trip over, and it keeps the statements it knows.
+        let pool = Pool::open(opts.into(), config.pool, config.waits, config.lifetimes)?;
         Ok(Self {
-            pool: Pool::new(opts)?,
             uses: Arc::new(Uses {
-                sizes: config.pool,
-                waiting: AtomicUsize::new(0),
-                lent: AtomicUsize::new(0),
-                most: AtomicUsize::new(0),
-                waits: config.waits,
+                pool,
                 slowness: config.slowness,
             }),
         })
@@ -356,27 +314,18 @@ impl Database {
     /// # Errors
     ///
     /// [`DatabaseError::Driver`] if no connection could be had.
+    #[track_caller]
     pub fn conn(&self) -> Result<Prepared<PooledConn>, DatabaseError> {
-        self.uses.waiting.fetch_add(1, Ordering::Relaxed);
-        let conn = self.pool.try_get_conn(self.uses.waits);
-        self.uses.waiting.fetch_sub(1, Ordering::Relaxed);
-        let conn = conn?;
-        let lent = self.uses.lent.fetch_add(1, Ordering::Relaxed);
-        let loan = Loan(Arc::clone(&self.uses));
-        self.uses
-            .most
-            .fetch_max(lent.saturating_add(1), Ordering::Relaxed);
         Ok(Prepared {
-            conn,
+            conn: self.uses.pool.take(Location::caller())?,
             uses: Arc::clone(&self.uses),
-            _loan: Some(loan),
         })
     }
 
     /// How busy the pool is.
     #[must_use]
     pub fn in_use(&self) -> PoolUse {
-        self.uses.now()
+        self.uses.pool.now()
     }
 }
 
@@ -405,8 +354,6 @@ impl Database {
 pub struct Prepared<C> {
     conn: C,
     uses: Arc<Uses>,
-    /// Not read: that it lasts as long as the connection is what counts.
-    _loan: Option<Loan>,
 }
 
 impl<C: Queryable> Prepared<C> {
@@ -598,7 +545,6 @@ impl Prepared<PooledConn> {
         Ok(Prepared {
             uses: Arc::clone(&self.uses),
             conn: self.conn.start_transaction(options)?,
-            _loan: None,
         })
     }
 }

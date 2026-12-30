@@ -4,14 +4,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Transaction, TxOpts, params};
+use mysql::{Transaction, TxOpts, params};
 use octane_game::furniture::highscore::Marks;
 use octane_game::furniture::{
     Cracks, Crest, CrestLook, Dial, Drawing, Kind, Lights, Limited, Membership, Mount, Nature,
     Parcel, Record, Service, Shuffle, Spot, Worth,
 };
 use octane_game::{Definition, Item, ItemId, Lease};
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::catalogue::is_for_pets;
 use super::letting::{Hindrance, Let, Tenancy};

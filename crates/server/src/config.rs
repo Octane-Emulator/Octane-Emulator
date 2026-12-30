@@ -7,13 +7,14 @@ use std::collections::HashMap;
 use std::fmt;
 use std::io::ErrorKind;
 use std::iter::Peekable;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
 use std::time::Duration;
 
-use octane_persistence::{DatabaseConfig, Isolation, PoolSizes, Slowness, Tls};
+use octane_persistence::{DatabaseConfig, Isolation, Lifetimes, PoolSizes, Slowness, Tls};
 
-use crate::upgrade::Backup;
+use crate::upgrade::{Audit, Backup, Strictness};
 
 /// What the settings that are only for reaching the database begin with.
 const DATABASE: &str = "db.";
@@ -36,6 +37,16 @@ pub enum ConfigError {
         name: String,
         /// What it says.
         value: String,
+    },
+    /// A setting is not one of those it can be.
+    #[error("{name} is {value:?}, and not one of {choices}")]
+    Choice {
+        /// Which setting.
+        name: &'static str,
+        /// What it says.
+        value: String,
+        /// What it can say.
+        choices: &'static str,
     },
 }
 
@@ -157,6 +168,11 @@ impl Config {
                 maximum: size("db.pool.maxsize", otherwise.pool.maximum)?,
             },
             waits: Duration::from_millis(millis("db.pool.connection_timeout_ms", 10_000)?),
+            lifetimes: lifetimes(
+                millis("db.pool.idle_timeout_ms", 600_000)?,
+                millis("db.pool.max_lifetime_ms", 1_800_000)?,
+                millis("db.pool.leak_detection_ms", 20_000)?,
+            ),
             isolation: isolation(&text(
                 "OCTANE_DB_ISOLATION",
                 "db.pool.transaction_isolation",
@@ -216,6 +232,47 @@ impl Config {
         })
     }
 
+    /// How it is looked whether what is in the database goes together.
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigError`] when a setting is none that can be.
+    pub fn audit(&self) -> Result<Audit, ConfigError> {
+        let within = |name: &str, default: u64, range: RangeInclusive<u64>| {
+            let Some(value) = self.0.get(name) else {
+                return Ok(default);
+            };
+            match number(name, value)? {
+                number if range.contains(&number) => Ok(number),
+                _ => Err(ConfigError::Number {
+                    name: name.to_owned(),
+                    value: value.clone(),
+                }),
+            }
+        };
+        let usual = Audit::default();
+        let name = "db.integrity.audit.mode";
+        let strictness = match self.0.get(name) {
+            None => usual.strictness,
+            Some(value) => Strictness::named(value).ok_or_else(|| ConfigError::Choice {
+                name,
+                value: value.clone(),
+                choices: "off, warn and strict",
+            })?,
+        };
+        let samples = within("db.integrity.audit.sample_limit", 5, 0..=100)?;
+        Ok(Audit {
+            strictness,
+            samples: usize::try_from(samples).unwrap_or(usual.samples),
+            patience: within("db.integrity.audit.query_timeout_seconds", 30, 1..=300)?,
+            whole: Duration::from_secs(within(
+                "db.integrity.audit.max_duration_seconds",
+                120,
+                1..=1800,
+            )?),
+        })
+    }
+
     /// The hotel's settings: those the database has, and for the rest those of the file.
     #[must_use]
     pub fn settings(self, stored: HashMap<String, String>) -> HashMap<String, String> {
@@ -242,6 +299,46 @@ impl Config {
 /// Whether something is on that is so unless the file says otherwise.
 fn is_on(value: Option<&String>) -> bool {
     value.is_none_or(|value| !matches!(value.trim().to_lowercase().as_str(), "0" | "false"))
+}
+
+/// How long connections are kept, from milliseconds, of which 0 is for ever. What makes no sense is put right as the
+/// emulator's own pool does.
+fn lifetimes(idle: u64, oldest: u64, lent: u64) -> Lifetimes {
+    let usual = Lifetimes::default();
+    let some = |millis: u64| (millis > 0).then(|| Duration::from_millis(millis));
+    let oldest = match oldest {
+        1..30_000 => {
+            tracing::warn!("db.pool.max_lifetime_ms is below 30000, and is taken as 1800000");
+            usual.oldest
+        }
+        millis => some(millis),
+    };
+    let mut idle = match idle {
+        1..10_000 => {
+            tracing::warn!("db.pool.idle_timeout_ms is below 10000, and is taken as 600000");
+            usual.idle
+        }
+        millis => some(millis),
+    };
+    // It would be too old by then.
+    let is_too_late = |idle: Duration| oldest.is_some_and(|it| idle + Duration::from_secs(1) > it);
+    if idle.is_some_and(is_too_late) {
+        tracing::warn!(
+            "db.pool.idle_timeout_ms is not below db.pool.max_lifetime_ms, and is of no account"
+        );
+        idle = None;
+    }
+    let mut lent = some(lent);
+    let is_odd = |lent: Duration| {
+        lent < Duration::from_secs(2) || oldest.is_some_and(|oldest| lent > oldest)
+    };
+    if lent.is_some_and(is_odd) {
+        tracing::warn!(
+            "db.pool.leak_detection_ms is below 2000 or above db.pool.max_lifetime_ms, and is of no account"
+        );
+        lent = None;
+    }
+    Lifetimes { idle, oldest, lent }
 }
 
 /// What transactions see of each other, by the name it has in Java or in the database.
@@ -357,8 +454,8 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-    use super::{Config, ConfigError, tls};
-    use crate::upgrade::Backup;
+    use super::{Config, ConfigError, lifetimes, tls};
+    use crate::upgrade::{Audit, Backup, Strictness};
     use crate::{House, Settings};
     use octane_persistence::Tls;
 
@@ -452,6 +549,55 @@ mod tests {
         let database = Config::parse(file).database(|_| None).unwrap();
         assert_eq!(database.tls, Tls::KnownHost);
         assert_eq!(database.trusts.as_deref(), Some(Path::new("/a/b.pem")));
+    }
+
+    #[test]
+    fn a_connection_lasts_as_long_as_makes_sense() {
+        let some = |seconds| Some(Duration::from_secs(seconds));
+        for ((idle, oldest, lent), right) in [
+            (
+                (600_000, 1_800_000, 20_000),
+                (some(600), some(1800), some(20)),
+            ),
+            ((0, 0, 0), (None, None, None)),
+            ((9_999, 29_999, 1_999), (some(600), some(1800), None)),
+            ((10_000, 30_000, 2_000), (some(10), some(30), some(2))),
+            ((29_001, 30_000, 30_001), (None, some(30), None)),
+            ((29_000, 30_000, 30_000), (some(29), some(30), some(30))),
+            ((3_600_000, 0, 3_600_000), (some(3600), None, some(3600))),
+        ] {
+            let said = lifetimes(idle, oldest, lent);
+            assert_eq!(
+                (said.idle, said.oldest, said.lent),
+                right,
+                "{idle} {oldest} {lent}"
+            );
+        }
+        let file = "db.pool.idle_timeout_ms=0\ndb.pool.leak_detection_ms=5000";
+        let said = Config::parse(file).database(|_| None).unwrap().lifetimes;
+        assert_eq!(
+            (said.idle, said.oldest, said.lent),
+            (None, some(1800), some(5))
+        );
+    }
+
+    #[test]
+    fn how_the_database_is_looked_through_is_said_within_bounds() {
+        assert_eq!(Config::default().audit().unwrap(), Audit::default());
+        let file = "db.integrity.audit.mode=STRICT\ndb.integrity.audit.sample_limit=0\n\
+                    db.integrity.audit.query_timeout_seconds=300\ndb.integrity.audit.max_duration_seconds=1800";
+        let audit = Config::parse(file).audit().unwrap();
+        assert_eq!(audit.strictness, Strictness::Strict);
+        assert_eq!((audit.samples, audit.patience), (0, 300));
+        for wrong in [
+            "mode=loud",
+            "sample_limit=101",
+            "query_timeout_seconds=0",
+            "max_duration_seconds=1801",
+        ] {
+            let config = Config::parse(&format!("db.integrity.audit.{wrong}"));
+            assert!(config.audit().is_err(), "{wrong}");
+        }
     }
 
     #[test]

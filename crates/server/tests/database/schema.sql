@@ -1006,6 +1006,13 @@ CREATE TABLE `room_models_custom` (
   UNIQUE KEY `id` (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `room_mutes` (
+  `room_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `ends` int(11) NOT NULL,
+  KEY `idx_room_mutes_ends` (`ends`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_promotions` (
   `room_id` int(11) NOT NULL,
   `title` varchar(127) NOT NULL,

@@ -1,8 +1,8 @@
 //! The tasks of the day in the database.
 
-use mysql::{PooledConn, Row};
+use mysql::Row;
 use octane_game::{Goal, OpenTo};
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Effort, Efforts, OnDay, Status, Task};
 use crate::pet::Fauna;

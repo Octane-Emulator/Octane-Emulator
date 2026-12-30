@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use mysql::{PooledConn, Row, Transaction, TxOpts};
-use octane_persistence::Prepared;
+use mysql::{Row, Transaction, TxOpts};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Achievement, Advance, Badge, Due, Level, Payment, Progress, Step, Worn};
 use crate::purse::table::book_within;

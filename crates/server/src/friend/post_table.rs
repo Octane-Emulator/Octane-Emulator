@@ -5,8 +5,8 @@
 //! nothing of its own yet is read from there, and takes the last of that along with the first thing
 //! written in it.
 
-use mysql::{PooledConn, Row, TxOpts, params};
-use octane_persistence::Prepared;
+use mysql::{Row, TxOpts, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::letter::{Conversation, Draft, Letter, TEXT, Waiting};
 use crate::store::{Columns, StoreError};

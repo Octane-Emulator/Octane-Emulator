@@ -1,8 +1,8 @@
 //! Who is in a club, and what that costs, in the database.
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Transaction, TxOpts};
-use octane_persistence::Prepared;
+use mysql::{Transaction, TxOpts};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::payday::{Payday, Payment};
 use super::{Choice, Club, Joined, Joining, Limits, Membership, Plan, Sort, Spell};

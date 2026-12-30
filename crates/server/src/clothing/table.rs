@@ -1,7 +1,7 @@
 //! Clothing in the tables `catalog_clothing` and `users_clothing`.
 
-use mysql::{PooledConn, TxOpts};
-use octane_persistence::Prepared;
+use mysql::TxOpts;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Additions, Cloth, additions};
 use crate::store::StoreError;

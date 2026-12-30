@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1975 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1986 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -196,7 +196,7 @@ nothing is heard twice. With `crypto.ws.signing.enabled` the hotel signs its hal
 `golden/seal.txt` in `net` holds 200 keys to sign with, as the emulator writes them, 200 agreements and 2,400 messages it sealed or opened: all are read, opened and sealed the same. The emulator in
 turn took 50 keys and signed hellos made here. TLS and the whole exchange are tested over a real socket. Nobody has tried it in a real client.
 
-The other things its pipeline carries over HTTP are a web server's work that happens to share a port, and are in `server`.
+The other things its pipeline carries over HTTP are a web server's work that happens to share a port, and are in `server`. `/api/client-plugins`, where the client asks for the scripts of plugins, is always an empty list.
 
 ## The front door
 
@@ -207,6 +207,8 @@ other two — pure decisions, tested exhaustively, no socket and no database beh
 | Thing | Value | Where |
 |---|---|---|
 | Connections per visitor | 20 | `ws.connections.per_ip` |
+| Connections of an address that are not the game's yet | 32, of trusted proxies any number | `ws.http.connections.per_ip`, [`caller.rs`](../crates/net/src/caller.rs) |
+| Silence on one of those before it is closed | 30 seconds | `ws.http.read_timeout_sec` |
 | Failed logins before a block | 10 in 5 minutes, blocked for 10 | `login.sso.*` |
 | Failure table size | 100 000 visitors | `GameConnectionLimits.MAX_ENTRIES` |
 | Ticket length | 128 characters (a 512 guard is checked first and never bites) | `SecureLoginEvent` |
@@ -348,7 +350,10 @@ read, and several of the hotel's transactions read first and lock afterwards. A 
 ([`slow.rs`](../crates/persistence/src/slow.rs)). `db.slow_query.*` says from when on and how much of it. What is left of a statement was compared with the emulator's own in 4000 cases (`slow.txt`). With a number outside of
 what is allowed the emulator does not open; here the nearest one is taken.
 
-Not here yet: closing connections that are idle or old (`db.pool.idle_timeout_ms`, `db.pool.max_lifetime_ms`), and saying who keeps one for too long (`db.pool.leak_detection_ms`), which the driver used here has no room for. One that the server has closed is noticed when it is taken.
+**The pool is the hotel's own** ([`pool.rs`](../crates/persistence/src/pool.rs)), as the one of the driver keeps whatever it has made for good. The connection that was used last is used first, so that the others are left alone
+when it is quiet. One that nobody has needed for `db.pool.idle_timeout_ms` is closed as long as `db.pool.minsize` are left, one that is older than `db.pool.max_lifetime_ms` is closed as soon as nobody has it, and whoever has had
+one for `db.pool.leak_detection_ms` is reported once, with the place in the code that took it. What makes no sense in these is put right by the rules of the emulator's own pool. One that the server has closed is noticed when it is taken.
+`db.pool.validation_timeout_ms` is not read: how long the server may take to say that a connection still works is up to the driver.
 
 ## The program
 
@@ -470,7 +475,7 @@ text finds, what the hotel lists itself, tags, and a room by its number or name.
 own handlers over a database, in 40 hotels. Where the names of rooms tell small from capital letters, as the newer structure of the database has it, so
 do those of these lists that ask it; the old structure does not.
 
-Not here yet: plugins that change what is found.
+Plugins that change what is found are not here, and will not be: they are written in Java.
 
 ## Having rooms
 
@@ -495,7 +500,7 @@ with a wish is not answered at all, since a client would not have let it be aske
 | A room whose group is gone | cannot be deleted | can be |
 | A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
 
-Not here yet: plugins that hear of a new room.
+Plugins that hear of a new room are not here.
 
 ## How a room is set
 
@@ -566,7 +571,7 @@ on speaking; "for ever" is ten years; and nobody is told when nobody is banned.
 | Whoever is banned while their client puts the room up | gets in | is turned away |
 | A ban of somebody whose rank goes anywhere | is lifted when they come to the door | does nothing to them, and stays on the list until it ends |
 
-Not here yet: plugins that may stop it.
+Plugins that may stop it are not here.
 
 ## Before the door of a room
 
@@ -666,7 +671,7 @@ what somebody loses is something they have received, below zero.
 | Exchanging something in a room | the squares under it are told of | the squares of the whole floor are |
 | `:points` with currency -1 | the client is told of a currency -1 | it is told of its credits |
 
-Not here yet: what plugins may do to a payment.
+What plugins may do to a payment is not here.
 
 ## Trading
 
@@ -1251,7 +1256,7 @@ where only members may, and then cannot.
 | Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: what plugins may do about any of it.
+What plugins may do about any of it is not here.
 
 ## Achievements
 
@@ -1973,6 +1978,17 @@ Arcturus, one without a history that had lost tables and a column, and one whose
 Nothing was different but the moments that are written down. Each could then be opened by the other. A copy was put back, and was the same as before.
 No real hotel has been brought up to date with it yet.
 
+**Whether what is in it goes together** is looked at each time the hotel opens, once it is up to date ([`upgrade/audit.rs`](../crates/server/src/upgrade/audit.rs)): rows that belong to nobody, by the emulator's list in
+`database/emulator/integrity.json` and by the keys the database has, and rows that are there twice. Nothing is changed. What is found is said, with all of it in `logging/database-integrity-audit.json`; with
+`db.integrity.audit.mode=strict` or `--integrity=strict` the hotel does not open. After that it is said which indexes are missing (`upgrade/indexes.rs`, `indexes.json`), which only makes it slow. Both were run beside the emulator's own classes over two
+databases with rows in them that go wrong in every way that the lists have, a new one and that of the old hotel: 67 and 66 things found, all the same to the last example, and the same indexes.
+
+| | The emulator | Here |
+|---|---|---|
+| The report | is in `logging`, below where it is started | is in `logging`, beside `config.ini` |
+
+**What is over is cleared away** when the hotel opens, as the emulator does it: mutes and bans of rooms that have ended, favourites that are no longer there, and effects that have run out while nobody was in (`begin_anew`).
+
 ### The hotel's own migrations
 
 The rest is about [`persistence`](../crates/persistence/src/lib.rs), which runs migrations of this project's own with a history of its own. The hotel has none yet:
@@ -2193,9 +2209,9 @@ answer the same.
 
 **Some six hundred behaviours come down to a few questions.** The catalogue names one for every piece.
 `Kind` answers, for each, whether it can be walked on, who is offered to use it, what of its state is
-shown and what using it does; the answers are held to the emulator's for every name it knows. Most of the
-names stand for wired, for games and for other machinery that is not here yet. Such a piece stands where it
-should and can be moved, and does nothing when it is used.
+shown and what using it does; the answers are held to the emulator's for every name it knows. All of
+the emulator's names are known. A name that is not stands for plain furniture, which can be moved and does nothing
+when it is used.
 
 **What works by itself is a chore.** Dice, colour wheels, machines that hand something out and one-way
 gates take their time over it. `room/chore.rs` and `room/passage.rs` keep what they still have to do and
@@ -2422,7 +2438,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: what is not said to be here already, of which each piece stands where it should and does nothing.
+Nothing is missing that the emulator has a behaviour for.
 
 ## Games
 

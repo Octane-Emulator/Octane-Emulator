@@ -2,9 +2,9 @@
 
 use std::fmt::Write as _;
 
-use mysql::{Params, PooledConn, Row, Transaction, TxOpts, Value};
+use mysql::{Params, Row, Transaction, TxOpts, Value};
 use octane_game::furniture::Limited;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{
     CollectibleErrand, CollectibleUpshot, DEAREST, Day, Errand, HISTORY, Lot, MarketCare, Offer,

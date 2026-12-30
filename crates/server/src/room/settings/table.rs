@@ -1,7 +1,7 @@
 //! How a room is set.
 
-use mysql::{PooledConn, params};
-use octane_persistence::Prepared;
+use mysql::params;
+use octane_persistence::{PooledConn, Prepared};
 
 use crate::room::RoomRecord;
 use crate::store::StoreError;

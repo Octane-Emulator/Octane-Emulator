@@ -13,6 +13,6 @@ fn a_connection_is_back_once_it_has_been_used() {
     assert_eq!((quiet.active, quiet.waiting), (0, 0));
     assert!(quiet.maximum >= quiet.open && quiet.open > 0);
     hotel.store.settings().unwrap();
-    hotel.store.nobody_is_in().unwrap();
+    hotel.store.begin_anew(0).unwrap();
     assert_eq!(hotel.store.connections().active, 0);
 }

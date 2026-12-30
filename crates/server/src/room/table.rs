@@ -1,7 +1,7 @@
 //! Rooms, and what somebody is to one.
 
-use mysql::{PooledConn, TxOpts, params};
-use octane_persistence::Prepared;
+use mysql::{TxOpts, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{
     Access, Chat, GroupRank, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing,

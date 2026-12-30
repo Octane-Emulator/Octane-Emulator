@@ -334,6 +334,7 @@ fn the_front_is_as_in_the_emulator() {
     assert!(held > 1000, "{held} answers");
     let desk = desk.unwrap();
     assert_eq!(hotel.store.winners(&desk.question).unwrap(), desk.winners);
+    assert_eq!(hotel.store.winners(" ").unwrap(), [], "nobody asks");
 }
 
 #[test]

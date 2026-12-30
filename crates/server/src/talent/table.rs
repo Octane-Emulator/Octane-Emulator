@@ -1,7 +1,7 @@
 //! Talents in the database.
 
-use mysql::{PooledConn, Row, TxOpts};
-use octane_persistence::Prepared;
+use mysql::{Row, TxOpts};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Climb, Rewards, StoredLevel, Track};
 use crate::club::table::{join_within, membership};

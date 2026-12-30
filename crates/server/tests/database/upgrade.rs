@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use octane_server::upgrade::{self, Backup, UpgradeError, Upgraded};
+use octane_server::upgrade::{self, Audit, Backup, REPORT, Strictness, UpgradeError, Upgraded};
 
 use crate::fixture::{Fixture, OLD_SCHEMA, SCHEMA};
 
@@ -41,6 +41,66 @@ fn columns(hotel: &Fixture) -> BTreeSet<Vec<String>> {
     rows.into_iter().collect()
 }
 
+/// Rows that belong to nobody and rows that are there twice are found, said and written down, and keep only a strict hotel shut.
+fn what_does_not_go_together(hotel: &Fixture) {
+    let folder = std::env::temp_dir().join(format!("octane-audit-{}", std::process::id()));
+    let file = folder.join(REPORT);
+    let audit = |strictness| {
+        let audit = Audit {
+            strictness,
+            ..Audit::default()
+        };
+        upgrade::audit(&hotel.access(), &audit, &folder)
+    };
+    audit(Strictness::Strict).unwrap();
+    assert!(!file.exists());
+
+    hotel.run(
+        "SET FOREIGN_KEY_CHECKS = 0;\n\
+         INSERT INTO users_favorite_rooms (user_id, room_id) VALUES (987654, 876543);\n\
+         SET FOREIGN_KEY_CHECKS = 1;\n",
+    );
+    let report = upgrade::look_through(&hotel.access(), &Audit::default()).unwrap();
+    assert!(!report.is_clean());
+    let lines = report.lines();
+    assert!(
+        lines.iter().any(|line| line.contains("room_id=876543")),
+        "{lines:?}"
+    );
+    audit(Strictness::Off).unwrap();
+    assert!(!file.exists());
+    audit(Strictness::Warn).unwrap();
+    let written: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(
+        written["findings"].as_array().unwrap().len(),
+        lines.len(),
+        "{written}"
+    );
+    let shut = audit(Strictness::Strict).unwrap_err();
+    assert!(matches!(shut, UpgradeError::Untidy { errors: 0, .. }));
+    assert!(shut.advice().contains("--integrity=warn"));
+
+    hotel.run("DELETE FROM users_favorite_rooms WHERE user_id = 987654;\n");
+    audit(Strictness::Strict).unwrap();
+    assert!(!file.exists(), "one of an earlier time is thrown away");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// An index that is not there is missed, and one that another does the work of is not.
+fn an_index_that_is_gone(hotel: &Fixture) {
+    let look = || upgrade::look_at_indexes(&hotel.access()).unwrap();
+    let before = look();
+    assert_eq!(before.missing, [""; 0]);
+    assert!(before.wanted > 0);
+    hotel.run("ALTER TABLE room_mutes DROP INDEX idx_room_mutes_ends;\n");
+    let missing = look().missing;
+    assert_eq!(missing, ["room_mutes.idx_room_mutes_ends(ends)"]);
+    hotel.run("ALTER TABLE room_mutes ADD INDEX another (ends, user_id);\n");
+    assert_eq!(look().missing, [""; 0]);
+    hotel.run("ALTER TABLE room_mutes DROP INDEX another, ADD INDEX idx_room_mutes_ends (ends);\n");
+}
+
 /// One after the other in one database, as it takes a while to make it.
 #[test]
 fn a_new_database_is_made_and_kept_up() {
@@ -68,6 +128,8 @@ fn a_new_database_is_made_and_kept_up() {
     assert_eq!(only(&made, &tested), Vec::<Vec<String>>::new());
     assert_eq!(only(&tested, &made), Vec::<Vec<String>>::new());
 
+    what_does_not_go_together(&hotel);
+    an_index_that_is_gone(&hotel);
     a_history_that_lags_behind(&hotel);
     one_that_is_not_known(&hotel);
     no_copy_no_change(&hotel);

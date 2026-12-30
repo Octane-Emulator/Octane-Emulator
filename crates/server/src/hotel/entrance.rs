@@ -323,6 +323,7 @@ impl Hotel {
         session.send(account_packet::user_data(account, &self.house));
         session.send(account_packet::perks(account, &self.house));
         session.send(account_packet::preferences(account));
+        session.send(account_packet::bubbles(account));
     }
 
     /// A client says which machine it is on. Most do so before logging in.

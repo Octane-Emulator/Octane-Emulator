@@ -1,7 +1,6 @@
 //! Campaigns in the database.
 
-use mysql::PooledConn;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Campaign, Schedule, Window};
 use crate::store::{StoreError, if_there};

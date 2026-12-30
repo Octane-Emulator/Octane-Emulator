@@ -151,6 +151,10 @@ impl FrontRecords for MySqlStore {
     }
 
     fn winners(&self, question: &str) -> Result<Vec<Winner>, StoreError> {
+        // A new hotel asks nothing, and then nobody has.
+        if question.trim().is_empty() {
+            return Ok(Vec::new());
+        }
         let rows: Vec<Row> = self.conn()?.exec(question, ())?;
         let winners = rows.into_iter().map(|row| {
             let mut row = Columns(row);

@@ -1,6 +1,7 @@
 # The emulator's migrations
 
-`migrations/` and `contract.json` are copies of `Emulator/src/main/resources/db/migration/*.sql` and `db/runtime-schema-contract.json` of
+`migrations/`, `contract.json`, `integrity.json` and `indexes.json` are copies of `Emulator/src/main/resources/db/migration/*.sql`,
+`db/runtime-schema-contract.json`, `db/integrity-contract.json` and `db/index-contract.json` of
 [Polaris-Emulator](https://github.com/duckietm/Polaris-Emulator), `dev` at `a78e959`. The hotel runs them when it opens; see "Bringing it up to
 date" in [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).
 

@@ -1,7 +1,7 @@
 //! Prizes in the table `recycler_prizes`, and what is in which box in `items_presents`.
 
-use mysql::{PooledConn, TxOpts};
-use octane_persistence::Prepared;
+use mysql::TxOpts;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Exchange, Exchanged, Opened, Prize};
 use crate::furniture::table::one;

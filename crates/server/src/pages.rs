@@ -42,6 +42,32 @@ impl Answers for Pages {
     }
 }
 
+/// Where the client asks which plugins have something for it.
+const PLUGINS: &str = "/api/client-plugins";
+
+/// Says which plugins have a script for the client. There are none, as those of the emulator are written in Java.
+#[derive(Debug)]
+pub struct Plugins;
+
+impl Page for Plugins {
+    fn answer(&self, request: &WebRequest) -> Option<WebReply> {
+        let rest = request.path.strip_prefix(PLUGINS)?;
+        if !rest.is_empty() && !rest.starts_with('/') {
+            return None;
+        }
+        let mut told = match (request.method.as_str(), rest) {
+            ("GET" | "HEAD", "") => reply(200, &serde_json::json!({ "plugins": [] })),
+            ("GET" | "HEAD", _) => wrong(404, "Not found."),
+            _ => wrong(405, "Use GET."),
+        };
+        told.headers.extend([
+            ("X-Content-Type-Options", "nosniff".to_owned()),
+            ("Cache-Control", "no-cache".to_owned()),
+        ]);
+        Some(told)
+    }
+}
+
 /// A page is told what is wrong.
 #[derive(Serialize)]
 struct Wrong<'a> {

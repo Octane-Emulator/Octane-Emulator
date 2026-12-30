@@ -1,9 +1,9 @@
 //! Links and networks in the database.
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Row, TxOpts, params};
+use mysql::{Row, TxOpts, params};
 use octane_game::ItemId;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Endpoint, Network, Networks};
 use crate::store::{Columns, StoreError};

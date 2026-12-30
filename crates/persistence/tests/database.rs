@@ -23,7 +23,7 @@ use mysql::prelude::Queryable;
 use octane_persistence::database::{Database, DatabaseConfig, Isolation, PoolSizes, Tls};
 use octane_persistence::history::History;
 use octane_persistence::plan::OutOfOrder;
-use octane_persistence::{MigrateError, Migration, Slowness, migrate};
+use octane_persistence::{Lifetimes, MigrateError, Migration, Slowness, migrate};
 
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -379,6 +379,157 @@ fn a_value_that_looks_like_sql_stays_a_value() {
         .exec_first("SELECT motto FROM mottos WHERE id = ?", (1,))
         .expect("read it back");
     assert_eq!(stored.as_deref(), Some(hostile));
+}
+
+fn text_of(log: &Log) -> String {
+    String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
+}
+
+/// The number the server has given to a connection.
+fn number(conn: &mut octane_persistence::Prepared<octane_persistence::PooledConn>) -> u64 {
+    let number: Option<u64> = conn.exec_first("SELECT CONNECTION_ID()", ()).unwrap();
+    number.unwrap()
+}
+
+/// Waits until something is so, which takes a round of whoever looks after the pool.
+fn until(is_so: impl Fn() -> bool) {
+    let begun = std::time::Instant::now();
+    while !is_so() {
+        assert!(
+            begun.elapsed() < Duration::from_secs(10),
+            "it never came to that"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn connections_that_are_not_needed_are_closed_down_to_as_many_as_are_kept() {
+    let fixture = fixture!();
+    let pool = Database::connect(&DatabaseConfig {
+        pool: PoolSizes {
+            idle: 1,
+            maximum: 4,
+        },
+        lifetimes: Lifetimes {
+            idle: Some(Duration::from_millis(100)),
+            oldest: None,
+            lent: None,
+        },
+        ..fixture.config.clone()
+    })
+    .unwrap();
+    assert_eq!((pool.in_use().open, pool.in_use().active), (1, 0));
+    let lent: Vec<_> = (0..4).map(|_| pool.conn().unwrap()).collect();
+    assert_eq!((pool.in_use().open, pool.in_use().active), (4, 4));
+    drop(lent);
+    assert_eq!((pool.in_use().open, pool.in_use().active), (4, 0));
+    until(|| pool.in_use().open == 1);
+    // The one that is left is kept, and works.
+    let kept = number(&mut pool.conn().unwrap());
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(number(&mut pool.conn().unwrap()), kept);
+}
+
+#[test]
+fn an_old_connection_makes_way_for_another_and_never_while_somebody_has_it() {
+    let fixture = fixture!();
+    let pool = Database::connect(&DatabaseConfig {
+        pool: PoolSizes {
+            idle: 1,
+            maximum: 1,
+        },
+        lifetimes: Lifetimes {
+            idle: None,
+            oldest: Some(Duration::from_millis(200)),
+            lent: None,
+        },
+        ..fixture.config.clone()
+    })
+    .unwrap();
+    let mut conn = pool.conn().unwrap();
+    let first = number(&mut conn);
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(number(&mut conn), first);
+    drop(conn);
+    assert_ne!(number(&mut pool.conn().unwrap()), first);
+    until(|| pool.in_use().open == 1);
+}
+
+#[test]
+fn nobody_waits_for_a_connection_for_longer_than_is_said() {
+    let fixture = fixture!();
+    let pool = Database::connect(&DatabaseConfig {
+        pool: PoolSizes {
+            idle: 0,
+            maximum: 1,
+        },
+        waits: Duration::from_millis(200),
+        ..fixture.config.clone()
+    })
+    .unwrap();
+    let held = pool.conn().unwrap();
+    assert!(pool.conn().is_err());
+    let waiting = std::thread::spawn({
+        let pool = pool.clone();
+        move || pool.conn().is_ok()
+    });
+    until(|| pool.in_use().waiting == 1);
+    drop(held);
+    assert!(waiting.join().unwrap());
+    assert_eq!((pool.in_use().active, pool.in_use().waiting), (0, 0));
+}
+
+#[test]
+fn a_connection_the_server_has_closed_is_made_again() {
+    let fixture = fixture!();
+    let pool = Database::connect(&DatabaseConfig {
+        pool: PoolSizes {
+            idle: 1,
+            maximum: 1,
+        },
+        ..fixture.config.clone()
+    })
+    .unwrap();
+    let first = number(&mut pool.conn().unwrap());
+    fixture.conn().query_drop(format!("KILL {first}")).unwrap();
+    assert_ne!(number(&mut pool.conn().unwrap()), first);
+    assert_eq!(pool.in_use().open, 1);
+}
+
+#[test]
+fn whoever_keeps_a_connection_for_long_is_reported_once() {
+    let fixture = fixture!();
+    let said = Log::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer({
+            let said = said.clone();
+            move || said.clone()
+        })
+        .with_ansi(false)
+        .finish();
+    // It is said on a thread of the pool's own.
+    tracing::subscriber::set_global_default(subscriber).unwrap();
+    let pool = Database::connect(&DatabaseConfig {
+        pool: PoolSizes {
+            idle: 0,
+            maximum: 1,
+        },
+        lifetimes: Lifetimes {
+            idle: None,
+            oldest: None,
+            lent: Some(Duration::from_millis(50)),
+        },
+        ..fixture.config.clone()
+    })
+    .unwrap();
+    let conn = pool.conn().unwrap();
+    until(|| text_of(&said).contains("has kept a connection"));
+    std::thread::sleep(Duration::from_millis(200));
+    drop(conn);
+    let text = text_of(&said);
+    assert_eq!(text.matches("has kept a connection").count(), 1, "{text}");
+    assert!(text.contains("tests/database.rs:"), "{text}");
 }
 
 /// Migrations send whole files, which is the one place that permission is used.

@@ -21,6 +21,7 @@
 //! | `--migrations-only` | does that, and opens no hotel |
 //! | `--migrations=validate` | says how the database is, and what would be done |
 //! | `--migrations=repair` | forgets migrations that failed, and writes down what the others are now |
+//! | `--integrity=off`, `warn` or `strict` | says what comes of it if what is in the database does not go together |
 //! | `--migrations=reconcile` | writes down those of which everything is there already |
 
 #![forbid(unsafe_code)]
@@ -56,7 +57,7 @@ fn main() -> ExitCode {
         }
     };
     if let Some(errand) = wish.errand {
-        return match opening::work(errand) {
+        return match opening::work(errand, wish.strictness) {
             // Whoever asked may not be listening any more.
             Ok(told) => match io::stdout().write_all(told.as_bytes()) {
                 Ok(()) => ExitCode::SUCCESS,
@@ -68,7 +69,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    let make = move || Ready::make(wish.is_migrated);
+    let make = move || Ready::make(wish);
 
     let runtime = match Runtime::new() {
         Ok(runtime) => runtime,

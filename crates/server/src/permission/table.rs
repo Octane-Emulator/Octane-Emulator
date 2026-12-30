@@ -1,7 +1,7 @@
 //! Who may do what, in the database.
 
-use mysql::{PooledConn, Row, TxOpts};
-use octane_persistence::Prepared;
+use mysql::{Row, TxOpts};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::records::{OwnChange, PermissionRecords, RankChanges};
 use super::{Deed, Loan, Own};

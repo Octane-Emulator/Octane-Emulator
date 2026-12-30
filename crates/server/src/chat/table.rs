@@ -1,7 +1,7 @@
 //! The word filters, the bubbles, whom people ignore and what they have said.
 
-use mysql::{PooledConn, Row};
-use octane_persistence::Prepared;
+use mysql::Row;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::records::WordRecords;
 use super::words::{add_own, own_word};

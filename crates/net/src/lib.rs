@@ -27,6 +27,7 @@
 //! room-load request and left players staring at a black screen. Where a limit has an off-by-one
 //! or a window that is wider than it looks, it is kept and documented at the field it affects.
 
+mod caller;
 pub mod cipher;
 pub mod connection;
 pub mod keepalive;

@@ -330,7 +330,7 @@ pub enum Nature {
     Football(Football),
     /// Tag is played on it.
     Tag(Tag),
-    /// A wired box, or `None` for one that does nothing here yet.
+    /// A wired box, or `None` for one whose name nobody knows, which does nothing.
     Wired(Option<BoxKind>),
 }
 
@@ -576,7 +576,7 @@ pub enum Teleporter {
     ClubTile,
     /// An arrow that takes whoever walks no further.
     Arrow,
-    /// What wired goes by to send people to another room, which does nothing here yet.
+    /// What wired goes by to send people to another room. It takes nobody by itself.
     Linker,
     /// A box that takes whoever uses it to any other like it.
     Hopper,

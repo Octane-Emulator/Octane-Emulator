@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use mysql::Params;
 use mysql::prelude::Queryable;
-use mysql::{Params, PooledConn};
 use octane_game::ItemId;
 use octane_game::furniture::highscore::{Mark, Marking, Marks};
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use crate::store::StoreError;
 

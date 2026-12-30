@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Row, TxOpts, params};
+use mysql::{Row, TxOpts, params};
 use octane_game::floor::{Direction, Position};
 use octane_game::furniture::Owner;
 use octane_game::room::pet::{
@@ -11,7 +11,7 @@ use octane_game::room::pet::{
 };
 use octane_game::walking::Status;
 use octane_game::{Pet, PetId};
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::attire::saddle;
 use super::{Breed, Fauna, Unpacking, Whereabouts};

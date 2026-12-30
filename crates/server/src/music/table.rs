@@ -1,9 +1,9 @@
 //! Music in the tables `soundtracks`, `room_trax` and `trax_playlist`.
 
+use mysql::TxOpts;
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, TxOpts};
 use octane_game::ItemId;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Pause, Song};
 use crate::furniture::{StoredItem, table::one};

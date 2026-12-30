@@ -852,7 +852,10 @@ impl Hotel {
             studio: Studio::open(house.drawings.clone())?,
             painter: Painter::open(&house.camera.painter, &knowledge.guild_parts)?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
-            rooms: ShardPool::spawn(ShardConfig::default())?,
+            rooms: ShardPool::spawn(ShardConfig {
+                slow_cycle: house.slow_cycle,
+                ..ShardConfig::default()
+            })?,
             watch: Watch::new(Handbook::new(knowledge.manual), knowledge.tickets),
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
             vocabulary: Vocabulary::new(&knowledge.texts),

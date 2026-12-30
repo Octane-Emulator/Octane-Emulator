@@ -1,7 +1,7 @@
 //! Invitations in the database.
 
-use mysql::{PooledConn, TxOpts, params};
-use octane_persistence::Prepared;
+use mysql::{TxOpts, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::super::{Leaf, PER_PAGE, Tie};
 use super::records::InvitationRecords;

@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use mysql::{PooledConn, Row, Transaction, TxOpts, params};
+use mysql::{Row, Transaction, TxOpts, params};
 use octane_game::Goal;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::edit::{Edit, Form};
 use super::{Journey, Journeys, Level, Paid, Premium, Prize, Task, Times, Track};

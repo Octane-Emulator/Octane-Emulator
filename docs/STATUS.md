@@ -2,7 +2,7 @@
 
 What of the Polaris emulator is here, and what is not. The reference is its `dev` branch at `a78e959`.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 ## In short
 
@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 3731 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 3750 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -32,7 +32,7 @@ There are 3731 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Network | WebSocket, limits, keepalive, TLS, the client's own encryption, `/api/emustats` | |
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | ✅ | Sessions | logging in with a ticket, limits for each visitor, coming back after a lost connection or after the hotel has closed | |
-| ✅ | The database | the pool, both structures there are, and bringing a new one, that of an old hotel or that of Arcturus up to date, with a copy first | |
+| ✅ | The database | the pool, both structures there are, and bringing a new one, that of an old hotel or that of Arcturus up to date, with a copy first, and a look at whether what is in it goes together | |
 | ✅ | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, events, dancing, waving, signs and respect, the word filter, drawing a floor plan, furniture on loan from the builders' club, trying a room out as a guest would | |
 | ✅ | Navigator | searching, categories, favourites, saved searches, staff picks, the lists older clients ask for | |
 | ✅ | Walking | finding the way, sitting, lying | |
@@ -70,7 +70,7 @@ There are 3731 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Videos in a room, translations | putting a video on for the room, who watches; a line of chat translated by Google | |
 | ✅ | Raids | a room notices them, shows raiders out or bans them, keeps others out, tells the owner | |
 | ✅ | Small windows | looks to begin with, worth of rarities, the two quizzes, Discord, things for nothing, furniture by room, ambassadors | |
-| ✅ | The window for earnings | daily gifts, sales, paydays, steps of the score, levels of talents, the notice | wired putting credits into it |
+| ✅ | The window for earnings | daily gifts, sales, paydays, steps of the score, levels of talents, the notice, and what wired puts into it | |
 | ✅ | Treasure hunts | furniture hidden in rooms, what there is for finding it all, who was first | |
 | ✅ | The calendar | doors, rewards, closing again, `:calendar`, `:update_calendar`, the offer of the day | |
 | ✅ | The front of the hotel | the scene and its slots, choosing there, news, the bonus rare, countdowns, badges by name, goals for everybody and what is won by them, `:update_hotel_view`, `:update_all` | |

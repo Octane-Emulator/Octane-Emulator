@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use mysql::Row;
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Row};
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{
     Assortment, Deal, Dealings, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage,

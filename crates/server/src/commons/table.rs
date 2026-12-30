@@ -2,9 +2,9 @@
 
 use std::collections::HashMap;
 
-use mysql::{PooledConn, Row, params};
+use mysql::{Row, params};
 use octane_game::furniture::wired::SharedId;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{NeighbourRoom, SharedValue};
 use crate::furniture::{StoredItem, table as furniture};

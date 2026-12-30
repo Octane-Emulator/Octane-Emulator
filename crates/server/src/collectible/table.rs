@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Transaction, TxOpts};
+use mysql::{Transaction, TxOpts};
 use octane_game::room::profile::Gender;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{
     Collection, Collector, Due, Gains, Handover, LevelReward, Lot, Outfit, Product, Relic,

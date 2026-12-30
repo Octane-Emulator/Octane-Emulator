@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use mysql::{PooledConn, Transaction, TxOpts, params};
-use octane_persistence::Prepared;
+use mysql::{Transaction, TxOpts, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Kept, Replica, repointed};
 use crate::bundle::table::NOT_COPIED;

@@ -25,6 +25,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role, WebSocketConfig};
 use tokio_tungstenite::tungstenite::{Bytes, Error, Message, handshake::server as handshake};
 
+use crate::caller::Callers;
 use crate::cipher::{Cipher, Half, PER_WAY};
 use crate::connection::{
     AT_ONCE, CloseReason, ConnectionEvent, ConnectionId, Outbound, Queue, Source,
@@ -43,9 +44,10 @@ pub(crate) async fn serve<E: From<ConnectionEvent>>(
     stream: TcpStream,
     config: &ServerConfig,
     events: &Sender<E>,
-    is_closing: watch::Receiver<bool>,
+    (is_closing, callers): (watch::Receiver<bool>, Callers),
 ) {
-    let Some((mut socket, source, is_per_way)) = shake_hands(id, stream, config, is_closing).await
+    let Some((mut socket, source, is_per_way)) =
+        shake_hands(id, stream, config, (is_closing, callers)).await
     else {
         return;
     };
@@ -90,13 +92,24 @@ async fn shake_hands(
     id: ConnectionId,
     stream: TcpStream,
     config: &ServerConfig,
-    mut is_closing: watch::Receiver<bool>,
+    (mut is_closing, callers): (watch::Receiver<bool>, Callers),
 ) -> Option<(WebSocketStream<Wire>, Source, bool)> {
     // What a room says is small and has to arrive now, not once there is more to go with it.
     if let Err(error) = stream.set_nodelay(true) {
         tracing::debug!(%id, %error, "the socket will batch small packets");
     }
     let peer = stream.peer_addr().ok()?;
+    // Counted until it is the game's, which has a limit of its own, or is over.
+    let is_counted = config.web_per_address > 0 && !config.proxies.trust(peer.ip());
+    let _call = if is_counted {
+        let Some(call) = callers.let_in(peer.ip(), config.web_per_address) else {
+            tracing::debug!(%id, address = %peer.ip(), "somebody has too many connections already");
+            return None;
+        };
+        Some(call)
+    } else {
+        None
+    };
     let wire = Wire::over(stream, config.certificate.as_ref());
     let wire = match timeout(config.patience, wire).await.ok()? {
         Ok(wire) => wire,

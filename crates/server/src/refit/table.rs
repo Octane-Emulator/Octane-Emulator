@@ -1,7 +1,7 @@
 //! Furniture as staff look at it and change it, in the table `items_base`.
 
-use mysql::{PooledConn, Row, Value as Bound};
-use octane_persistence::Prepared;
+use mysql::{Row, Value as Bound};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::records::RefitRecords;
 use super::{Change, Dossier, Extras, Mention, Note, PAGE, Piece, Removal, Search, Value};

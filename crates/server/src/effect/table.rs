@@ -1,7 +1,7 @@
 //! Effects in the table `users_effects`.
 
-use mysql::{PooledConn, TxOpts};
-use octane_persistence::Prepared;
+use mysql::TxOpts;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::Owned;
 use crate::store::StoreError;

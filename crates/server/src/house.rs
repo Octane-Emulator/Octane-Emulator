@@ -195,6 +195,12 @@ pub struct House {
     pub proxies: Proxies,
     /// How much one visitor may ask of it.
     pub limits: Limits,
+    /// From how long on it is reported that a room takes long over a cycle.
+    pub slow_cycle: Duration,
+    /// How long a connection may be silent that is not the game's yet.
+    pub web_patience: Duration,
+    /// How many of those one address may have, or 0 for as many as it likes.
+    pub web_per_address: usize,
     /// How much a client may ask for in a second.
     pub pace: RateLimitConfig,
     /// Whether it is closed for maintenance when it opens, and what goes with that.
@@ -444,6 +450,9 @@ impl House {
             origins: Origins::parse(&settings.text("ws.whitelist", "localhost")),
             proxies: proxies(settings),
             limits: limits(settings),
+            slow_cycle: Duration::from_millis(settings.number("room.cycle.slow_ms", 250).max(1)),
+            web_patience: web_patience(settings),
+            web_per_address: settings.number("ws.http.connections.per_ip", 32),
             pace: pace(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
@@ -769,6 +778,13 @@ fn pace(settings: &Settings) -> RateLimitConfig {
         disconnect_after: settings
             .number("packet.rate.limit.disconnect_after", usual.disconnect_after),
         ..usual
+    }
+}
+
+fn web_patience(settings: &Settings) -> Duration {
+    match settings.number("ws.http.read_timeout_sec", 30) {
+        0 => Duration::MAX,
+        seconds => Duration::from_secs(seconds),
     }
 }
 

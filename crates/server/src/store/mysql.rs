@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
-use ::mysql::{PooledConn, TxOpts};
+use ::mysql::TxOpts;
 use octane_game::furniture::highscore::Marking;
 use octane_game::furniture::wired::{SharedId, WebKeys};
 use octane_game::furniture::{Lights, Record};
@@ -11,7 +11,7 @@ use octane_game::room::bot::{Bot, BotId, Lodger, Serve};
 use octane_game::room::pet::{Lodging, Pet, PetId};
 use octane_game::room::profile::Gender;
 use octane_game::{Face, Item, ItemId, Plant, Results, VariableEntry};
-use octane_persistence::{Database, PoolUse, Prepared};
+use octane_persistence::{Database, PoolUse, PooledConn, Prepared};
 use octane_session::Ticket;
 
 use super::{Caller, Change, Login, Store, StoreError};
@@ -96,6 +96,23 @@ fn is_of_wired(name: &str) -> bool {
     name.starts_with("wired.") || name.starts_with("hotel.wired.")
 }
 
+/// Does away with what is over when the hotel opens, with how often each asks what time it is.
+const OVER: [(&str, usize); 5] = [
+    ("DELETE FROM room_mutes WHERE ends < ?", 1),
+    ("DELETE FROM room_bans WHERE ends < ?", 1),
+    (
+        "DELETE users_favorite_rooms FROM users_favorite_rooms \
+         LEFT JOIN rooms ON room_id = rooms.id WHERE rooms.id IS NULL",
+        0,
+    ),
+    (
+        "UPDATE users_effects SET total = total - 1, activation_timestamp = -1 \
+         WHERE activation_timestamp + duration < ? AND activation_timestamp > 0 AND duration > 0",
+        1,
+    ),
+    ("DELETE FROM users_effects WHERE total <= 0", 0),
+];
+
 impl MySqlStore {
     /// Answers from this database.
     #[must_use]
@@ -128,6 +145,7 @@ impl MySqlStore {
     }
 
     /// A connection to it.
+    #[track_caller]
     pub(crate) fn conn(&self) -> Result<Prepared<PooledConn>, StoreError> {
         Ok(self.database.conn()?)
     }
@@ -161,15 +179,22 @@ impl MySqlStore {
     }
 
     /// Notes that nobody is in, which is so when the hotel opens, whatever it said when it was last
-    /// closed.
+    /// closed, and does away with what is over by now.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    pub fn nobody_is_in(&self) -> Result<(), StoreError> {
+    pub fn begin_anew(&self, now: i64) -> Result<(), StoreError> {
         let mut conn = self.database.conn()?;
         conn.exec_drop("UPDATE users SET online = '0' WHERE online = '1'", ())?;
-        Ok(conn.exec_drop("UPDATE rooms SET users = 0 WHERE users > 0", ())?)
+        conn.exec_drop("UPDATE rooms SET users = 0 WHERE users > 0", ())?;
+        for (statement, moments) in OVER {
+            // None of it counts any more, whether or not it is still there.
+            if let Err(error) = conn.exec_drop(statement, vec![now; moments]) {
+                tracing::warn!(%error, statement, "what is over by now stays in the database");
+            }
+        }
+        Ok(())
     }
 }
 

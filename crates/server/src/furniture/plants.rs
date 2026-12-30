@@ -2,9 +2,8 @@
 
 use std::collections::HashMap;
 
-use mysql::PooledConn;
 use octane_game::{ItemId, Plant};
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use crate::store::StoreError;
 

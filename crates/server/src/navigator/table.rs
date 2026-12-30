@@ -1,7 +1,7 @@
 //! Rooms as they are listed, how the hotel sorts them, and how people have their navigator.
 
-use mysql::{PooledConn, Row, Value};
-use octane_persistence::Prepared;
+use mysql::{Row, Value};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{
     Category, Directory, Event, Field, Lifted, ListMode, ListedGroup, Listing, Personal,

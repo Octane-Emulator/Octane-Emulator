@@ -11,6 +11,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
+use crate::caller::Callers;
 use crate::cipher::SigningKey;
 use crate::connection::{ConnectionEvent, ConnectionId};
 use crate::keepalive::KeepaliveConfig;
@@ -88,6 +89,9 @@ pub struct ServerConfig {
     pub web: Option<Web>,
     /// How long a web page may keep a connection for what it asks next.
     pub web_patience: Duration,
+    /// How many connections one address may have that are not the game's, or 0 for as many as it likes. Proxies are not
+    /// counted, as everybody behind one comes from the same address.
+    pub web_per_address: usize,
     /// Where it is counted what goes over the connections.
     pub traffic: Arc<Traffic>,
 }
@@ -107,6 +111,7 @@ impl Default for ServerConfig {
             patience: Duration::from_secs(10),
             web: None,
             web_patience: Duration::from_secs(30),
+            web_per_address: 32,
             traffic: Arc::default(),
         }
     }
@@ -130,6 +135,7 @@ pub async fn serve<E>(
 {
     let config = Arc::new(config);
     let mut clients = JoinSet::new();
+    let callers = Callers::default();
     let (closes, is_closing) = watch::channel(false);
     let mut next_id: u64 = 1;
     let mut shutdown = std::pin::pin!(shutdown);
@@ -156,8 +162,10 @@ pub async fn serve<E>(
         next_id = next_id.wrapping_add(1);
         let config = Arc::clone(&config);
         let events = events.clone();
-        let is_closing = is_closing.clone();
-        clients.spawn(async move { socket::serve(id, stream, &config, &events, is_closing).await });
+        let (is_closing, callers) = (is_closing.clone(), callers.clone());
+        clients.spawn(async move {
+            socket::serve(id, stream, &config, &events, (is_closing, callers)).await;
+        });
     }
 
     drop(listener);

@@ -63,7 +63,11 @@ struct Harness {
 
 impl Harness {
     async fn start(config: ServerConfig) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
+        Self::start_at(([127, 0, 0, 1], 0).into(), config).await
+    }
+
+    async fn start_at(address: SocketAddr, config: ServerConfig) -> Self {
+        let listener = TcpListener::bind(address).await.expect("a free port");
         let addr = listener.local_addr().expect("a local address");
         let (sender, events) = channel();
         let (shutdown, asked) = oneshot::channel();
@@ -510,6 +514,41 @@ async fn a_client_that_never_shakes_hands_is_let_go_and_not_reported() {
 
     assert_eq!(read.expect("closed in time").expect("closed"), 0);
     assert!(harness.events.try_recv().is_err(), "there was no client");
+}
+
+/// Whoever is in no longer counts, and neither does whoever has gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_address_has_only_so_many_connections_that_are_not_the_games() {
+    use tokio::io::AsyncReadExt;
+
+    // This machine is trusted when it goes by 127.0.0.1, so it has to go by the address it has for others. Nothing is
+    // sent to find that out.
+    let own = std::net::UdpSocket::bind("0.0.0.0:0").expect("a free port");
+    if own.connect("192.0.2.1:9").is_err() {
+        return;
+    }
+    let own = own.local_addr().expect("an address").ip();
+
+    let limits = ServerConfig {
+        web_per_address: 1,
+        ..config()
+    };
+    let harness = Harness::start_at((own, 0).into(), limits).await;
+    let _one = harness.connect().await;
+    let _two = harness.connect().await;
+    harness.next();
+    harness.next();
+
+    let silent = TcpStream::connect(harness.addr).await.expect("connected");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let mut third = TcpStream::connect(harness.addr).await.expect("connected");
+    let read = tokio::time::timeout(Duration::from_secs(5), third.read(&mut [0; 1])).await;
+    assert!(!matches!(read.expect("closed at once"), Ok(1..)));
+
+    drop(silent);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let _fourth = harness.connect().await;
+    harness.next();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

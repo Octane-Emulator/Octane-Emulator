@@ -1,8 +1,8 @@
 //! Groups in the database.
 
 use mysql::prelude::Queryable;
-use mysql::{Params, PooledConn, Transaction, TxOpts, params};
-use octane_persistence::Prepared;
+use mysql::{Params, Transaction, TxOpts, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::badge::{Part, PartKind};
 use super::forum::{Reach, Rules};

@@ -10,10 +10,12 @@
 //! The database cannot undo what a migration does to a table. That is why it is copied first, and why a hotel does
 //! not open after one that failed.
 
+mod audit;
 mod backup;
 mod coded;
 mod evidence;
 mod history;
+mod indexes;
 mod schema;
 mod scripts;
 
@@ -24,9 +26,11 @@ use mysql::Conn;
 use mysql::prelude::Queryable;
 use octane_persistence::{Database, DatabaseConfig, DatabaseError, Version};
 
+pub use self::audit::{Audit, REPORT, Report, Strictness, audit, look_through};
 pub use self::backup::{Backup, BackupError};
 use self::evidence::Findings;
 use self::history::History;
+pub use self::indexes::{Indexes, audit_indexes, look_at_indexes};
 use self::schema::{Schema, State};
 use self::scripts::{Script, Work};
 
@@ -90,6 +94,18 @@ pub enum UpgradeError {
     /// Something the hotel needs is not there.
     #[error("the database lacks what the hotel needs: {}", .0.join("; "))]
     Contract(Vec<String>),
+    /// What is in it does not go together, and that is not put up with.
+    #[error(
+        "not all that is in the database goes together: {findings} things were found in {rows} rows, and {errors} could not be looked at"
+    )]
+    Untidy {
+        /// How many things were found.
+        findings: usize,
+        /// How many could not be looked at.
+        errors: usize,
+        /// How many rows are wrong.
+        rows: u64,
+    },
     /// It could not be copied.
     #[error(transparent)]
     Backup(#[from] BackupError),
@@ -128,6 +144,10 @@ impl UpgradeError {
             Self::Contract(_) => {
                 "Something was changed by hand. Put it back from a copy, or have it left as it is with \
                  db.migrate.on_startup=false in config.ini."
+            }
+            Self::Untidy { .. } => {
+                "logging/database-integrity-audit.json, beside config.ini, has all of it. db.integrity.audit.mode=warn in \
+                 config.ini, or --integrity=warn, has the hotel open all the same."
             }
             Self::Backup(_) => {
                 "Install the client tools of MariaDB, or say where mariadb-dump is with db.migrations.backup.executable in \

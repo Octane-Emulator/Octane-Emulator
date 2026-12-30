@@ -1,7 +1,6 @@
 //! What people have typed.
 
-use mysql::PooledConn;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use super::Entry;
 use crate::store::StoreError;

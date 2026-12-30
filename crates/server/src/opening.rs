@@ -7,16 +7,17 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use octane_persistence::{Database, DatabaseConfig, DatabaseError};
 use octane_server::config::{Config, ConfigError};
 use octane_server::rcon::RconCare;
 use octane_server::store::{MySqlStore, StoreError};
-use octane_server::upgrade::{self, UpgradeError};
+use octane_server::upgrade::{self, Strictness, UpgradeError};
 use octane_server::{Doors, House, RunError, Settings, Window, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
-use crate::errand::Errand;
+use crate::errand::{Errand, Wish};
 
 /// The file that says where the database is.
 const FILE: &str = "config.ini";
@@ -109,8 +110,8 @@ impl Ready {
     }
 
     /// Reads the settings, reaches the database and takes the address.
-    pub(crate) async fn make(is_migrated: bool) -> Result<Self, Trouble> {
-        let (house, store, bind, database, file) = spawn_blocking(move || prepare(is_migrated))
+    pub(crate) async fn make(wish: Wish) -> Result<Self, Trouble> {
+        let (house, store, bind, database, file) = spawn_blocking(move || prepare(wish))
             .await
             .map_err(|_| Trouble::Panicked)??;
         let (web, address) = listen(&bind, "ws.host and ws.port").await?;
@@ -122,9 +123,13 @@ impl Ready {
         };
 
         // Only now, as a hotel that is open at this address has people in it.
-        let store = spawn_blocking(move || store.nobody_is_in().map(|()| store))
-            .await
-            .map_err(|_| Trouble::Panicked)??;
+        let store = spawn_blocking(move || {
+            store
+                .begin_anew(Timestamp::now().as_second())
+                .map(|()| store)
+        })
+        .await
+        .map_err(|_| Trouble::Panicked)??;
         Ok(Self {
             house,
             store,
@@ -194,9 +199,7 @@ impl Told {
         }
         let mut backup = upgrades.backup;
         if let Some(backup) = &mut backup {
-            // Beside the settings, wherever the program is started from.
-            let beside = self.file.as_deref().and_then(Path::parent);
-            backup.folder = beside.unwrap_or(Path::new("")).join(&backup.folder);
+            backup.folder = self.folder().join(&backup.folder);
         }
         let outcome = upgrade::bring_up_to_date(&self.access, backup.as_ref());
         match outcome.map_err(|error| self.trouble(error))?.run.len() {
@@ -204,6 +207,19 @@ impl Told {
             count => tracing::info!(count, "the database has been brought up to date"),
         }
         Ok(())
+    }
+
+    /// Looks whether what is in the database goes together.
+    fn audit(&self, strictness: Option<Strictness>) -> Result<(), Trouble> {
+        let mut audit = self.config.audit()?;
+        audit.strictness = strictness.unwrap_or(audit.strictness);
+        upgrade::audit(&self.access, &audit, self.folder()).map_err(|error| self.trouble(error))
+    }
+
+    /// Where the settings are, wherever the program is started from.
+    fn folder(&self) -> &Path {
+        let beside = self.file.as_deref().and_then(Path::parent);
+        beside.unwrap_or(Path::new(""))
     }
 
     /// One that cannot be reached is told of as it always is.
@@ -219,14 +235,21 @@ impl Told {
 }
 
 /// Does something with the database instead of opening the hotel, and says what came of it.
-pub(crate) fn work(errand: Errand) -> Result<String, Trouble> {
+pub(crate) fn work(errand: Errand, strictness: Option<Strictness>) -> Result<String, Trouble> {
     let told = read()?;
     let done = match errand {
         Errand::Migrate => {
             told.migrate(true)?;
+            told.audit(strictness)?;
             return Ok(String::new());
         }
-        Errand::Status => upgrade::status(&told.access),
+        Errand::Status => {
+            let status = upgrade::status(&told.access);
+            if status.is_ok() {
+                told.audit(strictness)?;
+            }
+            status
+        }
         Errand::Repair => upgrade::repair(&told.access),
         Errand::Reconcile => upgrade::reconcile(&told.access),
     };
@@ -234,9 +257,11 @@ pub(crate) fn work(errand: Errand) -> Result<String, Trouble> {
 }
 
 /// All of it that waits for the database.
-fn prepare(is_migrated: bool) -> Result<Prepared, Trouble> {
+fn prepare(wish: Wish) -> Result<Prepared, Trouble> {
     let told = read()?;
-    told.migrate(is_migrated)?;
+    told.migrate(wish.is_migrated)?;
+    told.audit(wish.strictness)?;
+    upgrade::audit_indexes(&told.access);
     let Told {
         file,
         config,

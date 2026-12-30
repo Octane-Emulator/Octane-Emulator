@@ -42,6 +42,17 @@ fn people(page: &Value) -> Vec<(i64, i64)> {
 }
 
 #[tokio::test]
+async fn no_plugin_has_a_script_for_the_client() {
+    let world = World::with(|_| {}).await;
+    let ask = async |method, path| world.web(method, path, "", "").await;
+    let list = ask("GET", "/api/client-plugins").await;
+    assert_eq!((list.status, list.body), (200, json!({"plugins": []})));
+    assert!(list.head.contains("no-cache"), "{}", list.head);
+    assert_eq!(ask("GET", "/api/client-plugins/one.js").await.status, 404);
+    assert_eq!(ask("POST", "/api/client-plugins").await.status, 405);
+}
+
+#[tokio::test]
 async fn those_who_may_see_how_the_hotel_is_doing() {
     let (world, [_seven, _eight, mut nine], pass) = hotel(|_| {}).await;
     nine.settle_in(2).await;

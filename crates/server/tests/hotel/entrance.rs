@@ -41,8 +41,30 @@ async fn a_ticket_lets_its_owner_in() {
 
     client.say(357, |_| {}).await;
     assert_eq!(number(&client.until(2725).await), 7);
-    assert_eq!(client.hear(2).await, [2586, 513]);
+    assert_eq!(client.hear(3).await, [2586, 513, 946]);
     assert_eq!(world.book(1).await, ["7 in"]);
+}
+
+#[tokio::test]
+async fn whoever_asks_who_they_are_hears_which_bubbles_they_have_bought() {
+    let world = World::with(|tables| {
+        let mut account = sample::account(7);
+        account.chat.owned_bubbles = [2000, 1028].into();
+        tables.tickets.insert("ticket".to_owned(), account);
+        tables
+            .tickets
+            .insert("another".to_owned(), sample::account(8));
+    })
+    .await;
+    for (ticket, right) in [("ticket", vec![2, 1028, 2000]), ("another", vec![0])] {
+        let mut client = world.connect().await;
+        client.offer(ticket).await;
+        client.hear(22).await;
+        client.say(357, |_| {}).await;
+        let told = client.until(946).await;
+        let told = told.chunks(4).map(number).collect::<Vec<_>>();
+        assert_eq!(told, right, "{ticket}");
+    }
 }
 
 #[tokio::test]

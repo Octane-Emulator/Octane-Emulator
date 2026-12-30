@@ -1,7 +1,7 @@
 //! The wheel in `wheel_prizes`, who can spin it how often in `wheel_user_state`, and who has won in `wheel_recent_wins`.
 
-use mysql::{PooledConn, Row, Transaction, TxOpts};
-use octane_persistence::Prepared;
+use mysql::{Row, Transaction, TxOpts};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::{Balance, Gift, MOST_SPINS, Slice, Spin, WINNERS, Wheel, Winner};
 use crate::pet::Fauna;

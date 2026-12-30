@@ -1,7 +1,7 @@
 //! What the staff's own window asks, in the database.
 
-use mysql::{Params, PooledConn, Row, TxOpts, Value, params};
-use octane_persistence::Prepared;
+use mysql::{Params, Row, TxOpts, Value, params};
+use octane_persistence::{PooledConn, Prepared};
 
 use super::records::{HousekeepingRecords, Permission, Permissions, RankChange, TEMPORARY};
 use super::{Citizen, LogLine, Sheet, Tallies};

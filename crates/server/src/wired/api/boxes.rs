@@ -3,10 +3,10 @@
 //! It never changes hands: whatever else is said of it, it cannot be traded, sold, given away or put in a chest. Nobody can
 //! have more of them than the hotel says, which is one unless it says something else.
 
-use mysql::{PooledConn, Row, Transaction, params};
+use mysql::{Row, Transaction, params};
 use octane_game::ItemId;
 use octane_game::furniture::wired::WebKeys;
-use octane_persistence::Prepared;
+use octane_persistence::{PooledConn, Prepared};
 
 use crate::store::{Columns, StoreError};
 use crate::wired::stored;

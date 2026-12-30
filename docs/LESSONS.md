@@ -257,3 +257,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   token it was given is let go of (`once_written_down`): that happens when the room has written and also when it is no longer there, so nobody waits for ever.
 - **What a command does, wired does not hear of.** The emulator's commands set a dance or a thing in the hand themselves, past the code that tells the boxes. Two tests here had been written the other way round.
 - **Read the order of two statements as if it were a rule.** A pet sits down before it is turned to whoever brings it, and who sits does not turn; the other way round it looks right and is wrong.
+- **Open an empty hotel now and then.** A query that is itself a setting was empty in a new one, and the hotel complained each time it opened. Every test had something in that place.
+- **A program tells on another thread what it does there.** A test that listens for its own thread alone waits for ever for what the pool says.
