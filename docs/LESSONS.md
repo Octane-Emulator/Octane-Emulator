@@ -259,3 +259,6 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Read the order of two statements as if it were a rule.** A pet sits down before it is turned to whoever brings it, and who sits does not turn; the other way round it looks right and is wrong.
 - **Open an empty hotel now and then.** A query that is itself a setting was empty in a new one, and the hotel complained each time it opened. Every test had something in that place.
 - **A program tells on another thread what it does there.** A test that listens for its own thread alone waits for ever for what the pool says.
+- **Whoever writes to itself never hears that all others have gone.** The hotel's thread holds a sender to its own inbox, so a test that ended left its hotel and all of its workers behind. After some 770 tests the machine that checks every
+  push had no threads left, and all that came after failed at once with "Connection reset by peer". It never showed on a larger machine. When many tests fail together, look at what they share and at how many threads there are.
+- **What is written down in a moment is not there at all before.** A test that waits for a number to be right has to put up with its entry being absent: `get`, not `[...]`.

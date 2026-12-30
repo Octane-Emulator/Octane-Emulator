@@ -182,6 +182,7 @@ pub async fn run(
             drop(closed);
         })
         .map_err(OpenError::from)?;
+    let _lights = LightsOut(inbox.clone());
 
     let site = doors
         .rcon
@@ -205,6 +206,19 @@ pub async fn run(
     match tokio::task::spawn_blocking(move || thread.join()).await {
         Ok(Ok(())) => Ok(()),
         _ => Err(RunError::Panicked),
+    }
+}
+
+/// Has the hotel close when nobody runs it any more.
+///
+/// It writes to itself, so its thread would never see that all others have gone: whoever drops [`run`] before it is
+/// done, as a test does that ends, would leave the hotel and all its workers behind.
+struct LightsOut(Sender<Message>);
+
+impl Drop for LightsOut {
+    fn drop(&mut self) {
+        // It may have closed already.
+        drop(self.0.send(Message::Close));
     }
 }
 

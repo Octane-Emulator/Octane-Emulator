@@ -182,7 +182,10 @@ async fn whoever_is_out_of_sight_may_have_to_keep_quiet() {
     talk(&mut one, "boo").await;
     assert_eq!(heard(&mut one).await, "boo");
     // To hide counts as something said, but nothing does while they are out of sight.
-    let said = |tables: &Tables| tables.quests.pursuits[&(1, 1)].progress;
+    let said = |tables: &Tables| {
+        let pursuit = tables.quests.pursuits.get(&(1, 1));
+        pursuit.map_or(0, |pursuit| pursuit.progress)
+    };
     world.keeps(said, 2).await;
 }
 

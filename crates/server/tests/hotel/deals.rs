@@ -143,7 +143,11 @@ async fn somebody_takes_a_deal_as_often_as_they_may() {
         assert_eq!((tables.has(1, -1), tables.has(1, 5)), (70, 47));
         assert_eq!(tables.furniture.len(), 3);
     });
-    let bought = |tables: &Tables| tables.quests.pursuits[&(1, 1)].progress;
+    // It is written down after the clients have been told, so it may not be there at all yet.
+    let bought = |tables: &Tables| {
+        let pursuit = tables.quests.pursuits.get(&(1, 1));
+        pursuit.map_or(0, |pursuit| pursuit.progress)
+    };
     world.keeps(bought, 3).await;
 
     one.say(2041, |body| {
