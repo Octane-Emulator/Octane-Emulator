@@ -26,7 +26,7 @@ use octane_session::Ticket;
 
 pub use self::change::Change;
 pub(crate) use self::columns::{Columns, escaped};
-pub use self::desk::{Desk, Errands, Failure};
+pub use self::desk::{ALONE, Desk, Errands, Failure};
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
@@ -1418,6 +1418,22 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn put_away(&self, item: &Item) -> Result<(), StoreError>;
+
+    /// Notes the same of a great many copies. Those that it is noted of are given back, with the first [`StoreError`] if the
+    /// database does not take all of them. One that it does not take is no reason to lose the others.
+    fn put_all_away(&self, items: Vec<Item>) -> (Vec<Item>, Result<(), StoreError>) {
+        let mut outcome = Ok(());
+        let mut away = items;
+        away.retain(|item| {
+            let noted = self.put_away(item);
+            let is_noted = noted.is_ok();
+            if outcome.is_ok() {
+                outcome = noted;
+            }
+            is_noted
+        });
+        (away, outcome)
+    }
 
     /// Notes what somebody looks like from now on.
     ///

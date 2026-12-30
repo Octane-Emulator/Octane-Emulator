@@ -12,6 +12,17 @@ use crate::shop::NewBadge;
 /// What the page of a room is known by to links, before the number of the room.
 pub const PAGE: &str = "room_bundle_";
 
+/// A room for sale that is the room of somebody who is not staff.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayersRoom {
+    /// The page it is sold on.
+    pub page: i32,
+    /// The room.
+    pub room: i32,
+    /// What its owner is called.
+    pub owner: String,
+}
+
 /// Somebody buys a room.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sale {

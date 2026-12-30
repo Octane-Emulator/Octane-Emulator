@@ -19,6 +19,10 @@ use crate::hotel::Message;
 /// How many errands that came to nothing are remembered.
 const REMEMBERED: usize = 64;
 
+/// The key of a clerk who does nothing else, if there is more than one: nobody who asks by another key waits for what is
+/// asked by this one.
+pub const ALONE: u64 = u64::MAX;
+
 type Work = Box<dyn FnOnce(&dyn Store) -> Option<&'static str> + Send>;
 
 /// Something to be done, and what to call it if nothing comes of it.
@@ -222,10 +226,14 @@ impl Desk {
         let number = book.given;
         drop(book);
         let errand = Errand { number, what, work };
-        let count = u64::try_from(self.clerks.len()).unwrap_or(1).max(1);
-        let clerk = usize::try_from(key % count)
-            .ok()
-            .and_then(|clerk| self.clerks.get(clerk));
+        let others = self.clerks.len().saturating_sub(1).max(1);
+        let clerk = if key == ALONE {
+            self.clerks.last()
+        } else {
+            let count = u64::try_from(others).unwrap_or(1);
+            let clerk = usize::try_from(key % count).ok();
+            clerk.and_then(|clerk| self.clerks.get(clerk))
+        };
         // A clerk goes only when the desk does.
         if clerk.is_none_or(|clerk| clerk.errands.send(errand).is_err()) {
             tracing::error!("there is nobody at the desk");

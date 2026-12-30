@@ -31,6 +31,14 @@ impl Position {
         x.hypot(y)
     }
 
+    /// Whether another position is no further away than this many squares, as the crow flies.
+    #[must_use]
+    pub fn is_within(self, other: Self, squares: u32) -> bool {
+        let square = |distance: u64| distance * distance;
+        let (x, y) = (self.x.abs_diff(other.x), self.y.abs_diff(other.y));
+        square(x.into()) + square(y.into()) <= square(squares.into())
+    }
+
     /// Whether two positions touch, corners included. A position touches itself.
     #[must_use]
     pub fn is_adjacent(self, other: Self) -> bool {

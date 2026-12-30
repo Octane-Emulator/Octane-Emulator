@@ -515,3 +515,40 @@ fn a_unit_walks_across_a_room_the_hotel_ships() {
     assert!(!path.is_empty(), "the cinema is walkable from its door");
     assert_eq!(path.last().copied(), Some(target));
 }
+
+#[test]
+fn a_square_that_nobody_gets_onto_is_not_looked_for_all_over_the_floor() {
+    let row = "0".repeat(30);
+    let layout = floor(&[row.as_str(); 30]);
+    let arrangement = Arrangement::default();
+    let mut occupied = Occupied::for_floor(30, 30);
+    occupied.insert(at(20, 20));
+    let grid = FurnishedFloor::new(&layout, &arrangement, &occupied);
+    let mut search = Search::new();
+    let rules = Rules::default();
+
+    let path = search.find(&grid, &rules, at(2, 2), at(20, 20), Ending::OnTarget);
+    assert_eq!((path.len(), search.expanded()), (0, 0));
+
+    // Beside it is another matter, and so is a room where people walk through one another.
+    let path = search.route(&grid, &rules, at(2, 2), at(20, 20));
+    assert_eq!(path.last(), Some(&at(19, 19)));
+    let through = Rules {
+        allow_walkthrough: true,
+        ..rules
+    };
+    let path = search.route(&grid, &through, at(2, 2), at(20, 20));
+    assert_eq!(path.last(), Some(&at(20, 20)));
+}
+
+#[test]
+fn within_so_many_squares_is_as_the_crow_flies() {
+    let middle = at(10, 10);
+    for x in 0..=20 {
+        for y in 0..=20 {
+            let is_near = middle.distance(at(x, y)) <= 2.0;
+            assert_eq!(middle.is_within(at(x, y), 2), is_near, "{x} {y}");
+        }
+    }
+    assert!(!at(0, 0).is_within(at(u16::MAX, u16::MAX), 2));
+}

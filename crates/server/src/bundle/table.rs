@@ -3,13 +3,17 @@
 use mysql::{Transaction, TxOpts, params};
 use octane_persistence::{PooledConn, Prepared};
 
-use super::{ForSale, PAGE, Sale, Sold, written};
+use super::{ForSale, PAGE, PlayersRoom, Sale, Sold, written};
+use crate::account::table as accounts;
 use crate::shop::till::{Price, award, id_of, take};
 use crate::shop::{StoredOffer, StoredPage, in_map_order};
 use crate::store::StoreError;
 
 type Conn = Prepared<PooledConn>;
 type Work<'a> = Prepared<Transaction<'a>>;
+
+/// Whose rank holds this is staff.
+const STAFF: &str = "acc_supporttool";
 
 /// Furniture that is not copied with a room, because it is somebody's way into it from outside.
 pub(crate) const NOT_COPIED: &str = "SELECT id FROM items_base \
@@ -28,19 +32,21 @@ pub(crate) fn inside(conn: &mut Conn, room: i32) -> Result<Option<Vec<(i32, i64)
     Ok(Some(inside))
 }
 
-/// Has every offer for a room say what is in that room now.
+/// Has every offer for a room say what is in that room now. A page for a room there is not is for none from now on, and is
+/// closed: the next room that is made could get the number, and whoever has it would have all of it sold.
 pub(crate) fn look_into_rooms(
     conn: &mut Conn,
-    pages: &[StoredPage],
+    pages: &mut [StoredPage],
     offers: &mut [StoredOffer],
 ) -> Result<(), StoreError> {
-    for page in pages.iter().filter(|page| page.sells_room()) {
+    for page in pages.iter_mut().filter(|page| page.sells_room()) {
         let Some(inside) = inside(conn, page.room)? else {
             tracing::warn!(
                 page = page.id,
                 room = page.room,
-                "a page is for no room there is"
+                "a page is for no room there is, and is closed"
             );
+            close(conn, page);
             continue;
         };
         let on_page = offers.iter().filter(|offer| offer.page == page.id);
@@ -51,6 +57,62 @@ pub(crate) fn look_into_rooms(
         }
     }
     Ok(())
+}
+
+/// Which pages that can be opened sell a room of somebody who is not staff, and has that be known: the number of a page may
+/// have come with the hotel, and the room be one that a player happened to make.
+pub(crate) fn players_rooms(
+    conn: &mut Conn,
+    pages: &[StoredPage],
+) -> Result<Vec<PlayersRoom>, StoreError> {
+    let sold: Vec<_> = pages
+        .iter()
+        .filter(|page| page.sells_room() && page.is_enabled)
+        .collect();
+    if sold.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ranks = accounts::ranks(conn)?;
+    let mut found = Vec::new();
+    for page in sold {
+        let owner: Option<(String, i32)> = conn.exec_first(
+            "SELECT u.username, u.`rank` FROM rooms r JOIN users u ON u.id = r.owner_id WHERE r.id = ?",
+            (page.room,),
+        )?;
+        let is_staff = |rank| ranks.find(rank).is_some_and(|rank| rank.holds(STAFF));
+        let Some((owner, _)) = owner.filter(|&(_, rank)| !is_staff(rank)) else {
+            continue;
+        };
+        tracing::warn!(
+            page = page.id,
+            room = page.room,
+            owner,
+            "anybody can buy a copy of a player's room, with all the furniture in it. If that is not meant, set \
+             room_id = 0, enabled = '0' for that page in catalog_pages"
+        );
+        found.push(PlayersRoom {
+            page: page.id,
+            room: page.room,
+            owner,
+        });
+    }
+    Ok(found)
+}
+
+/// Has a page be for no room, and nobody open it.
+fn close(conn: &mut Conn, page: &mut StoredPage) {
+    let closed = conn.exec_drop(
+        "UPDATE catalog_pages SET room_id = 0, visible = '0', enabled = '0' \
+         WHERE id = ? AND room_id = ?",
+        (page.id, page.room),
+    );
+    // It sells nothing for as long as the hotel is open, at least.
+    if let Err(error) = closed {
+        tracing::error!(page = page.id, %error, "a page for no room is not closed");
+    }
+    page.room = 0;
+    page.is_visible = false;
+    page.is_enabled = false;
 }
 
 /// Gives somebody a room like another and takes what it costs, or neither.

@@ -1,6 +1,6 @@
 //! Rooms that are sold, in the database.
 
-use octane_server::bundle::{ForSale, Sale, Sold};
+use octane_server::bundle::{ForSale, PlayersRoom, Sale, Sold};
 use octane_server::purse::Currency;
 use octane_server::store::Store;
 
@@ -185,4 +185,69 @@ fn a_room_is_put_up_for_sale() {
         .unwrap();
     assert_eq!((offer.credits, offer.points, offer.currency), (12, 2, 5));
     assert_eq!(offer.contents, "1:2;2:1;3:1;");
+}
+
+#[test]
+fn a_page_for_a_room_there_is_not_never_sells_one_that_is_made_later() {
+    let Some(hotel) = hotel() else { return };
+    // As they come with a new hotel, which has no rooms yet.
+    hotel.run(
+        "INSERT INTO catalog_pages (id, parent_id, caption, page_layout, room_id, page_headline, \
+             page_teaser, page_special, page_text1, page_text2, page_text_details, page_text_teaser) VALUES
+             (10, -1, 'Ours', 'room_bundle', 5, '', '', '', '', '', '', ''),
+             (11, -1, 'Chill', 'room_bundle', 6, '', '', '', '', '', '', '');
+         INSERT INTO catalog_items (id, item_ids, page_id, catalog_name) VALUES
+             (20, '1', 10, 'ours'), (21, '1', 11, 'chill');",
+    );
+    let sold = || {
+        let pages = hotel.store.assortment().unwrap().pages;
+        let sold = pages
+            .iter()
+            .map(|page| (page.id, page.room, page.is_enabled));
+        sold.collect::<Vec<_>>()
+    };
+    assert_eq!(sold(), [(10, 5, true), (11, 0, false)]);
+
+    // Somebody makes the room that has the number.
+    hotel.run(
+        "INSERT INTO rooms (id, owner_id, owner_name, name, description) VALUES (6, 2, 'two', 'Mine', '');",
+    );
+    assert_eq!(sold(), [(10, 5, true), (11, 0, false)]);
+    let stored =
+        "SELECT CONCAT_WS(',', room_id, visible, enabled) FROM catalog_pages WHERE id = 11";
+    assert_eq!(hotel.ask(stored), "0,0,0");
+}
+
+#[test]
+fn whoever_runs_the_hotel_hears_of_a_players_room_that_is_for_sale() {
+    let Some(hotel) = hotel() else { return };
+    hotel.run(
+        "INSERT INTO permission_ranks (id, rank_name, level, badge) VALUES (1, 'Member', 1, ''), (4, 'Support', 4, '');
+         ALTER TABLE permission_definitions ADD COLUMN IF NOT EXISTS rank_1 TINYINT NOT NULL DEFAULT 0,
+             ADD COLUMN IF NOT EXISTS rank_4 TINYINT NOT NULL DEFAULT 0;
+         INSERT INTO permission_definitions (permission_key, max_value, comment, rank_1, rank_4) VALUES
+             ('acc_supporttool', 1, '', 0, 1);
+         UPDATE users SET `rank` = 1;
+         INSERT INTO users (id, username, password, account_created, ip_register, ip_current, `rank`) VALUES
+             (3, 'staff', '', 0, '', '', 4);
+         INSERT INTO rooms (id, owner_id, owner_name, name, description) VALUES
+             (6, 3, 'staff', 'Built for it', ''), (7, 99, '', 'Of nobody', '');
+         INSERT INTO catalog_pages (id, parent_id, caption, page_layout, room_id, enabled, page_headline, \
+             page_teaser, page_special, page_text1, page_text2, page_text_details, page_text_teaser) VALUES
+             (10, -1, 'Players', 'room_bundle', 5, '1', '', '', '', '', '', '', ''),
+             (11, -1, 'Staff', 'room_bundle', 6, '1', '', '', '', '', '', '', ''),
+             (12, -1, 'Nobodys', 'room_bundle', 7, '1', '', '', '', '', '', '', ''),
+             (13, -1, 'Closed', 'room_bundle', 5, '0', '', '', '', '', '', '', ''),
+             (14, -1, 'Chairs', 'default_3x3', 5, '1', '', '', '', '', '', '', '');",
+    );
+    let assortment = hotel.store.assortment().unwrap();
+    let players = PlayersRoom {
+        page: 10,
+        room: 5,
+        owner: "two".to_owned(),
+    };
+    assert_eq!(assortment.players_rooms, [players]);
+    // It may be meant, so it is still for sale.
+    let page = assortment.pages.iter().find(|page| page.id == 10).unwrap();
+    assert_eq!((page.room, page.is_enabled), (5, true));
 }

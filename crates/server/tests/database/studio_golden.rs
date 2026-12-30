@@ -10,7 +10,7 @@ use octane_protocol::Header;
 use octane_server::furniture::Catalogue;
 use octane_server::house::{House, Settings};
 use octane_server::session::{Request, Window};
-use octane_server::shop::{Offer, Shop, ShopCare, Wing};
+use octane_server::shop::{Offer, Shop, ShopCare, StoredOffer, Wing};
 use octane_server::store::Store as _;
 use octane_server::studio::{
     Actor, Answer, Restock, Wish, considered, packet, records::StudioRecords as _,
@@ -135,7 +135,10 @@ impl Hall {
         let store = &self.hotel.store;
         self.catalogue = store.catalogue().unwrap().into_iter().collect();
         self.care = House::new(&Settings::new(store.settings().unwrap())).shop;
-        let assortment = store.assortment().unwrap();
+        let mut assortment = store.assortment().unwrap();
+        // The emulator does not sell what has no end but says that some were sold. Here it is sold, on purpose.
+        let is_left_out = |offer: &StoredOffer| offer.edition == 0 && offer.sold > 0;
+        assortment.offers.retain(|offer| !is_left_out(offer));
         self.shop = Shop::new(assortment, &self.catalogue, &self.care);
         self.told.push("reload".to_owned());
     }

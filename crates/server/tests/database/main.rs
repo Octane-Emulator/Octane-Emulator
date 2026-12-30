@@ -1209,3 +1209,33 @@ fn a_missing_column_is_named() {
         "{error}"
     );
 }
+
+#[test]
+fn a_piece_that_cannot_be_put_away_leaves_the_others_where_they_belong() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO items_base (id, item_name) VALUES (1, 'chair');\n \
+         INSERT INTO items (id, user_id, room_id, item_id) SELECT seq, 7, 5, 1 FROM seq_1_to_1100;",
+    );
+    let count = |of: &str| hotel.ask(&format!("SELECT COUNT(*) FROM items WHERE {of}"));
+    let mut items: Vec<_> = (1..=1_100).map(|id| sample::item(id, 8)).collect();
+    items[700].state = "x".repeat(5_000);
+
+    let (away, outcome) = hotel.store.put_all_away(items.clone());
+    assert!(outcome.is_err(), "it says that not all of them are");
+    assert_eq!(away.len(), 1_099);
+    assert!(away.iter().all(|item| item.id != ItemId::new(701)));
+    assert_eq!(count("room_id = 0 AND user_id = 8"), "1099");
+    assert_eq!(count("room_id = 5 AND user_id = 7 AND id = 701"), "1");
+
+    items[700].state.clear();
+    let (away, outcome) = hotel.store.put_all_away(items);
+    outcome.unwrap();
+    assert_eq!((away.len(), &*count("room_id = 5")), (1_100, "0"));
+
+    // What is in a room by now is not done away with.
+    hotel.run("UPDATE items SET room_id = 6 WHERE id = 900;");
+    let all: Vec<_> = (1..=1_100).map(ItemId::new).collect();
+    hotel.store.delete_furniture(&all).unwrap();
+    assert_eq!((&*count("1"), &*count("id = 900")), ("1", "1"));
+}

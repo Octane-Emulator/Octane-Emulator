@@ -38,7 +38,7 @@ pub const DIAGONAL_MOVEMENT_COST: u32 = 11;
 ///
 /// This is about planning only. A unit still cannot step onto a square somebody stands on when it
 /// gets there, so this helps when they have moved on by then, as people arriving usually have.
-pub const DOOR_THRESHOLD: f64 = 2.0;
+pub const DOOR_THRESHOLD: u32 = 2;
 
 /// How far above a unit a seat may be and still be climbed onto.
 const SEAT_CLIMB_LIMIT: f64 = 2.0;
@@ -164,6 +164,10 @@ impl Search {
         };
 
         self.prepare(usize::from(width) * usize::from(length));
+        // Otherwise all of the floor would be looked at first, which is most of what a full room had to do.
+        if ending == Ending::OnTarget && walk.is_closed(target_tile) {
+            return Vec::new();
+        }
         self.reach(start_node, 0, start_node, walk.estimate(start));
 
         while let Some(Reverse((_, _, node))) = self.queue.pop() {
@@ -195,17 +199,15 @@ impl Search {
                 else {
                     continue;
                 };
-                if self.is_finished(next_node) {
-                    continue;
-                }
-
-                if walk.may_step(from, to, diagonal) {
-                    let step_cost = if diagonal {
-                        DIAGONAL_MOVEMENT_COST
-                    } else {
-                        MOVEMENT_COST
-                    };
-                    self.reach(next_node, cost + step_cost, node, walk.estimate(next));
+                let step_cost = if diagonal {
+                    DIAGONAL_MOVEMENT_COST
+                } else {
+                    MOVEMENT_COST
+                };
+                let cost = cost + step_cost;
+                // Whether they may step there is much more to find out than whether it would be of any use.
+                if self.is_better(next_node, cost) && walk.may_step(from, to, diagonal) {
+                    self.reach(next_node, cost, node, walk.estimate(next));
                 }
             }
         }
@@ -230,14 +232,19 @@ impl Search {
         self.expanded = 0;
     }
 
-    /// Records a way to a square and queues it, if it is the first or the cheapest so far.
+    /// Whether a way to a square that costs this much is the first or the cheapest so far, and the search has not finished
+    /// with it.
+    fn is_better(&self, node: usize, cost: u32) -> bool {
+        self.nodes.get(node).is_some_and(|known| {
+            known.finished != self.stamp && (known.reached != self.stamp || cost < known.cost)
+        })
+    }
+
+    /// Records a way to a square and queues it.
     fn reach(&mut self, node: usize, cost: u32, parent: usize, estimate: u32) {
         let Some(known) = self.nodes.get_mut(node) else {
             return;
         };
-        if known.reached == self.stamp && known.cost <= cost {
-            return;
-        }
 
         known.reached = self.stamp;
         known.cost = cost;
@@ -254,13 +261,6 @@ impl Search {
 
         known.finished = self.stamp;
         Some(known.cost)
-    }
-
-    /// Whether this search has finished with a square.
-    fn is_finished(&self, node: usize) -> bool {
-        self.nodes
-            .get(node)
-            .is_some_and(|known| known.finished == self.stamp)
     }
 
     /// The way back from a square to the start, read forwards.
@@ -354,20 +354,29 @@ impl<G: Grid> Walk<'_, G> {
             return false;
         }
 
-        if self.grid.may_override(to.position()) {
-            return true;
-        }
+        self.grid.may_override(to.position())
+            || (self.may_enter(to) && self.rules.allow_rise(from, to) && !self.is_blocked(to))
+    }
 
-        let may_enter = match to.state() {
+    /// Whether nobody gets onto a square, wherever they come from.
+    fn is_closed(&self, to: &Tile) -> bool {
+        !self.grid.may_override(to.position()) && (!self.may_enter(to) || self.is_blocked(to))
+    }
+
+    /// Whether what a square is lets the walker onto it.
+    fn may_enter(&self, to: &Tile) -> bool {
+        match to.state() {
             TileState::Open => true,
-            TileState::Sit | TileState::Lay => is_target,
+            TileState::Sit | TileState::Lay => to.position() == self.target.position(),
             TileState::Blocked | TileState::Invalid => false,
-        };
-        let is_in_the_way = self.grid.is_occupied(to.position())
-            && !self.rules.allow_walkthrough
-            && !self.is_by_the_door(to.position());
+        }
+    }
 
-        may_enter && self.rules.allow_rise(from, to) && !is_in_the_way
+    /// Whether somebody on a square is in the way.
+    fn is_blocked(&self, to: &Tile) -> bool {
+        self.grid.is_occupied(to.position())
+            && !self.rules.allow_walkthrough
+            && !self.is_by_the_door(to.position())
     }
 
     /// Whether a diagonal passes between two squares that are both unwalkable. One alone is a
@@ -386,7 +395,7 @@ impl<G: Grid> Walk<'_, G> {
     fn is_by_the_door(&self, position: Position) -> bool {
         self.rules
             .door
-            .is_some_and(|door| door.distance(position) <= DOOR_THRESHOLD)
+            .is_some_and(|door| door.is_within(position, DOOR_THRESHOLD))
     }
 }
 
