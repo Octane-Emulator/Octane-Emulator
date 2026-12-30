@@ -95,6 +95,10 @@ impl<C: Client> Room<C> {
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
         line.text = self.censored(visit, line.text);
+        // They answer before anybody sees what they were told, and also where nobody does.
+        if !matches!(line.voice, Voice::Whisper(_)) {
+            self.command_pets(visit, &said);
+        }
         let heard = line.text.clone();
         line.text
             .truncate(line.text.trim_end_matches(is_space).len());
@@ -135,7 +139,6 @@ impl<C: Client> Room<C> {
         self.answer_signals();
         if is_heard {
             self.overhear(visit, &said);
-            self.command_pets(visit, &said);
             stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
         }
     }

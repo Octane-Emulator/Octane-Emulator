@@ -36,7 +36,7 @@ impl Hotel {
             return;
         };
         let account = &guest.account;
-        let censor = |name: &str| self.editor.censor_for(name, account);
+        let censor = |name: &str| self.cleaned(id, name);
         let verdict = self.house.pets.check_name(&name, censor);
         let fault = verdict.err();
         let fault = fault.map(|fault| (fault, self.name_remark(&name, verdict)));

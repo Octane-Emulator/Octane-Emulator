@@ -10,6 +10,7 @@ use super::bot::{BotEntry, BotId};
 use super::clock::Countdown;
 use super::gate::gate;
 use super::packet as room_packet;
+use super::pet::PetEntry;
 use super::visitor::Client;
 use super::wired::Who;
 use super::{Entry, Room};
@@ -179,6 +180,22 @@ fn in_order(rollers: &mut [ItemId]) {
 }
 
 impl<C> Room<C> {
+    /// Writes down where every bot has got to, and how it is.
+    pub(super) fn write_down_bots(&self) {
+        for resident in &self.residents {
+            let lodger = Box::new(resident.lodger());
+            self.ledger.enter(Entry::Bot(BotEntry::Changed(lodger)));
+        }
+    }
+
+    /// The same for every pet, with whatever has become of how it feels.
+    pub(super) fn write_down_pets(&self) {
+        for companion in &self.companions {
+            let lodging = Box::new(companion.lodging());
+            self.ledger.enter(Entry::Pet(PetEntry::Changed(lodging)));
+        }
+    }
+
     /// Writes down where rollers have put things.
     pub(super) fn write_down_rolled(&mut self) {
         for id in std::mem::take(&mut self.rollers.moved) {
@@ -198,7 +215,10 @@ impl<C> Room<C> {
 impl<C> Drop for Room<C> {
     /// A room can be taken away at any time.
     fn drop(&mut self) {
+        self.rollers.moved_bots.clear();
         self.write_down_rolled();
+        self.write_down_bots();
+        self.write_down_pets();
         self.empty_the_broken();
         self.put_clocks_back();
         self.write_down_passes();

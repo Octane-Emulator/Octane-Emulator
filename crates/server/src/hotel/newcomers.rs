@@ -241,6 +241,16 @@ impl Hotel {
                 }))
             }),
         };
+        if let Making::Room(sale) = &making {
+            let room = sale.room;
+            return self.once_written_down(room, move |hotel, now| {
+                hotel.make_starter(user, making, now);
+            });
+        }
+        self.make_starter(user, making, now);
+    }
+
+    fn make_starter(&self, user: i32, making: Making, now: Moment) {
         let (fauna, at) = (self.fauna.clone(), now.seconds());
         self.ask_then(
             MOVABLES,

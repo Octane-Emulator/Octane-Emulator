@@ -13,6 +13,7 @@ use octane_net::ConnectionId;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::bot::{Visitor, packet, read_patter};
+use crate::chat::UNFILTERED;
 use crate::chat::settle;
 use crate::store::StoreError;
 
@@ -123,8 +124,13 @@ impl Hotel {
         if motto.encode_utf16().count() > self.house.bots.motto_length {
             return None;
         }
-        let author = &self.guest(id)?.account;
-        Some(self.editor.censor_for(&settle(motto)?, author))
+        let motto = settle(motto)?;
+        let is_unfiltered = self.guest(id)?.account.rank.holds(UNFILTERED);
+        Some(if is_unfiltered {
+            motto
+        } else {
+            self.cleaned(id, &motto)
+        })
     }
 
     /// Something has become of a bot in a room.

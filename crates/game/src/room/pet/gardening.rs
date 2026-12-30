@@ -4,6 +4,7 @@ use super::companion::{Companion, Scene};
 use super::monster::{GROWS_FOR, Growth, MonsterPlant};
 use super::packet::{self as pet_packet, Courted};
 use super::{Grooming, PetEntry, PetId, Seedling};
+use crate::floor::Direction;
 use crate::furniture::{ItemId, packet as furniture_packet};
 use crate::room::Room;
 use crate::room::clock::seconds;
@@ -328,7 +329,7 @@ impl<C: Client> Room<C> {
         };
         let id = plant.id;
         self.do_away_with(seed);
-        self.bring_out(plant, (was.position, was.z, was.rotation));
+        self.bring_out(plant, (was.position, was.z, Direction::North));
         self.with_companion(id, Companion::grow);
         self.tell_where_pet_is(id);
     }

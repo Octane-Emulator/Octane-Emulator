@@ -6,7 +6,7 @@ use octane_game::furniture::wired::{
     Being, Bidding, Check, Curve, Deed, Extra, Freeze, Push, Quantifier, Resume, Setup, Shape,
     Spin, Trigger, UserSource,
 };
-use octane_game::{Command, Direction, Position, Understanding, VisitId};
+use octane_game::{Command, Direction, Position, Rests, Understanding, VisitId, WiredRules};
 use octane_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle, tick};
@@ -131,6 +131,31 @@ fn a_push_has_somebody_slide_to_the_next_square() {
     let told: Vec<_> = (0..3).map(|_| cycle(&mut stage, &ear)).collect();
     let there = vec!["0 at 2,1 facing 2 /".to_owned()];
     assert_eq!(told, [vec![], there, vec![]]);
+}
+
+#[test]
+fn an_effect_that_rests_may_go_off_for_somebody_else() {
+    for rests in [Rests::ForAll, Rests::ForEach] {
+        let rules = WiredRules {
+            rests,
+            ..WiredRules::default()
+        };
+        let stack = [says("go"), pushes(Direction::East, None)];
+        let mut stage = Stage::by(rules, Vec::new(), &[&stack]);
+        let (one, ear) = enter(&mut stage.room, 2);
+        settle(&mut stage.room, one, at(1, 1));
+        let (two, _) = enter(&mut stage.room, 3);
+        settle(&mut stage.room, two, at(1, 2));
+        ear.take();
+        let mut slides = |visit| {
+            let heard = say(&mut stage, visit, "go", &ear);
+            heard.iter().any(|line| line.contains("rides"))
+        };
+        assert!(slides(one));
+        assert!(!slides(one), "it rests");
+        assert_eq!(slides(two), rests == Rests::ForEach);
+        assert!(!slides(two), "it rests for them as well");
+    }
 }
 
 #[test]

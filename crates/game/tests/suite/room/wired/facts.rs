@@ -11,8 +11,8 @@ use octane_game::furniture::wired::{
 };
 use octane_game::furniture::{FloorItem, Hues};
 use octane_game::{
-    Command, Entry, Gear, Gesture, Held, ItemId, Keeper, Position, Rights, Settings, VisitId,
-    WiredCommand, WiredPass, WiredRules,
+    Command, Entry, Gear, Gesture, GravityRules, Held, ItemId, Keeper, Position, Rights, Settings,
+    VisitId, WiredCommand, WiredPass, WiredRules,
 };
 use octane_runtime::Room as _;
 
@@ -187,6 +187,43 @@ fn what_nothing_holds_up_falls_once_it_is_there() {
         "onto the carpet"
     );
     assert_eq!(told[2..].concat(), nothing);
+}
+
+#[test]
+fn a_hotel_says_how_much_falls_and_when() {
+    let falls_after = |gravity| {
+        let rules = WiredRules {
+            gravity,
+            ..WiredRules::default()
+        };
+        let up = [
+            says("up"),
+            becomes(fact(Holder::Furni, "@gravity"), 1),
+            becomes(fact(Holder::Furni, "@altitude"), 200),
+        ];
+        let floor = vec![piece(LAMP, "default", 3, FURNITURE, 0.1)];
+        let mut stage = Stage::by(rules, floor, &[&up]);
+        let (visit, ear) = enter(&mut stage.room, 2);
+        stage.say(visit, "up");
+        ear.take();
+        let told = stage.ticks(8, &ear);
+        told.iter()
+            .position(|told| told.iter().any(|line| line.starts_with("1 slides")))
+    };
+    let usual = GravityRules::default();
+    let slow = GravityRules {
+        settles_after: 2_000,
+        ..usual
+    };
+    let again = GravityRules {
+        looks_again_after: 2_000,
+        ..usual
+    };
+    let nothing = GravityRules { most: 0, ..usual };
+    assert_eq!(falls_after(usual), Some(1));
+    assert!(falls_after(slow) > Some(2));
+    assert!(falls_after(again) > Some(2));
+    assert_eq!(falls_after(nothing), None);
 }
 
 #[test]

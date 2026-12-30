@@ -440,9 +440,7 @@ impl Hotel {
         let ChestWish::Arrange(plan, _) = wish else {
             return wish;
         };
-        let author = self.guest(id).map(|guest| &guest.account);
-        let is_fine =
-            |text: &str| author.is_none_or(|author| self.editor.censor_for(text, author) == text);
+        let is_fine = |text: &str| self.cleaned(id, text) == text;
         let fault = if !is_fine(&plan.name) {
             Some(BAD_NAME)
         } else if !is_fine(&plan.description) {

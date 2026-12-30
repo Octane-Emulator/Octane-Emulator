@@ -150,9 +150,9 @@ fn ceiling(settings: &Settings, name: &str, otherwise: i32) -> i32 {
     number.filter(|&n| n > 0).unwrap_or(MOST_GIVEN)
 }
 
-/// The same, as a time.
-fn millis(settings: &Settings, name: &str, least: u64, otherwise: u64) -> Duration {
-    Duration::from_millis(settings.number(name, otherwise).max(least))
+/// So many milliseconds, and no fewer than this.
+fn millis(number: i32, least: u32) -> Duration {
+    Duration::from_millis(u32::try_from(number).unwrap_or(0).max(least).into())
 }
 
 impl Most {
@@ -190,10 +190,14 @@ impl RconCare {
             .flag("rcon.rate_limit.enabled", true)
             .then(|| Pace {
                 most: settings
-                    .number("rcon.rate_limit.limit_for_period", 60)
-                    .max(1),
-                every: millis(settings, "rcon.rate_limit.refresh_period_ms", 100, 1000),
-                patience: millis(settings, "rcon.rate_limit.timeout_ms", 0, 0),
+                    .number("rcon.rate_limit.limit_for_period", 60_i32)
+                    .max(1)
+                    .unsigned_abs(),
+                every: millis(
+                    settings.number("rcon.rate_limit.refresh_period_ms", 1000),
+                    100,
+                ),
+                patience: millis(settings.number("rcon.rate_limit.timeout_ms", 0), 0),
             });
         Self {
             bind: format!("{host}:{port}"),
@@ -266,7 +270,9 @@ impl Default for RconCare {
 mod tests {
     use std::collections::HashMap;
 
-    use super::RconCare;
+    use std::time::Duration;
+
+    use super::{Pace, RconCare};
     use crate::house::Settings;
 
     fn care(settings: &[(&str, &str)]) -> RconCare {
@@ -306,6 +312,21 @@ mod tests {
             care(&[("rcon.mute.max_duration_seconds", "0")]).longest_mute,
             0
         );
+    }
+
+    #[test]
+    fn a_pace_below_the_least_there_is_is_the_least() {
+        let odd = care(&[
+            ("rcon.rate_limit.limit_for_period", "-5"),
+            ("rcon.rate_limit.refresh_period_ms", "-5"),
+            ("rcon.rate_limit.timeout_ms", "-5"),
+        ]);
+        let least = Pace {
+            most: 1,
+            every: Duration::from_millis(100),
+            patience: Duration::ZERO,
+        };
+        assert_eq!(odd.pace, Some(least));
     }
 
     #[test]

@@ -83,7 +83,7 @@ impl Scene<'_> {
             .arrangement
             .floor_items()
             .filter(|item| fixture(item) == Some(fixture_) && is_filled(item))
-            .filter(|item| species.has_use_for(fixture_, item.item.definition.id))
+            .filter(|item| species.goes_to(fixture_, item.item.definition.id))
             .map(|item| item.item.id)
             .collect();
         self.chance.pick(&found).copied()
@@ -110,12 +110,16 @@ impl Companion {
 
     /// Goes to sleep: in a nest, or where it is if there is none.
     pub(super) fn find_nest(&mut self, scene: &mut Scene<'_>) {
-        if self.unit.status(Status::Lay).is_some() {
+        let is_down = self.unit.status(Status::Lay).is_some();
+        if !self.may_lie_down() || is_down && self.using.is_some() {
             return;
         }
         if let Some(nest) = scene.find(PetFixture::Nest, self)
             && self.go_to(nest, scene)
         {
+            return;
+        }
+        if is_down {
             return;
         }
         self.unit.halt();
@@ -128,7 +132,10 @@ impl Companion {
     /// Goes to eat or drink, if there is anything. Says whether there is.
     pub(super) fn find_bowl(&mut self, which: PetFixture, scene: &mut Scene<'_>) -> bool {
         let bowl = scene.find(which, self);
-        bowl.is_some_and(|bowl| self.go_to(bowl, scene))
+        if let Some(bowl) = bowl {
+            self.go_to(bowl, scene);
+        }
+        bowl.is_some()
     }
 
     /// A toy it could play with: one it has a use for, or else any.
@@ -205,7 +212,7 @@ impl Companion {
         let needs = self.pet.needs;
         let is_its_goal = item.footprint().any(|square| square == self.unit.goal());
         match fixture {
-            PetFixture::Nest => needs.energy <= RESTED,
+            PetFixture::Nest => needs.energy <= RESTED && self.may_lie_down(),
             PetFixture::Food => needs.hunger >= HUNGRY,
             PetFixture::Drink => needs.thirst >= HUNGRY,
             PetFixture::Toy => needs.energy > LIVELY,

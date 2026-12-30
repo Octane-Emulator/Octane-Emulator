@@ -1,5 +1,6 @@
 //! What can be asked of a room.
 
+use std::any::Any;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
@@ -443,4 +444,6 @@ pub enum Command<C> {
     Load(LoadCommand),
     /// Nobody is to come in any more. If nobody is there it closes in the next cycle, as it does by itself after a while.
     CloseUp,
+    /// Everything is to be written down as it is now. This is dropped after that, and also if there is no such room.
+    WriteDown(Box<dyn Any + Send>),
 }

@@ -401,6 +401,7 @@ fn a_room_remembers_only_so_much() {
         looks: LookLimits {
             veils: 1,
             others: 2,
+            ..LookLimits::default()
         },
         ..WiredRules::default()
     };
@@ -425,6 +426,28 @@ fn a_room_remembers_only_so_much() {
         told(&mut stage, visit, "shine", &ear),
         ["furni [1, 2] shines [1, 20, 16711680, 0, 1]"]
     );
+}
+
+#[test]
+fn a_packet_tells_of_no_more_than_the_hotel_says() {
+    let mut rules = WiredRules::default();
+    (rules.looks.veils_at_once, rules.looks.others_at_once) = (1, 1);
+    let red = [1, 20, 0xFF_0000, 0, 1];
+    let floor = vec![
+        piece(LAMP, "default", 3, FURNITURE, 0.1),
+        piece(CARPET, "default", 1, FURNITURE, 0.0),
+    ];
+    let both = &[CARPET, LAMP];
+    let stacks: [&[Setup]; 2] = [
+        &[says("dim"), veils(both, Veil::new(9, false, 0), EVERYBODY)],
+        &[says("shine"), shines(both, red, EVERYBODY, true)],
+    ];
+    let mut stage = Stage::by(rules, floor, &stacks);
+    let (visit, ear) = come_in(&mut stage, 2, true);
+    assert_eq!(told(&mut stage, visit, "dim", &ear).len(), 2);
+    let shining = told(&mut stage, visit, "shine", &ear);
+    let furniture = shining.iter().filter(|line| line.starts_with("furni"));
+    assert_eq!(furniture.count(), 2, "{shining:?}");
 }
 
 #[test]

@@ -86,7 +86,7 @@ pub struct Uses {
 }
 
 impl Species {
-    /// The number of dragons, who alone can hang from a tree.
+    /// The number of dragons, who alone hang from a tree once they are in it.
     const DRAGON: i32 = 12;
 
     /// Whether it has a use for a piece of furniture: one of this kind, with this number.
@@ -104,6 +104,15 @@ impl Species {
         which
             .as_ref()
             .is_none_or(|these| these.contains(&definition))
+    }
+
+    /// Whether it goes to a piece of furniture of this kind, with this number. Any animal goes to a tree and can be told
+    /// to hang there, as long as no toys are said to be for some animals only: then the emulator takes a tree for one.
+    pub(in crate::room) fn goes_to(&self, fixture: PetFixture, definition: i32) -> bool {
+        match fixture {
+            PetFixture::Tree => self.has_use_for(PetFixture::Toy, definition),
+            _ => self.has_use_for(fixture, definition),
+        }
     }
 
     /// Something it says for this.

@@ -13,8 +13,12 @@ impl Hotel {
     /// Makes a room of their own after the one they are in, and has them go there.
     pub(super) fn copy_this_room(&self, by: &Typist) {
         let (room, by) = (by.room, by.clone());
+        // Whatever is written down is so in the same order, and so before this.
+        self.once_written_down(room, move |hotel, _| hotel.copy_room_of(room, by));
+    }
+
+    fn copy_room_of(&self, room: i32, by: Typist) {
         let (user, name) = (by.user, by.name.clone());
-        // Whatever has happened to furniture is written down in the same order, and so before this.
         self.ask_then(
             MOVABLES,
             move |store| store.copy_room(room, user, &name),

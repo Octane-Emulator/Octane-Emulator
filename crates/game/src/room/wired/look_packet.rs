@@ -12,9 +12,6 @@ const PEOPLE_VEILED: Header = Header::new(3664);
 const FURNITURE_LOOKS: Header = Header::new(1826);
 const PEOPLE_LOOK: Header = Header::new(1454);
 
-/// Of how many pieces or people clients can be told in one packet. They take no more.
-pub(super) const MOST_AT_ONCE: usize = 1_000;
-
 /// The version of the first of these packets.
 const VERSION: i32 = 1;
 
@@ -54,7 +51,7 @@ fn write_veil(packet: &mut PacketWriter, veil: Veil) {
 ///
 /// # Errors
 ///
-/// [`WriteError`] when there is more of it than a packet holds. There is room for [`MOST_AT_ONCE`].
+/// [`WriteError`] when there is more of it than a packet holds. There is room for 5000 and more.
 pub(super) fn furniture_seen(
     room: i32,
     seen: &[Seen],
@@ -80,7 +77,7 @@ pub(super) fn furniture_seen(
 ///
 /// # Errors
 ///
-/// [`WriteError`] when there is more of it than a packet holds. There is room for [`MOST_AT_ONCE`].
+/// [`WriteError`] when there is more of it than a packet holds. There is room for 5000 and more.
 pub(super) fn furniture_glows(ids: &[i32], glow: Glow) -> Result<Packet, WriteError> {
     glows(FURNITURE_GLOWS, ids, glow)
 }
@@ -89,7 +86,7 @@ pub(super) fn furniture_glows(ids: &[i32], glow: Glow) -> Result<Packet, WriteEr
 ///
 /// # Errors
 ///
-/// [`WriteError`] when there is more of it than a packet holds. There is room for [`MOST_AT_ONCE`].
+/// [`WriteError`] when there is more of it than a packet holds. There is room for 5000 and more.
 pub(super) fn people_glow(numbers: &[i32], glow: Glow) -> Result<Packet, WriteError> {
     glows(PEOPLE_GLOW, numbers, glow)
 }
@@ -105,7 +102,7 @@ fn glows(header: Header, ids: &[i32], glow: Glow) -> Result<Packet, WriteError> 
 ///
 /// # Errors
 ///
-/// [`WriteError`] when there is more of it than a packet holds. There is room for [`MOST_AT_ONCE`].
+/// [`WriteError`] when there is more of it than a packet holds. There is room for 5000 and more.
 pub(super) fn people_veiled(numbers: &[i32], veil: Veil) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(PEOPLE_VEILED, 13 + 4 * numbers.len());
     write_ids(&mut packet, numbers);
@@ -113,27 +110,32 @@ pub(super) fn people_veiled(numbers: &[i32], veil: Veil) -> Result<Packet, Write
     Packet::seal(packet)
 }
 
-/// How all furniture shines that does, for whoever comes in: one packet at least. How much they see of it is told in one of
+/// How all furniture shines that does, for whoever comes in: one packet at least, with at most so many in each. How much they see of it is told in one of
 /// its own, once their client has said that it understands that.
-pub(super) fn furniture_looks(glows: &[(i32, Glow)]) -> Vec<Result<Packet, WriteError>> {
-    looks(FURNITURE_LOOKS, &[], glows)
+pub(super) fn furniture_looks(
+    glows: &[(i32, Glow)],
+    most: usize,
+) -> Vec<Result<Packet, WriteError>> {
+    looks(FURNITURE_LOOKS, &[], glows, most)
 }
 
 /// How little they see of people, and how those shine.
 pub(super) fn people_look(
     veils: &[(i32, Veil)],
     glows: &[(i32, Glow)],
+    most: usize,
 ) -> Vec<Result<Packet, WriteError>> {
-    looks(PEOPLE_LOOK, veils, glows)
+    looks(PEOPLE_LOOK, veils, glows, most)
 }
 
 fn looks(
     header: Header,
     veils: &[(i32, Veil)],
     glows: &[(i32, Glow)],
+    most: usize,
 ) -> Vec<Result<Packet, WriteError>> {
-    let mut veils = veils.chunks(MOST_AT_ONCE);
-    let mut glows = glows.chunks(MOST_AT_ONCE);
+    let mut veils = veils.chunks(most);
+    let mut glows = glows.chunks(most);
     let mut packets = Vec::new();
     loop {
         let (veiled, glowing) = (veils.next(), glows.next());

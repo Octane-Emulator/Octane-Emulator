@@ -19,6 +19,7 @@ const BOTS: Emptying = Emptying {
         "commands.error.cmd_empty_bots",
         "Target Habbo does not exist or is not online.",
     ),
+    is_strict: true,
 };
 
 impl Hotel {

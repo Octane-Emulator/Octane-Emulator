@@ -3,7 +3,7 @@
 Where the work stands, for whoever goes on with it. Rewrite this file rather than adding to it: git keeps
 the old ones. Decisions that last belong in [ARCHITECTURE.md](ARCHITECTURE.md), not here.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 ## The goal
 
@@ -28,6 +28,8 @@ GitHub, and `repository` in `Cargo.toml` says so.
 
 All that is left is counted in [PORTING.md](PORTING.md), and each subject's "Not here yet" in ARCHITECTURE.md says what it lacks. That is nearly nothing. The last pieces, latest first:
 
+- the last six settings of wired, and a comparison of pet tricks, Frank, the commands of the staff, the builders' club and the orders of RCON: what of it was different is mended or in the tables of
+  ARCHITECTURE.md. Only `givewiredreward` is still to be made
 - small things that a comparison of six parts of both hotels brought up: what is bought and given, what counts for goals, what boxes hear of gates, cannons and terminals, what stays picked,
   coming back to the room one is in, commands on a horse, and bans on newer addresses
 - the emulator's migrations, run when the hotel opens (`upgrade/`, "Bringing it up to date" in ARCHITECTURE.md). When the emulator has new ones: copy the files and

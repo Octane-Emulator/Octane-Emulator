@@ -46,9 +46,8 @@ impl Hotel {
                 subject,
                 text,
             } => {
-                let account = &guest.account;
-                let subject = self.editor.censor_for(trimmed(&subject), account);
-                let text = self.editor.censor_for(trimmed(&text), account);
+                let subject = self.cleaned(id, trimmed(&subject));
+                let text = self.cleaned(id, trimmed(&text));
                 self.ask_forum(id, move |store| {
                     affairs::write(store, thread, &subject, &text, by, now)
                 });

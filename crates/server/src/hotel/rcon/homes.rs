@@ -54,7 +54,15 @@ impl Hotel {
     }
 
     /// Gives somebody the room that a page of the shop stands for.
-    pub(super) fn send_room_of(&self, by: Waiting, user: i32, page: i32, now: Moment) {
+    pub(super) fn send_room_of(&self, by: Waiting, user: i32, page: i32) {
+        let room = self.shop.page(Wing::Normal, page);
+        let room = room.map_or(0, |page| page.record.room);
+        self.once_written_down(room, move |hotel, now| {
+            hotel.send_written_room(by, user, page, now);
+        });
+    }
+
+    fn send_written_room(&self, by: Waiting, user: i32, page: i32, now: Moment) {
         let sold = self.shop.page(Wing::Normal, page);
         let Some(sold) = sold.filter(|page| page.sells_room()) else {
             return by.tell(Reply::refused("not a room bundle page"));
@@ -124,7 +132,13 @@ impl Hotel {
     }
 
     /// Gives somebody a room of their own that is like this one. The website hears the number of it.
-    pub(super) fn copy_room_for(&self, by: Waiting, user: i32, room: i32, now: Moment) {
+    pub(super) fn copy_room_for(&self, by: Waiting, user: i32, room: i32) {
+        self.once_written_down(room, move |hotel, now| {
+            hotel.copy_written_room(by, user, room, now);
+        });
+    }
+
+    fn copy_written_room(&self, by: Waiting, user: i32, room: i32, now: Moment) {
         let is_here = self.here(user).is_some();
         let is_gone = self.deleted.contains(&room);
         let most = self.most_rooms_of(user, now);

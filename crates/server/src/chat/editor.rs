@@ -4,7 +4,7 @@ use super::{Bubble, Bubbles, Etiquette, Judgement, Word, WordFilter};
 use crate::account::Account;
 
 /// Whoever holds this may use any word.
-const UNFILTERED: &str = "acc_chat_no_filter";
+pub const UNFILTERED: &str = "acc_chat_no_filter";
 
 /// What a client writes in the place of a colour, which only those in the club may use.
 const COLOUR_TAGS: [&str; 5] = ["@red@", "@cyan@", "@blue@", "@green@", "@purple@"];
@@ -71,14 +71,16 @@ impl Editor {
         self.bubbles = self.bubbles.with_listed(bubbles);
     }
 
-    /// What is left of a text that somebody writes for somebody else to say, or `None` when it may
-    /// not be said.
+    /// What is left of a text that somebody writes for somebody else to say, or `None` when nothing is or it may
+    /// not be said. It is not reported, for whoever says it has not written it.
     #[must_use]
     pub fn quote(&self, text: &str, author: &Account) -> Option<String> {
         match self.judge(text, author) {
             Judgement::Shown(text) => Some(text),
-            Judgement::Hidden | Judgement::Reported(_) => None,
+            Judgement::Reported(_) => Some(self.censor(text)),
+            Judgement::Hidden => None,
         }
+        .filter(|text| !text.is_empty())
     }
 
     fn judge(&self, text: &str, author: &Account) -> Judgement {
@@ -102,16 +104,6 @@ impl Editor {
         let (text, found) = self.filter.replace_and_find(text);
         let mutes = found.into_iter().map(|word| word.mute_for);
         (text, mutes.filter(|&seconds| seconds > 0).collect())
-    }
-
-    /// The same for what is written by somebody who may be allowed any word.
-    #[must_use]
-    pub fn censor_for(&self, text: &str, author: &Account) -> String {
-        if author.rank.holds(UNFILTERED) {
-            text.to_owned()
-        } else {
-            self.censor(text)
-        }
     }
 
     /// How a text is said that somebody has written and asks to be shown in this bubble.

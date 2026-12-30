@@ -160,12 +160,12 @@ pub use syllabus::{
 pub use visitor::{Client, Departure, Entrance, VisitId};
 pub use wired::{
     About, Advancement, AlertLooks, Appraisal, Bequest, BoardWish, ByHand, CellQuery, Census,
-    Change, Construction, Delivery, Dispatch, Errand, Exit, Face, Fate, Finding, Gain, Held,
-    HolderQuery, Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel, LogQuery, LookLimits,
-    Material, MenuOf, Monitor, MonitorRules, MonitorWish, Needs, OtherRoom, PieceWish, Provision,
-    SetNumber, SharedNews, Shipment, Spare, Stock, Supplies, Sway, TableEntry, Telling, Told,
-    ToolWish, Trouble, Understanding, Upkeep, VariableEntry, WebCall, WebRoom, WebSort,
-    WebVariable, Who, WiredCommand, WiredPass, WiredRules,
+    Change, Construction, Delivery, Dispatch, Errand, Exit, Face, Fate, Finding, Gain,
+    GravityRules, Held, HolderQuery, Keeper, LinkRules, LinkStanding, LinkWish, Loan, LogLevel,
+    LogQuery, LookLimits, Material, MenuOf, Monitor, MonitorRules, MonitorWish, Needs, OtherRoom,
+    PieceWish, Provision, Rests, SetNumber, SharedNews, Shipment, Spare, Stock, Supplies, Sway,
+    TableEntry, Telling, Told, ToolWish, Trouble, Understanding, Upkeep, VariableEntry, WebCall,
+    WebRoom, WebSort, WebVariable, Who, WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position, Tells};
@@ -1219,6 +1219,10 @@ impl<C: Client> Room<C> {
             Command::Film(what) => self.be_filmed(what),
             Command::Load(command) => self.load_up(command),
             Command::CloseUp => self.empty_cycles = EMPTY_CYCLES,
+            Command::WriteDown(_done) => {
+                self.write_down_rolled();
+                self.write_down_bots();
+            }
         }
     }
 }
@@ -1327,7 +1331,6 @@ impl<C: Client> Room<C> {
         }
         self.empty_cycles = self.empty_cycles.saturating_add(cycles);
         if self.empty_cycles > EMPTY_CYCLES {
-            self.write_down_pets();
             self.write_down_music();
             self.put_clocks_back();
             Next::Close

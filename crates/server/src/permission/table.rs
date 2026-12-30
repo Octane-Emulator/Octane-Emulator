@@ -3,7 +3,7 @@
 use mysql::{PooledConn, Row, TxOpts};
 use octane_persistence::Prepared;
 
-use super::records::{OwnChange, PermissionRecords};
+use super::records::{OwnChange, PermissionRecords, RankChanges};
 use super::{Deed, Loan, Own};
 use crate::account::Grant;
 use crate::store::{Columns, MySqlStore, StoreError};
@@ -117,6 +117,28 @@ impl PermissionRecords for MySqlStore {
         )?;
         work.commit()?;
         Ok(true)
+    }
+
+    fn note_rank_changes(&self, all: &RankChanges) -> Result<(), StoreError> {
+        let rows = all.changes.iter().map(|change| {
+            (
+                all.at,
+                all.by.0,
+                short(&all.by.1),
+                change.rank,
+                short(&change.key),
+                short(&change.before),
+                short(&change.after),
+                all.via,
+            )
+        });
+        self.conn()?.exec_batch(
+            "INSERT INTO permission_audit (timestamp, actor_id, actor_name, action, target_type, \
+                 target_id, subject, old_value, new_value, via) \
+             VALUES (?, ?, ?, 'permission_changed', 'rank', ?, ?, ?, ?, ?)",
+            rows,
+        )?;
+        Ok(())
     }
 
     fn permission_deeds(&self, user: Option<i32>, most: i32) -> Result<Vec<Deed>, StoreError> {

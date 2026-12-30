@@ -124,11 +124,8 @@ impl Hotel {
     }
 
     fn look_for_help(&mut self, who: Who<ConnectionId>, mut request: Request, now: Moment) {
-        let Some(guest) = self.guest(who.key) else {
-            return;
-        };
         let text = shorten(trimmed(&request.text), LONGEST);
-        request.text = self.editor.censor_for(text, &guest.account);
+        request.text = self.cleaned(who.key, text);
         let effects = self.duty.guides.ask_for_help(who, request, now.millis);
         self.let_happen(effects, now);
     }
@@ -138,10 +135,7 @@ impl Hotel {
         if text.is_empty() || !self.duty.guides.may_say(who, now.millis) {
             return;
         }
-        let Some(guest) = self.guest(who.key) else {
-            return;
-        };
-        let text = self.editor.censor_for(text, &guest.account);
+        let text = self.cleaned(who.key, text);
         let effects = self.duty.guides.say(who, &text);
         self.let_happen(effects, now);
     }

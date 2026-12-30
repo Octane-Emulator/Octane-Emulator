@@ -2,11 +2,11 @@
 
 use super::super::entrance::key;
 use super::super::ledger::MOVABLES;
+use super::super::rcon::gifts::join;
 use super::super::{Hotel, Moment};
 use super::{Act, FAILED, INVALID, NOBODY, Operator, TOO_HIGH, Task};
-use crate::club::{Bill, Club, Joined, Joining};
+use crate::club::Club;
 use crate::housekeeping::{MOST_GIVEN, Target, seconds};
-use crate::lending::Allotment;
 use crate::purse::{Booking, Currency, Verdict};
 use crate::wired::api::Enough;
 
@@ -106,24 +106,9 @@ impl Hotel {
             return self.refuse_act(&by, ACTION, INVALID);
         }
         let guard = self.guard(&by);
-        let is_here = self.connections.contains_key(&user);
-        let joining = Joining {
-            user,
-            payer: user,
-            club: Club::Habbo,
-            bill: Bill {
-                days,
-                seconds: seconds(days, A_DAY),
-                credits: 0,
-                points: 0,
-                currency: Currency::CREDITS,
-            },
-            is_spared: (true, true),
-            limits: is_here.then(|| self.limits_in_club(true)),
-            allotment: Allotment::default(),
-            counts_from: self.house.payday.counts_from(now.seconds()),
-            now: now.seconds(),
-        };
+        let (joining, counted) = self.joining_for(user, (Club::Habbo, seconds(days, A_DAY)), now);
+        let member = self.connections.get(&user).and_then(|&id| self.guest(id));
+        let was_in = member.is_some_and(|guest| guest.account.is_in_club(now.seconds()));
         self.have_done(
             Task::new(by, ACTION, MOVABLES),
             move |store| {
@@ -136,22 +121,15 @@ impl Hotel {
                 if days == 0 {
                     return Ok(Ok((store.end_club(user, joining.now)?, false)));
                 }
-                Ok(match store.join_club(&joining)? {
-                    Joined::Done {
-                        membership, is_new, ..
-                    } => Ok((membership, is_new)),
-                    Joined::TooPoor => Err(FAILED),
-                })
+                Ok(join(store, &joining, counted.as_deref())?.ok_or(FAILED))
             },
             move |hotel, _, (membership, is_new), now| {
                 let until = membership.until;
                 if let Some(&id) = hotel.connections.get(&user) {
                     if days > 0 {
                         hotel.let_in(id, &joining, (membership, is_new), now);
-                    } else if let Some(guest) = hotel.guest_mut(id) {
-                        // They are told when it is next looked who is out of the club.
-                        guest.account.club = membership;
-                        hotel.hand_keys(id, now);
+                    } else if was_in {
+                        hotel.has_less_of_club(user, Club::Habbo, membership, now);
                     }
                 }
                 let expires = if until > now.seconds() { until } else { 0 };

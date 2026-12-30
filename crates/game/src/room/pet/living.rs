@@ -5,6 +5,7 @@
 
 use super::companion::{Companion, Doing, Later, Scene};
 use super::{Moods, Vocal};
+use crate::floor::Direction;
 use crate::furniture::PetFixture;
 use crate::room::clock::{Countdown, seconds};
 use crate::walking::Status;
@@ -168,7 +169,9 @@ impl Companion {
                 Later::End(status) => self.unit.clear_status(status),
                 Later::Again(status) => self.unit.set_status(status, ""),
                 Later::GetUp => self.unit.get_done_with(&[Status::Sit, Status::Lay]),
-                Later::Turn(eighths) => self.turn_by(eighths),
+                Later::Face(rotation) => {
+                    self.unit.turn_to(Direction::from_rotation(rotation));
+                }
                 Later::HangAgain => {
                     self.unit.clear_status(Status::RingOfFire);
                     self.unit.set_status(Status::Hang, "");

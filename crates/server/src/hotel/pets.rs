@@ -166,8 +166,8 @@ impl Hotel {
         let Some(guest) = self.guest(id) else {
             return;
         };
-        let (name, account) = (name.trim(), &guest.account);
-        let censor = |name: &str| self.editor.censor_for(name, account);
+        let name = name.trim();
+        let censor = |name: &str| self.cleaned(id, name);
         let checked = self.house.pets.check_name(name, censor);
         let is_inside = guest.stay().is_some();
 

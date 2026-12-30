@@ -25,6 +25,10 @@ pub struct LookLimits {
     pub veils: usize,
     /// Of how much else, counted the same way.
     pub others: usize,
+    /// Of how many pieces one packet says how much somebody sees of them.
+    pub veils_at_once: usize,
+    /// Of how much else.
+    pub others_at_once: usize,
 }
 
 impl Default for LookLimits {
@@ -32,6 +36,8 @@ impl Default for LookLimits {
         Self {
             veils: 5_000,
             others: 5_000,
+            veils_at_once: 1_000,
+            others_at_once: 1_000,
         }
     }
 }
@@ -305,7 +311,7 @@ impl<C: Client> Room<C> {
         });
         let seen: Vec<_> = seen.collect();
         // An empty one says as much as any other.
-        let mut parts = seen.chunks(look_packet::MOST_AT_ONCE);
+        let mut parts = seen.chunks(self.settings.wired.looks.veils_at_once.max(1));
         let first = parts.next().unwrap_or_default();
         for part in std::iter::once(first).chain(parts) {
             let packet = look_packet::furniture_seen(self.id.get(), part, easing, time);
@@ -386,8 +392,9 @@ impl<C: Client> Room<C> {
         let Some(visitor) = self.visitor(viewer) else {
             return;
         };
+        let most = self.settings.wired.looks.others_at_once.max(1);
         for (look, things) in alike(things) {
-            for things in things.chunks(look_packet::MOST_AT_ONCE) {
+            for things in things.chunks(most) {
                 if let Some(packet) = self.sound(packet(things, look)) {
                     visitor.client.send(&packet);
                 }
@@ -429,8 +436,9 @@ impl<C: Client> Room<C> {
         }
         veiled.sort_unstable_by_key(|&(number, _)| number);
         glowing.sort_unstable_by_key(|&(number, _)| number);
-        let states = look_packet::furniture_looks(&pieces).into_iter();
-        let states = states.chain(look_packet::people_look(&veiled, &glowing));
+        let most = self.settings.wired.looks.others_at_once.max(1);
+        let states = look_packet::furniture_looks(&pieces, most).into_iter();
+        let states = states.chain(look_packet::people_look(&veiled, &glowing, most));
         for packet in states {
             if let Some(packet) = self.sound(packet) {
                 newcomer.client.send(&packet);

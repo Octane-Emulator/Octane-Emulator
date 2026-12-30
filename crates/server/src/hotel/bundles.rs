@@ -118,11 +118,13 @@ impl Hotel {
             guest.is_buying = true;
         }
         let asked = sale.clone();
-        self.desk.ask(
-            MOVABLES,
-            move |store| store.buy_room(&asked),
-            move |sold| Message::Bundle(Box::new(News::Sold { page, sale, sold })),
-        );
+        self.once_written_down(room, move |hotel, _| {
+            hotel.desk.ask(
+                MOVABLES,
+                move |store| store.buy_room(&asked),
+                move |sold| Message::Bundle(Box::new(News::Sold { page, sale, sold })),
+            );
+        });
     }
 
     /// Has the database put up a room for sale.

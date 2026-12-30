@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::clock::{Clock, MOMENTS, pulses};
+use super::event::Who;
 use super::links::Errand;
 use super::passes::Passes;
 use crate::floor::Direction;
@@ -13,6 +14,9 @@ use crate::room::chance::Chance;
 /// How many effects an extra remembers to have had their turn.
 const MOST_SEEN: usize = 1_000;
 
+/// How many pulses an effect rests at least for whoever it has done something for.
+const REST_OF_EACH: u64 = 2;
+
 /// What a box remembers.
 #[derive(Debug, Default)]
 pub(super) struct Memory {
@@ -20,6 +24,8 @@ pub(super) struct Memory {
     rests_until: u64,
     /// The occasion it last did something on, and the pulse that was in.
     acted_for: Option<(Errand, u64)>,
+    /// When it last did something for whom, where it rests for each of them.
+    acted_by: BTreeMap<Who, u64>,
     timer: Timer,
     /// The effects that have had their turn, oldest first.
     seen: Vec<ItemId>,
@@ -92,6 +98,23 @@ impl Memory {
             self.acted_for = Some((errand, now));
         }
         has_rested
+    }
+
+    /// The same for an effect that rests, but not for somebody it has done nothing for that recently.
+    pub(super) fn may_act_for(&mut self, who: Who, errand: Errand, now: u64, rest: u64) -> bool {
+        let rest = rest.max(REST_OF_EACH);
+        self.acted_by.retain(|_, pulse| now < *pulse + rest);
+        let is_other_errand = self.acted_for.is_none_or(|(last, _)| last != errand);
+        let may = is_other_errand && !self.acted_by.contains_key(&who);
+        if may {
+            self.acted_for = Some((errand, now));
+        }
+        may
+    }
+
+    /// It does something because of somebody.
+    pub(super) fn act_for(&mut self, who: Who, now: u64) {
+        self.acted_by.insert(who, now);
     }
 
     /// Forgets where furniture was going, for the box has been set anew.

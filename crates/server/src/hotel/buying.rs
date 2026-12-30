@@ -305,7 +305,7 @@ impl Hotel {
             return true;
         }
         let may_be_called = |wish: PetWish<'_>| {
-            let censor = |name: &str| self.editor.censor_for(name, &guest.account);
+            let censor = |name: &str| self.cleaned(id, name);
             self.house.pets.check_name(wish.name, censor).is_ok()
         };
         if PetWish::read(text).is_some_and(may_be_called) {
@@ -545,8 +545,7 @@ impl Hotel {
         if record.icon > 0 && (amount != 1 || offer.is_limited()) {
             return refuse(Setback::Forbidden);
         }
-        let engraved =
-            |text: &str| self.engraving(&account.name, &self.censored(text, account), now);
+        let engraved = |text: &str| self.engraving(&account.name, &self.censored(text), now);
         let buyer = Buyer {
             gender: account.gender,
             is_in_club,
@@ -564,6 +563,10 @@ impl Hotel {
             tracing::info!(offer = record.id, "not sold: what is in it cannot be made");
             return refuse(Setback::Failure);
         };
+        let mut articles = self.articles_of(offer);
+        if articles.any(|article| article.make == Make::Engraved) {
+            self.mute_for_text(id, text);
+        }
         let unlocks = self.unlocks_for(account, &goods);
         let rented_for = i64::from(record.rented_for).saturating_mul(A_DAY);
         Some(Order {
@@ -638,9 +641,10 @@ impl Hotel {
         Some(amount)
     }
 
-    pub(super) fn censored(&self, text: &str, account: &Account) -> String {
+    /// What is written on a trophy, without what the hotel does not want to read.
+    pub(super) fn censored(&self, text: &str) -> String {
         let text = crate::chat::shorten(text, self.house.shop.longest_engraving);
-        self.editor.censor_for(&text.replace('\t', ""), account)
+        self.editor.censor(&text.replace('\t', ""))
     }
 
     /// What is written on a disc of whoever has it made, and when.
@@ -870,9 +874,8 @@ impl Hotel {
 
     /// Somebody wants to know whether a pet may be called this.
     pub(super) fn check_pet_name(&self, id: ConnectionId, name: &str) {
-        let Some(guest) = self.guest(id) else { return };
         let care = &self.house.pets;
-        let censor = |name: &str| self.editor.censor_for(name, &guest.account);
+        let censor = |name: &str| self.cleaned(id, name);
         let verdict = care.check_name(name, censor);
         let detail = self.name_remark(name, verdict);
         self.tell(id, breeds::name_checked(verdict, &detail));

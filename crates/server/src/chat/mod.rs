@@ -24,7 +24,9 @@ pub(crate) mod table;
 
 pub use bubble::{Bubble, Bubbles};
 pub(crate) use editor::shorten;
-pub use editor::{Editor, Wording};
+pub use editor::{
+    UNFILTERED, {Editor, Wording},
+};
 pub use filter::{Judgement, Word, WordFilter, plain};
 pub use markup::{settle, without_markup};
 pub use pace::{FloodRules, OnFlood, Pace, Verdict};

@@ -1,6 +1,7 @@
 //! What is asked about who may do what.
 
 use super::{Deed, Loan, Own};
+use crate::account::RankChange;
 use crate::store::StoreError;
 
 /// A value of somebody's own that is set, or taken away.
@@ -16,6 +17,19 @@ pub struct OwnChange {
     pub by: (i32, String),
     /// How that came about.
     pub via: String,
+    /// When, in seconds since 1970.
+    pub at: i64,
+}
+
+/// What ranks may do is found to be something else than it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankChanges {
+    /// What of them.
+    pub changes: Vec<RankChange>,
+    /// Who has had the hotel look.
+    pub by: (i32, String),
+    /// By what.
+    pub via: &'static str,
     /// When, in seconds since 1970.
     pub at: i64,
 }
@@ -36,6 +50,13 @@ pub trait PermissionRecords {
     ///
     /// [`StoreError`] when the database does not answer. Then nothing is changed.
     fn change_own_permission(&self, change: &OwnChange) -> Result<bool, StoreError>;
+
+    /// Writes down what ranks may do since somebody has had the hotel look.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not answer.
+    fn note_rank_changes(&self, changes: &RankChanges) -> Result<(), StoreError>;
 
     /// The last things that were done, the newest first: to somebody, or to anybody.
     ///

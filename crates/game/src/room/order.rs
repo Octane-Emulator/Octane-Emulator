@@ -11,7 +11,7 @@ use super::curios::cycles_of;
 use super::ground::Ground;
 use super::profile::NameStyle;
 use super::visitor::{Client, Departure, VisitId, Visitor};
-use super::wired::{Cause, Who};
+use super::wired::Who;
 use super::{Room, packet};
 use crate::floor::Direction;
 use crate::furniture::wired::Action;
@@ -258,6 +258,11 @@ impl<C: Client> Room<C> {
                 | Order::Leap(_)
         );
         if is_not_for_riders && self.rides(visit) {
+            if matches!(order, Order::SitDown | Order::GetUp)
+                && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            {
+                visitor.unit.stop();
+            }
             return;
         }
         let order = match order {
@@ -265,10 +270,8 @@ impl<C: Client> Room<C> {
             Order::GoAway(away) => return self.doze_or_wake(visit, *away),
             order => order,
         };
-        let held = match order {
-            Order::Hold(item) => item,
-            _ => 0,
-        };
+        // Those who are ordered to are not noticed to do this by wired, as they are if they do so by themselves.
+        let is_noticed = !matches!(order, Order::Dance(_) | Order::Act(_) | Order::Hold(_));
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
@@ -286,9 +289,8 @@ impl<C: Client> Room<C> {
         for packet in told {
             self.tell(packet);
         }
-        self.notice_dancing(visit, was_dancing, is_dancing);
-        if held > 0 {
-            self.befall(Cause::TookItem, Who::Visitor(visit));
+        if is_noticed {
+            self.notice_dancing(visit, was_dancing, is_dancing);
         }
         if let Some(action) = acted {
             self.has_acted(visit, action);

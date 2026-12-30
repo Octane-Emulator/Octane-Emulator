@@ -11,6 +11,7 @@ use octane_game::Goal;
 use octane_net::ConnectionId;
 
 use super::entrance::key;
+use super::housekeeping::later;
 use super::{Hotel, Message, Moment};
 use crate::chat::shorten;
 use crate::command::Typed;
@@ -207,6 +208,22 @@ impl Hotel {
         let (text, mutes) = self.editor.reword(text);
         self.mute_for_words(id, mutes, now);
         text
+    }
+
+    /// The same where nothing about anybody can change meanwhile: they are muted right after this.
+    pub(super) fn cleaned(&self, id: ConnectionId, text: &str) -> String {
+        self.mute_for_text(id, text);
+        self.editor.censor(text)
+    }
+
+    /// Has somebody muted for what they have written, right after this.
+    pub(super) fn mute_for_text(&self, id: ConnectionId, text: &str) {
+        let (_, mutes) = self.editor.reword(text);
+        if !mutes.is_empty() {
+            let mute = later(move |hotel, now| hotel.mute_for_words(id, mutes, now));
+            // Nobody is left to do it when the hotel has closed.
+            drop(self.inbox.send(mute));
+        }
     }
 
     /// Mutes somebody for each word they should not have written.

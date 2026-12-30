@@ -1,8 +1,8 @@
 //! Who may do what whatever their rank says, in the database.
 
-use octane_server::account::Grant;
+use octane_server::account::{Grant, RankChange};
 use octane_server::permission::Own;
-use octane_server::permission::records::{OwnChange, PermissionRecords as _};
+use octane_server::permission::records::{OwnChange, PermissionRecords as _, RankChanges};
 
 use crate::fixture::Fixture;
 
@@ -84,4 +84,34 @@ fn a_rank_for_a_while_is_found() {
     assert_eq!((loan.rank, loan.then, loan.until), (5, 2, 90));
     assert_eq!(loan.reason, "why");
     assert_eq!(hotel.store.rank_on_loan(2).unwrap(), None);
+}
+
+#[test]
+fn what_ranks_may_do_from_now_on_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    let change = |rank, key: &str| RankChange {
+        rank,
+        key: key.to_owned(),
+        before: "-".to_owned(),
+        after: "ALLOWED".to_owned(),
+    };
+    let changes = RankChanges {
+        changes: vec![change(2, "acc_trade"), change(3, &"x".repeat(200))],
+        by: (1, "Bo".to_owned()),
+        via: "update_all",
+        at: NOW,
+    };
+    hotel.store.note_rank_changes(&changes).unwrap();
+    let deeds = hotel.store.permission_deeds(None, 2).unwrap();
+    let deeds: Vec<_> = deeds
+        .iter()
+        .map(|deed| (deed.to_rank, deed.target, deed.subject.len(), &*deed.via))
+        .collect();
+    assert_eq!(
+        deeds,
+        [(true, 3, 64, "update_all"), (true, 2, 9, "update_all")]
+    );
+    let action =
+        "SELECT CONCAT(action, ' ', target_type) FROM permission_audit ORDER BY id DESC LIMIT 1";
+    assert_eq!(hotel.ask(action), "permission_changed rank");
 }

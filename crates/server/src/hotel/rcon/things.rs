@@ -141,11 +141,8 @@ impl Hotel {
     /// What is to be engraved for somebody, without what the hotel does not want to read.
     fn sound_text(&self, user: i32, text: &str) -> String {
         let text = shorten(text, self.house.shop.longest_engraving);
-        let here = self.here(user).and_then(|id| self.guest(id));
-        here.map_or_else(
-            || self.editor.censor(text),
-            |guest| self.editor.censor_for(text, &guest.account),
-        )
+        self.here(user)
+            .map_or_else(|| self.editor.censor(text), |id| self.cleaned(id, text))
     }
 
     fn contents_of(&self, offer: i32, count: i32) -> Result<Making, Reply> {

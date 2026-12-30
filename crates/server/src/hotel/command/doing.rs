@@ -440,8 +440,10 @@ impl Hotel {
             return;
         }
         for id in self.people_in(by.room) {
-            let line = self.line_of(id, saying.voice, typed.text(0), now);
-            self.have(id, Order::Recite(Box::new(line)));
+            // Nobody's face or name shows that they say it.
+            let mut line = self.line_of(id, saying.voice, typed.text(0), now);
+            line.emotion = octane_game::Emotion::None;
+            self.have(id, Order::Dub(Box::new(line)));
         }
     }
 

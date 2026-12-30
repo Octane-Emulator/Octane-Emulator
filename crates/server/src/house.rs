@@ -16,8 +16,8 @@ use octane_game::furniture::wired::{
 use octane_game::room::bot::Serving;
 use octane_game::room::pet::Temper;
 use octane_game::{
-    AlertLooks, BanzaiRules, FeatRules, FreezeRules, IdleChoice, IdleRules, LinkRules, LookLimits,
-    MonitorRules, MusicRules, PlantRules, Tells, mystery_colour,
+    AlertLooks, BanzaiRules, FeatRules, FreezeRules, GravityRules, IdleChoice, IdleRules,
+    LinkRules, LookLimits, MonitorRules, MusicRules, PlantRules, Rests, Tells, mystery_colour,
 };
 use octane_net::{Origins, Proxies, RateLimitConfig};
 use octane_photo::{Limits as SceneLimits, Places};
@@ -1131,6 +1131,12 @@ fn wired_care(settings: &Settings) -> WiredCare {
         networks: at_most_networks(settings),
         gauges: at_most_gauges(settings),
         looks: look_limits(settings),
+        gravity: gravity_rules(settings),
+        rests: if settings.flag("wired.custom.enabled", false) {
+            Rests::ForEach
+        } else {
+            Rests::ForAll
+        },
         own_chests_only: settings.flag("wired.chests.own_chests_only", false),
         wardrobe: Arc::new(Wardrobe {
             offered: Wardrobe::listed(&settings.text("wired.user_effect.allowed", "")),
@@ -1252,9 +1258,36 @@ fn look_limits(settings: &Settings) -> LookLimits {
     let veils = settings.number("wired.opacity.max_states_per_room", or(usual.veils));
     let others = settings.number("wired.visualization.max_states_per_room", or(usual.others));
     let within = |number: i32| usize::try_from(number.clamp(1, MOST)).unwrap_or(1);
+    let veils_at_once = settings.number(
+        "wired.opacity.max_updates_per_packet",
+        or(usual.veils_at_once),
+    );
+    let others_at_once = settings.number(
+        "wired.visualization.max_entries_per_packet",
+        or(usual.others_at_once),
+    );
+    let at_once = |number: i32| usize::try_from(number.clamp(1, 5_000)).unwrap_or(1);
     LookLimits {
         veils: within(veils),
         others: within(others),
+        veils_at_once: at_once(veils_at_once),
+        others_at_once: at_once(others_at_once),
+    }
+}
+
+/// How furniture falls that wired has fall, as far as anybody can say so.
+fn gravity_rules(settings: &Settings) -> GravityRules {
+    let usual = GravityRules::default();
+    let or = |usual: u64| i32::try_from(usual).unwrap_or(1);
+    let most = i32::try_from(usual.most).unwrap_or(1);
+    let most = settings.number("wired.gravity.max_items_per_room", most);
+    let settles = settings.number("wired.gravity.settle_delay_ms", or(usual.settles_after));
+    let again = settings.number("wired.gravity.retry_delay_ms", or(usual.looks_again_after));
+    let wait = |number: i32| u64::try_from(number.clamp(1, 5_000)).unwrap_or(1);
+    GravityRules {
+        most: usize::try_from(most.clamp(1, 10_000)).unwrap_or(1),
+        settles_after: wait(settles),
+        looks_again_after: wait(again),
     }
 }
 
@@ -1580,6 +1613,31 @@ mod tests {
         let others = "wired.visualization.max_states_per_room";
         assert_eq!(limits(&[(veils, "0"), (others, "30000")]), (1, 20_000));
         assert_eq!(limits(&[(veils, "7"), (others, "many")]), (7, 5_000));
+        let at_once = |settings: &[(&str, &str)]| {
+            let limits = super::look_limits(&settings_of(settings));
+            (limits.veils_at_once, limits.others_at_once)
+        };
+        let veils = "wired.opacity.max_updates_per_packet";
+        let others = "wired.visualization.max_entries_per_packet";
+        assert_eq!(at_once(&[]), (1_000, 1_000));
+        assert_eq!(at_once(&[(veils, "0"), (others, "9000")]), (1, 5_000));
+    }
+
+    #[test]
+    fn furniture_falls_as_the_hotel_says() {
+        let rules = |settings: &[(&str, &str)]| {
+            let rules = super::gravity_rules(&settings_of(settings));
+            (rules.most, rules.settles_after, rules.looks_again_after)
+        };
+        let most = "wired.gravity.max_items_per_room";
+        let settles = "wired.gravity.settle_delay_ms";
+        let again = "wired.gravity.retry_delay_ms";
+        assert_eq!(rules(&[]), (1_000, 75, 50));
+        assert_eq!(
+            rules(&[(most, "0"), (settles, "9000"), (again, "7")]),
+            (1, 5_000, 7)
+        );
+        assert_eq!(rules(&[(most, "99999")]).0, 10_000);
     }
 
     #[test]

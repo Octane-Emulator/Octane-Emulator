@@ -239,7 +239,7 @@ impl Hotel {
                 colour: wrap.colour,
                 ribbon: wrap.ribbon,
                 is_signed: wrap.is_signed || !rank.holds(NEED_NOT_SIGN),
-                message: self.editor.censor_for(message, account),
+                message: self.cleaned(id, message),
                 sender: (account.name.clone(), account.figure.clone()),
                 is_trusted: rank.holds(IS_TRUSTED),
                 money: None,

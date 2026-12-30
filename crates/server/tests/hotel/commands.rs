@@ -410,6 +410,9 @@ async fn words_are_put_in_somebodys_mouth() {
         "The Habbo you want to ban has a higher rank than you.",
     )
     .await;
+    // With nothing left to say they say nothing.
+    talk(&mut one, ":say user-2").await;
+    told(&mut one, "user-2 said ").await;
     talk(&mut one, ":say user-2 oh  darn").await;
     assert_eq!(line(&mut two, TALK).await, ("oh bobba ".to_owned(), 3));
     told(&mut one, "user-2 said oh darn ").await;
@@ -435,7 +438,11 @@ async fn words_are_put_in_somebodys_mouth() {
         .collect();
     assert_eq!(
         said,
-        [(2, "oh darn  [:say user-1]"), (2, "hey  [:shout user-1]"),]
+        [
+            (2, " [:say user-1]"),
+            (2, "oh darn  [:say user-1]"),
+            (2, "hey  [:shout user-1]"),
+        ]
     );
 }
 
@@ -1150,6 +1157,14 @@ async fn the_hotel_learns_while_it_is_open() {
         "Permissions have been refreshed! (2 online refreshed, 6 permission changes)",
     )
     .await;
+    world
+        .wait_for(|tables| {
+            let mut deeds = tables.permission_deeds.iter();
+            deeds.any(|deed| {
+                deed.to_rank && deed.via == "update_permissions" && deed.after == "ALLOWED"
+            })
+        })
+        .await;
     two.until(PERMISSIONS).await;
     talk(&mut two, ":dance 1").await;
     two.until(DANCE).await;

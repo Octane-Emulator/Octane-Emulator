@@ -18,14 +18,26 @@ use crate::furniture::{FloorItem, ItemId};
 use crate::room::Room;
 use crate::room::visitor::Client;
 
-/// How many pieces in a room can fall.
-const MOST_FALLING: usize = 1_000;
+/// How things fall in a hotel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GravityRules {
+    /// How many pieces in a room can.
+    pub most: usize,
+    /// How many thousandths of a second go by until it is seen to what falls.
+    pub settles_after: u64,
+    /// How many go by at least until it is looked at again.
+    pub looks_again_after: u64,
+}
 
-/// How many thousandths of a second go by until it is seen to what falls.
-const SETTLES_AFTER: u64 = 75;
-
-/// How many go by at least until it is looked at again.
-const LOOKS_AGAIN_AFTER: u64 = 50;
+impl Default for GravityRules {
+    fn default() -> Self {
+        Self {
+            most: 1_000,
+            settles_after: 75,
+            looks_again_after: 50,
+        }
+    }
+}
 
 /// How far down it has to be for a piece to fall.
 const LEAST_FALL: f64 = 0.000_1;
@@ -70,22 +82,23 @@ fn time_to_fall(distance: f64) -> u16 {
 impl<C: Client> Room<C> {
     /// Has a piece fall from now on, or not any more, and says whether it can.
     pub(super) fn set_gravity(&mut self, id: ItemId, falls: bool) -> bool {
+        let rules = self.settings.wired.gravity;
         let gravity = &mut self.wired.gravity;
         if !falls {
             gravity.let_go(id);
             return true;
         }
-        if !gravity.on.contains(&id) && gravity.on.len() >= MOST_FALLING {
+        if !gravity.on.contains(&id) && gravity.on.len() >= rules.most {
             return false;
         }
         gravity.on.insert(id);
-        self.plan_fall(SETTLES_AFTER);
+        self.plan_fall();
         true
     }
 
     /// Something about the furniture has changed.
     pub(in crate::room) fn unsettle(&mut self) {
-        self.plan_fall(SETTLES_AFTER);
+        self.plan_fall();
     }
 
     /// A piece slides somewhere. It does not fall until it is there.
@@ -98,7 +111,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn plan_fall(&mut self, wait: u64) {
+    fn plan_fall(&mut self) {
+        let wait = self.settings.wired.gravity.settles_after;
         let gravity = &self.wired.gravity;
         if !gravity.on.is_empty() && gravity.planned.is_none() {
             self.look_again_at(self.wired.clock.time() + wait);
@@ -161,7 +175,7 @@ impl<C: Client> Room<C> {
         }
         self.wired.gravity.planned = None;
         if wait > 0 {
-            self.look_again_at(now + wait.max(LOOKS_AGAIN_AFTER));
+            self.look_again_at(now + wait.max(self.settings.wired.gravity.looks_again_after));
         }
     }
 

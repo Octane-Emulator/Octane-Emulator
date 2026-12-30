@@ -1,6 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::Rank;
+use super::{Grant, Rank};
+
+/// One thing about a rank that is not what it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RankChange {
+    /// Which rank.
+    pub rank: i32,
+    /// Which permission, or that it is about the rank itself.
+    pub key: String,
+    /// What it was.
+    pub before: String,
+    /// What it is.
+    pub after: String,
+}
 
 /// Every rank the hotel has, and what goes by how high one is.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -67,23 +80,42 @@ impl Ranks {
             .collect()
     }
 
-    /// In how many places the ranks are not what they were `before`. A rank that is new or gone is
-    /// one, whatever it may do.
+    /// In what the ranks are not what they were `before`, by the numbers of the ranks and what each permission is
+    /// called. A rank that is new or gone is one thing, whatever it may do.
     #[must_use]
-    pub fn changes_since(&self, before: &Self) -> usize {
+    pub fn changes_since(&self, before: &Self) -> Vec<RankChange> {
+        const RANK: &str = "(rank)";
+        const NOTHING: &str = "-";
         let ids: BTreeSet<&i32> = self.ranks.keys().chain(before.ranks.keys()).collect();
-        ids.into_iter()
-            .map(|id| match (self.ranks.get(id), before.ranks.get(id)) {
-                (Some(now), Some(then)) => {
-                    let (now, then) = (&now.permissions, &then.permissions);
-                    let keys: BTreeSet<&String> = now.keys().chain(then.keys()).collect();
-                    keys.into_iter()
-                        .filter(|key| now.get(*key) != then.get(*key))
-                        .count()
+        let mut changes = Vec::new();
+        for &rank in ids {
+            let (now, then) = (self.ranks.get(&rank), before.ranks.get(&rank));
+            let mut note = |key: &str, before: &str, after: &str| {
+                changes.push(RankChange {
+                    rank,
+                    key: key.to_owned(),
+                    before: before.to_owned(),
+                    after: after.to_owned(),
+                });
+            };
+            let (Some(now), Some(then)) = (now, then) else {
+                let name = |rank: Option<&Rank>| {
+                    rank.map_or_else(|| NOTHING.to_owned(), |rank| rank.name.clone())
+                };
+                note(RANK, &name(then), &name(now));
+                continue;
+            };
+            let (now, then) = (&now.permissions, &then.permissions);
+            let keys: BTreeSet<&String> = now.keys().chain(then.keys()).collect();
+            for key in keys {
+                let (now, then) = (now.get(key), then.get(key));
+                if now != then {
+                    let word = |grant: Option<&Grant>| grant.map_or(NOTHING, |grant| grant.word());
+                    note(key, word(then), word(now));
                 }
-                _ => 1,
-            })
-            .sum()
+            }
+        }
+        changes
     }
 }
 
@@ -97,6 +129,7 @@ mod tests {
     fn rank(id: i32, permissions: &[(&str, Grant)]) -> Rank {
         Rank {
             id,
+            name: format!("rank {id}"),
             permissions: permissions
                 .iter()
                 .map(|&(key, grant)| (key.to_owned(), grant))
@@ -125,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn what_has_changed_is_counted() {
+    fn what_has_changed_is_known() {
         let before = Ranks::new(
             [
                 rank(1, &[("a", Grant::Held), ("b", Grant::Denied)]),
@@ -140,8 +173,18 @@ mod tests {
             ],
             HashMap::new(),
         );
-        assert_eq!(before.changes_since(&before), 0);
-        // One is held otherwise, one is gone and one is new; and one rank for another.
-        assert_eq!(after.changes_since(&before), 3 + 2);
+        assert_eq!(before.changes_since(&before), []);
+        let changes = after.changes_since(&before).into_iter();
+        let changes: Vec<_> = changes
+            .map(|it| format!("{} {} {} {}", it.rank, it.key, it.before, it.after))
+            .collect();
+        let all = [
+            "1 a ALLOWED ROOM_OWNER",
+            "1 b DISALLOWED -",
+            "1 c - DISALLOWED",
+            "2 (rank) rank 2 -",
+            "3 (rank) - rank 3",
+        ];
+        assert_eq!(changes, all);
     }
 }

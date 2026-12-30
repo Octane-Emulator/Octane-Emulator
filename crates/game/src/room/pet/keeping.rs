@@ -24,8 +24,8 @@ const CHEERED: i32 = 10;
 /// What being scratched teaches it.
 const FROM_SCRATCHING: i32 = 10;
 
-/// Which way a pet faces that has just been put down on the very square of whoever did.
-const FACING: Direction = Direction::South;
+/// Which way a pet faces that has just come into a room, whatever it came out of.
+const FACING: Direction = Direction::North;
 
 impl<C: Client> Room<C> {
     /// The room with these pets in it, which were there when it closed.
@@ -84,8 +84,9 @@ impl<C: Client> Room<C> {
         let Some(companion) = self.companions.last_mut() else {
             return;
         };
-        companion.unit.look_at(owner);
+        // It sits, and so turns no more than its head.
         companion.unit.set_status(Status::Sit, "0");
+        companion.unit.look_at(owner);
         let lodging = Box::new(companion.lodging());
         self.ledger
             .enter(Entry::Pet(PetEntry::MovedIn(visit, lodging)));
@@ -345,6 +346,9 @@ impl<C: Client> Room<C> {
             self.tell_one(visit, answer);
             return;
         };
+        if companion.pet.name == name {
+            return self.tell_one(visit, pet_packet::renamed(id, Ok(())));
+        }
         companion.pet.rename(name);
         // The clients know it by what they were first told of it.
         self.tell_gone_and_back(id);
@@ -412,13 +416,6 @@ impl<C: Client> Room<C> {
                 *known = Arc::clone(species);
                 companion.unit.let_breed(species.young.is_some());
             }
-        }
-    }
-
-    /// Has every pet written down, with whatever has become of how it feels.
-    pub(in crate::room) fn write_down_pets(&self) {
-        for companion in &self.companions {
-            self.write_down_pet(companion.pet.id);
         }
     }
 }

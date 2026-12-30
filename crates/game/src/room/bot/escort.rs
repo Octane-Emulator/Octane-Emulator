@@ -23,11 +23,11 @@ const BUSY_BUBBLE: i32 = 2;
 /// How long he leaves somebody alone whom he has told so.
 const BETWEEN_EXCUSES: u32 = seconds(5);
 
-/// How often he looks whether he is done with what somebody asked for: every three quarters of a second.
+/// How often he looks whether he is done with what somebody asked for.
 const LOOKS_EVERY: u32 = 2;
 
 /// How often he looks at most: half a minute long.
-const LOOKS: u32 = 40;
+const LOOKS: u32 = 30;
 
 /// How long he waits before he shows somebody out if he cannot get to the door: a second and a half.
 const BEFORE_THE_DOOR: u32 = 3;

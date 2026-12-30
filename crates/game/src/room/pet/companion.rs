@@ -116,8 +116,8 @@ pub(super) enum Later {
     Again(Status),
     /// It gets up from where it has sat or lain down.
     GetUp,
-    /// It turns on, by so many eighths of a circle.
-    Turn(i32),
+    /// It turns to this.
+    Face(i32),
     /// It hangs from its tree again, with no fire around it.
     HangAgain,
     /// It has drunk from this.
@@ -217,7 +217,7 @@ impl Companion {
     }
 
     /// The pet as it is to be written down.
-    pub(super) fn lodging(&self) -> Lodging {
+    pub(in crate::room) fn lodging(&self) -> Lodging {
         Lodging {
             pet: self.pet.clone(),
             position: self.unit.position(),

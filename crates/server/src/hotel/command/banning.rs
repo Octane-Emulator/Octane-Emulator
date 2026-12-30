@@ -193,6 +193,9 @@ impl Hotel {
             let (text, otherwise) = far.done;
             return self.answer_about(&by, text, otherwise, ("%count%", &count.to_string()));
         }
+        // A ban ends with the last second that the database can write down.
+        let left = i64::from(i32::MAX).saturating_sub(now.seconds());
+        let lasts = i64::from(verdict.seconds).min(left);
         let text = self
             .texts
             .say(
@@ -200,7 +203,7 @@ impl Hotel {
                 "%user% banned for %time% seconds with reason %reason%",
             )
             .replace("%user%", &name)
-            .replace("%time%", &verdict.seconds.to_string())
+            .replace("%time%", &lasts.to_string())
             .replace("%reason%", &verdict.reason);
         self.notify(by.id, text);
     }

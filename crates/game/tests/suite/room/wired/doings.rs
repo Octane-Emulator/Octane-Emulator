@@ -145,9 +145,11 @@ fn a_dance_begins_once_and_ends_once() {
     assert_eq!(heard(Command::Order(visit, Order::Dance(1))), [""; 0]);
     assert_eq!(heard(dance(0)), ["0 whispers ends"]);
     assert_eq!(heard(dance(0)), [""; 0]);
-    // However it comes about.
+    // A command that has them dance does so unnoticed.
     let order = |order| Command::Order(visit, order);
-    assert_eq!(heard(order(Order::Dance(2))), ["0 whispers begins"]);
+    assert_eq!(heard(order(Order::Dance(2))), [""; 0]);
+    assert_eq!(heard(order(Order::Dance(0))), [""; 0]);
+    assert_eq!(heard(dance(2)), ["0 whispers begins"]);
     assert_eq!(heard(order(Order::Sit)), ["0 whispers ends"]);
     assert_eq!(heard(order(Order::Stand)), [""; 0]);
     assert_eq!(heard(dance(1)), ["0 whispers begins"]);
@@ -249,8 +251,16 @@ fn whatever_comes_to_somebodys_hand_sets_boxes_off() {
         &[waits(Happening::TakesItem(5)), whispers("five")],
         &[waits(Happening::TakesItem(0)), whispers("any")],
     ]);
+    let (other, _) = enter_another(&mut stage, visit);
+    let order = |visit, item| Command::Order(visit, Order::Hold(item));
+    stage.room.apply(order(visit, 5));
+    assert_eq!(whispered(&ear), [""; 0], "a command does so unnoticed");
     let mut heard = |item| {
-        stage.room.apply(Command::Order(visit, Order::Hold(item)));
+        stage.room.apply(order(other, item));
+        stage.room.apply(Command::HandTo(other, 2));
+        for _ in 0..4 {
+            tick(&mut stage.room);
+        }
         whispered(&ear)
     };
     assert_eq!(heard(5), ["0 whispers five", "0 whispers any"]);

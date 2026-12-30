@@ -198,6 +198,8 @@ impl Hotel {
         match (by.window(), lesson) {
             (Some(id), lesson) => self.learnt(id, subject, lesson, now),
             (None, Ok(lesson)) => {
+                let who = (by.user, by.name.clone());
+                self.note_ranks(who, "update_permissions", &lesson, now);
                 self.go_by(lesson, now);
             }
             (None, Err(error)) => tracing::error!(?subject, %error, "it could not be read again"),

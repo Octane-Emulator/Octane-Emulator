@@ -9,7 +9,7 @@ use super::selection::Selection;
 use super::stack::{self, Laid, Scene, Stack};
 use super::variables::folds::Fold;
 use super::wording::Caught;
-use super::{Job, Late, order};
+use super::{Job, Late, Rests, order};
 use crate::furniture::wired::{Check, Deed, FurniSource, Picks, Trigger, UserSource};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
@@ -336,6 +336,9 @@ impl<C: Client> Room<C> {
     fn act(&mut self, scene: &Scene, id: ItemId, lights_up: bool) {
         let errand = self.errand();
         let now = self.wired.clock.now();
+        let rests_for_each = self.settings.wired.rests == Rests::ForEach;
+        let who = scene.event.who.filter(|_| rests_for_each);
+        let whose = who.filter(|_| self.needs_somebody(id));
         let Some(placed) = self.wired.boxes.get_mut(&id) else {
             return;
         };
@@ -350,8 +353,15 @@ impl<C: Client> Room<C> {
         };
         // Whoever gives prizes never rests: when three win, each of the three has something coming.
         let never_rests = matches!(effect.deed, Deed::Raffle(_));
-        if !never_rests && !placed.memory.may_act(errand, now, rest) {
+        let memory = &mut placed.memory;
+        if !never_rests
+            && !memory.may_act(errand, now, rest)
+            && !whose.is_some_and(|who| memory.may_act_for(who, errand, now, rest))
+        {
             return;
+        }
+        if let Some(who) = who.filter(|_| rest > 0) {
+            memory.act_for(who, now);
         }
         let other = self.wired.acting.replace(id);
         let is_done = self.carry_out(scene, id, &effect.deed);

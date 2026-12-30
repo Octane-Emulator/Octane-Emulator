@@ -821,3 +821,25 @@ fn an_empty_sign_is_not_filled_in() {
     ticks(&mut room, 2);
     assert_eq!(ear.take(), ["0 says hi"]);
 }
+
+#[test]
+fn a_bot_is_where_it_has_walked_to_when_the_room_opens_again() {
+    let (mut room, pages) = room_of(settings(), vec![standing(bot(50), at(3, 1))]);
+    let (_owner, ear) = enter_owner(&mut room, at(1, 1));
+    ticks(&mut room, 200);
+    let place = |pages: &Pages| {
+        let entries = pages.take();
+        let [BotEntry::Changed(lodger)] = entries.as_slice() else {
+            panic!("something else was entered: {entries:?}");
+        };
+        lodger.position
+    };
+    ear.take();
+
+    let (told, hears) = std::sync::mpsc::channel::<()>();
+    room.apply(Command::WriteDown(Box::new(told)));
+    assert!(hears.recv().is_err(), "the room is through with it");
+    let there = place(&pages);
+    drop(room);
+    assert_eq!(place(&pages), there);
+}

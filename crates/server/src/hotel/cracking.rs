@@ -130,7 +130,6 @@ impl Hotel {
         let Some((club, days)) = membership.filter(|&(_, days)| days > 0) else {
             return;
         };
-        let is_here = self.connections.contains_key(&broken.by);
         let joining = Joining {
             user: broken.by,
             payer: broken.by,
@@ -146,7 +145,7 @@ impl Hotel {
                 currency: Currency::CREDITS,
             },
             is_spared: (true, true),
-            limits: is_here.then(|| self.limits_in_club(true)),
+            limits: Some(self.limits_in_club(true)),
             allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),

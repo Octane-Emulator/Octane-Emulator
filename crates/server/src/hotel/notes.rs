@@ -63,8 +63,8 @@ impl Hotel {
 
     /// What is written on a note, with the words the hotel does not want to read replaced.
     fn on_note(&self, id: ConnectionId, text: &str) -> Option<String> {
-        let account = &self.guest(id)?.account;
-        Some(self.editor.censor_for(&text.replace('\t', ""), account))
+        self.guest(id)?;
+        Some(self.cleaned(id, &text.replace('\t', "")))
     }
 
     fn write_note(&self, id: ConnectionId, item: ItemId, colour: &str, text: &str, now: Moment) {

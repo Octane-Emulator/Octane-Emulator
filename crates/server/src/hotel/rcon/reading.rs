@@ -41,6 +41,8 @@ impl Hotel {
             move |store| subject.learn(store),
             move |hotel, lesson, now| match lesson {
                 Ok(lesson) => {
+                    let who = (OPERATOR.0, OPERATOR.1.to_owned());
+                    hotel.note_ranks(who, "update_permissions", &lesson, now);
                     hotel.go_by(lesson, now);
                     if content == Content::Discounts {
                         hotel.announce_discount();

@@ -106,7 +106,7 @@ impl Hotel {
         };
         let account = &guest.account;
         let granted = wish.check(account, &self.directory, now.seconds(), |text| {
-            self.editor.censor_for(text, account)
+            self.cleaned(id, text)
         });
         let granted = match granted {
             Ok(granted) => granted,

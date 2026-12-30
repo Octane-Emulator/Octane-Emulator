@@ -322,6 +322,7 @@ async fn a_pet_is_called_something_else_wherever_it_is() {
             replacement: "bobba".to_owned(),
             ..Word::default()
         });
+        with(tables, 1, |account| grant(account, "acc_chat_no_filter"));
     })
     .await;
     let mut one = world.log_in(1).await;

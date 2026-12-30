@@ -229,8 +229,8 @@ impl Hotel {
             return;
         };
         let account = &guest.account;
-        let name = self.editor.censor_for(name, account);
-        let description = self.editor.censor_for(description, account);
+        let name = self.cleaned(id, name);
+        let description = self.cleaned(id, description);
         if !is_a_name(&name) {
             return self.tell(id, packet::refused(Refusal::Name));
         }
@@ -285,13 +285,13 @@ impl Hotel {
 
     /// Somebody has something about a group be otherwise.
     fn change_guild(&self, id: ConnectionId, request: GuildRequest, now: Moment) {
-        let (Some(actor), Some(guest)) = (self.actor(id), self.guest(id)) else {
+        let Some(actor) = self.actor(id) else {
             return;
         };
         let (guild, change) = match request {
             GuildRequest::Rename(guild, name, description) => {
-                let name = self.editor.censor_for(&name, &guest.account);
-                let description = self.editor.censor_for(&description, &guest.account);
+                let name = self.cleaned(id, &name);
+                let description = self.cleaned(id, &description);
                 if !is_a_name(&name) || !is_a_description(&description) {
                     return;
                 }

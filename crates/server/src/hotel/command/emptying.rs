@@ -21,6 +21,9 @@ pub(super) struct Emptying {
     pub(super) question: (&'static str, &'static str),
     /// That there is nobody of that name.
     pub(super) nobody: (&'static str, &'static str),
+    /// Whether they are asked again unless they write that word as it is, also with more behind it. Without that,
+    /// any other word with more behind it does nothing.
+    pub(super) is_strict: bool,
 }
 
 /// What is said about doing away with furniture.
@@ -33,6 +36,7 @@ const FURNITURE: Emptying = Emptying {
         "commands.error.cmd_empty",
         "Target Habbo does not exist or is not online.",
     ),
+    is_strict: false,
 };
 
 impl Hotel {
@@ -45,7 +49,16 @@ impl Hotel {
         what: &Emptying,
     ) -> Option<ConnectionId> {
         let yes = self.texts.say("generic.yes", "Yes");
-        if typed.argument(0) != Some(&yes) {
+        let is_sure = if what.is_strict || typed.arguments() < 2 {
+            typed.argument(0) == Some(&yes)
+        } else {
+            let word = typed.argument(0).unwrap_or_default();
+            if word.to_lowercase() != yes.to_lowercase() {
+                return None;
+            }
+            true
+        };
+        if !is_sure {
             let (name, otherwise) = what.question;
             let question = self.say_about(name, otherwise, ("%generic.yes%", &yes));
             if self.crowd(by.room) > CROWD {
@@ -56,7 +69,8 @@ impl Hotel {
             return None;
         }
 
-        let Some(name) = typed.argument(1) else {
+        // With anything after a name, the emulator takes no notice of it.
+        let Some(name) = typed.argument(1).filter(|_| typed.arguments() == 2) else {
             return Some(by.id);
         };
         let empties_others = self

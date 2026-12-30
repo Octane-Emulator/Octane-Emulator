@@ -4,6 +4,7 @@ use super::companion::{Companion, Doing, News, Scene};
 use super::obeying::Speaker;
 use super::packet::{self as pet_packet, NestAnswer, NoNest};
 use super::{Litter, Pet, PetEntry, PetId, Vocal, odds};
+use crate::floor::Direction;
 use crate::furniture::{ItemId, Nature, PetFixture};
 use crate::room::Room;
 use crate::room::clock::{Countdown, seconds};
@@ -370,7 +371,7 @@ impl<C: Client> Room<C> {
         let is_here = self.visitor(litter.visit).is_some();
         match &was {
             Some(was) if is_here && !is_full => {
-                self.bring_out(young, (was.position, was.z, was.rotation));
+                self.bring_out(young, (was.position, was.z, Direction::North));
             }
             _ => self
                 .ledger

@@ -64,8 +64,8 @@ impl Hotel {
             Order::Ignore { user, other } => return self.ignore_for(by, user, other),
             Order::GiveRights { user, room } => return self.give_rights_for(by, user, room),
             Order::Host(hosting) => return self.host_for_site(by, &hosting, now),
-            Order::SendRoom { user, page } => return self.send_room_of(by, user, page, now),
-            Order::CopyRoom { user, room } => return self.copy_room_for(by, user, room, now),
+            Order::SendRoom { user, page } => return self.send_room_of(by, user, page),
+            Order::CopyRoom { user, room } => return self.copy_room_for(by, user, room),
             Order::Admit {
                 user,
                 guild,

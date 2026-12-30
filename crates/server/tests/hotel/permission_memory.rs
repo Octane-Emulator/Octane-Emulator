@@ -1,6 +1,6 @@
 //! Who may do what, in memory.
 
-use octane_server::permission::records::{OwnChange, PermissionRecords};
+use octane_server::permission::records::{OwnChange, PermissionRecords, RankChanges};
 use octane_server::permission::{Deed, Loan, Own};
 use octane_server::store::StoreError;
 
@@ -36,6 +36,22 @@ impl PermissionRecords for Memory {
             via: change.via.clone(),
         });
         Ok(true)
+    }
+
+    fn note_rank_changes(&self, all: &RankChanges) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let deeds = all.changes.iter().map(|change| Deed {
+            at: 0,
+            by: all.by.1.clone(),
+            to_rank: true,
+            target: change.rank,
+            subject: change.key.clone(),
+            before: change.before.clone(),
+            after: change.after.clone(),
+            via: all.via.to_owned(),
+        });
+        tables.permission_deeds.extend(deeds);
+        Ok(())
     }
 
     fn permission_deeds(&self, user: Option<i32>, most: i32) -> Result<Vec<Deed>, StoreError> {

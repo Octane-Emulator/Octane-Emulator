@@ -282,6 +282,8 @@ impl Hotel {
             links: self.house.wired.links,
             gauges: self.house.wired.gauges,
             looks: self.house.wired.looks,
+            gravity: self.house.wired.gravity,
+            rests: self.house.wired.rests,
             own_chests_only: self.house.wired.own_chests_only,
             wares: self.catalogue.wares(),
             articles: self.catalogue.articles(),

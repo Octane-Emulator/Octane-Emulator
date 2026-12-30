@@ -64,7 +64,7 @@ impl Hotel {
     ) {
         let Some(guest) = self.guest(id) else { return };
         let account = &guest.account;
-        let censor = |name: &str| self.editor.censor_for(name, account);
+        let censor = |name: &str| self.cleaned(id, name);
         let name = crate::navigator::trimmed(name);
         let wish = Wish {
             name: name.to_owned(),

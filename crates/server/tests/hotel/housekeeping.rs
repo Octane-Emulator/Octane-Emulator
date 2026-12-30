@@ -485,6 +485,7 @@ async fn people_get_money_furniture_and_the_club() {
         order(&mut boss, 9120, these(&[2, 0])).await,
         done("user.set_hc", 2)
     );
+    two.until(PERMISSIONS).await;
     world.change(|tables| assert!(!tables.memberships[&2].runs(now() + 1)));
     assert_eq!(
         order(&mut boss, 9117, these(&[40, 50])).await,

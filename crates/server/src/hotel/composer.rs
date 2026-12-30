@@ -114,8 +114,7 @@ impl Hotel {
     }
 
     fn named_song(&self, id: ConnectionId, asked: &str) -> Option<String> {
-        let account = &self.guest(id)?.account;
-        name_of(asked, |name| self.editor.censor_for(name, account))
+        name_of(asked, |name| self.cleaned(id, name))
     }
 
     fn begin_song(&self, id: ConnectionId, asked: &str, now: Moment) {

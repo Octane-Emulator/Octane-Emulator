@@ -97,7 +97,11 @@ async fn everything_goes_once_somebody_means_it() {
         "This will remove all items from your inventory. Type :empty Yes to continue!",
     )
     .await;
-    talk(&mut one, ":empty Yes").await;
+    // With more behind it, any other word does nothing at all.
+    talk(&mut one, ":empty no really").await;
+    world.keeps(|tables| tables.furniture.len(), 6).await;
+    // A "yes" is one in any case, once there is something behind it.
+    talk(&mut one, ":empty YES at last").await;
     told(&mut one, "Inventory cleared!").await;
     world.keeps(left, vec![10]).await;
     world.keeps(|tables| tables.money[&(1, -1)], 150).await;

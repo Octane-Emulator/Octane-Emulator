@@ -14,9 +14,11 @@ mod site;
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use octane_game::Command;
 use octane_net::ConnectionId;
 
 use super::{Hotel, Message, Moment};
@@ -89,6 +91,21 @@ impl Office {
 pub struct Rest(Box<GoOn>);
 
 type GoOn = dyn FnOnce(&mut Hotel, Moment) + Send;
+
+/// What the hotel does once a room is through with the command that this is in, or has not got it.
+struct Afterwards {
+    hotel: Sender<Message>,
+    then: Option<Box<GoOn>>,
+}
+
+impl Drop for Afterwards {
+    fn drop(&mut self) {
+        if let Some(then) = self.then.take() {
+            // Nobody is left to hear it when the hotel has closed.
+            drop(self.hotel.send(Message::Housekeeping(Rest(then))));
+        }
+    }
+}
 
 /// Something for the hotel to do, once this gets to it.
 pub(super) fn later(then: impl FnOnce(&mut Hotel, Moment) + Send + 'static) -> Message {
@@ -409,6 +426,19 @@ impl Hotel {
         self.desk.ask(key, question, move |answer| {
             Message::Housekeeping(Rest(Box::new(move |hotel, now| then(hotel, answer, now))))
         });
+    }
+
+    /// Has a room write down everything as it is, if it is open, and goes on after that.
+    pub(in crate::hotel) fn once_written_down(
+        &self,
+        room: i32,
+        then: impl FnOnce(&mut Self, Moment) + Send + 'static,
+    ) {
+        let done = Afterwards {
+            hotel: self.inbox.clone(),
+            then: Some(Box::new(then)),
+        };
+        self.tell_room(room, Command::WriteDown(Box::new(done)));
     }
 
     /// Has the database do something, if it is to be. After that whoever wanted it is told, and it is

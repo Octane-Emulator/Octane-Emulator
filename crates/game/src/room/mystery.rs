@@ -83,7 +83,7 @@ impl<C: Client> Room<C> {
                 && (is_theirs || key.owner.id == user)
                 && mystery_colour(&key.definition.name) == colour
         });
-        let Some(key) = key.filter(|_| !casket.is_borrowed()) else {
+        let Some(key) = key.filter(|_| casket.rented_for < 0) else {
             self.ledger
                 .enter(Entry::Objected(visit, Objection::NoKeyFits { is_theirs }));
             return;

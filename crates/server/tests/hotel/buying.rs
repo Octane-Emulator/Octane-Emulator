@@ -5,7 +5,7 @@ use std::time::Duration;
 use octane_game::room::pet::Species;
 use octane_protocol::PacketReader;
 use octane_server::House;
-use octane_server::chat::Bubble;
+use octane_server::chat::{Bubble, Word};
 use octane_server::furniture::{Article, Make, Sort};
 use octane_server::music::Song;
 use octane_server::pet::Breed;
@@ -19,6 +19,7 @@ use crate::people::*;
 use crate::world::{Client, World, number};
 
 const SOLD_OUT: u16 = 377;
+const MUTED: u16 = 826;
 const BOUGHT: u16 = 869;
 const DRAWN_LATER: u16 = 933;
 const FAILED: u16 = 1404;
@@ -330,6 +331,28 @@ async fn a_trophy_says_whose_it_is() {
     };
     assert_eq!((*name, *text), ("user-1", "Fornothing"));
     assert_eq!(date.split('-').count(), 3);
+}
+
+#[tokio::test]
+async fn a_word_is_not_engraved_that_may_not_be_said_whoever_buys_it() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        with(tables, 1, |account| grant(account, "acc_chat_no_filter"));
+        tables.words.push(Word {
+            text: "darn".to_owned(),
+            replacement: "bobba".to_owned(),
+            mute_for: 30,
+            ..Word::default()
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 2, "darn it", 1).await;
+    // Whoever writes such a word is muted, wherever they write it.
+    assert_eq!(number(&one.until(MUTED).await), 30);
+    world.wait_for(|tables| !tables.furniture.is_empty()).await;
+    let state = first_state(&world);
+    assert_eq!(state.split('\t').next_back(), Some("bobba it"), "{state:?}");
 }
 
 #[tokio::test]

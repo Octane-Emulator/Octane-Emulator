@@ -41,7 +41,8 @@ impl Hotel {
         let Some(account) = self.guest(id).map(|guest| &guest.account) else {
             return;
         };
-        let text = self.engraving(&account.name, &self.censored(text, account), now);
+        self.mute_for_text(id, text);
+        let text = self.engraving(&account.name, &self.censored(text), now);
         self.act(id, |visit| Command::Engrave(visit, item, text));
     }
 

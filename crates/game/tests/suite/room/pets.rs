@@ -329,23 +329,23 @@ fn place(room: &mut Room<Ear>, visit: VisitId, id: i32, at: Option<Position>, li
 }
 
 #[test]
-fn the_owner_puts_a_pet_down_and_it_looks_at_them() {
+fn the_owner_puts_a_pet_down_and_it_sits_facing_north() {
     let (mut room, pages) = room_of(settings(), [], []);
     let (owner, ear) = enter_owner(&mut room, at(1, 1));
     place(&mut room, owner, 50, Some(at(3, 1)), Licence::default());
     assert_eq!(
         ear.take(),
-        ["pets: 1, first 50: Rex", "1 at 3,1 facing 6 /sit 0/"]
+        ["pets: 1, first 50: Rex", "1 at 3,1 facing 0 /sit 0/"]
     );
     let (entries, _) = pages.take_pets();
     let lodging = Lodging {
-        facing: Direction::West,
+        facing: Direction::North,
         ..standing(pet(50, OWNER), at(3, 1))
     };
     assert_eq!(entries, [PetEntry::MovedIn(owner, Box::new(lodging))]);
 
     tick(&mut room);
-    assert_eq!(ear.take(), ["1 at 3,1 facing 6 /"], "it gets up");
+    assert_eq!(ear.take(), ["1 at 3,1 facing 0 /"], "it gets up");
 }
 
 #[test]
@@ -353,11 +353,11 @@ fn a_pet_goes_down_in_front_of_whoever_brings_it() {
     let (mut room, _) = room_of(settings(), [], []);
     let (owner, ear) = enter_owner(&mut room, at(1, 1));
     place(&mut room, owner, 50, None, Licence::default());
-    assert_eq!(ear.take().last().unwrap(), "1 at 2,1 facing 6 /sit 0/");
+    assert_eq!(ear.take().last().unwrap(), "1 at 2,1 facing 0 /sit 0/");
     place(&mut room, owner, 51, None, Licence::default());
     assert_eq!(
         ear.take().last().unwrap(),
-        "2 at 1,1 facing 4 /sit 0/",
+        "2 at 1,1 facing 0 /sit 0/",
         "the square in front is taken"
     );
 }
@@ -415,7 +415,7 @@ fn a_guest_does_not_choose_the_square() {
     settle(&mut room, guest, at(1, 1));
     ear.take();
     place(&mut room, guest, 60, Some(at(4, 2)), Licence::default());
-    assert_eq!(ear.take().last().unwrap(), "1 at 2,1 facing 6 /sit 0/");
+    assert_eq!(ear.take().last().unwrap(), "1 at 2,1 facing 0 /sit 0/");
 }
 
 #[test]
@@ -641,6 +641,10 @@ fn a_pet_goes_by_another_name_if_its_owner_likes() {
     );
     let (entries, _) = pages.take_pets();
     assert!(matches!(&entries[..], [PetEntry::Changed(l)] if l.pet.name == "Bella"));
+
+    room.apply(rename(owner));
+    assert_eq!(ear.take(), ["renamed: 0"], "it is called that already");
+    assert_eq!(pages.take_pets().0, []);
 }
 
 #[test]
@@ -659,9 +663,9 @@ fn a_pet_sits_when_it_is_told_to_and_gets_up_again() {
         ear.take(),
         [
             "1 stops typing",
-            "1 says rex  SIT",
             "0 says generic_neutral",
-            "0 learns 10"
+            "0 learns 10",
+            "1 says rex  SIT"
         ]
     );
     tick(&mut room);
@@ -814,7 +818,7 @@ fn a_pet_turns_steps_and_appears_somewhere_else() {
         facing.extend(of_pet(&ear).into_iter().filter(|h| h.contains("facing")));
     }
     let facing: Vec<_> = facing.iter().filter_map(|f| f.split(' ').nth(4)).collect();
-    assert_eq!(facing, ["3", "5", "7", "1"]);
+    assert_eq!(facing, ["1", "3", "5", "7"]);
 }
 
 #[test]
@@ -844,6 +848,18 @@ fn a_silent_pet_speaks_only_when_told_to() {
     ear.take();
     ticks(&mut room, 60);
     assert!(!is_hungry(of_pet(&ear)));
+}
+
+#[test]
+fn a_pet_that_lacks_nothing_has_nothing_to_say() {
+    let (mut room, _, owner, ear) = playground(
+        feeling(Needs {
+            happiness: 40,
+            ..Needs::default()
+        }),
+        None,
+    );
+    assert_eq!(tell(&mut room, owner, &ear, "Rex speak"), ["0 learns 10"]);
 }
 
 #[test]
@@ -1279,17 +1295,61 @@ fn a_dragon_hangs_from_a_tree() {
 }
 
 #[test]
+fn any_animal_goes_to_a_tree_and_only_a_dragon_hangs_there() {
+    let tree = furniture(THING, "pet_tree", 2, "0", at(3, 2));
+    let mut other = pet(50, OWNER);
+    other.species = Species {
+        number: 37,
+        ..species()
+    }
+    .into();
+    let (mut room, _, owner, ear) = playground(other, Some(tree));
+    say(&mut room, owner, "Rex hang");
+    ticks(&mut room, 3);
+    let heard = of_pet(&ear);
+    assert!(heard.iter().any(|h| h.contains("at 3,2")), "{heard:?}");
+    assert!(!heard.iter().any(|h| h.contains("hg")), "{heard:?}");
+}
+
+#[test]
+fn a_tired_pet_with_a_saddle_stays_out_of_its_nest() {
+    let nest = furniture(THING, "nest", 1, "0", at(3, 2));
+    for (saddle, sleeps) in [(None, true), (Some(SADDLE), false)] {
+        let tired = Pet {
+            looks: Looks::Horse(Horse {
+                mane: 1,
+                mane_colour: 1,
+                saddle,
+                is_for_all: false,
+            }),
+            ..feeling(Needs {
+                happiness: 60,
+                energy: 20,
+                ..Needs::default()
+            })
+        };
+        let (mut room, _, _, ear) = playground(tired, Some(nest.clone()));
+        ticks(&mut room, 80);
+        let heard = of_pet(&ear);
+        let is_down = heard.iter().any(|h| h.contains("/lay"));
+        assert_eq!(is_down, sleeps, "{heard:?}");
+    }
+}
+
+const SADDLE: Saddle = Saddle {
+    article: 0,
+    part: 9,
+    palette: 0,
+    effect: 77,
+};
+
+#[test]
 fn a_pet_with_a_saddle_does_not_lie_down() {
     let horse = Pet {
         looks: Looks::Horse(Horse {
             mane: 1,
             mane_colour: 1,
-            saddle: Some(Saddle {
-                article: 0,
-                part: 9,
-                palette: 0,
-                effect: 77,
-            }),
+            saddle: Some(SADDLE),
             is_for_all: false,
         }),
         ..pet(50, OWNER)
@@ -1340,6 +1400,7 @@ fn how_pets_feel_is_written_down_now_and_then_and_at_the_end() {
     assert_eq!(pages.take_pets().0.len(), 1);
     room.apply(Command::Leave(owner));
     while tick(&mut room) == Next::Run {}
+    drop(room);
     let (entries, _) = pages.take_pets();
     assert!(matches!(&entries[..], [PetEntry::Changed(l)] if l.pet.needs.hunger > 50));
 }

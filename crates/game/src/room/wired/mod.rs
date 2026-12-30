@@ -128,6 +128,7 @@ pub(super) use filming::View;
 use following::Follower;
 use gauges::Gauges;
 use gravity::Gravity;
+pub use gravity::GravityRules;
 use jiff::tz::TimeZone;
 use keys::Renewals;
 use links::Links;
@@ -226,6 +227,10 @@ pub struct WiredRules {
     pub syllabus: Arc<Syllabus>,
     /// Of how much a room remembers that it looks otherwise than it is.
     pub looks: LookLimits,
+    /// How its furniture falls that wired has fall.
+    pub gravity: GravityRules,
+    /// For whom an effect rests.
+    pub rests: Rests,
     /// The effects that boxes can have people wear.
     pub wardrobe: Arc<Wardrobe>,
     /// What the windows look like in which boxes tell people something.
@@ -253,12 +258,24 @@ impl Default for WiredRules {
             achievements: Arc::default(),
             syllabus: Arc::default(),
             looks: LookLimits::default(),
+            gravity: GravityRules::default(),
+            rests: Rests::default(),
             wardrobe: Arc::default(),
             alerts: AlertLooks::Usual,
             monitor: MonitorRules::default(),
             held: variables::USUALLY_HELD,
         }
     }
+}
+
+/// For whom an effect rests that does so for a while after it has gone off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Rests {
+    /// For everybody.
+    #[default]
+    ForAll,
+    /// For whoever it went off for, if it needs somebody.
+    ForEach,
 }
 
 /// What somebody may set the boxes in a room to.

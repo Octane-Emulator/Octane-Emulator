@@ -113,8 +113,12 @@ impl Companion {
     /// Whether it can do a trick at all, however willing it is: with a saddle on its back it does not
     /// lie down.
     pub(super) const fn can_do(&self, trick: Trick) -> bool {
-        let is_saddled = matches!(&self.pet.looks, Looks::Horse(horse) if horse.saddle.is_some());
-        !is_saddled || !takes_lying_down(trick)
+        self.may_lie_down() || !takes_lying_down(trick)
+    }
+
+    /// Whether it may sit or lie down, which nobody does with a saddle on their back.
+    pub(super) const fn may_lie_down(&self) -> bool {
+        !matches!(&self.pet.looks, Looks::Horse(horse) if horse.saddle.is_some())
     }
 
     /// Does a trick, and says whether it could.
@@ -132,8 +136,10 @@ impl Companion {
                     self.expect(5, Later::Again(Status::Jump));
                 }
                 Trick::Spin => {
-                    for quarter in 1..=4 {
-                        self.later.push((Countdown::of(quarter), Later::Turn(2)));
+                    // It looks everywhere once, and ends where it does so last.
+                    for (cycle, rotation) in (1..).zip([1, 3, 5, 7]) {
+                        self.later
+                            .push((Countdown::of(cycle), Later::Face(rotation)));
                     }
                 }
                 _ => {}
@@ -280,7 +286,10 @@ impl Companion {
             self.unit.clear_status(status);
         }
         match manner.shows {
-            Some((status, Some(cycles))) => self.show(status, "0", cycles),
+            Some((status, Some(cycles))) => {
+                let value = if status == Status::WagTail { "" } else { "0" };
+                self.show(status, value, cycles);
+            }
             Some((status, None)) => self.unit.set_status(status, "0"),
             None => {}
         }
@@ -353,11 +362,11 @@ impl Companion {
             self.say(Vocal::Sad, scene);
             return;
         };
-        // Where there is no floor, the opposite side will do, and then the two between them.
-        let behind = i32::from(facing.rotation()) + side.eighths();
-        let to = [0, 4, 2, 6]
+        // Where there is no floor, behind them will do, and then beside them.
+        let ahead = i32::from(facing.rotation());
+        let to = [side, Side::Behind, Side::Right, Side::Left]
             .into_iter()
-            .map(|turn| Direction::from_rotation(behind + turn))
+            .map(|side| Direction::from_rotation(ahead + side.eighths()))
             .find_map(|direction| scene.ground.square_in_front(at, direction));
         if let Some(to) = to
             && to != self.unit.goal()
@@ -371,15 +380,18 @@ impl Companion {
         self.pet.cheer(3);
         let needs = self.pet.needs;
         let says = match self.doing {
-            _ if needs.happiness > 70 => Vocal::Happy,
-            _ if needs.happiness < 30 => Vocal::Sad,
-            _ if needs.hunger > 65 => Vocal::Hungry,
-            _ if needs.thirst > 65 => Vocal::Thirsty,
-            _ if needs.energy < 25 => Vocal::Tired,
-            Some(Doing::Nesting | Doing::Lying) => Vocal::Sleeping,
-            _ => Vocal::Neutral,
+            _ if needs.happiness > 70 => Some(Vocal::Happy),
+            _ if needs.happiness < 30 => Some(Vocal::Sad),
+            _ if needs.hunger > 65 => Some(Vocal::Hungry),
+            _ if needs.thirst > 65 => Some(Vocal::Thirsty),
+            _ if needs.energy < 25 => Some(Vocal::Tired),
+            Some(Doing::Nesting | Doing::Lying) => Some(Vocal::Sleeping),
+            // It has nothing to say.
+            _ => None,
         };
-        self.say(says, scene);
+        if let Some(says) = says {
+            self.say(says, scene);
+        }
         self.show(Status::Speak, "0", seconds(2));
         self.turn_to(Some(Doing::Speaking));
     }

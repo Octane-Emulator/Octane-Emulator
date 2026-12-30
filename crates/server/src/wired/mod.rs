@@ -26,8 +26,8 @@ use octane_game::furniture::wired::{
     Quality, Setup, Speech, StoredRows, Wardrobe, Zone,
 };
 use octane_game::{
-    AlertLooks, Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, MonitorRules, Rights,
-    Sway, WiredPass,
+    AlertLooks, Arrangement, GravityRules, Held, ItemId, Keeper, LinkRules, LookLimits,
+    MonitorRules, Rests, Rights, Sway, WiredPass,
 };
 
 use crate::account::Account;
@@ -76,6 +76,10 @@ pub struct WiredCare {
     pub gauges: usize,
     /// Of how much a room remembers that it looks otherwise than it is.
     pub looks: LookLimits,
+    /// How furniture falls that wired has fall.
+    pub gravity: GravityRules,
+    /// For whom an effect rests.
+    pub rests: Rests,
     /// Whether people deal by contracts only with chests of whoever has the box that has them do so.
     pub own_chests_only: bool,
     /// The effects that boxes can have people wear.

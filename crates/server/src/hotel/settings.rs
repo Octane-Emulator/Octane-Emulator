@@ -58,9 +58,7 @@ impl Hotel {
             reserved_tags: &self.house.reserved_tags,
             now: now.seconds(),
         };
-        let revised = form.apply(room, account, bylaws, |text| {
-            self.editor.censor_for(text, account)
-        });
+        let revised = form.apply(room, account, bylaws, |text| self.cleaned(id, text));
         match revised {
             Ok(revised) => {
                 if revised.has_to_choose {

@@ -15,6 +15,18 @@ pub enum Grant {
     InOwnRooms,
 }
 
+impl Grant {
+    /// What the emulator calls it where it writes down what has changed.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Denied => "DISALLOWED",
+            Self::Held => "ALLOWED",
+            Self::InOwnRooms => "ROOM_OWNER",
+        }
+    }
+}
+
 /// How much money somebody gets every so often, for being in the hotel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Allowance {

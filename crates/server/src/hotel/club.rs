@@ -229,12 +229,8 @@ impl Hotel {
                 is_new,
                 paid,
             }) => (membership, is_new, paid),
-            Ok(Joined::TooPoor) => {
-                let bill = joining.bill;
-                let packet =
-                    notice::too_poor(bill.credits > 0, bill.points > 0, bill.currency.get());
-                return self.tell(id, packet);
-            }
+            // They had enough when they asked for it.
+            Ok(Joined::TooPoor) => return self.tell(id, notice::setback(Setback::Forbidden)),
             Err(error) => {
                 tracing::error!(user = joining.user, %error, "somebody is not in the club");
                 return self.tell(id, notice::setback(Setback::Failure));

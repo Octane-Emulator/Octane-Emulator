@@ -252,3 +252,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A new name is not done until the tests over a database have run.** `cargo test` was green after the rename, for those tests pass without a database. One of them compared the name of the server with a recording.
 - **What comes before the check counts too.** `InteractionOneWayGate.onClick` calls `super.onClick` before it looks where somebody stands, and that alone tells wired. Read what a method inherits, not only what it adds.
 - **An address has more than one spelling.** Java writes `2001:db8:0:0:0:0:0:1` and Rust `2001:db8::1`. Whatever is looked up by a text that the emulator wrote has to be tried in its spelling as well.
+- **Who says that a word may be said is not who may say it.** "May write any word" was taken for every text somebody writes. In the emulator it holds for the motto of a bot and nowhere else. Look at who asks for a permission, not at its name.
+- **A room that is to be copied has to have written down what it holds.** Bots and pets were where they had been when the room was opened. Whoever reads what an open room keeps asks it first, and goes on when the
+  token it was given is let go of (`once_written_down`): that happens when the room has written and also when it is no longer there, so nobody waits for ever.
+- **What a command does, wired does not hear of.** The emulator's commands set a dance or a thing in the hand themselves, past the code that tells the boxes. Two tests here had been written the other way round.
+- **Read the order of two statements as if it were a rule.** A pet sits down before it is turned to whoever brings it, and who sits does not turn; the other way round it looks right and is wrong.

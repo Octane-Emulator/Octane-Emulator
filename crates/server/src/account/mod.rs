@@ -29,7 +29,7 @@ use crate::talent::Standing;
 use crate::task::Efforts;
 use crate::track::Journeys;
 pub use rank::{Allowance, Grant, Rank};
-pub use ranks::Ranks;
+pub use ranks::{RankChange, Ranks};
 
 /// Whoever holds this may go through the gates of every group.
 const OPENS_GUILD_GATES: &str = "acc_guildgate";

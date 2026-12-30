@@ -12,6 +12,7 @@ use super::feat::Step;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use super::wired::clock::PULSE;
+use crate::furniture::placing::Refusal;
 use crate::furniture::wired::SoundPack;
 use crate::furniture::{Item, ItemId, Nature};
 
@@ -366,6 +367,16 @@ impl<C: Client> Room<C> {
         if Music::elapsed(playing, self.wired.now()) >= lasts {
             self.play(self.music.after(playing.place), 0);
         }
+    }
+
+    /// Whether there is no jukebox in the room yet, if this is one. A room that has several keeps them.
+    pub(super) fn check_jukebox(&self, item: &Item) -> Result<(), Refusal> {
+        let mut others = self.ground.arrangement.floor_items();
+        let is_second = is_jukebox(item) && others.any(|other| is_jukebox(&other.item));
+        if is_second {
+            return Err(Refusal::SecondJukebox);
+        }
+        Ok(())
     }
 
     /// Takes note of something put in the room, which may be a jukebox. It is as bright as the one that plays.

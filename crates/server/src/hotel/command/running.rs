@@ -15,6 +15,7 @@ use crate::hotel::money::paydays;
 use crate::house::House;
 use crate::knowledge::{Lesson, Stock, Subject, Warehouse};
 use crate::market;
+use crate::permission::records::RankChanges;
 use crate::recycler::Prizes;
 use crate::session::Session;
 use crate::shop::{Shop, packet as shop};
@@ -232,14 +233,17 @@ impl Hotel {
 
     /// Has everything read again.
     pub(super) fn learn_everything(&self, by: &Typist) {
-        let id = by.id;
+        let (id, who) = (by.id, (by.user, by.name.clone()));
         self.ask_then(
             key(by.user),
             |store| Ok(EVERYTHING.map(|subject| (subject, subject.learn(store)))),
             move |hotel, lessons, now| {
                 for (subject, lesson) in lessons.into_iter().flatten() {
                     match lesson {
-                        Ok(lesson) => drop(hotel.go_by(lesson, now)),
+                        Ok(lesson) => {
+                            hotel.note_ranks(who.clone(), "update_all", &lesson, now);
+                            drop(hotel.go_by(lesson, now));
+                        }
                         Err(error) => {
                             tracing::error!(?subject, %error, "it could not be read again");
                         }
@@ -332,8 +336,35 @@ impl Hotel {
                 return;
             }
         };
+        if let Some(by) = self.guest(id).map(|guest| &guest.account) {
+            let by = (by.id, by.name.clone());
+            self.note_ranks(by, "update_permissions", &lesson, now);
+        }
         if let Some(answer) = self.go_by(lesson, now) {
             self.notify(id, answer);
+        }
+    }
+
+    /// Writes down what ranks may do from now on that they could not or the other way round, if that is what was read.
+    pub(in crate::hotel) fn note_ranks(
+        &self,
+        by: (i32, String),
+        via: &'static str,
+        lesson: &Lesson,
+        now: Moment,
+    ) {
+        let Lesson::Ranks(ranks) = lesson else { return };
+        let changes = RankChanges {
+            changes: ranks.changes_since(&self.ranks),
+            by,
+            via,
+            at: now.seconds(),
+        };
+        if !changes.changes.is_empty() {
+            self.desk
+                .note(key(changes.by.0), "what ranks may do", move |store| {
+                    store.note_rank_changes(&changes)
+                });
         }
     }
 
@@ -437,7 +468,7 @@ impl Hotel {
                 )
             }
             Lesson::Ranks(ranks) => {
-                let changes = ranks.changes_since(&self.ranks);
+                let changes = ranks.changes_since(&self.ranks).len();
                 self.ranks = ranks;
                 self.equip_rooms();
                 let refreshed = self.hand_out_ranks(now);

@@ -221,7 +221,7 @@ fn another_jukebox_takes_over_from_one_that_is_taken_away() {
 }
 
 #[test]
-fn a_jukebox_that_is_put_down_becomes_that_of_the_room_if_there_is_none() {
+fn a_room_takes_one_jukebox_and_no_other() {
     let (mut room, pages) = furnished(Settings::default(), Arrangement::default());
     let (one, _ear) = enter(&mut room, 1, Rights::Owner);
     pages.take_all();
@@ -230,6 +230,6 @@ fn a_jukebox_that_is_put_down_becomes_that_of_the_room_if_there_is_none() {
         let place = Placement::Floor(at(x, 0), Direction::North);
         room.apply(Command::Place(one, item, place));
     }
-    let said = ["JukeboxIn(ItemId(5))", "5 put down", "6 put down"];
+    let said = ["JukeboxIn(ItemId(5))", "5 put down", "6 refused"];
     assert_eq!(entries(&pages), said);
 }

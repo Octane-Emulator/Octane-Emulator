@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 78 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1488 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1495 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1969 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1973 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1095,8 +1095,8 @@ sees it at once, and of whoever is not only the database is changed.
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
 These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `executecommand`, `forwarduser`, `giveroomad`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
-`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `housekeeping`, `ignoreuser`,
-`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `reloadcontent`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser`, `updatecatalog`, `updateitems`, `updatesoundboard`, `updateuser`, `updatewheel` and `updatewordfilter`.
+`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givehabbicon`, `givemarketplacetokens`, `givenickicon`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giveprefix`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `housekeeping`, `ignoreuser`,
+`imagealertuser`, `imagehotelalert`, `livecamticket`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `reloadcontent`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser`, `updatecatalog`, `updateitems`, `updatesoundboard`, `updateuser`, `updatewheel` and `updatewordfilter`.
 
 | | The emulator | Here |
 |---|---|---|
@@ -1118,6 +1118,10 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | What is not quite JSON, such as names without quotes | is read | is an invalid request |
 | A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
 | `RCON_HOST`, `RCON_PORT`, `RCON_ALLOWED` and `RCON_SECRET` of the environment | go before the settings | are not looked at |
+| Permissions that `updatesoundboard` or `:update_all` read again | hold for whoever comes in from then on | hold for everybody at once |
+| `forwarduser` | shows the hotel view and then sends them on | sends them on, and their client leaves by itself |
+| `rcon.secret`, `rcon.disabled_commands` and `rcon.rate_limit.*`, once they are changed | the first two hold at once | hold once the hotel is opened again |
+| `stressstart` in a hotel that has too much to do already | is refused | is begun |
 
 About 8,200 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
 stood in for there. What people see who are in the hotel was read from the Java and tested over real connections, and so was how often somebody may ask.
@@ -1138,6 +1142,9 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
 `stressstart`, `stressstatus` and `stressstop` have a room filled to see how much it carries; see "Filling rooms to measure". They are unknown unless `stress.enabled` is on.
+
+Not here yet: `givewiredreward`, by which a website has a wired box give somebody its prize. It is an unknown command.
+
 Nobody has tried it with a real website.
 
 ### The same over HTTP
@@ -2603,6 +2610,8 @@ told the same, but for this:
 | The mute of a room | stays with the room for as long as the emulator keeps it at hand, with people in it or not | ends when the room closes |
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
+| `:empty` with the name of somebody else, for whoever may not do that | does away with their own things | is refused |
+| `:control` without a name, after whoever was led has left | says that nobody is led any more | says nothing |
 
 The staff give badges, ranks, presents and time in a club (`hotel/command/bestowing.rs`, `enrolling.rs`) and call out to the hotel
 (`calling.rs`). What a website may order as well goes the same way as its orders do. `:plugins` says that there are none, as there can be none here.
@@ -2727,6 +2736,7 @@ back to where he was looking before he has handed something over. Somebody who r
 | Thing | The emulator | Here |
 |---|---|---|
 | Two of his words in one line | either answers | the first that is written down answers |
+| After somebody has asked him for something | looks every 750 milliseconds whether he is there, for 30 seconds | looks every second, as that is as fine as the time of a room is, for as long |
 | A word with an accent at its beginning or end | is never heard | is heard |
 
 `golden/frank.txt` has 60 ways to write down what he says, and what he makes of 1500 lines.
@@ -2778,6 +2788,11 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | A saddle whose furniture the hotel no longer has | can never be taken off, or is any other saddle if nobody knows which it was | is any other saddle in both cases |
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
 | Moving a pet onto a square somebody is on | puts it there | is refused |
+| A pet that is moved onto furniture | stands at the height of the floor, in it | stands on it |
+| Telling a walking pet to do something for which it stops | has it do so while it walks on | has it stop |
+| A pet that is told to play dead | looks as it did, as what shows it is taken away again at once | lies there as if it were dead |
+| A pet that rolls over, or lies down with no nest there | gets up at the next cycle | lies there until it is done |
+| The end of a trick | is seen at the pet's next step | is seen when it ends |
 | Furniture that comes or goes under a pet | leaves it at the height it was at, until it walks | takes it up or down, as it does people |
 | Renaming somebody else's pet to a name that will not do | is told that it is not theirs | is told that the name will not do |
 | Names with signs such as `²`, `½`, `Ⅷ` and `ⓐ` | are refused | are names |
@@ -3477,7 +3492,7 @@ and were told the same, but for the order within one packet, and this:
 | Furniture that a box lets go from its height | is put on top of itself, and climbs each time | comes to stand where it would if it was put down anew, whatever is on it. Several pieces do so from the lowest up, and what is still to come keeps none of them up |
 | The same where something there takes nothing on top of it | comes to stand on the floor | comes to stand on the highest thing below it that does take something, or on the floor. If it takes nothing on top itself either and is above such a thing, no box moves it, as in the emulator |
 | Which dice a box rolls | is said by the number with which the form for it chooses the next state or the last, so that it is about what set it off once somebody has chosen | is said by where furniture comes from, and by that number if nothing else is said |
-| More than 1000 pieces or people that look otherwise | are cut off | are told of in several packets, whatever the hotel has set for the size of one |
+| More pieces or people that look otherwise than one packet tells of | are cut off | are told of in several packets |
 | How much is seen of a piece, if a variable changes that | is shown to whoever sees it in a way of their own as well, until their client asks again | is shown to them as they see it |
 | Where furniture comes from for a condition about how much of it is seen, by a number that stands for nothing | is kept, and means what set the trigger off | is what set the trigger off |
 | The badge in the text of a box that asks for a gender or for rights, which was made out of the one for badges | is kept, and means nothing | is not |
@@ -3521,9 +3536,8 @@ The monitor was compared with the emulator's own class by what it sends after ro
 (`wired_monitor.txt` in `game`). In `wired_watched.txt` rooms with boxes that write something down or look first whether furniture fits are
 played again, together with how much work it was and every line in the log.
 
-Not here yet: six settings. `wired.gravity.max_items_per_room`, `wired.gravity.settle_delay_ms`, `wired.gravity.retry_delay_ms`,
-`wired.opacity.max_updates_per_packet` and `wired.visualization.max_entries_per_packet` are always what the emulator has when nobody has set them. `wired.custom.enabled` is not read either: it is
-off unless somebody turns it on, and lets an effect that rests go off for somebody else.
+How much falls in a room and how soon, how much one packet says of looks, and whether an effect that rests goes off for somebody else (`wired.custom.enabled`) are settings of the
+hotel, by the emulator's names and within its bounds. They are read when a room opens.
 
 ### The creator tools
 
