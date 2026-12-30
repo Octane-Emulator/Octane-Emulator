@@ -557,7 +557,8 @@ pub(crate) fn outfits<C: Queryable>(
 ) -> Result<Vec<Outfit>, StoreError> {
     let rows: Vec<(i64, String, String, String)> = conn.exec(
         "SELECT t.asset_id, o.figure, o.gender, o.contract_key FROM users_collectibles t \
-         JOIN collectible_avatar_outfits o ON o.product_code = t.product_code \
+         JOIN collectible_avatar_outfits o \
+             ON o.product_code = CONVERT(t.product_code USING utf8mb4) COLLATE utf8mb4_unicode_ci \
          WHERE t.user_id = ? ORDER BY t.asset_id",
         (user,),
     )?;
@@ -582,7 +583,9 @@ pub(crate) fn outfit<C: Queryable>(
     let row: Option<(i64, String, String, String)> = conn.exec_first(
         "SELECT w.asset_id, o.figure, w.fallback_figure, w.fallback_gender FROM users_collectible_outfits w \
          JOIN users_collectibles t ON t.asset_id = w.asset_id AND t.user_id = w.user_id \
-         JOIN collectible_avatar_outfits o ON o.product_code = t.product_code WHERE w.user_id = ?",
+         JOIN collectible_avatar_outfits o \
+             ON o.product_code = CONVERT(t.product_code USING utf8mb4) COLLATE utf8mb4_unicode_ci \
+         WHERE w.user_id = ?",
         (user,),
     )?;
     Ok(row.map(|(token, figure, before, of)| WornOutfit {

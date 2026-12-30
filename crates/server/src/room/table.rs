@@ -23,7 +23,8 @@ const VISITS_TOLD: i32 = 10;
 
 /// A room as it stands. `None` when there is none, or none with a floor plan.
 pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, StoreError> {
-    // A room has a plan of its own, or one of the hotel's by name.
+    // A room has a plan of its own, or one of the hotel's by name. Two tables of a hotel need not compare texts in the
+    // same way, and the database refuses to choose, so it is said how. The same goes for every text that is held to another.
     let row = conn.exec_first(
         "SELECT r.*, \
              COALESCE(own.name, plan.name) AS model_name, \
@@ -39,7 +40,7 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
              w.inspect_mask, w.modify_mask, w.timezone AS wired_timezone \
          FROM rooms r \
          LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
-         LEFT JOIN room_models plan ON plan.name = r.model \
+         LEFT JOIN room_models plan ON plan.name = CONVERT(r.model USING utf8mb4) COLLATE utf8mb4_unicode_ci \
          LEFT JOIN guilds g ON g.id = r.guild_id \
          LEFT JOIN room_promotions p ON p.room_id = r.id \
          LEFT JOIN room_wired_settings w ON w.room_id = r.id \

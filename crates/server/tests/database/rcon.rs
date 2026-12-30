@@ -94,11 +94,17 @@ fn sorted(rows: &str) -> Vec<&str> {
 }
 
 /// The same question, where what was over long ago (since 1000) has been for as long as when it was recorded. It would be another
-/// number every day.
+/// number every day. Somebody who may not talk for five seconds has less left as soon as the clock goes on, which would be
+/// none once it is rounded.
 fn as_of_then(question: &str) -> String {
-    question.replace(
+    let question = question.replace(
         "(expires_at - UNIX_TIMESTAMP())",
         "(expires_at - IF(expires_at = 1000, 1798500000, UNIX_TIMESTAMP()))",
+    );
+    let left = "mute_end_timestamp - UNIX_TIMESTAMP()";
+    question.replace(
+        &format!("({left})"),
+        &format!("IF({left} BETWEEN 1 AND 4, 5, {left})"),
     )
 }
 

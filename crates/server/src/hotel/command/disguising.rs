@@ -1,6 +1,7 @@
 //! Looking like somebody or something else, being out of sight, and doing things as somebody else.
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use octane_game::room::profile::Introduction;
 use octane_game::{Command, Findings, ItemId, Order, Shape, VisitId};
@@ -12,7 +13,7 @@ use crate::command::Typed;
 use crate::command::packet::notes;
 use crate::hotel::entrance::key;
 use crate::hotel::{Hotel, Moment};
-use crate::looks::{Fitting, not_theirs};
+use crate::looks::{Fancy, Fitting};
 use crate::session::Touch;
 use octane_game::room::profile::Gender;
 
@@ -69,7 +70,7 @@ impl Hotel {
     }
 
     /// Has them look like somebody in the room.
-    pub(super) fn mimic(&mut self, by: &Typist, typed: &Typed, now: Moment) {
+    pub(super) fn mimic(&self, by: &Typist, typed: &Typed) {
         let whom = typed.only_argument();
         let other = whom.and_then(|name| Some((name, self.person_in(by.room, name)?)));
         let Some((name, other)) = other else {
@@ -105,23 +106,45 @@ impl Hotel {
             let text = "commands.error.cmd_mimic.blocked";
             return told(text, "You cannot copy %user% %gender_name% look!");
         }
-        let is_missing = |set| {
-            let mut cloths = self.clothing.iter();
-            cloths.any(|cloth| !me.clothing.contains(&cloth.id) && cloth.sets.contains(&set))
+        let user = me.id;
+        let fancy = Fancy {
+            figures: Arc::clone(&self.figures),
+            sets: if me.rank.holds(WEARS_ANYTHING) {
+                Vec::new()
+            } else {
+                self.lacking(&figure, Some(me))
+            },
+            without_club: None,
         };
-        if !me.rank.holds(WEARS_ANYTHING) && !not_theirs(&figure, is_missing, &[]).is_empty() {
-            return self.answer(
-                by,
-                "commands.error.cmd_mimic.forbidden_clothing",
-                "The other user has clothing that you do not own yet.",
-            );
-        }
-        told(
+        let copied = self.texts.say(
             "commands.succes.cmd_mimic.copied",
             "You copied %user% %gender_name% look!",
         );
-        let figure = self.made_over(me, (figure, gender), Fitting::Copy, now);
-        self.come_to_look_like(by.id, figure, Some(gender));
+        let copied = copied.replace("%user%", name);
+        let copied = copied.replace("%gender_name%", &whose);
+        let by = by.clone();
+        self.ask_then(
+            key(user),
+            move |_| Ok(fancy.is_granted()),
+            move |hotel, may_wear, now| {
+                if hotel.here(user) != Some(by.id) {
+                    return;
+                }
+                if !may_wear.unwrap_or(false) {
+                    return hotel.answer(
+                        &by,
+                        "commands.error.cmd_mimic.forbidden_clothing",
+                        "The other user has clothing that you do not own yet.",
+                    );
+                }
+                hotel.notify(by.id, copied);
+                let Some(me) = hotel.guest(by.id) else {
+                    return;
+                };
+                let figure = hotel.made_over(&me.account, (figure, gender), Fitting::Copy, now);
+                hotel.come_to_look_like(by.id, figure, Some(gender));
+            },
+        );
     }
 
     /// Has somebody look otherwise, whatever they may wear.

@@ -39,6 +39,9 @@ impl Hotel {
                 });
                 answer.try_send(who).ok();
             }
+            Enquiry::Fancies(figure, answer) => {
+                answer.try_send(self.fancy(&figure, None, now)).ok();
+            }
             Enquiry::MaySpend(user, answer) => {
                 let guest = self.here(user).and_then(|id| self.guest(id));
                 let may = guest.map(|guest| !guest.account.is_safety_locked);

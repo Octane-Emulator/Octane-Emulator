@@ -176,3 +176,64 @@ fn what_figures_are_made_of_can_be_on_the_web() {
     };
     assert!(!Figures::open(&nowhere).is_free(100));
 }
+
+#[test]
+fn what_figures_are_made_of_can_be_in_many_files() {
+    let place = std::env::temp_dir().join(format!("octane-split-{}", std::process::id()));
+    let write = |name: &str, text: &str| {
+        let file = place.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write("furnidata/core/manifest.json", r#"{"files": []}"#);
+    write(
+        "figuredata/core/manifest.jsonc",
+        r#"{"files": ["ch.jsonc", "palettes.jsonc"]} // in this order"#,
+    );
+    write(
+        "figuredata/core/ch.jsonc",
+        r#"{"setTypes": [{"type": "ch", "paletteId": 1, "sets": [
+            {"id": 1}, {"id": 2, "sellable": true}, {"id": 3, "club": 1}, {"id": 4, "sellable": true}
+        ]}]}"#,
+    );
+    write(
+        "figuredata/core/palettes.jsonc",
+        r#"{"palettes": [{"id": 1, "colors": [{"id": 7, "club": 2}, {"id": 8, "club": 2}]}]}"#,
+    );
+    write(
+        "figuredata/custom/manifest.json",
+        r#"{"files": ["own.json"]}"#,
+    );
+    let own = r#"{
+        "palettes": [{"id": 1, "colors": [{"id": 8, "club": 0}]}],
+        "setTypes": [{"type": "ch", "paletteId": 1, "sets": [
+            {"id": 1, "sellable": true}, {"id": 2}, {"id": 3}
+        ]}]
+    }"#;
+    write("figuredata/custom/own.json", own);
+
+    let folder = |name: &str| place.join(name).to_str().unwrap().to_owned();
+    let said = LooksCare {
+        figures: folder("figuredata"),
+        ..LooksCare::default()
+    };
+    // Or it is beside what the client knows of furniture.
+    let beside = LooksCare {
+        furniture: folder("furnidata"),
+        ..LooksCare::default()
+    };
+    for care in [said, beside] {
+        let figures = Figures::open(&care);
+        let for_all = |is_held| [1, 2, 3, 4, 5].map(|set| figures.is_for_all(set, is_held));
+        assert_eq!(for_all(false), [false, true, true, false, true]);
+        assert_eq!(for_all(true), [false, true, true, false, false]);
+        let club = ["ch-3-1", "ch-1-7", "ch-1-8"].map(|figure| figures.needs_club(figure));
+        assert_eq!(club, [false, true, false]);
+
+        // One of its files is another from now on.
+        write("figuredata/custom/own.json", "{}");
+        assert!(figures.is_for_all(1, true) && !figures.is_for_all(2, false));
+        write("figuredata/custom/own.json", own);
+    }
+    std::fs::remove_dir_all(place).unwrap();
+}

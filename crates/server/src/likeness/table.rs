@@ -105,10 +105,12 @@ impl LikenessRecords for MySqlStore {
     fn likeness_files(&self) -> Result<HashSet<String>, StoreError> {
         let mut conn = self.conn()?;
         let all: Vec<String> = conn.exec(
-            "SELECT profile_banner_image FROM users WHERE profile_banner_image IS NOT NULL \
-             UNION SELECT profile_background_image FROM users \
+            "SELECT CONVERT(profile_banner_image USING utf8mb4) COLLATE utf8mb4_bin FROM users \
+             WHERE profile_banner_image IS NOT NULL \
+             UNION SELECT CONVERT(profile_background_image USING utf8mb4) COLLATE utf8mb4_bin FROM users \
              WHERE profile_background_image IS NOT NULL \
-             UNION SELECT file_name FROM users_profile_images WHERE removed_at IS NULL",
+             UNION SELECT CONVERT(file_name USING utf8mb4) COLLATE utf8mb4_bin FROM users_profile_images \
+             WHERE removed_at IS NULL",
             (),
         )?;
         Ok(all.into_iter().collect())

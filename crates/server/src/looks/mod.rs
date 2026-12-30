@@ -14,6 +14,7 @@ use octane_game::room::profile::Gender;
 use crate::gamedata::download::Downloads;
 use crate::gamedata::source::{Places, is_address};
 use crate::house::Settings;
+use figures::Figures;
 use pattern::Pattern;
 
 /// The longest figure there is room for.
@@ -113,7 +114,7 @@ pub struct LooksCare {
     pub checks_sold: bool,
     /// Whether what is for the club, and keeping looks, is only for those who are in it.
     pub checks_club: bool,
-    /// Where the client's `FigureData.json` is, if that is said.
+    /// Where the client's `FigureData.json` is, or the folder it is split into, if that is said.
     pub figures: String,
     /// The settings of the client, which say where its data is.
     pub renderer: String,
@@ -171,7 +172,7 @@ impl LooksCare {
             return downloads.find(said).found().map(PathBuf::from);
         }
         if !said.is_empty() {
-            return Some(PathBuf::from(said)).filter(|file| file.is_file());
+            return Some(PathBuf::from(said)).filter(|place| place.exists());
         }
         let places = Places {
             renderer: &self.renderer,
@@ -180,11 +181,15 @@ impl LooksCare {
         };
         let beside = places.look(downloads).path.and_then(|furniture| {
             let folder = furniture.parent().map(PathBuf::from);
-            [furniture.is_dir().then_some(furniture), folder]
-                .into_iter()
-                .flatten()
+            let folders = [furniture.is_dir().then_some(furniture), folder];
+            let files = folders.iter().flatten();
+            files
                 .flat_map(|folder| FILES.map(|name| folder.join(name)))
                 .find(|file| file.is_file())
+                .or_else(|| {
+                    let mut split = folders.iter().flatten().map(|folder| folder.join(FOLDER));
+                    split.find(|folder| figures::is_split(folder))
+                })
         });
         beside.or_else(|| {
             let address = beside_address(&self.furniture)?;
@@ -206,6 +211,9 @@ const FILES: [&str; 4] = [
     "figuredata.json",
     "figuredata.jsonc",
 ];
+
+/// What the folder is called that it is split into.
+const FOLDER: &str = "figuredata";
 
 /// The address of the data of figures that is beside this one.
 fn beside_address(address: &str) -> Option<String> {
@@ -254,6 +262,29 @@ pub fn is_figure(figure: &str) -> bool {
 #[must_use]
 pub fn is_kept(slot: i32, figure: &str) -> bool {
     (1..=PLACES).contains(&slot) && figure.len() <= LONGEST && is_figure(figure)
+}
+
+/// A figure somebody wants to wear, and what in it is not theirs. Whoever asks may have to read a file for that, so the
+/// hotel's thread must not.
+#[derive(Debug)]
+pub struct Fancy {
+    /// Who knows what is for everybody.
+    pub figures: Arc<Figures>,
+    /// The sets they do not have, each with whether some furniture holds it.
+    pub sets: Vec<(i32, bool)>,
+    /// The figure, if they may not wear what is for the club.
+    pub without_club: Option<String>,
+}
+
+impl Fancy {
+    /// Whether they may wear it.
+    #[must_use]
+    pub fn is_granted(&self) -> bool {
+        let is_for_all =
+            |&(set, is_in_furniture): &(i32, bool)| self.figures.is_for_all(set, is_in_furniture);
+        let figure = self.without_club.as_ref();
+        self.sets.iter().all(is_for_all) && !figure.is_some_and(|it| self.figures.needs_club(it))
+    }
 }
 
 /// The sets of a figure that are sold and that somebody does not have, in the order they are worn.

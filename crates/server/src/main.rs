@@ -36,6 +36,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use tokio::runtime::Runtime;
+use tokio::sync::watch;
 use tracing_subscriber::EnvFilter;
 
 use self::console::Console;
@@ -78,6 +79,11 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let asked = {
+        let _inside = runtime.enter();
+        listen_for_the_end()
+    };
+    let asked_to_close = async || asked_to_close(asked.clone()).await;
     // Somebody is watching, or else a service or a script has started it, which would wait for ever.
     let code = if io::stdin().is_terminal() && io::stdout().is_terminal() {
         let mut console = Console {
@@ -86,7 +92,7 @@ fn main() -> ExitCode {
         };
         runtime.block_on(console.keep(make, asked_to_close))
     } else {
-        match runtime.block_on(run_unwatched(make())) {
+        match runtime.block_on(run_unwatched(make(), asked_to_close)) {
             Ok(()) => ExitCode::SUCCESS,
             Err(trouble) => {
                 tracing::error!("the hotel is not open: {trouble}. {}", trouble.advice());
@@ -101,8 +107,16 @@ fn main() -> ExitCode {
 
 async fn run_unwatched(
     making: impl Future<Output = Result<Ready, Trouble>>,
+    asked: impl AsyncFn(),
 ) -> Result<(), Trouble> {
-    Box::pin(making.await?.run(asked_to_close())).await
+    let hotel = tokio::select! {
+        hotel = making => hotel?,
+        () = asked() => {
+            tracing::info!("the hotel is closed before it was open");
+            return Ok(());
+        }
+    };
+    Box::pin(hotel.run(asked())).await
 }
 
 /// Whether whoever reads the reports sees colours, and not the signs that make them.
@@ -115,35 +129,55 @@ fn can_show_colours() -> bool {
     io::stdout().is_terminal() && env::var_os("NO_COLOR").is_none_or(|it| it.is_empty())
 }
 
-/// Completes when somebody presses Ctrl-C or closes the window, or the system asks the hotel to stop.
-async fn asked_to_close() {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        if let Ok(mut terminated) = signal(SignalKind::terminate()) {
-            tokio::select! {
-                _ = tokio::signal::ctrl_c() => {}
-                _ = terminated.recv() => {}
-            }
-            return;
-        }
+/// Listens from now on for somebody who wants the hotel closed, and says so from then on.
+///
+/// It begins before the hotel opens. What the system asks while nobody listens is lost where the program is the first of
+/// its container, and the hotel would stay open until it is killed.
+fn listen_for_the_end() -> watch::Receiver<bool> {
+    let (tell, asked) = watch::channel(false);
+    match signals() {
+        Ok(signal) => drop(tokio::spawn(async move {
+            signal.await;
+            tell.send_replace(true);
+        })),
+        // Without a way to be asked, it runs until it is killed.
+        Err(error) => tracing::warn!(%error, "the hotel does not hear when it is to close"),
     }
-    #[cfg(windows)]
-    {
-        use tokio::signal::windows::{ctrl_c, ctrl_close, ctrl_shutdown};
-        if let (Ok(mut pressed), Ok(mut closed), Ok(mut shut_down)) =
-            (ctrl_c(), ctrl_close(), ctrl_shutdown())
-        {
-            tokio::select! {
-                _ = pressed.recv() => {}
-                _ = closed.recv() => {}
-                _ = shut_down.recv() => {}
-            }
-            return;
-        }
-    }
-    // Without a way to be asked, it runs until it is killed.
-    if tokio::signal::ctrl_c().await.is_err() {
+    asked
+}
+
+/// Completes when the hotel is to close.
+async fn asked_to_close(mut asked: watch::Receiver<bool>) {
+    if asked.wait_for(|&is_asked| is_asked).await.is_err() {
         std::future::pending::<()>().await;
     }
+}
+
+/// Completes when somebody presses Ctrl-C, or the system asks the hotel to stop. Neither is lost once this has been called.
+#[cfg(unix)]
+fn signals() -> io::Result<impl Future<Output = ()> + Send + 'static> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut pressed = signal(SignalKind::interrupt())?;
+    let mut terminated = signal(SignalKind::terminate())?;
+    Ok(async move {
+        tokio::select! {
+            _ = pressed.recv() => {}
+            _ = terminated.recv() => {}
+        }
+    })
+}
+
+/// Completes when somebody presses Ctrl-C or closes the window, or the system shuts down. Neither is lost once this has been
+/// called.
+#[cfg(windows)]
+fn signals() -> io::Result<impl Future<Output = ()> + Send + 'static> {
+    use tokio::signal::windows::{ctrl_c, ctrl_close, ctrl_shutdown};
+    let (mut pressed, mut closed, mut shut_down) = (ctrl_c()?, ctrl_close()?, ctrl_shutdown()?);
+    Ok(async move {
+        tokio::select! {
+            _ = pressed.recv() => {}
+            _ = closed.recv() => {}
+            _ = shut_down.recv() => {}
+        }
+    })
 }

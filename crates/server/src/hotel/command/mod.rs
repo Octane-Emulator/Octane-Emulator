@@ -302,7 +302,7 @@ impl Hotel {
             Verb::Subscription => self.change_club_of(by, typed),
 
             Verb::Perm => self.see_to_permissions(by, typed, now),
-            Verb::Mimic => self.mimic(by, typed, now),
+            Verb::Mimic => self.mimic(by, typed),
             Verb::Faceless => return self.lose_face(by),
             Verb::Habnam => return self.dance_habnam(by, now),
             Verb::Invisible => self.go_unseen(by),
