@@ -39,6 +39,10 @@ impl Hotel {
         let (id, room, item_id) = (visit.id, visit.room, item.id);
         let stays = || self.tell_room(room, Command::Spent(item_id, false));
         let Some(cloth) = self.clothing.in_furniture(&item.definition.name) else {
+            tracing::warn!(
+                furniture = item.definition.name,
+                "this cannot go into a wardrobe, as catalog_clothing does not say which clothing is in it"
+            );
             stays();
             return;
         };

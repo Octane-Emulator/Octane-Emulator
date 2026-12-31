@@ -281,3 +281,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   brought up three more.
 - **What a file says is only heeded where it is asked.** The hotel read `sellable` in `FigureData.json`, and asked for it only of clothing that some furniture holds, as the emulator does. What was marked sellable and in no furniture
   everybody could wear. The question has to be asked of everything somebody wears, not of what another list already took for sold.
+- **Two ways of doing the same thing drift apart.** A single piece was picked up with everything that comes of it, and everything at once by a list of its own, where half of that was missing: a box that somebody had just broken went, and
+  its prize with it. The same was true of furniture that wired moves and that somebody moves by hand: a plate stayed down with nobody on it. The emulator has one `onPickUp` and one `onMove` for that. When something has several ways in,
+  lay them side by side, line by line, and let one helper do what they have in common.
+- **A test must not stand on the edge of a minute.** An offer had been put up exactly ten minutes ago, and how many minutes it had left was right only once a second had gone by. It failed one day, when a machine was quicker than that. Put a
+  time that is counted from now in the middle of what it is rounded to.
+- **A key that looks like its own may be somebody else's.** Friends, groups, the pads of the soundboard and the log of chests each had a constant for their key at the desk, and all four were the same number, so each waited for the
+  others, and all of them for the hourly cleaning. Before taking a number, look at which are taken; and what may take long goes in small parts, for others to come in between.

@@ -175,11 +175,33 @@ fn what_is_too_old_or_too_much_is_thrown_away() {
              SELECT {many}, 1, seq FROM seq_1_to_501;"
     ));
     store.write_to(3, &draft(2, "new"), 0).unwrap();
-    store.throw_away_old_letters().unwrap();
+    assert!(!store.throw_away_old_letters().unwrap());
     assert_eq!(texts(&store.letters(few, 2, 0, 9).unwrap()), ["new"]);
     let left = store.letters(many, 2, 0, 900).unwrap();
     assert_eq!(left.len(), 500);
     assert_eq!(left.last().unwrap().text, "2");
+}
+
+/// The emulator throws away a thousand each hour, so a hotel in which more is written keeps ever more of it.
+#[test]
+fn a_hotel_in_which_much_is_written_does_not_fall_behind() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let many = store.write_to(1, &draft(2, "one"), 0).unwrap().conversation;
+    let old = store.write_to(3, &draft(2, "two"), 0).unwrap().conversation;
+    hotel.run(&format!(
+        "INSERT INTO messenger_messages (conversation_id, sender_id, message)
+             SELECT {many}, 1, seq FROM seq_1_to_2600;
+         INSERT INTO messenger_messages (conversation_id, sender_id, message, created_at)
+             SELECT {old}, 2, seq, NOW() - INTERVAL 40 DAY FROM seq_1_to_2600;"
+    ));
+    let times = (1..9).find(|_| !store.throw_away_old_letters().unwrap());
+    // 2,600 and 2,101 of them, a thousand at once.
+    assert_eq!(times, Some(5));
+    assert_eq!(texts(&store.letters(old, 2, 0, 9000).unwrap()), ["two"]);
+    assert_eq!(store.letters(many, 2, 0, 9000).unwrap().len(), 500);
 }
 
 #[test]

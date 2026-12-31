@@ -212,6 +212,22 @@ fn is_one(conn: &mut Conn, statement: &str, of: (i32, i32, i32)) -> Result<bool,
     Ok(conn.exec_iter(statement, of)?.affected_rows() > 0)
 }
 
+/// Has somebody be something else to a group, and no longer show it with their name. Says whether they were what they are said
+/// to have been.
+fn part(conn: &mut Conn, statement: &str, of: (i32, i32, i32)) -> Result<bool, StoreError> {
+    let (guild, user, _) = of;
+    let mut work = conn.transaction(TxOpts::default())?;
+    if work.exec_iter(statement, of)?.affected_rows() == 0 {
+        return Ok(false);
+    }
+    work.exec_drop(
+        "UPDATE users_settings SET guild_id = 0 WHERE user_id = ? AND guild_id = ?",
+        (user, guild),
+    )?;
+    work.commit()?;
+    Ok(true)
+}
+
 impl GuildRecords for MySqlStore {
     fn guild_parts(&self) -> Result<Vec<Part>, StoreError> {
         let rows: Vec<(i32, String, String, String)> = self.conn()?.exec(
@@ -386,8 +402,9 @@ impl GuildRecords for MySqlStore {
     }
 
     fn change_tie(&self, guild: i32, user: i32, from: Tie, to: Tie) -> Result<bool, StoreError> {
+        let change = if to.rank().is_some() { is_one } else { part };
         let to = to.number();
-        is_one(
+        change(
             &mut self.conn()?,
             &format!(
                 "UPDATE guilds_members SET level_id = {to} \
@@ -398,7 +415,7 @@ impl GuildRecords for MySqlStore {
     }
 
     fn leave_guild(&self, guild: i32, user: i32, was: Tie) -> Result<bool, StoreError> {
-        is_one(
+        part(
             &mut self.conn()?,
             "DELETE FROM guilds_members \
              WHERE guild_id = ? AND user_id = ? AND level_id = ? LIMIT 1",

@@ -200,3 +200,43 @@ fn only_a_pet_that_can_swim_is_seen_to_swim() {
         assert_eq!(heard.iter().any(|what| what.contains("swm")), swims);
     }
 }
+
+#[test]
+fn water_runs_together_anew_when_several_things_are_taken_at_once() {
+    let mine = pool(5, NAMES[0], at(1, 1), 0.0);
+    let mut theirs = pool(6, NAMES[0], at(3, 1), 0.0);
+    let mut duck = standing(item("water_item", ItemId::new(7), "0"), at(3, 1), 0.5);
+    (theirs.item.owner.id, duck.item.owner.id) = (2, 2);
+    let apart = states(
+        &furnished(
+            Settings::default(),
+            Arrangement::new([mine.clone()], [], false),
+        )
+        .1,
+    );
+    let (mut room, pages) = furnished(
+        Settings::default(),
+        Arrangement::new([mine, theirs, duck], [], false),
+    );
+    let (_, ear) = enter(&mut room, 1, Rights::Owner);
+    assert_ne!(states(&pages).first(), apart.first());
+    ear.take();
+
+    room.apply(Command::ReturnTo(2));
+    let heard = ear.take();
+    assert!(
+        heard.iter().any(|what| what.starts_with("item 5: ")),
+        "{heard:?}"
+    );
+    let (mut water, mut back) = (Vec::new(), Vec::new());
+    for entry in pages.take_all() {
+        match entry {
+            Entry::Changed(record) => water.push((record.id.get(), record.state)),
+            Entry::Cleared(items) => back.extend(items),
+            _ => {}
+        }
+    }
+    assert_eq!(water.iter().rfind(|(id, _)| *id == 5), apart.first());
+    let duck = back.iter().find(|item| item.id == ItemId::new(7));
+    assert_eq!(duck.map(|duck| &*duck.state), Some("0"), "it is dry");
+}

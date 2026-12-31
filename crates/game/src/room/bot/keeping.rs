@@ -100,10 +100,7 @@ impl<C: Client> Room<C> {
         if let Some(greeting) = self.chance.pick(&self.settings.bots.greetings).cloned() {
             self.speak_up(id, greeting);
         }
-        let top = self.ground.arrangement.top(at, None);
-        if let Some(piece) = top.map(|piece| piece.item.id) {
-            self.cross(Who::Bot(id), at, None, Some(piece));
-        }
+        self.be_put(Who::Bot(id), None);
     }
 
     fn check_bot(&self, visit: VisitId, at: Position, licence: Licence) -> Result<(), Refusal> {
@@ -201,10 +198,11 @@ impl<C: Client> Room<C> {
         self.ground.occupied.insert(to);
         resident.unit.place(to, tile.stack_height());
         resident.unit.turn_to(facing);
-        resident.home = to;
+        resident.stay_here(to, facing);
         if let Some(status) = resident.unit.report(self.wired.seen()) {
             self.tell(packet::user_status(&[status]));
         }
+        self.be_put(Who::Bot(id), Some(from));
         self.write_down(id);
     }
 

@@ -15,7 +15,7 @@ use crate::soundboard::{
 use crate::store::{Store, StoreError};
 
 /// The key at the desk for all that is done to pads, which is one after the other.
-const PADS: u64 = u64::MAX - 1;
+const PADS: u64 = u64::MAX - 16;
 /// Whoever holds this looks after the pads.
 const MANAGES: &str = "acc_soundboard_manage";
 

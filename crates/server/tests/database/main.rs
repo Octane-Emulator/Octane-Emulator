@@ -153,6 +153,9 @@ INSERT INTO user_nick_icons (user_id, icon_key, active) VALUES (7, 'heart', 1);
 INSERT INTO user_visual_settings (user_id, display_order) VALUES (7, 'name-icon-prefix');
 ";
 
+const IN_THE_GROUP: &str =
+    "INSERT INTO guilds_members (guild_id, user_id, level_id) VALUES (3, 7, 2)";
+
 fn caller() -> Caller {
     Caller {
         address: "203.0.113.7".parse().unwrap(),
@@ -167,8 +170,7 @@ fn ticket(text: &str) -> Ticket {
 #[test]
 fn an_account_is_read_whole() {
     let Some(hotel) = Fixture::new() else { return };
-    hotel.run(PEOPLE);
-
+    hotel.run(&[PEOPLE, IN_THE_GROUP].concat());
     let Login::Known(account) = hotel
         .store
         .redeem(&ticket("Ticket-7"), &caller(), NOW)
@@ -372,6 +374,29 @@ fn an_account_has_the_groups_somebody_is_in() {
     };
     // They have only asked to be in the fourth, and somebody else is in the fifth.
     assert_eq!(account.guilds, [3, 9]);
+}
+
+/// Whoever was put out of a group by the emulator while they were away still has it written down that they show it.
+#[test]
+fn a_group_somebody_is_not_in_is_not_shown() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    // They asked to come back to one, and may not come back to it either.
+    hotel.run(
+        "INSERT INTO guilds_members (guild_id, user_id, level_id) VALUES (3, 7, 3), (3, 7, 4), (3, 8, 2)",
+    );
+    let ticket = ticket("Ticket-7");
+    let Login::Known(account) = hotel.store.redeem(&ticket, &caller(), NOW).unwrap() else {
+        panic!("they are not known");
+    };
+    assert_eq!(account.favourite_group, None);
+
+    // A group is its owner's, whatever is written down about who is in it.
+    hotel.run("UPDATE guilds SET user_id = 7; UPDATE users SET auth_ticket = 'Ticket-7'");
+    let Login::Known(account) = hotel.store.redeem(&ticket, &caller(), NOW).unwrap() else {
+        panic!("they are not known");
+    };
+    assert_eq!(account.shown_guild(), 3);
 }
 
 #[test]

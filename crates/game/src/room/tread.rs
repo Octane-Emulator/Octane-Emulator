@@ -274,6 +274,16 @@ impl<C: Client> Room<C> {
     /// Something has been moved. Whoever was on it and is not any more has stepped off it, and a plate goes by
     /// where it is now.
     pub(super) fn moved_from_under(&mut self, was: &FloorItem, is: &FloorItem) {
+        self.moved_from_under_all_but(&[], was, is);
+    }
+
+    /// Does the same, but for some who have gone along with it.
+    pub(super) fn moved_from_under_all_but(
+        &mut self,
+        along: &[Who],
+        was: &FloorItem,
+        is: &FloorItem,
+    ) {
         if is.item.definition.kind.tread == Tread::Gate(Gate::Guild) {
             // It shuts at once, whoever is on it.
             self.ground
@@ -283,11 +293,11 @@ impl<C: Client> Room<C> {
             return;
         }
         if is.item.definition.kind.tread == Tread::Exercise {
-            return self.shift_equipment(was, is);
+            return self.shift_equipment(along, was, is);
         }
         let (before, now): (Vec<_>, Vec<_>) = (was.footprint().collect(), is.footprint().collect());
         for (who, at) in self.people_on(&before) {
-            if !now.contains(&at) {
+            if !now.contains(&at) && !along.contains(&who) {
                 self.step_off(who, is.item.id, at);
             }
         }

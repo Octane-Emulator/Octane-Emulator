@@ -381,3 +381,22 @@ fn whoever_comes_to_a_stop_at_the_bar_knocks_it_and_goes_on() {
     assert_eq!(knocked.count(), 1, "{heard:?}");
     assert!(heard.contains(&"1 at 3,0 facing 2 /; 0 at 3,0 facing 2 /".to_owned()));
 }
+
+#[test]
+fn a_fence_that_is_taken_with_everything_else_says_nothing_afterwards() {
+    let mut room = stable(horse(false, true), vec![fence()]);
+    let (one, ear) = rider(&mut room);
+    room.apply(Command::Walk(one, at(4, 0)));
+    assert!(
+        cycles(&mut room, &ear, 2)
+            .concat()
+            .contains(&"item 5 is 4".to_owned())
+    );
+    room.apply(Command::PickAll(one));
+    ear.take();
+    let heard = cycles(&mut room, &ear, 8).concat();
+    assert!(
+        !heard.iter().any(|what| what.starts_with("item 5")),
+        "{heard:?}"
+    );
+}

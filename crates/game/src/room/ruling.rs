@@ -135,7 +135,7 @@ impl<C: Client> Room<C> {
                 })
         };
         let items = self.ground.arrangement.floor_items();
-        let left = items.filter(|item| is_left(item) && !self.is_opening(item.item.id));
+        let left = items.filter(|item| is_left(item) && !self.is_going(item.item.id));
         let left: Vec<ItemId> = left.map(|item| item.item.id).collect();
         let mut taken = Vec::new();
         for id in left {

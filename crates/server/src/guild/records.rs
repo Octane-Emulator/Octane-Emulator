@@ -131,7 +131,7 @@ pub trait GuildRecords {
     /// [`StoreError`] when the database does not take it.
     fn change_tie(&self, guild: i32, user: i32, from: Tie, to: Tie) -> Result<bool, StoreError>;
 
-    /// Has somebody be nothing to a group any more. Says whether they were what they are said to
+    /// Has somebody be nothing to a group any more, nor show it. Says whether they were what they are said to
     /// have been.
     ///
     /// # Errors

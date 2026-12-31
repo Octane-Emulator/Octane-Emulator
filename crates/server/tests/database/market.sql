@@ -44,7 +44,7 @@ INSERT INTO marketplace_items (id, item_id, user_id, price, timestamp, state, nf
     (14, 14, 9, 70, UNIX_TIMESTAMP() - 30, 1, 0, 0),
     (15, 15, 7, 10, UNIX_TIMESTAMP() - 30, 1, 0, 8),
     (16, 16, 9, 1000000001, UNIX_TIMESTAMP() - 30, 1, 0, 0),
-    (17, 17, 9, 11, UNIX_TIMESTAMP() - 600, 1, 0, 8);
+    (17, 17, 9, 11, UNIX_TIMESTAMP() - 630, 1, 0, 8);
 INSERT INTO marketplace_items (id, item_id, user_id, price, timestamp, sold_timestamp, state, nft, recipient_id, seller_claimed) VALUES
     (20, 20, 7, 100, 5000, UNIX_TIMESTAMP(CURDATE()), 2, 0, 0, 1),
     (21, 21, 7, 101, 5000, UNIX_TIMESTAMP(CURDATE()), 2, 0, 0, 1),

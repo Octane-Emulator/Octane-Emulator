@@ -33,7 +33,8 @@ use crate::walking::{Occupied, Status};
 /// What every poster is called. Its state is which one it is, and using it would make it another.
 const POSTER: &str = "poster";
 
-/// A dice that is taken out of a room has none of its sides up.
+/// Something that is taken out of a room is not as it was there: a dice has none of its sides up, what floats is dry, and
+/// a statue whose promise was broken is as good as new.
 fn put_at_rest(item: &mut Item) {
     let kind = item.definition.kind;
     if kind.conduct == Conduct::Roll
@@ -44,6 +45,12 @@ fn put_at_rest(item: &mut Item) {
     }
     if kind.nature == Nature::Space {
         VACANT.clone_into(&mut item.state);
+    }
+    if floats(item) {
+        DRY.clone_into(&mut item.state);
+    }
+    if let Some(state) = renewed(item) {
+        item.state = state;
     }
     if let Some(board) = &mut item.scores {
         Arc::make_mut(board).go_blank();
@@ -417,11 +424,7 @@ impl<C: Client> Room<C> {
 
     /// Takes something out of the room, for everybody to see.
     pub(super) fn take_out(&mut self, id: ItemId) -> Option<Item> {
-        let mut item = self.remove(id, packet::floor_item_removed)?;
-        if let Some(state) = renewed(&item) {
-            item.state = state;
-        }
-        Some(item)
+        self.remove(id, packet::floor_item_removed)
     }
 
     /// Takes something out of the room that goes to nobody.
@@ -429,11 +432,8 @@ impl<C: Client> Room<C> {
         self.remove(id, packet::box_removed)
     }
 
-    pub(super) fn remove(
-        &mut self,
-        id: ItemId,
-        news: fn(&FloorItem) -> Result<Packet, WriteError>,
-    ) -> Option<Item> {
+    /// Has everything in the room let go of something that is about to be taken out, by itself or with others.
+    fn detach(&mut self, id: ItemId) {
         self.free_fixture(id);
         self.unplug(id);
         self.switch_off(id);
@@ -447,12 +447,17 @@ impl<C: Client> Room<C> {
         self.take_fence_down(id);
         self.take_out_of_play(id);
         self.doubles.forget(id);
+    }
+
+    pub(super) fn remove(
+        &mut self,
+        id: ItemId,
+        news: fn(&FloorItem) -> Result<Packet, WriteError>,
+    ) -> Option<Item> {
+        self.detach(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.end_games_without(&taken.item);
             self.stir(&taken.item);
-            if floats(&taken.item) {
-                DRY.clone_into(&mut taken.item.state);
-            }
             self.see_gone(&taken, news(&taken));
             self.miss(&taken);
             put_at_rest(&mut taken.item);
@@ -507,18 +512,15 @@ impl<C: Client> Room<C> {
         self.clear(0, |item| item.owner.id == user);
     }
 
-    /// Takes everything out that `whether` is true of, but for the notes on the walls and gifts that burst. It goes back
-    /// to its owners, one after the other. The clients are told that it is this user who took it, or with 0 nobody.
+    /// Takes everything out that `whether` is true of, but for the notes on the walls and what is about to go by
+    /// itself. It goes back to its owners, one after the other. The clients are told that it is this user who took it, or with 0 nobody.
     pub(super) fn clear(&mut self, picker: i32, whether: impl Fn(&Item) -> bool) {
         let arrangement = &self.ground.arrangement;
         let floor = arrangement.floor_items().map(|item| &item.item);
         let walls = arrangement.wall_items().map(|item| &item.item);
         let mut leaving: BTreeMap<i32, Vec<ItemId>> = BTreeMap::new();
         for item in floor.chain(walls) {
-            let stays = item.definition.kind.nature == Nature::Note
-                || self.is_opening(item.id)
-                || self.is_being_emptied(item.id)
-                || self.is_being_used_up(item.id);
+            let stays = item.definition.kind.nature == Nature::Note || self.is_going(item.id);
             if !stays && whether(item) {
                 leaving.entry(item.owner.id).or_default().push(item.id);
             }
@@ -533,24 +535,18 @@ impl<C: Client> Room<C> {
         let (mut squares, mut missed) = (Vec::new(), Vec::new());
         for items in lots {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
+            let mut water = None;
             for id in items {
-                self.free_fixture(id);
-                self.drop_variables(id);
-                self.unplug(id);
-                self.switch_off(id);
                 let is_withered = self.is_withered(id);
-                self.uproot(id);
-                self.unwire(id);
-                self.rollers.forget(id);
-                self.cracked.retain(|cracked| cracked.item != id);
-                self.stop_work(id);
-                self.take_out_of_play(id);
-                self.doubles.forget(id);
+                self.detach(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
                     self.end_games_without(&item.item);
                     squares.extend(item.footprint());
                     self.taken_from_under(&item);
                     missed.push(item.clone());
+                    if item.item.definition.kind.nature == Nature::Water {
+                        water = Some(item.item.clone());
+                    }
                     put_at_rest(&mut item.item);
                     from_floor.push(id);
                     if is_withered || id.is_on_loan() {
@@ -566,6 +562,9 @@ impl<C: Client> Room<C> {
                         taken.push(item.item);
                     }
                 }
+            }
+            if let Some(water) = water {
+                self.stir(&water);
             }
             if !from_floor.is_empty() {
                 self.tell(packet::floor_items_removed(&from_floor, picker));

@@ -1517,6 +1517,24 @@ impl<C: Client> Room<C> {
         });
     }
 
+    /// Somebody has been put where they are, who was on this square or in no room before. They come off what was under them
+    /// there, and onto what is here.
+    pub(super) fn be_put(&mut self, who: Who, from: Option<Position>) {
+        let Some(to) = self.unit_of(who).map(Unit::position) else {
+            return;
+        };
+        let top = |at| {
+            self.ground
+                .arrangement
+                .top(at, None)
+                .map(|item| item.item.id)
+        };
+        let (left, entered) = (from.and_then(top), top(to));
+        if from != Some(to) && left != entered {
+            self.cross(who, from.unwrap_or(to), left, entered);
+        }
+    }
+
     /// Whoever it is, as they walk about the room.
     pub(super) fn unit_of(&self, who: Who) -> Option<&Unit> {
         match who {

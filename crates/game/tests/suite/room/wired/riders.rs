@@ -1,10 +1,12 @@
 //! Whoever goes along with furniture that wired moves, and what it goes through.
 
+use std::sync::Arc;
+
 use octane_game::furniture::wired::{
     Deed, Extra, FurniSource, Lift, LiftWay, Physics, Reach, Rule, Setup, UserSource,
 };
 use octane_game::room::pet::Lodging;
-use octane_game::{Command, Position, VisitId};
+use octane_game::{Command, Direction, Position, VisitId};
 use octane_runtime::Room as _;
 
 use super::super::pets;
@@ -200,5 +202,76 @@ fn furniture_that_would_leave_the_floor_stays_where_it_is() {
         assert_eq!(go(&mut stage, visit, &ear), expected, "{columns}, {rows}");
         let entered = stage.pages.take_all();
         assert!(entered.is_empty(), "{entered:?}");
+    }
+}
+
+/// What is heard when the lamp goes a square further from under somebody, being something of this sort.
+fn goes_from_under(kind: &str, effect_on: i32, rest: &[Setup]) -> Vec<String> {
+    let stack: Vec<Setup> = [says("go"), shifts(1, 0)]
+        .iter()
+        .chain(rest)
+        .cloned()
+        .collect();
+    let mut lamp = piece(LAMP, kind, 2, FURNITURE, 0.0);
+    let definition = Arc::make_mut(&mut lamp.item.definition);
+    definition.allows_walking = true;
+    definition.service.effect_on_women = effect_on;
+    definition.service.effect_on_men = effect_on;
+    let mut stage = Stage::around(vec![lamp], &[&stack]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    settle(&mut stage.room, visit, at(1, 1));
+    settle(&mut stage.room, visit, FURNITURE);
+    tick(&mut stage.room);
+    ear.take();
+    stage.say(visit, "go");
+    news(&ear)
+}
+
+#[test]
+fn a_plate_that_goes_from_under_somebody_comes_up() {
+    let heard = goes_from_under("pressureplate", 0, &[]);
+    assert!(heard.contains(&"item 1 is 0".to_owned()), "{heard:?}");
+    // Whoever goes along is still on it.
+    let heard = goes_from_under("pressureplate", 0, &[carries(Reach::Room)]);
+    assert!(!heard.contains(&"item 1 is 0".to_owned()), "{heard:?}");
+}
+
+#[test]
+fn what_goes_from_under_somebody_takes_its_effect_along() {
+    for kind in ["default", "gym_equipment"] {
+        let heard = goes_from_under(kind, 29, &[]);
+        assert!(heard.contains(&"0 wears 0".to_owned()), "{kind}: {heard:?}");
+        let heard = goes_from_under(kind, 29, &[carries(Reach::Room)]);
+        assert!(
+            !heard.contains(&"0 wears 0".to_owned()),
+            "{kind}: {heard:?}"
+        );
+    }
+}
+
+#[test]
+fn whoever_goes_along_on_long_equipment_goes_on_working_out() {
+    for is_taken_along in [true, false] {
+        let rest = is_taken_along.then(|| carries(Reach::Room));
+        let stack: Vec<Setup> = [says("go"), shifts(1, 0)].into_iter().chain(rest).collect();
+        let mut lamp = piece(LAMP, "gym_equipment", 2, FURNITURE, 0.0);
+        // It goes to where half of it was.
+        lamp.rotation = Direction::East;
+        let definition = Arc::make_mut(&mut lamp.item.definition);
+        definition.allows_walking = true;
+        definition.length = 2;
+        definition.service.effect_on_women = 29;
+        definition.service.effect_on_men = 29;
+        let mut stage = Stage::around(vec![lamp], &[&stack]);
+        let (visit, ear) = enter(&mut stage.room, 2);
+        settle(&mut stage.room, visit, at(1, 1));
+        settle(&mut stage.room, visit, FURNITURE);
+        tick(&mut stage.room);
+        ear.take();
+        stage.say(visit, "go");
+        let heard = news(&ear);
+        assert!(heard.concat().contains("1 slides to 3,1"), "{heard:?}");
+        let stops = heard.contains(&"0 wears 0".to_owned());
+        assert_eq!(stops, !is_taken_along, "{is_taken_along}: {heard:?}");
     }
 }

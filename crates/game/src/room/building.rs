@@ -166,6 +166,7 @@ impl<C: Client> Room<C> {
 
     /// Somebody puts something that is on the floor exactly somewhere.
     pub(super) fn put_at(&mut self, visit: VisitId, id: ItemId, spot: ExactSpot) {
+        self.free_fixture(id);
         let Some(moving) = self.ground.arrangement.floor_item(id).cloned() else {
             return;
         };
@@ -239,6 +240,7 @@ impl<C: Client> Room<C> {
         let moved = self.as_it_is(moved);
         self.moved_from_under(moving, &moved);
         self.show_slide(moving, &moved);
+        self.close_area(moving);
         self.rollers.rest(moved.item.id);
         Ok(())
     }

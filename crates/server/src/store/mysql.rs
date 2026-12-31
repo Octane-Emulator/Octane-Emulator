@@ -1299,7 +1299,7 @@ impl Store for MySqlStore {
         letters::mark_read(&mut self.database.conn()?, conversation, user, letter)
     }
 
-    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
+    fn throw_away_old_letters(&self) -> Result<bool, StoreError> {
         letters::throw_away_old(&mut self.database.conn()?)
     }
 

@@ -35,7 +35,7 @@ use crate::session::ChestRequest;
 use crate::store::{Desk, StoreError};
 
 /// The key at the desk for what was done with chests, which is written down as it comes and read a page at a time.
-const LOG: u64 = u64::MAX - 1;
+const LOG: u64 = u64::MAX - 12;
 
 /// What comes of making a chest larger, by the client's numbers.
 const ENLARGED: i32 = 0;
