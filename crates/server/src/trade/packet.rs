@@ -14,10 +14,6 @@ const ACCEPTED: Header = Header::new(2568);
 const CONFIRM: Header = Header::new(2720);
 const OVER: Header = Header::new(3128);
 
-/// The most bytes in what is said to be on the table. All that two can offer has room in it, but for states of thousands
-/// of bytes each.
-const LONGEST: usize = 4 * 1024 * 1024;
-
 /// Why a trade has come to nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
@@ -73,7 +69,7 @@ pub fn offers(trade: &Trade) -> Result<Packet, WriteError> {
         let credits = side.offers.iter().map(|offer| offer.credits);
         packet.write_i32(credits.fold(0, i32::wrapping_add));
     }
-    Packet::seal_long(packet, LONGEST)
+    Packet::seal(packet)
 }
 
 /// Somebody accepts what is on the table, or does not any more.

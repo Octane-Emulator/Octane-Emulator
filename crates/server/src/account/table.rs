@@ -535,7 +535,6 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         chat_text_size: Some(row.get("chat_font_size")?).filter(|size| (0..=4).contains(size)),
         online_notices: row.get("online_indicator_preference")?,
         wired_menu: row.get("wired_menu_preferences")?,
-        tries_rooms: false,
         blocks_alerts: row.flag("block_alerts")?,
         ignores_bots: row.flag("ignore_bots")?,
         ignores_pets: row.flag("ignore_pets")?,

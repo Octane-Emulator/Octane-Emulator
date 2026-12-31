@@ -7,10 +7,9 @@ pub mod packet;
 pub(crate) mod table;
 
 use std::net::IpAddr;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use octane_game::{Item, ItemId, VisitId};
-use octane_protocol::Packet;
 
 use crate::furniture::Article;
 use crate::purse::Booking;
@@ -148,43 +147,9 @@ impl Trade {
 
     /// What is on the table has changed, so nobody has said yes to it.
     pub fn reconsider(&mut self) {
-        self.ask_again();
         for side in &mut self.sides {
-            side.has_accepted = false;
+            (side.has_accepted, side.has_confirmed) = (false, false);
         }
-    }
-
-    /// Whoever has said yes for good has to do so once more.
-    pub fn ask_again(&mut self) {
-        for side in &mut self.sides {
-            side.has_confirmed = false;
-        }
-    }
-}
-
-/// How long what is told to somebody may wait before it is on its line.
-const ON_ITS_WAY: Duration = Duration::from_secs(1);
-
-/// How a trade has ended, for somebody who may not have heard it: a line can be dead for a while before anybody knows.
-#[derive(Debug, Clone)]
-pub(crate) struct Ending {
-    /// What they were told.
-    pub(crate) said: Packet,
-    /// When that was, the last time.
-    told_at: Instant,
-}
-
-impl Ending {
-    /// They are told this now.
-    pub(crate) const fn told(said: Packet, now: Instant) -> Self {
-        Self { said, told_at: now }
-    }
-
-    /// Whether they have heard it, now that their client has answered something it was asked this long ago. What is told
-    /// to a client comes in the order it was told in.
-    pub(crate) fn is_heard(&self, now: Instant, round_trip: Duration) -> bool {
-        let since = now.saturating_duration_since(self.told_at);
-        since >= round_trip.saturating_add(ON_ITS_WAY)
     }
 }
 
@@ -220,23 +185,5 @@ impl Deal {
             .filter(|(to, _)| to.credits > 0)
             .map(|(to, from)| Booking::for_trade(to.user, from.user, to.credits, log))
             .collect()
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::{Duration, Ending, Instant, packet};
-
-    #[test]
-    fn an_ending_is_heard_once_something_asked_after_it_is_answered() {
-        let secs = Duration::from_secs;
-        let told_at = Instant::now();
-        let ending = Ending::told(packet::window_closed().unwrap(), told_at);
-        let answered_at = told_at + secs(20);
-        // It was asked before they were told, or so soon after that the two may have crossed.
-        assert!(!ending.is_heard(answered_at, secs(25)));
-        assert!(!ending.is_heard(answered_at, secs(20)));
-        assert!(ending.is_heard(answered_at, secs(5)));
     }
 }

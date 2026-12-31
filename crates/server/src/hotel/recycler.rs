@@ -65,10 +65,11 @@ impl Hotel {
         self.tell(id, packet::finished(None));
     }
 
-    /// Whether these are as many as the recycler takes, and it takes all of them. What is rented it does not.
+    /// Whether these are as many as the recycler takes, and it takes all of them. What is rented it does not,
+    /// nor what lies on the table of a trade.
     fn takes_all(&self, guest: &Guest, items: &[ItemId]) -> bool {
         let takes = |id: &ItemId| {
-            guest.furniture.get(*id).is_some_and(|item| {
+            guest.furniture.at_hand(*id).is_some_and(|item| {
                 let article = self.catalogue.article(item.definition.id);
                 let is_taken = article.is_some_and(|one| one.is_recyclable && one.is_tradable);
                 is_taken && item.rented_for < 0

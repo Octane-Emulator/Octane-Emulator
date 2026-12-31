@@ -99,7 +99,7 @@ impl Hotel {
         if let Some(prize) = &prize {
             self.studio.show([&prize.definition]);
         }
-        let is_open = self.open.contains_key(&room);
+        let is_open = self.hears(room);
         let id: ItemId = broken.item.id;
         let (in_room, in_hand) = match prize {
             Some(prize)

@@ -221,10 +221,15 @@ impl Hotel {
                 self.buy_offer(id, offer, &wish, now);
             }
             News::Bought {
-                order,
+                mut order,
                 outcome,
                 raffle,
             } => {
+                // The shop was read while that copy was being sold. There may be another.
+                let is_taken = matches!(outcome, Ok(Outcome::Refused(Refusal::Taken)));
+                if is_taken && self.takes_copy(&mut order) {
+                    return self.sell(*order, raffle);
+                }
                 let has_it = self.bought(&order, outcome, now);
                 if let Some(lots) = raffle {
                     self.drawn(lots, has_it, now);
@@ -430,6 +435,9 @@ impl Hotel {
         let Some(mut order) = self.made_out(id, offer, (amount, text), Means::Money, now) else {
             return raffle;
         };
+        if self.has_no_room_for_all(id, &order) {
+            return raffle;
+        }
         if !self.takes_copy(&mut order) {
             self.tell(id, notice::sold_out());
             return raffle;
@@ -437,6 +445,12 @@ impl Hotel {
         if let Some(guest) = self.guest_mut(id) {
             guest.is_buying = true;
         }
+        self.sell(order, raffle);
+        None
+    }
+
+    /// Has the database sell what somebody has ordered.
+    fn sell(&self, order: Order, raffle: Option<Lots>) {
         let asked = order.clone();
         let fauna = self.fauna.clone();
         self.desk.ask(
@@ -450,7 +464,41 @@ impl Hotel {
                 }))
             },
         );
-        None
+    }
+
+    /// Whether somebody would have more bots or pets than they may by buying so many at once. They are told.
+    fn has_no_room_for_all(&self, id: ConnectionId, order: &Order) -> bool {
+        let Some(guest) = self.guest(id) else {
+            return true;
+        };
+        let rank = &guest.account.rank;
+        let count = |is: fn(&Good) -> bool| order.goods.iter().filter(|good| is(good)).count();
+        let is_too_much =
+            |has: usize, more: usize, most: usize| more > 0 && has.saturating_add(more) > most;
+        let bots = count(|good| matches!(good, Good::Bot { .. }));
+        if !rank.holds(super::bots::HAS_ANY_NUMBER)
+            && is_too_much(guest.bots.len(), bots, self.house.bots.per_person)
+        {
+            self.refuse_with(id, &self.bot_limit());
+            return true;
+        }
+        let pets = count(|good| matches!(good, Good::Pet { .. }));
+        if !rank.holds(super::pets::HAS_ANY_NUMBER)
+            && is_too_much(guest.pets.len(), pets, self.house.pets.per_person)
+        {
+            self.refuse_with(id, &self.pet_limit());
+            return true;
+        }
+        false
+    }
+
+    /// Whether nobody has more of an offer by buying it more than once: there are only badges in it, effects for
+    /// good, or nothing but a bubble.
+    fn is_had_once(&self, offer: &Offer) -> bool {
+        self.articles_of(offer).all(|article| {
+            article.sort == Sort::Badge
+                || (article.sort == Sort::Effect && offer.effect_lasts() == 0)
+        })
     }
 
     /// Takes the copy of an edition that an order is for, if it is for one. Whether there was any.
@@ -563,6 +611,10 @@ impl Hotel {
             tracing::info!(offer = record.id, "not sold: what is in it cannot be made");
             return refuse(Setback::Failure);
         };
+        if goods.is_empty() && bubble <= 0 {
+            tracing::warn!(offer = record.id, "not sold: there is nothing in it");
+            return refuse(Setback::Failure);
+        }
         let mut articles = self.articles_of(offer);
         if articles.any(|article| article.make == Make::Engraved) {
             self.mute_for_text(id, text);
@@ -638,7 +690,8 @@ impl Hotel {
             self.tell(id, notice::setback(Setback::Forbidden));
             return None;
         }
-        Some(amount)
+        let is_had_once = self.is_had_once(offer);
+        Some(if is_had_once { 1 } else { amount })
     }
 
     /// What is written on a trophy, without what the hotel does not want to read.
@@ -676,9 +729,7 @@ impl Hotel {
                 Refusal::Impossible
             }
         };
-        if let Some(copy) = order.edition {
-            self.shop.return_copy(order.offer, copy);
-        }
+        self.give_back_unless_taken(order, refusal);
         if let Some(&id) = self.connections.get(&order.user) {
             self.tell_refused(id, order, refusal);
         }
@@ -735,7 +786,10 @@ impl Hotel {
                     notice::too_poor(order.credits > 0, order.points > 0, order.currency.get());
                 self.tell(id, packet);
             }
-            Refusal::HasHabbicon | Refusal::Impossible => {
+            Refusal::Taken if self.shop.left_of(order.offer) == 0 => {
+                self.tell(id, notice::sold_out());
+            }
+            Refusal::HasHabbicon | Refusal::Taken | Refusal::Impossible => {
                 self.tell(id, notice::setback(Setback::Failure));
             }
         }
@@ -743,6 +797,7 @@ impl Hotel {
 
     /// Gives somebody what they have bought, and tells them.
     pub(super) fn hand_over(&mut self, order: &Order, mut receipt: Receipt, now: Moment) {
+        self.count_sold(order);
         let Some(&id) = self.connections.get(&order.user) else {
             return;
         };

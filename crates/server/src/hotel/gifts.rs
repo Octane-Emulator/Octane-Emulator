@@ -403,6 +403,7 @@ impl Hotel {
                         guest.gave_at = now.seconds();
                     }
                 }
+                self.count_sold(order);
                 let is_for_another = order.user != parcel.to;
                 if is_for_another {
                     self.achieve(order.user, "GiftGiver", Step::By(1));
@@ -426,9 +427,7 @@ impl Hotel {
                 Refusal::Impossible
             }
         };
-        if let Some(copy) = order.edition {
-            self.shop.return_copy(order.offer, copy);
-        }
+        self.give_back_unless_taken(order, refusal);
         let Some(id) = giver else { return };
         if refusal == Refusal::TooPoor {
             self.tell(id, notice::setback(Setback::Forbidden));
@@ -480,7 +479,7 @@ impl Hotel {
         let window = plans_to_give(page).ok_or(FAILURE)?;
         let plan = self.shop.plans.get(wish.offer);
         let plan = plan
-            .filter(|plan| plan.is_in(window, &self.house.club))
+            .filter(|plan| plan.is_sold_in(window, &self.house.club))
             .ok_or(FAILURE)?;
         if !plan.is_giftable || window == window::MORE_FURNITURE {
             return Err(FORBIDDEN);

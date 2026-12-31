@@ -138,7 +138,7 @@ impl WiredCare {
                 Bounty::Nothing
             },
             is_testing: account.builds_nothing(),
-            tries_out: account.preferences.tries_rooms,
+            tries_out: account.preferences.tries_rooms(),
             owns_all: account.rank.holds(OWNS_ANY_ROOM),
         }
     }

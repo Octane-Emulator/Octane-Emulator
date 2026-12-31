@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 use octane_persistence::Version;
 use regex::Regex;
 
+use super::old_ranks::OLD;
 use super::schema::Schema;
 use super::scripts::Script;
 
@@ -164,7 +165,7 @@ impl Traces {
 }
 
 /// What each of them leaves behind for good, the oldest first.
-fn traces(scripts: &[Script]) -> Vec<(Version, Traces)> {
+fn traces(scripts: &[Script], is_old_gone: bool) -> Vec<(Version, Traces)> {
     let mut all: Vec<_> = scripts
         .iter()
         .map(|script| (script.version, Traces::of(script.text())))
@@ -172,6 +173,8 @@ fn traces(scripts: &[Script]) -> Vec<(Version, Traces)> {
     let (mut tables, mut columns) = (BTreeSet::new(), BTreeSet::new());
     // What any of them takes away after another has made it is no sign of that one, wherever it is made.
     let (mut dropped, mut dropped_columns) = (BTreeSet::new(), BTreeSet::new());
+    // This one the hotel takes away itself.
+    dropped.extend(is_old_gone.then(|| OLD.to_owned()));
     for (_, one) in all.iter().rev() {
         let gone = one.tables.iter().filter(|table| dropped.contains(*table));
         tables.extend(gone.cloned());
@@ -194,7 +197,7 @@ pub(super) fn look(
     is_asked: impl Fn(Version) -> bool,
     schema: &Schema,
 ) -> Findings {
-    let traces = traces(scripts);
+    let traces = traces(scripts, !schema.has_table(OLD));
     let asked: Vec<_> = traces
         .iter()
         .filter(|(version, _)| is_asked(*version))
@@ -299,17 +302,20 @@ mod tests {
             of.collect::<BTreeSet<_>>()
         };
         let list = |of: &BTreeSet<String>| of.iter().cloned().collect::<Vec<_>>().join(",");
-        let ours = all.iter().zip(traces(&all)).map(|(script, (_, one))| {
-            [
-                script.version.to_string(),
-                script.description.clone(),
-                list(&one.tables),
-                list(&words(&one.columns)),
-                list(&one.dropped_tables),
-                list(&words(&one.dropped_columns)),
-            ]
-            .join("\t")
-        });
+        let ours = all
+            .iter()
+            .zip(traces(&all, false))
+            .map(|(script, (_, one))| {
+                [
+                    script.version.to_string(),
+                    script.description.clone(),
+                    list(&one.tables),
+                    list(&words(&one.columns)),
+                    list(&one.dropped_tables),
+                    list(&words(&one.dropped_columns)),
+                ]
+                .join("\t")
+            });
         let ours = ours.collect::<Vec<_>>().join("\n");
         assert_eq!(format!("{:x}", Sha256::digest(&ours)), THEIRS, "{ours}");
     }

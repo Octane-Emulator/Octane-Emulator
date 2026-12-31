@@ -61,7 +61,11 @@ impl Hotel {
     }
 
     /// Somebody takes a bot out of the room they are in.
-    pub(super) fn pick_up_bot(&self, id: ConnectionId, bot: BotId) {
+    pub(super) fn pick_up_bot(&mut self, id: ConnectionId, bot: BotId) {
+        let Some((_, visit)) = self.whereabouts(id) else {
+            return;
+        };
+        let coming = self.visits.get(&visit).map_or(0, |v| v.fetching.bots);
         let Some(guest) = self.guest(id) else {
             return;
         };
@@ -69,8 +73,11 @@ impl Hotel {
         let licence = Licence {
             anywhere: rank.holds(DECORATES),
             without_limit: rank.holds(HAS_ANY_NUMBER)
-                || guest.bots.len() < self.house.bots.per_person,
+                || guest.bots.len().saturating_add(coming) < self.house.bots.per_person,
         };
+        if let Some(visit) = self.visits.get_mut(&visit) {
+            visit.fetching.bots = coming.saturating_add(1);
+        }
         self.act(id, |visit| Command::TakeBot(visit, bot, licence));
     }
 

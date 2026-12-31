@@ -7,6 +7,9 @@ use octane_game::Rights;
 /// How soon after a line the next may follow, in a hotel that asks for a pause.
 const PAUSE: Duration = Duration::from_millis(750);
 
+/// How long after somebody was reported for a word they are not again, for the staff know of it.
+const REPORT_EVERY: Duration = Duration::from_secs(60);
+
 /// How many lines there may be at once where a hotel gives them out.
 const BUDGET: i64 = 2;
 /// How often it gives out another, in milliseconds.
@@ -51,6 +54,8 @@ pub struct Pace {
     budget: Budget,
     /// How often they have said too much since they came in.
     floods: i32,
+    /// When they were last reported for a word.
+    reported: Option<Instant>,
 }
 
 impl Pace {
@@ -65,6 +70,17 @@ impl Pace {
         }
         self.last_line = Some(now);
         true
+    }
+
+    /// Whether the staff is to hear of a word they have used, which counts as having heard of it.
+    pub fn is_to_be_reported(&mut self, now: Instant) -> bool {
+        let is_recent = self
+            .reported
+            .is_some_and(|last| now.saturating_duration_since(last) < REPORT_EVERY);
+        if !is_recent {
+            self.reported = Some(now);
+        }
+        !is_recent
     }
 
     /// Whether they may hold up a habbicon in a room, which takes from what they may say if a hotel counts that. `millis`

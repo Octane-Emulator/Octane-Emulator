@@ -145,6 +145,46 @@ async fn the_first_gift_that_is_chosen_is_the_one_that_is_given() {
 }
 
 #[tokio::test]
+async fn a_gift_that_cannot_be_made_is_not_the_one_they_had() {
+    let world = World::open(generous(), |tables| {
+        hotel(tables);
+        tables.newcomers.gifts = ["1", "2"]
+            .map(|room| StarterGift {
+                what: Starter::Room(room.to_owned()),
+                picture: String::new(),
+            })
+            .into();
+        tables.sold = Some(Sold::NoRoom);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let pick = async |one: &mut Client, place| {
+        one.say(1822, |body| {
+            for number in [1, 1, 3, place] {
+                body.write_i32(number);
+            }
+        })
+        .await;
+    };
+    let tries = |tables: &Tables| tables.sales.len();
+    pick(&mut one, 0).await;
+    world.keeps(tries, 1).await;
+    let had = |tables: &Tables| tables.newcomers.rewarded.contains(&1);
+    world.keeps(had, false).await;
+    world.change(|tables| {
+        tables.sold = Some(Sold::Done {
+            room: 2,
+            name: String::new(),
+            paid: Vec::new(),
+            badges: Vec::new(),
+        });
+    });
+    pick(&mut one, 1).await;
+    assert_eq!(number(&one.until(FORWARD).await), 2);
+    world.keeps(had, true).await;
+}
+
+#[tokio::test]
 async fn whoever_has_seen_enough_is_left_alone() {
     let world = World::open(generous(), hotel).await;
     let mut one = world.log_in(1).await;

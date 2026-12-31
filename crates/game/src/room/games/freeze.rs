@@ -103,6 +103,8 @@ pub(super) struct FreezeGame {
 #[derive(Debug, Clone, Copy)]
 pub(in crate::room) struct Snowball {
     by: VisitId,
+    /// The round it was thrown in.
+    round: u32,
     at: Position,
     /// How far it reaches.
     reach: u32,
@@ -252,10 +254,15 @@ impl<C: Client> Room<C> {
         self.timetable.plan(LEAVES_AFTER, Task::TakeOut(visit));
     }
 
-    /// Somebody who has to leave the field gets to any exit.
+    /// Whether somebody plays anything by now who had to leave the field.
+    fn plays_again(&self, visit: VisitId) -> bool {
+        self.games.played_by(visit).is_some() || self.games.tag.played_by(visit).is_some()
+    }
+
+    /// Somebody who has to leave the field gets to any exit, unless they play again.
     pub(super) fn take_off_the_field(&mut self, visit: VisitId) {
         let who = Who::Visitor(visit);
-        if self.unit_of(who).is_none() {
+        if self.unit_of(who).is_none() || self.plays_again(visit) {
             return;
         }
         self.let_walk(who);
@@ -272,8 +279,12 @@ impl<C: Client> Room<C> {
         self.timetable.plan(FADES_AFTER, Task::Fade(visit));
     }
 
-    /// Somebody who has left the field glows no more.
+    /// Somebody who has left the field glows no more. Whoever plays again looks as their team does by now, and may have been
+    /// hit.
     pub(super) fn stop_glowing(&mut self, visit: VisitId) {
+        if self.plays_again(visit) {
+            return;
+        }
         let who = Who::Visitor(visit);
         if let Some(unit) = self.unit_of(who).map(crate::walking::Unit::id)
             && let Some(bearing) = self.bearing_of_mut(who)
@@ -359,6 +370,7 @@ impl<C: Client> Room<C> {
         if !plays || !is_free || ring(stands, at) > 1 {
             return;
         }
+        let round = freeze.round;
         let fighter = freeze.fighters.entry(visit).or_default();
         if !fighter.may_throw() {
             return;
@@ -369,6 +381,7 @@ impl<C: Client> Room<C> {
         self.show_anew(tile);
         let snowball = Snowball {
             by: visit,
+            round,
             at,
             reach,
         };
@@ -425,11 +438,11 @@ impl<C: Client> Room<C> {
         squares
     }
 
-    /// A snowball bursts, if whoever threw it still plays.
+    /// A snowball bursts, if whoever threw it still plays and no other round has begun since.
     pub(super) fn burst(&mut self, snowball: Snowball) {
         let rules = self.settings.freeze;
         let freeze = &mut self.games.freeze;
-        if freeze.game.team_of(snowball.by).is_none() {
+        if freeze.round != snowball.round || freeze.game.team_of(snowball.by).is_none() {
             return;
         }
         let fighter = freeze.fighters.entry(snowball.by).or_default();

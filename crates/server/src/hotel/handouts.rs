@@ -506,6 +506,9 @@ impl Hotel {
         answer(by, matches!(drawn, Drawn::Won(_)));
         let told = match drawn {
             Drawn::Won(winnings) => {
+                if let Some(order) = &draw.order {
+                    self.count_sold(order);
+                }
                 let told = packet::won(&winnings);
                 self.count_prize(room, &draw);
                 self.hand_out(&draw, winnings, now);

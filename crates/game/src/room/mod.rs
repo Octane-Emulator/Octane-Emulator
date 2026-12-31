@@ -131,7 +131,7 @@ pub use group::Keys;
 pub use guise::{Findings, Shape};
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
-pub use ledger::{Encounter, Entry, Ledger, Outfit};
+pub use ledger::{Encounter, Entry, Ledger, Lodged, Outfit};
 pub use letting::{Lease, Space};
 pub use load::{
     Figures as LoadFigures, Fitting, LoadCommand, Phase as LoadPhase, Piece as LoadPiece, Scenario,
@@ -1158,7 +1158,6 @@ impl<C: Client> Room<C> {
             Command::PickAll(visit) => self.pick_all(visit),
             Command::ReturnLoans(visit) => self.return_loans(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
-            Command::ReturnAll => self.return_all(),
             Command::ReturnTo(user) => self.return_to(user),
             Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Wear(visit, group, is_told) => self.wear(visit, group.as_ref(), is_told),
@@ -1259,8 +1258,16 @@ impl<C: Client> octane_runtime::Room for Room<C> {
         self.wired.interrupt();
         self.know_loans(&mut command);
         self.begin_wired();
+        let fetched = match &command {
+            Command::TakePet(visit, ..) => Some(Entry::Fetched(*visit, Lodged::Pet)),
+            Command::TakeBot(visit, ..) => Some(Entry::Fetched(*visit, Lodged::Bot)),
+            _ => None,
+        };
         if let Some(command) = self.hold_back(command) {
             self.obey(command);
+        }
+        if let Some(fetched) = fetched {
+            self.ledger.enter(fetched);
         }
         self.follow_up();
     }

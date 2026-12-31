@@ -241,6 +241,8 @@ pub enum Refusal {
     EnoughOfItToday(i32),
     /// They do not have the money.
     TooPoor,
+    /// Somebody has the copy of an edition already that it is for.
+    Taken,
     /// It cannot be made.
     Impossible,
 }

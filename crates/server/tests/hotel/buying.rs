@@ -34,6 +34,7 @@ const BADGE: u16 = 2493;
 const BUBBLE: u16 = 2580;
 const EFFECT: u16 = 2867;
 const OUT_OF_DATE: u16 = 3151;
+const RENEWED: u16 = 1866;
 const BREEDS: u16 = 3331;
 const CREDITS: u16 = 3475;
 const UNAVAILABLE: u16 = 3770;
@@ -459,6 +460,82 @@ async fn there_is_an_end_to_an_edition() {
             .collect::<Vec<_>>()
     });
     assert_eq!(numbers, [1, 2]);
+}
+
+#[tokio::test]
+async fn a_copy_that_was_sold_while_the_shop_was_read_again_is_not_in_the_way() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        with(tables, 1, |one| grant(one, "cmd_update_catalogue"));
+    })
+    .await;
+    let [mut one, _two] = together(&world).await;
+    buy(&mut one, 1, 9, "", 1).await;
+    one.until(BOUGHT).await;
+    // What is read says still that nobody has the first one.
+    talk(&mut one, ":update_catalogue").await;
+    one.until(RENEWED).await;
+    buy(&mut one, 1, 9, "", 1).await;
+    one.until(BOUGHT).await;
+    buy(&mut one, 1, 9, "", 1).await;
+    one.until(SOLD_OUT).await;
+    let numbers = world.change(|tables| {
+        let sold = tables.orders.iter();
+        sold.map(|order| order.edition.unwrap().number)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(numbers, [1, 2]);
+}
+
+#[tokio::test]
+async fn nobody_pays_for_nothing() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        // The bubble is not sold by this one any more, and an effect that is only for women is nothing for a man.
+        tables.bubbles.clear();
+        tables.catalogue[4].effect = 0;
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    for offer in [12, 5] {
+        buy(&mut one, 1, offer, "", 1).await;
+        assert_eq!(number(&one.until(FAILED).await), 0);
+    }
+    world.change(|tables| {
+        assert_eq!(tables.orders, []);
+        assert_eq!(tables.has(1, -1), 100);
+    });
+}
+
+#[tokio::test]
+async fn whatever_is_had_once_is_paid_for_once() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    // A badge, an effect for good and a bubble.
+    for offer in [4, 5, 12] {
+        buy(&mut one, 1, offer, "", 6).await;
+        one.until(BOUGHT).await;
+    }
+    world.change(|tables| {
+        let amounts: Vec<i32> = tables.orders.iter().map(|order| order.amount).collect();
+        assert_eq!(amounts, [1, 1, 1]);
+        assert_eq!(tables.has(1, -1), 91);
+    });
+}
+
+#[tokio::test]
+async fn nobody_buys_more_pets_at_once_than_they_may_have() {
+    let mut house = quick();
+    house.pets.per_person = 2;
+    let world = World::open(house, shop).await;
+    let mut one = world.log_in(1).await;
+    let rexy = "Rexy\n1\nFFFFFF";
+    buy(&mut one, 1, 7, rexy, 3).await;
+    one.until(ALERT).await;
+    assert_eq!(number(&one.until(UNAVAILABLE).await), 2);
+    buy(&mut one, 1, 7, rexy, 2).await;
+    one.until(BOUGHT).await;
+    world.change(|tables| assert_eq!(tables.pets.len(), 2));
 }
 
 #[tokio::test]

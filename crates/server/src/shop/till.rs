@@ -1,6 +1,6 @@
 //! What is bought, in the database.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use mysql::{Transaction, TxOpts, params};
 use octane_persistence::{PooledConn, Prepared};
@@ -30,6 +30,26 @@ const A_DAY: i64 = 86_400;
 const NOBODY: i32 = 0;
 /// How long the state of a box may be.
 const LONGEST_STATE: usize = 1000;
+
+/// What is being made for somebody, which is looked up when all of it is there.
+#[derive(Default)]
+struct Making {
+    /// The numbers of the furniture.
+    items: Vec<i32>,
+    /// What furniture begins as of which nothing is said.
+    begun: HashMap<i32, String>,
+}
+
+impl Making {
+    /// Puts the furniture with what somebody has got. None of it is a chest that has anything in it yet.
+    fn done(self, work: &mut Work<'_>, receipt: &mut Receipt) -> Result<(), StoreError> {
+        if !self.items.is_empty() {
+            let made = furniture::table::several(work, &self.items)?;
+            receipt.furniture.extend(made);
+        }
+        Ok(())
+    }
+}
 
 /// Gives somebody all of what they buy and takes what it costs, or neither.
 pub(crate) fn buy(
@@ -75,11 +95,13 @@ pub(crate) fn grant_within(
         unlocks: Vec::new(),
         now,
     };
+    let mut making = Making::default();
     for good in goods {
-        if !hand_over(work, (&order, user), good, fauna, receipt)? {
+        if !hand_over(work, (&order, user), good, fauna, (receipt, &mut making))? {
             return Ok(false);
         }
     }
+    making.done(work, receipt)?;
     Ok(true)
 }
 
@@ -98,13 +120,26 @@ pub(crate) fn buy_within(
     }
 
     let mut receipt = Receipt::default();
+    let mut making = Making::default();
     for good in &order.goods {
-        if !hand_over(work, (order, order.user), good, fauna, &mut receipt)? {
+        let to = (&mut receipt, &mut making);
+        if !hand_over(work, (order, order.user), good, fauna, to)? {
             return Ok(Outcome::Refused(Refusal::Impossible));
         }
     }
+    making.done(work, &mut receipt)?;
+    if order.bubble <= 0 {
+        // Nobody pays for what they have already, or for nothing.
+        let is_badge = |good: &Good| matches!(good, Good::Badge(_));
+        if order.goods.is_empty() {
+            return Ok(Outcome::Refused(Refusal::Impossible));
+        }
+        if receipt.badges.is_empty() && order.goods.iter().all(is_badge) {
+            return Ok(Outcome::Refused(Refusal::HasBadge));
+        }
+    }
     if !take_number(work, order, &receipt)? {
-        return Ok(Outcome::Refused(Refusal::Impossible));
+        return Ok(Outcome::Refused(Refusal::Taken));
     }
     if order.bubble > 0 {
         let given = work.exec_iter(
@@ -185,7 +220,9 @@ fn strike_within(
         match buy_within(work, order, fauna)? {
             Outcome::Done(receipt) => struck.receipts.push(*receipt),
             // Something of this one may have been made already, so all of it is undone.
-            Outcome::Refused(Refusal::Impossible) => return refused(Refusal::Impossible),
+            Outcome::Refused(refusal @ (Refusal::Impossible | Refusal::Taken)) => {
+                return refused(refusal);
+            }
             Outcome::Refused(refusal) => {
                 struck.refusal = Some(refusal);
                 break;
@@ -277,13 +314,19 @@ fn give_within(
     if !pay(work, order, &mut receipt)? {
         return Ok(Outcome::Refused(Refusal::TooPoor));
     }
+    let mut making = Making::default();
     for good in &order.goods {
-        if !hand_over(work, (order, NOBODY), good, fauna, &mut receipt)? {
+        let to = (&mut receipt, &mut making);
+        if !hand_over(work, (order, NOBODY), good, fauna, to)? {
             return impossible;
         }
     }
-    if receipt.furniture.is_empty() || !take_number(work, order, &receipt)? {
+    making.done(work, &mut receipt)?;
+    if receipt.furniture.is_empty() {
         return impossible;
+    }
+    if !take_number(work, order, &receipt)? {
+        return Ok(Outcome::Refused(Refusal::Taken));
     }
     let contents = receipt.furniture.iter().map(|item| item.id).collect();
     receipt.furniture = wrap(work, parcel, contents)?;
@@ -437,7 +480,7 @@ fn refusal(work: &mut Work<'_>, order: &Order) -> Result<Option<Refusal>, StoreE
             Good::Badge(code) if order.is_single && has_badge(work, order.user, code)? => {
                 return Ok(Some(Refusal::HasBadge));
             }
-            Good::Effect(effect) if order.way == Way::Mixed => {
+            Good::Effect(effect) if order.way == Way::Mixed || order.is_single => {
                 let lasts: Option<i32> = work.exec_first(
                     "SELECT duration FROM users_effects WHERE user_id = ? AND effect = ?",
                     (order.user, effect.number),
@@ -501,7 +544,7 @@ fn hand_over(
     (order, owner): (&Order, i32),
     good: &Good,
     fauna: &Fauna,
-    receipt: &mut Receipt,
+    (receipt, making): (&mut Receipt, &mut Making),
 ) -> Result<bool, StoreError> {
     match good {
         Good::Furniture {
@@ -524,21 +567,16 @@ fn hand_over(
             {
                 return Ok(false);
             }
-            let first = furnish(work, (order, owner), *article, state)?;
+            let first = furnish(work, (order, owner), *article, state, making)?;
             if let Some(mark) = guild {
                 receipt.forums.extend(mark_as_of(work, first, *mark)?);
             }
             if *is_pair {
-                let second = furnish(work, (order, owner), *article, state)?;
+                let second = furnish(work, (order, owner), *article, state, making)?;
                 work.exec_drop(
                     "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
                     (first, second),
                 )?;
-                for item in [first, second] {
-                    let item = furniture::table::one(work, item)?;
-                    receipt.furniture.extend(item);
-                }
-                return Ok(true);
             }
             if *is_hopper {
                 work.exec_drop(
@@ -546,9 +584,6 @@ fn hand_over(
                     (first, article),
                 )?;
             }
-            receipt
-                .furniture
-                .extend(furniture::table::one(work, first)?);
         }
         Good::Badge(code) => {
             receipt.badges.extend(award(work, order.user, code)?);
@@ -678,13 +713,24 @@ fn furnish(
     (order, owner): (&Order, i32),
     article: i32,
     state: &str,
+    making: &mut Making,
 ) -> Result<i32, StoreError> {
     let limited = order.edition.map_or_else(
         || "0:0".to_owned(),
         |edition| format!("{}:{}", edition.of, edition.number),
     );
-    let state = begun(work, article, state)?;
+    let known = making.begun.get(&article).filter(|_| state.is_empty());
+    let state = if let Some(known) = known {
+        known.clone()
+    } else {
+        let begins = begun(work, article, state)?;
+        if state.is_empty() {
+            making.begun.insert(article, begins.clone());
+        }
+        begins
+    };
     let item = write_item(work, (owner, article), &state, &limited)?;
+    making.items.push(item);
     if let Some(until) = order.rented_until {
         work.exec_drop("UPDATE items SET expires = ? WHERE id = ?", (until, item))?;
     }

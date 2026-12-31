@@ -78,7 +78,8 @@ impl Hotel {
     pub(super) fn screening(&mut self, news: Screening) {
         match news {
             Screening::Listed(Ok(listed)) => {
-                self.ask_youtube(move |youtube| Screening::Read(youtube.playlists(listed)));
+                let known = Arc::clone(&self.playlists);
+                self.ask_youtube(move |youtube| Screening::Read(youtube.playlists(listed, &known)));
             }
             Screening::Listed(Err(error)) => {
                 tracing::error!(%error, "it is not known which playlists there are");
@@ -146,10 +147,11 @@ impl Hotel {
                 return;
             }
         };
-        Arc::make_mut(&mut self.playlists).add(number, playlist);
-        self.desk.note(MOVABLES, "a playlist", move |store| {
-            store.add_playlist(number, &id)
-        });
+        if Arc::make_mut(&mut self.playlists).add(number, playlist) {
+            self.desk.note(MOVABLES, "a playlist", move |store| {
+                store.add_playlist(number, &id)
+            });
+        }
         let done = "The playlist has been added successfully!";
         let done = self
             .texts

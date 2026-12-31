@@ -176,21 +176,6 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A year has other clocks in another file.** What a time in 1901 is by the clocks of Amsterdam depends on which list of time zones a program
   has. Leave numbers that stand for such times out of a recording.
 
-- **Whatever somebody was told while their line was down is lost, and nobody says so.** They were still in their trade when they came back, and the other had changed what was on the table meanwhile. Their client
-  showed the old offer. For anything that goes on without somebody, ask what they see when they are back, also if it has ended by then.
-- **What is on its way from one place to another is in neither.** A ticket is gone from the database before its player is in the hotel, and whoever asked both in turn was told by both that they had never heard of it. The one that
-  has begun with something has to say so, and have whoever asks wait.
-- **A list of where things are may leave some out that everybody finds all the same.** The list of what is in which bundle has the back of the hair for less than half of all hair. Clients load the bundle for the front and find both, so
-  nobody ever saw what was missing. Count what a list names against what is really in the files.
-- **That something is written down does not mean that it holds.** The switch for trying rooms out is part of a text that is kept for the client. The emulator reads that text when somebody comes in and leaves the switch off on purpose, in
-  a line that is easily taken for the usual beginning of a field.
-- **What cannot be told must not have happened.** A packet that was too long was noted in the log and dropped, and the change it told of stood. In a trade somebody could give their things for what was no longer on the table. Where two agree on
-  something, make the packet first, and do nothing if there is none. Try each list with as much in it, and as much written on each piece, as the database holds.
-- **Whoever is asked again has not answered yet.** A yes was taken back, and that it had been for good was kept beside it. The clients asked both once more, and one of the answers was there already. Whatever has a client ask anew has to let
-  go of the earlier answer.
-- **Told is not heard.** What was said on a line that dropped a moment later was taken for known. A client has heard something once it has answered what it was asked after that; until then it is kept.
-- **A test with the store in memory says nothing of what is read from the database.** The switch for trying rooms out was mended and tested, and with the old line back in `table.rs` every test passed still. Put the fault back where it was, and not only somewhere on the way.
-
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes
@@ -303,3 +288,37 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   time that is counted from now in the middle of what it is rounded to.
 - **A key that looks like its own may be somebody else's.** Friends, groups, the pads of the soundboard and the log of chests each had a constant for their key at the desk, and all four were the same number, so each waited for the
   others, and all of them for the hourly cleaning. Before taking a number, look at which are taken; and what may take long goes in small parts, for others to come in between.
+- **Taking something back takes back all that rests on it.** Somebody who had confirmed a trade and then took back that they accept still counted as having confirmed, so the trade went through without them. When a step is undone, go
+  through everything that was only said because of that step. The same goes for what belongs to whoever has a thing: a promise ended when its statue was traded, and not when it was sold, which is the other way for it to change hands.
+- **What was read is old by the time it is used.** The shop was read again while somebody was buying a limited copy, and the copy was in the new shop as one that was left. Whoever got its number next was refused, it was put back, and the
+  edition could never be sold out. When something is swapped for what the database said a while ago, look at what was on its way meanwhile, and tell "it is gone" from "it went wrong": only the second is to be put back.
+- **How fast a question is depends on what the database guesses.** A page of the log of chests took more than a second, and a clever question took two thousandths of one. In a table that had just been filled, whose numbers the database
+  had not counted yet, the same clever question went on for minutes. Measure on tables that nobody has analysed as well, and prefer plain questions with one way to answer them, even if the program has to do the rest.
+- **What was looked at has to be what is taken.** The recycler looked whether somebody had eight things, and then took those that could be taken. What lay on the table of a trade they had, and it could not be taken, so they got a box for
+  nothing, as often as they liked. The emulator takes such things out of the inventory, so there it never came up. Ask for what is to be given up in the same way as it is taken, and never let a list leave out what it could not take
+  without looking at how many are left.
+- **A limit has to count what is on its way.** Somebody who might keep two bots asked for ten in one go and had eleven, for each time they were counted before the last had come. The same went for boxes and seeds: a room for ten pets took
+  as many as were opened at once. The emulator does one thing after the other, and so counts right without a thought. Wherever something is asked for here and answered later, count what has been asked for as well, and have an answer come
+  whatever becomes of it. A test only shows this if it sends everything in one go; one after the other, it passed.
+- **What was planned for later has to ask whether it is still meant.** A snowball burst two seconds after it was thrown, whichever round there was by then, and somebody who was out was taken off the field even if they played again. The
+  same goes for the database: a reward was handed out because the hotel remembered that it was still to be had, and somebody who came back quickly was remembered as they had been before. Whatever happens after a while says what it was
+  meant for, and looks whether that is still so.
+- **A name that is copied is not a thing that is understood.** "Kick all" in the staff's window sent the furniture home and left the people, for the emulator calls `ejectAll` there, and that is about furniture. It was carried over to the
+  letter, with a remark that said so, and nobody held it against what the button says and asks. When what is copied does something odd, look at what whoever presses it is told, before calling it the emulator's way.
+- **A table that was replaced is still in use until it is gone.** The ranks had been moved to a table of their own, and the website went on reading and writing the old one. Staff changed a rank there, were told that the hotel used it now,
+  and nothing changed. As long as both are there nobody sees it, for nothing fails. When something is moved, move everybody who uses it, look for its name in every program that is on the same database, and take the old one away.
+- **Undoing something undoes every place it is kept.** A mute was in the settings and in what was done to somebody, and lifting it cleared only the first. The second put it back at the next login.
+- **What holds something has to give it back when it goes.** Chests were emptied before they were recycled, and jukeboxes were not, for the discs are in a table of their own and nothing on the jukebox says so. Whenever something is done
+  away with, look for every table that names it.
+- **An answer that is too long is no answer.** Everything somebody asked for was put in one message, and beyond a length nothing at all was sent; whoever had collected the most saw nothing. Where a list grows with what somebody has, try it with
+  as much as they can have.
+- **What is hidden is hidden everywhere or nowhere.** An invisible room was left out of the tabs, and was there for whoever asked for one block of a tab by its name, typed a text in it, or used a list of an older client. The rule stood in
+  each list by itself, and the emulator had put it in where somebody had noticed. Look for every way to the same thing, and have them all go through one rule.
+- **What is not shown can still be asked for.** The page of the club left the cheaper offers out, and sold them to whoever sent their number. What is left out of a list has to be refused by whatever sells from it, and best by the very
+  same rule: one function that both of them ask.
+- **What is done once a month may be a year behind.** The date of the next payday was moved on by one month at a time, and a hotel that had been closed held them all one after another. Whatever comes back at set times has to know what
+  to do about those it missed.
+- **What costs nothing is done without end.** Lines that the filter hid were thrown away before anybody counted them, and so somebody could have the staff called for each of a thousand. Whatever has an effect, even one that nobody in
+  the room sees, has to count towards how much somebody may do.
+- **Take out until there is nothing left to take out.** Colours were taken out of a line once, and what remained of `@r@red@ed@` was a colour. Whatever is removed from a text can put together what was to be removed, so look again
+  after it, and look at what the client reads rather than at what the emulator takes out.

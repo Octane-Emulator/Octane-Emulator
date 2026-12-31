@@ -122,7 +122,7 @@ impl Hotel {
             .catalogue
             .items(nest.into_iter().collect(), now.seconds());
         self.studio.show(nest.iter().map(|nest| &nest.definition));
-        if self.open.contains_key(&room) {
+        if self.hears(room) {
             let nest = nest.into_iter().next();
             let unpacked = Box::new(Unpacked { pet, nest });
             self.tell_room(room, Command::Unpack(item, unpacked));

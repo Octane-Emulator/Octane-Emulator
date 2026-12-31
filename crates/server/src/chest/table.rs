@@ -1,6 +1,7 @@
 //! Chests in the tables `wired_chests`, `wired_chest_items`, `wired_chest_transactions` and `wired_chest_notifications`.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
 
 use mysql::prelude::Queryable;
 use mysql::{Params, Transaction, TxOpts, Value, params};
@@ -36,9 +37,6 @@ const NAME_LENGTH: usize = 64;
 
 /// How long what is said of a transaction is at most.
 const ABOUT_LENGTH: usize = 255;
-
-/// What two lines have in common that are about the same thing.
-const DEED: &str = "IF(transaction_key = 0, -id, transaction_key)";
 
 /// What a copy of furniture is made of, wherever it is.
 const MAKE: &str =
@@ -222,67 +220,44 @@ impl ChestRecords for MySqlStore {
                 (query.room, query.now.saturating_sub(KEPT_FOR)),
             )?;
         }
-        let mut which = "room_id = ?".to_owned();
-        let mut values: Vec<Value> = vec![query.room.into()];
-        if let Some(keeps) = query.about {
-            which.push_str(" AND chest_kind = ?");
-            values.push(keeps.number().into());
-        }
-        if query.chest.get() > 0 {
-            which.push_str(" AND ");
-            which.push_str(DEED);
-            which.push_str(
-                " IN (SELECT IF(c.transaction_key = 0, -c.id, c.transaction_key) \
-                     FROM wired_chest_transactions c WHERE c.room_id = ? AND c.chest_id = ?)",
-            );
-            values.extend([query.room.into(), query.chest.get().into()]);
-        }
-        let total: Option<i32> = conn.exec_first(
-            format!("SELECT COUNT(DISTINCT {DEED}) FROM wired_chest_transactions WHERE {which}"),
-            values.clone(),
-        )?;
-        let total = total.unwrap_or_default();
+        let firsts = firsts(&mut conn, query)?;
+        let total = i32::try_from(firsts.len()).unwrap_or(i32::MAX);
         let pages = total.saturating_add(query.size).saturating_sub(1);
         let number = query.number.min(pages.div_euclid(query.size.max(1)).max(1));
-        values.push(query.size.into());
-        values.push(number.saturating_sub(1).saturating_mul(query.size).into());
-        let rows: Vec<mysql::Row> = conn.exec(
-            format!(
-                "SELECT MIN(id) AS deed, MAX(method) AS method, MAX(source) AS source, \
-                     MAX(definition_info) AS about, MAX(user_id) AS user, MAX(user_name) AS name, \
-                     MAX(timestamp) AS at, COUNT(DISTINCT chest_id) AS chests, \
-                     CAST(SUM(IF(chest_kind = 1, withdrawn, 0)) AS SIGNED) AS furniture_out, \
-                     CAST(SUM(IF(chest_kind = 1, deposited, 0)) AS SIGNED) AS furniture_in, \
-                     CAST(SUM(IF(chest_kind = 0, withdrawn, 0)) AS SIGNED) AS coins_out, \
-                     CAST(SUM(IF(chest_kind = 0, deposited, 0)) AS SIGNED) AS coins_in \
-                 FROM wired_chest_transactions WHERE {which} \
-                 GROUP BY {DEED} ORDER BY deed DESC LIMIT ? OFFSET ?"
-            ),
-            values,
-        )?;
-        let deeds: Result<Vec<Summary>, StoreError> = rows
-            .into_iter()
-            .map(|row| summary(query.room, &mut Columns(row)))
-            .collect();
+        let skipped = number.saturating_sub(1).saturating_mul(query.size);
+        let place = |number: i32| usize::try_from(number).unwrap_or(0);
+        let shown = firsts.iter().skip(place(skipped)).take(place(query.size));
+        let shown: Vec<First> = shown.copied().collect();
         Ok(Overview {
             total,
             number,
             size: query.size,
-            deeds: deeds?,
+            deeds: summaries(&mut conn, query, &shown)?,
         })
     }
 
     fn chest_details(&self, room: i32, id: i32) -> Result<Option<Details>, StoreError> {
-        let rows: Vec<mysql::Row> = self.conn()?.exec(
+        let mut conn = self.conn()?;
+        let key: Option<i64> = conn.exec_first(
+            "SELECT transaction_key FROM wired_chest_transactions WHERE id = ? AND room_id = ?",
+            (id, room),
+        )?;
+        let Some(key) = key else {
+            return Ok(None);
+        };
+        let (which, number) = if key == 0 {
+            ("id", id.into())
+        } else {
+            ("transaction_key", key)
+        };
+        let rows: Vec<mysql::Row> = conn.exec(
             format!(
                 "SELECT id, chest_id, chest_kind, transaction_type, source, user_id, user_name, \
                      withdrawn, deposited, details, timestamp, transaction_key, method, \
                      definition_info \
-                 FROM wired_chest_transactions WHERE room_id = ? AND {DEED} = \
-                     (SELECT {DEED} FROM wired_chest_transactions WHERE id = ? AND room_id = ?) \
-                 ORDER BY id"
+                 FROM wired_chest_transactions WHERE room_id = ? AND {which} = ? ORDER BY id"
             ),
-            (room, id, room),
+            (room, number),
         )?;
         let lines: Result<Vec<(i32, Line)>, StoreError> = rows
             .into_iter()
@@ -359,6 +334,101 @@ impl ChestRecords for MySqlStore {
             })
             .collect()
     }
+}
+
+/// The first line of something that was done with chests: its number, and what all lines of that have in common, or zero if it is
+/// the only one.
+type First = (i32, i64);
+
+/// The first line of each thing that a page can be of, the last thing first.
+///
+/// A busy room has hundreds of thousands of lines. Having the database put all of them together, to show a hundred, takes it more
+/// than a second, and telling the numbers of all of them a tenth of that.
+fn firsts(conn: &mut Conn, query: &Query) -> Result<Vec<First>, StoreError> {
+    let keeps = query.about.map(Keeps::number);
+    let is_of_one_chest = query.chest.get() > 0;
+    let mut firsts: Vec<First> = if is_of_one_chest {
+        conn.exec(
+            "SELECT id, transaction_key FROM wired_chest_transactions \
+             WHERE room_id = ? AND chest_id = ? AND (? OR chest_kind = ? OR transaction_key <> 0)",
+            (
+                query.room,
+                query.chest.get(),
+                keeps.is_none(),
+                keeps.unwrap_or_default(),
+            ),
+        )?
+    } else if let Some(keeps) = keeps {
+        conn.exec(
+            "SELECT id, transaction_key FROM wired_chest_transactions \
+             WHERE room_id = ? AND chest_kind = ?",
+            (query.room, keeps),
+        )?
+    } else {
+        conn.exec(
+            "SELECT id, transaction_key FROM wired_chest_transactions WHERE room_id = ?",
+            (query.room,),
+        )?
+    };
+    if is_of_one_chest && let Some(keeps) = keeps {
+        // Those that other chests had a part in as well count if one of all those is for that.
+        let such: HashSet<i64> = conn.exec_fold(
+            "SELECT transaction_key FROM wired_chest_transactions \
+             WHERE room_id = ? AND chest_kind = ? AND transaction_key <> 0",
+            (query.room, keeps),
+            HashSet::new(),
+            |mut such, key: i64| {
+                such.insert(key);
+                such
+            },
+        )?;
+        firsts.retain(|(_, key)| *key == 0 || such.contains(key));
+    }
+    firsts.sort_unstable_by_key(|&(id, key)| (key, id));
+    firsts.dedup_by(|(_, key), (_, before)| *key != 0 && key == before);
+    firsts.sort_unstable_by_key(|&(id, _)| Reverse(id));
+    Ok(firsts)
+}
+
+/// What was done, by the lines that stand for it.
+fn summaries(conn: &mut Conn, query: &Query, firsts: &[First]) -> Result<Vec<Summary>, StoreError> {
+    if firsts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let is_alone = |(_, key): &&First| *key == 0;
+    let (alone, together): (Vec<_>, Vec<_>) = firsts.iter().partition(is_alone);
+    let alone: Vec<Value> = alone.iter().map(|(id, _)| id.into()).collect();
+    let together: Vec<Value> = together.iter().map(|(_, key)| key.into()).collect();
+    let mut found = Vec::new();
+    for (which, numbers) in [("id", alone), ("transaction_key", together)] {
+        if numbers.is_empty() {
+            continue;
+        }
+        let marks = vec!["?"; numbers.len()].join(", ");
+        let about = query.about.map_or("", |_| " AND chest_kind = ?");
+        let mut values = vec![Value::from(query.room)];
+        values.extend(numbers);
+        values.extend(query.about.map(|keeps| Value::from(keeps.number())));
+        let rows: Vec<mysql::Row> = conn.exec(
+            format!(
+                "SELECT MIN(id) AS deed, MAX(method) AS method, MAX(source) AS source, \
+                     MAX(definition_info) AS about, MAX(user_id) AS user, MAX(user_name) AS name, \
+                     MAX(timestamp) AS at, COUNT(DISTINCT chest_id) AS chests, \
+                     CAST(SUM(IF(chest_kind = 1, withdrawn, 0)) AS SIGNED) AS furniture_out, \
+                     CAST(SUM(IF(chest_kind = 1, deposited, 0)) AS SIGNED) AS furniture_in, \
+                     CAST(SUM(IF(chest_kind = 0, withdrawn, 0)) AS SIGNED) AS coins_out, \
+                     CAST(SUM(IF(chest_kind = 0, deposited, 0)) AS SIGNED) AS coins_in \
+                 FROM wired_chest_transactions WHERE room_id = ? AND {which} IN ({marks}){about} \
+                 GROUP BY {which}"
+            ),
+            values,
+        )?;
+        for row in rows {
+            found.push(summary(query.room, &mut Columns(row))?);
+        }
+    }
+    found.sort_by_key(|deed| Reverse(deed.id));
+    Ok(found)
 }
 
 /// What has come of giving back what was in a chest.

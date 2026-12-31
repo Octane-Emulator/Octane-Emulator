@@ -391,15 +391,22 @@ impl Stall {
         held
     }
 
-    /// What they have sold and have not been paid for, and how much that is. Leaves out those it is busy with.
-    pub(crate) fn owed(&self) -> (Vec<i32>, i32) {
-        let owed = self.offers.values().filter(|offer| offer.is_owed());
-        let owed: Vec<i32> = owed
-            .filter(|offer| !self.busy.contains(&offer.id))
-            .map(|offer| offer.id)
-            .collect();
-        let price = self.price_of(&owed);
-        (owed, price)
+    /// What they have sold and can be paid for now that they have this much, and how much that is. The rest waits: nobody can
+    /// have more than can be counted. Leaves out those it is busy with.
+    pub(crate) fn owed(&self, has: i32) -> (Vec<i32>, i32) {
+        let room = i32::MAX.saturating_sub(has.max(0));
+        let (mut owed, mut sum) = (Vec::new(), 0_i32);
+        for offer in self.offers.values().filter(|offer| offer.is_owed()) {
+            let with_it = sum.checked_add(offer.price).filter(|&sum| sum <= room);
+            let Some(with_it) = with_it.filter(|_| offer.price >= 0) else {
+                continue;
+            };
+            if !self.busy.contains(&offer.id) {
+                owed.push(offer.id);
+                sum = with_it;
+            }
+        }
+        (owed, sum)
     }
 
     /// How much these are, taken together. One for less than nothing makes it nothing.
@@ -635,6 +642,8 @@ pub struct Posting {
     pub takes_token: bool,
     /// How many they may have for sale at once, and for how many seconds each is, for collectibles.
     pub collectible: Option<(i32, i64)>,
+    /// The statues among them, whose promises are over, each with what is on it from now on if that changes.
+    pub statues: Vec<(i32, Option<String>)>,
     /// When, in seconds since 1970.
     pub now: i64,
 }
@@ -786,6 +795,29 @@ mod tests {
         let left = stall.hold(|_| true);
         assert_eq!(left.len(), 1);
         assert_eq!(left.first().map(|offer| offer.sold), Some(9));
+    }
+
+    #[test]
+    fn nobody_is_paid_more_than_they_can_have() {
+        let mut stall = Stall::default();
+        let sold = |id, price| Offer {
+            price,
+            state: State::Sold,
+            ..offer(id, 0)
+        };
+        stall.fill(vec![
+            sold(1, i32::MAX - 100),
+            sold(2, 60),
+            sold(3, 30),
+            sold(4, -5),
+            offer(5, 0),
+        ]);
+        assert_eq!(stall.owed(0), (vec![1, 2, 3], i32::MAX - 10));
+        assert_eq!(stall.owed(50), (vec![1, 3], i32::MAX - 70));
+        assert_eq!(stall.owed(i32::MAX - 60), (vec![2], 60));
+        assert_eq!(stall.owed(i32::MAX), (vec![], 0));
+        stall.hold(|offer| offer.id == 1);
+        assert_eq!(stall.owed(0), (vec![2, 3], 90));
     }
 
     #[test]

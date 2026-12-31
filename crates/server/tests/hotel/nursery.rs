@@ -111,6 +111,33 @@ async fn a_seed_becomes_a_plant() {
 }
 
 #[tokio::test]
+async fn a_plant_goes_by_its_looks_whatever_it_is_called() {
+    let world = World::with(|tables| {
+        garden(tables);
+        tables.shelter(grown(43), 0, 0, 0);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut called = async |new: Option<&str>| {
+        if let Some(new) = new {
+            one.say(10300, |body| {
+                body.write_i32(43);
+                body.write_string(new).unwrap();
+            })
+            .await;
+        }
+        ask(&mut one, 3095, &[]).await;
+        let shown = one.until(PETS).await;
+        let mut body = PacketReader::new(&shown);
+        let numbers: [i32; 4] = std::array::from_fn(|_| body.read_i32().unwrap());
+        assert_eq!(numbers, [1, 1, 1, 43]);
+        body.read_string().unwrap().into_owned()
+    };
+    let before = called(None).await;
+    assert_eq!(called(Some("Rosie")).await, before);
+}
+
+#[tokio::test]
 async fn two_plants_of_one_leave_a_seed() {
     let world = World::with(garden).await;
     let mut one = world.log_in(1).await;

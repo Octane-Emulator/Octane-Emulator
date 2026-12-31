@@ -36,6 +36,13 @@ impl NewcomerRecords for MySqlStore {
         Ok(claimed.affected_rows() == 1)
     }
 
+    fn return_starter_gift(&self, user: i32) -> Result<(), StoreError> {
+        Ok(self.conn()?.exec_drop(
+            "UPDATE users_settings SET nux_reward = 0 WHERE user_id = ? LIMIT 1",
+            (user,),
+        )?)
+    }
+
     fn toured(&self, user: i32, tour: Tour) -> Result<(), StoreError> {
         let is_over = if tour.is_over { "1" } else { "0" };
         Ok(self.conn()?.exec_drop(

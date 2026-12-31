@@ -202,12 +202,16 @@ impl Hotel {
 
     /// Shows everybody out of the room.
     pub(super) fn empty_room(&self, by: &Typist, typed: &Typed) {
-        let people = self.people_in(by.room);
         if typed.arguments() > 0 {
             let text = format!("{}\r\n-{}", typed.text(0), by.name);
-            self.tell_each(people.iter().copied(), &packet::alert(&text));
+            self.tell_each(self.people_in(by.room), &packet::alert(&text));
         }
-        for id in people {
+        self.show_all_out(by.room);
+    }
+
+    /// Shows everybody out of a room, but for its owner and those who can never be.
+    pub(in crate::hotel) fn show_all_out(&self, room: i32) {
+        for id in self.people_in(room) {
             if self.can_be_shown_out(id) {
                 self.tell_each([id], &packet::kicked());
                 self.have(id, Order::GetOut);

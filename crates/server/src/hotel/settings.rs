@@ -23,6 +23,8 @@ pub enum Change {
         room: i32,
         /// Under which category.
         category: i32,
+        /// Who may trade in it.
+        trade_mode: i32,
     },
     /// Everything its owner can set in its window.
     Settings(Box<Revised>),
@@ -134,8 +136,12 @@ impl Hotel {
         }
         match change {
             Change::Wired(rules) => self.wired_rules_changed(&rules),
-            Change::Listing { room, category } => {
-                self.reclassify(room, category);
+            Change::Listing {
+                room,
+                category,
+                trade_mode,
+            } => {
+                self.reclassify(room, category, trade_mode);
                 self.tell_each(self.people_in(room), &estate::packet::changed(room));
                 self.tell(id, estate::packet::saved(room));
             }

@@ -235,19 +235,6 @@ fn a_new_account_has_all_that_everybody_begins_with() {
     );
     assert_eq!(hotel.ask(&inside), "20|1|2|4|1|1");
 
-    // The room of a newcomer is called after them, if the one it is made like has a place for that.
-    hotel.run(
-        "UPDATE room_templates SET name = '%username%s flat', room_description = 'By %username%' \
-         WHERE template_id = 4",
-    );
-    let user = hotel
-        .store
-        .join(&newcomer("Di", "di@y.z", 4), &welcome)
-        .unwrap();
-    let called =
-        format!("SELECT CONCAT(name, '|', description) FROM rooms WHERE owner_id = {user}");
-    assert_eq!(hotel.ask(&called), "Dis flat|By Di");
-
     // A room that is not to be had is no reason to turn somebody away.
     let other = hotel
         .store

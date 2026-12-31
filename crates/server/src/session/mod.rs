@@ -72,7 +72,6 @@ mod words;
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::Arc;
-use std::sync::mpsc::SyncSender;
 use std::time::Instant;
 
 use octane_game::room::pet::Words;
@@ -173,8 +172,6 @@ pub(crate) struct Session {
     pub(crate) stage: Stage,
     /// The ticket it came with, until a web page has asked whose it was.
     pub(crate) ticket: Option<Ticket>,
-    /// The web pages that have asked whose it is while that was being found out.
-    pub(crate) asked_whose: Vec<SyncSender<Option<i32>>>,
     /// The connection it is on, by whichever it is known.
     pub(crate) line: ConnectionId,
     /// How long it takes to answer, once it has.
@@ -256,8 +253,6 @@ pub(crate) struct Guest {
     pub(crate) searched_at: Option<Instant>,
     /// When they last began a trade, or else came in.
     pub(crate) traded_at: Instant,
-    /// How their last trade has ended, for as long as they may not have heard it.
-    pub(crate) trade_ended: Option<crate::trade::Ending>,
     /// When they last wrote to a friend.
     pub(crate) wrote_at: Option<Instant>,
     /// When they last bought something, in seconds since 1970.
@@ -308,7 +303,6 @@ impl Guest {
             own_figure: None,
             searched_at: None,
             traded_at: Instant::now(),
-            trade_ended: None,
             wrote_at: None,
             bought_at: 0,
             gave_at: 0,
@@ -422,6 +416,14 @@ impl Place {
         }
     }
 
+    /// The room they are at the door of, as it was looked up.
+    pub(crate) fn record_mut(&mut self) -> Option<&mut RoomRecord> {
+        match self {
+            Self::AtDoor(at) | Self::AtOpening(at) => Some(&mut at.0),
+            _ => None,
+        }
+    }
+
     /// What holds for the boxes in a room they are at the door of is something else now.
     pub(crate) fn hold_to(&mut self, rules: &Regulations) {
         if let Self::AtDoor(at) | Self::AtOpening(at) = self {
@@ -532,7 +534,6 @@ impl Session {
     pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
             ticket: None,
-            asked_whose: Vec::new(),
             line: outbound.id(),
             visitor,
             is_counted: true,
@@ -592,11 +593,6 @@ impl Session {
     pub(crate) fn drop_line(&mut self) {
         self.stage = Stage::Over;
         self.outbound = None;
-    }
-
-    /// Whether this ticket is being looked up for whoever is on it.
-    pub(crate) fn is_checked_with(&self, ticket: &Ticket) -> bool {
-        matches!(self.stage, Stage::Checking) && self.ticket.as_ref() == Some(ticket)
     }
 
     /// Whoever is in, to look at.

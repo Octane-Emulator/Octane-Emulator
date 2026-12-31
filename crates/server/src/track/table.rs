@@ -192,7 +192,8 @@ pub(crate) fn of(conn: &mut Conn, user: i32) -> Result<Journeys, StoreError> {
     Ok(journeys)
 }
 
-/// Writes down how many points somebody has on a track, and whether they have paid for more of it. Nobody loses that.
+/// Writes down how many points somebody has on a track, and whether they have paid for more of it. Nobody loses that, nor
+/// the points that came with it if whoever writes this does not know of them yet.
 pub(crate) fn keep_points(
     conn: &mut Conn,
     user: i32,
@@ -202,7 +203,8 @@ pub(crate) fn keep_points(
 ) -> Result<(), StoreError> {
     conn.exec_drop(
         "INSERT INTO users_reward_tracks (user_id, track_id, points, premium) VALUES (?, ?, ?, ?) \
-         ON DUPLICATE KEY UPDATE points = VALUES(points), \
+         ON DUPLICATE KEY UPDATE \
+             points = IF(premium > VALUES(premium), GREATEST(points, VALUES(points)), VALUES(points)), \
              premium = GREATEST(premium, VALUES(premium))",
         (user, track, points, has_paid),
     )?;

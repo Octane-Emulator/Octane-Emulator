@@ -276,6 +276,12 @@ impl Plan {
         }
     }
 
+    /// Whether anybody may have it there. A deal is only for those who are offered it, and in no window.
+    #[must_use]
+    pub const fn is_sold_in(&self, window: i32, care: &ClubCare) -> bool {
+        !self.is_a_deal && self.is_in(window, care)
+    }
+
     /// What this many of it come to. `None` when that is no number, or below nothing.
     #[must_use]
     pub fn times(&self, amount: i32) -> Option<Bill> {
@@ -360,7 +366,7 @@ impl Plans {
     pub fn shown_in(&self, window: i32, care: &ClubCare) -> impl Iterator<Item = &Plan> {
         self.all
             .iter()
-            .filter(move |plan| !plan.is_a_deal && plan.is_in(window, care))
+            .filter(move |plan| plan.is_sold_in(window, care))
     }
 
     fn usual(&self) -> impl Iterator<Item = &Plan> {

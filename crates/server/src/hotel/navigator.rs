@@ -14,6 +14,7 @@ use crate::navigator::older::{self, Around, Listed, Older};
 use crate::navigator::{
     Browser, MOST_SEARCHES, Results, Saved, Seeker, Shelf, Shown, Window, browse, is_same, packet,
 };
+use crate::room::Access;
 use crate::session::{Guest, NavigatorRequest, Stay};
 use crate::store::StoreError;
 
@@ -241,7 +242,7 @@ impl Hotel {
         let Some(guest) = self.guest(id) else {
             return;
         };
-        let seeker = self.seeker(guest, now);
+        let (seeker, sees_hidden) = (self.seeker(guest, now), sees_hidden(guest));
         let publics = self.directory.publics.iter();
         let publics = publics.filter(|public| heading <= 0 || public.id == heading);
         let rooms: Vec<i32> = publics.flat_map(|public| public.rooms.clone()).collect();
@@ -253,7 +254,11 @@ impl Hotel {
                     tracing::error!(%error, "nobody knows which rooms are full");
                     Vec::new()
                 });
-                let rooms = rooms.iter().filter(|room| room.people < room.max_users);
+                let rooms = rooms.iter().filter(|room| {
+                    // One that is hidden would let nobody in, and not say so.
+                    let is_open = sees_hidden || room.access != Access::Invisible;
+                    is_open && room.people < room.max_users
+                });
                 let rooms: Vec<i32> = rooms.map(|room| room.id).collect();
                 let any = i32::try_from(rooms.len()).map(crate::prize::luck());
                 let any = any.ok().and_then(|any| usize::try_from(any).ok());

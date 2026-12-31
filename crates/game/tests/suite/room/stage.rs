@@ -124,6 +124,9 @@ impl Pages {
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
+        if matches!(entry, Entry::Fetched(..)) {
+            return;
+        }
         let feat = match &entry {
             Entry::Feat(feat) => {
                 let (user, name) = (feat.user, &feat.name);

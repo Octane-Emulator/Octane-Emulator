@@ -78,6 +78,7 @@ fn posting(items: &[i32]) -> Posting {
         recipient: 0,
         takes_token: false,
         collectible: None,
+        statues: Vec::new(),
         now: now(),
     }
 }
@@ -324,6 +325,31 @@ fn a_token_is_only_spent_on_what_is_for_sale() {
     let most = store.buy_market_tokens(7, 0, i32::MAX).unwrap();
     assert_eq!(most, Some((i32::MAX, None)));
     assert_eq!(credits(&hotel, 7), "975");
+}
+
+#[test]
+fn a_promise_is_over_as_soon_as_its_statue_is_for_sale() {
+    let Some(hotel) = market() else { return };
+    hotel.run(
+        "INSERT INTO achievement_resolutions (item_id, user_id, achievement_id, target_level, badge_code, started_at, \
+             ends_at) VALUES (40, 7, 1, 1, 'A', 1, 2), (41, 7, 2, 1, 'A', 1, 2), (42, 8, 3, 1, 'A', 1, 2);",
+    );
+    let statues = [
+        (40, Some("anew".to_owned())),
+        (41, None),
+        (42, Some("anew".to_owned())),
+    ];
+    let posting = Posting {
+        statues: statues.into(),
+        ..posting(&[40, 41, 42])
+    };
+    assert_eq!(hotel.store.post_offers(&posting).unwrap().len(), 2);
+    // The last is not theirs to sell, so nothing becomes of it.
+    let promises = "SELECT CONCAT(GROUP_CONCAT(item_id)) FROM achievement_resolutions";
+    assert_eq!(hotel.ask(promises), "42");
+    let engraved =
+        "SELECT GROUP_CONCAT(id, '=', extra_data ORDER BY id) FROM items WHERE id IN (40, 41, 42)";
+    assert_eq!(hotel.ask(engraved), "40=anew,41=,42=");
 }
 
 #[test]

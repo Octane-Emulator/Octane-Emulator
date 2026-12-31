@@ -88,6 +88,34 @@ fn a_deal_about_what_is_not_theirs_is_not_done() {
     );
 }
 
+/// As many as somebody can offer, of which the database is asked about some at a time.
+#[test]
+fn a_great_deal_changes_hands_or_none_of_it() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id, wall_pos, extra_data, wired_data) \
+             SELECT 1000 + seq, 1, 0, 3, '', '', '' FROM seq_1_to_1500; \
+         UPDATE items SET user_id = 9 WHERE id = 2500;",
+    );
+    let mut deal = deal(21);
+    deal.parties[0].gives = (1001..=2500).map(|item| (item, 0)).collect();
+    deal.parties[1].credits = 0;
+    let count = |what: &str| hotel.ask(&format!("SELECT CONCAT(COUNT(*)) FROM {what}"));
+    // The very last is somebody else's.
+    assert_eq!(hotel.store.trade(&deal).unwrap(), Verdict::Refused(0));
+    assert_eq!(count("items WHERE user_id = 2"), "1");
+    assert_eq!(count("room_trade_log_items"), "0");
+    hotel.run("UPDATE items SET user_id = 1 WHERE id = 2500;");
+    assert!(matches!(
+        hotel.store.trade(&deal).unwrap(),
+        Verdict::Done(_)
+    ));
+    assert_eq!(count("items WHERE user_id = 2 AND id > 1000"), "1500");
+    assert_eq!(count("room_trade_log_items"), "1501");
+}
+
 #[test]
 fn a_trade_that_is_not_to_be_written_down_is_not() {
     let Some(hotel) = hotel_with_people() else {

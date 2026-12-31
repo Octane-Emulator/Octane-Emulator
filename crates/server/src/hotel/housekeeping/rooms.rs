@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use octane_game::Command;
 use octane_net::ConnectionId;
 
 use super::super::entrance::key;
@@ -208,8 +207,7 @@ impl Hotel {
         }
     }
 
-    /// Gives everything in a room back to its owners, if anybody is in it. In one nobody is in there is
-    /// nothing, as far as the window knows.
+    /// Shows everybody out of a room, but for those who can never be. What is in it stays.
     pub(super) fn empty_premises(&self, by: Operator, room: i32, now: Moment) {
         const ACTION: &str = "room.kick_all";
         if let Some(why) = self.fault_of(room) {
@@ -220,9 +218,7 @@ impl Hotel {
             Task::new(by, ACTION, key(room)),
             move |store| manageable(store, guard, room, at),
             move |hotel, _, record, _| {
-                if hotel.is_open(room) {
-                    hotel.tell_room(room, Command::ReturnAll);
-                }
+                hotel.show_all_out(room);
                 Act::new(Target::Room(room), format!("roomId={room}")).labelled(&record.name)
             },
         );

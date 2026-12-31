@@ -19,6 +19,13 @@ pub trait NewcomerRecords {
     /// [`StoreError`] when the database does not take it.
     fn claim_starter_gift(&self, user: i32) -> Result<bool, StoreError>;
 
+    /// Writes down that somebody has not had their gift after all, as it could not be made.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn return_starter_gift(&self, user: i32) -> Result<(), StoreError>;
+
     /// Writes down how far somebody is with the tour.
     ///
     /// # Errors

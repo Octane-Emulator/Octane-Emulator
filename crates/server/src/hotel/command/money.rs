@@ -175,8 +175,8 @@ impl Hotel {
         };
         if kind == Kind::Points && typed.arguments() == 3 {
             match number(typed.argument(2)) {
-                Some(typed) => currency = Currency::new(typed),
-                None => return self.tell_currencies(by.id, "cmd_points"),
+                Some(typed) if self.are_points(typed) => currency = Currency::new(typed),
+                _ => return self.tell_currencies(by.id, "cmd_points"),
             }
         }
         let Some(amount) = number(Some(amount)).filter(|&amount| amount != 0) else {
@@ -192,6 +192,12 @@ impl Hotel {
                 name,
             },
         );
+    }
+
+    /// Whether there are points with this number in the hotel. Credits have one as well, and a permission of their own.
+    fn are_points(&self, currency: i32) -> bool {
+        let money = &self.house.money;
+        currency == money.primary.get() || money.shown.contains(&currency.to_string())
     }
 
     /// Gives something to somebody, or takes it, which not everybody may of everybody.

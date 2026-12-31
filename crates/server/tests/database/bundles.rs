@@ -150,49 +150,6 @@ fn whoever_gets_no_room_pays_nothing() {
 }
 
 #[test]
-fn a_room_is_named_after_whoever_buys_it() {
-    let Some(hotel) = hotel() else { return };
-    let longest = format!("%username% {}", "x".repeat(49));
-    hotel.run("UPDATE rooms SET description = 'Home of %username%' WHERE id = 5");
-    for (called, name) in [
-        ("%username%s house", "ones house".to_owned()),
-        ("At %username%'s, %username%", "At one's, one".to_owned()),
-        (
-            &longest,
-            format!("a-name-of-twenty-five-too {}", "x".repeat(34)),
-        ),
-    ] {
-        hotel.run(&format!(
-            "UPDATE rooms SET name = '{}' WHERE id = 5",
-            called.replace('\'', "''")
-        ));
-        let sale = Sale {
-            name: if called == longest {
-                "a-name-of-twenty-five-too".to_owned()
-            } else {
-                "one".to_owned()
-            },
-            most: 9,
-            credits: 0,
-            points: 0,
-            ..sale()
-        };
-        let Sold::Done {
-            room, name: told, ..
-        } = hotel.store.buy_room(&sale).unwrap()
-        else {
-            panic!("they can have it");
-        };
-        assert_eq!(told, name);
-        let kept = format!("SELECT name FROM rooms WHERE id = {room}");
-        assert_eq!(text(&hotel, &kept), name);
-        assert_eq!(text(&hotel, "SELECT name FROM rooms WHERE id = 5"), called);
-        let kept = format!("SELECT description FROM rooms WHERE id = {room}");
-        assert_eq!(text(&hotel, &kept), format!("Home of {}", sale.name));
-    }
-}
-
-#[test]
 fn a_room_is_put_up_for_sale() {
     let Some(hotel) = hotel() else { return };
     let listing = |room| ForSale {

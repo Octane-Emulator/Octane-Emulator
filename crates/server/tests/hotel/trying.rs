@@ -80,7 +80,7 @@ async fn an_owner_tries_their_room_out_until_they_have_had_enough() {
 }
 
 #[tokio::test]
-async fn nobody_tries_rooms_out_because_they_did_the_last_time() {
+async fn a_visitor_is_told_nothing_else_when_they_come_in_trying_rooms_out() {
     let world = World::with(|tables| {
         site(tables);
         with(tables, 1, |account| {
@@ -89,14 +89,6 @@ async fn nobody_tries_rooms_out_because_they_did_the_last_time() {
     })
     .await;
     let mut one = world.log_in(1).await;
-    one.ask_for_room(1, "").await;
-    let (owner, high) = may(&mut one).await;
-    assert!(owner > 0 && high);
-    // It holds from room to room for as long as they are here.
-    one.go_to(1).await;
-    try_out(&mut one, true).await;
-    assert_eq!(may(&mut one).await, (0, false));
-    one.ask_for_room(2, "").await;
     one.ask_for_room(1, "").await;
     assert_eq!(may(&mut one).await, (0, false));
 }

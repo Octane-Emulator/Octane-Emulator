@@ -9,6 +9,12 @@ pub const UNFILTERED: &str = "acc_chat_no_filter";
 /// What a client writes in the place of a colour, which only those in the club may use.
 const COLOUR_TAGS: [&str; 5] = ["@red@", "@cyan@", "@blue@", "@green@", "@purple@"];
 
+/// What the client reads as a colour between two `@` where a line begins, the short names as well.
+const LEADING_COLOURS: [&str; 20] = [
+    "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "white", "brown", "r",
+    "o", "y", "g", "c", "b", "pr", "pk", "w", "br",
+];
+
 /// Makes what somebody writes fit to be said.
 #[derive(Debug, Clone)]
 pub struct Editor {
@@ -131,11 +137,26 @@ impl Editor {
     }
 }
 
-/// A text without the marks that colour it.
+/// A text without the marks that colour it, also those that only come about when another is taken out.
 fn without_colours(text: &str) -> String {
-    COLOUR_TAGS
-        .iter()
-        .fold(text.to_owned(), |text, tag| text.replace(tag, ""))
+    let mut text = text.to_owned();
+    loop {
+        let plainer = COLOUR_TAGS
+            .iter()
+            .fold(text.clone(), |text, tag| text.replace(tag, ""));
+        let plainer = without_leading_colour(&plainer).to_owned();
+        if plainer.len() == text.len() {
+            return plainer;
+        }
+        text = plainer;
+    }
+}
+
+/// A text without the colour the client would read where it begins.
+fn without_leading_colour(text: &str) -> &str {
+    let tag = text.strip_prefix('@').and_then(|tag| tag.split_once('@'));
+    tag.filter(|(name, _)| LEADING_COLOURS.contains(name))
+        .map_or(text, |(_, rest)| rest)
 }
 
 /// The beginning of a text, as much as there may be of it. A sign the client counts as two is not
@@ -165,5 +186,17 @@ mod tests {
     #[test]
     fn colours_are_taken_out_and_nothing_else() {
         assert_eq!(without_colours("@red@a@@blue@b @pink@"), "a@b @pink@");
+        for hidden in [
+            "@r@red@ed@hi",
+            "@r@hi",
+            "@pink@hi",
+            "@@red@r@hi",
+            "@y@@w@hi",
+        ] {
+            assert_eq!(without_colours(hidden), "hi", "{hidden}");
+        }
+        for plain in ["@Bob@hi", "@Red@hi", "hi @r@", "@red", "@"] {
+            assert_eq!(without_colours(plain), plain);
+        }
     }
 }

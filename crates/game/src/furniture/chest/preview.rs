@@ -135,34 +135,39 @@ impl Order {
 /// The things a chest shows.
 #[must_use]
 pub fn shown(furniture: &[Stowed], preview: Preview, seeds: Seeds) -> Vec<&Stowed> {
-    let ranked = (0_i64..).zip(furniture);
-    let mut ranked: Vec<(i64, &Stowed)> = ranked
-        .map(|(age, stowed)| {
-            let rank = match preview.which {
-                Showcase::Any | Showcase::AnyKinds => lot(seeds.shown, stowed.id),
-                Showcase::Next => lot(seeds.given, stowed.id),
-                Showcase::Newest | Showcase::NewestKinds => age.saturating_neg(),
-                Showcase::Nothing | Showcase::Oldest | Showcase::OldestKinds => age,
-            };
-            (rank, stowed)
-        })
-        .collect();
-    ranked.sort_by_key(|(rank, _)| *rank);
-
-    let count = if preview.which == Showcase::Nothing {
-        0
-    } else {
-        usize::from(preview.count)
-    };
     let mut shown: Vec<&Stowed> = Vec::new();
-    while shown.len() < count {
-        let is_left = |(_, stowed): &&(i64, &Stowed)| shown.iter().all(|one| one.id != stowed.id);
-        let is_new = |stowed: &Stowed| shown.iter().all(|one| !one.looks_like(stowed));
-        let mut left = ranked.iter().filter(is_left);
-        let of_a_new_kind = left
-            .clone()
-            .find(|(_, stowed)| !preview.which.is_by_kind() || is_new(stowed));
-        let Some((_, next)) = of_a_new_kind.or_else(|| left.next()) else {
+    if preview.which == Showcase::Nothing {
+        return shown;
+    }
+    let seed = match preview.which {
+        Showcase::Any | Showcase::AnyKinds => Some(seeds.shown),
+        Showcase::Next => Some(seeds.given),
+        _ => None,
+    };
+    let lots: Option<Vec<i64>> =
+        seed.map(|seed| furniture.iter().map(|one| lot(seed, one.id)).collect());
+    let is_newest_first = matches!(preview.which, Showcase::Newest | Showcase::NewestKinds);
+    // There are thousands of things in some, and no more than four of them are shown: nobody has to put all in order.
+    while shown.len() < usize::from(preview.count) {
+        let first = |is_wanted: &dyn Fn(&Stowed) -> bool| {
+            let is_left =
+                |stowed: &Stowed| shown.iter().all(|one| one.id != stowed.id) && is_wanted(stowed);
+            match &lots {
+                Some(lots) => {
+                    let drawn = lots.iter().zip(furniture);
+                    let left = drawn.filter(|(_, stowed)| is_left(stowed));
+                    left.min_by_key(|(lot, _)| **lot).map(|(_, stowed)| stowed)
+                }
+                None if is_newest_first => furniture.iter().rev().find(|one| is_left(one)),
+                None => furniture.iter().find(|one| is_left(one)),
+            }
+        };
+        let of_a_new_kind = if preview.which.is_by_kind() {
+            first(&|stowed| shown.iter().all(|one| !one.looks_like(stowed)))
+        } else {
+            None
+        };
+        let Some(next) = of_a_new_kind.or_else(|| first(&|_| true)) else {
             break;
         };
         shown.push(next);
@@ -181,7 +186,12 @@ pub fn in_order(chest: &Inside, order: Order, seeds: Seeds, luck: i64, most: usi
         Order::Any => {
             let says_so = chest.care.preview.which == Showcase::Next;
             let seed = if says_so { seeds.given } else { luck };
-            ids.sort_by_key(|&id| lot(seed, id));
+            // Most of the time it is about one of thousands, and the others need not be put in order.
+            if most < ids.len() {
+                ids.select_nth_unstable_by_key(most, |&id| lot(seed, id));
+                ids.truncate(most);
+            }
+            ids.sort_by_cached_key(|&id| lot(seed, id));
         }
     }
     ids.truncate(most);
@@ -202,7 +212,7 @@ fn lot(seed: i64, id: i32) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Order, Preview, Seeds, in_order, shown};
+    use super::{Order, Preview, Seeds, in_order, lot, shown};
     use crate::furniture::chest::{Inside, Stowed};
 
     #[test]
@@ -255,5 +265,47 @@ mod tests {
         let next = shown(&chest.furniture, chest.care.preview, seeds);
         let next: Vec<i32> = next.iter().map(|stowed| stowed.id).collect();
         assert_eq!(in_order(&chest, Order::Any, seeds, 1, 4), next);
+    }
+
+    #[test]
+    fn what_is_picked_out_of_many_is_what_comes_first_of_all() {
+        let chest = Inside {
+            furniture: (1..=300)
+                .map(|id| Stowed {
+                    id,
+                    sprite: id % 3,
+                    ..Stowed::default()
+                })
+                .collect(),
+            ..Inside::default()
+        };
+        let seeds = Seeds { shown: 5, given: 9 };
+        let drawn = |seed| {
+            let mut ids: Vec<i32> = (1..=300).collect();
+            ids.sort_by_key(|&id| lot(seed, id));
+            ids
+        };
+        for most in [0, 1, 7, 299, 300, 400] {
+            let mut ids = drawn(41);
+            ids.truncate(most);
+            assert_eq!(in_order(&chest, Order::Any, seeds, 41, most), ids, "{most}");
+        }
+        let shows = |which| -> Vec<i32> {
+            let shown = shown(&chest.furniture, Preview::of(which, 4), seeds);
+            shown.iter().map(|stowed| stowed.id).collect()
+        };
+        let first_four = |seed| -> Vec<i32> { drawn(seed).into_iter().take(4).collect() };
+        assert_eq!(shows(1), first_four(seeds.shown));
+        assert_eq!(shows(7), first_four(seeds.given));
+        // One of each of three kinds, and then whatever is first of the others.
+        let mut kinds: Vec<i32> = Vec::new();
+        for id in drawn(seeds.shown) {
+            if kinds.iter().all(|one| one % 3 != id % 3) {
+                kinds.push(id);
+            }
+        }
+        let mut left = drawn(seeds.shown).into_iter();
+        kinds.extend(left.find(|id| !kinds.contains(id)));
+        assert_eq!(shows(2), kinds);
     }
 }

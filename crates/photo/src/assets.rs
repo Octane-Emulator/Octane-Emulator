@@ -181,23 +181,13 @@ impl Assets {
         if let Some(room) = room.and_then(|room| self.open(room)).filter(has) {
             return Some(room);
         }
-        let maps = || self.maps();
         let worn = match worn(name) {
-            Some(Worn::Effect(number)) => {
-                Some((&places.effects, [maps().effects.get(number), None]))
-            }
-            Some(Worn::Part(part)) => {
-                let number = part.split_once(':').map_or("", |(_, number)| number);
-                // The back of the hair and the sleeves of a shirt are often in no list, but clients have loaded the bundle
-                // for the hair or the shirt itself, which goes by the same number.
-                let lists = [maps().parts.get(&part), maps().numbers.get(number)];
-                Some((&places.figures, lists))
-            }
+            Some(Worn::Effect(number)) => Some((&places.effects, self.maps().effects.get(number))),
+            Some(Worn::Part(part)) => Some((&places.figures, self.maps().parts.get(&part))),
             None => None,
         };
-        if let Some((Some(folder), lists)) = worn {
-            let names = lists.into_iter().flatten().flatten();
-            let mut names = names.filter(|name| is_safe(name));
+        if let Some((Some(folder), Some(names))) = worn {
+            let mut names = names.iter().filter(|name| is_safe(name));
             let library = names.find_map(|name| self.bundle(folder, name).filter(has));
             if library.is_some() {
                 return library;
@@ -232,13 +222,9 @@ impl Assets {
     }
 
     fn maps(&self) -> &Maps {
-        self.maps.get_or_init(|| {
-            let (parts, numbers) = figure_map(self.places.figure_map.as_deref());
-            Maps {
-                parts,
-                numbers,
-                effects: effect_map(self.places.effect_map.as_deref()),
-            }
+        self.maps.get_or_init(|| Maps {
+            parts: figure_map(self.places.figure_map.as_deref()),
+            effects: effect_map(self.places.effect_map.as_deref()),
         })
     }
 }
@@ -247,15 +233,10 @@ impl Assets {
 #[derive(Debug)]
 struct Maps {
     /// By the kind of a part, a colon and its number.
-    parts: Listed,
-    /// By the number of a part, of whichever kind.
-    numbers: Listed,
+    parts: HashMap<String, Vec<String>>,
     /// By the number of the effect.
-    effects: Listed,
+    effects: HashMap<String, Vec<String>>,
 }
-
-/// The names of the bundles that have something, by what that is.
-type Listed = HashMap<String, Vec<String>>;
 
 /// What a drawing of somebody is of.
 #[derive(Debug, PartialEq, Eq)]
@@ -294,9 +275,8 @@ fn worn(name: &str) -> Option<Worn<'_>> {
     }
 }
 
-/// Which bundles have a part, and which have any with its number.
-fn figure_map(file: Option<&Path>) -> (Listed, Listed) {
-    let (mut map, mut numbers) = (HashMap::new(), HashMap::new());
+fn figure_map(file: Option<&Path>) -> HashMap<String, Vec<String>> {
+    let mut map = HashMap::new();
     for library in listed(file, "libraries") {
         let (Some(name), Some(parts)) = (text(&library, "id"), library.get("parts")) else {
             continue;
@@ -304,14 +284,13 @@ fn figure_map(file: Option<&Path>) -> (Listed, Listed) {
         for part in parts.as_array().into_iter().flatten() {
             if let (Some(kind), Some(number)) = (text(part, "type"), text(part, "id")) {
                 note(&mut map, format!("{kind}:{number}"), &name);
-                note(&mut numbers, number, &name);
             }
         }
     }
-    (map, numbers)
+    map
 }
 
-fn effect_map(file: Option<&Path>) -> Listed {
+fn effect_map(file: Option<&Path>) -> HashMap<String, Vec<String>> {
     let mut map = HashMap::new();
     for effect in listed(file, "effects") {
         if let (Some(number), Some(name)) = (text(&effect, "id"), text(&effect, "lib")) {
@@ -321,7 +300,7 @@ fn effect_map(file: Option<&Path>) -> Listed {
     map
 }
 
-fn note(map: &mut Listed, of: String, name: &str) {
+fn note(map: &mut HashMap<String, Vec<String>>, of: String, name: &str) {
     let names = map.entry(of).or_default();
     if !names.iter().any(|other| other == name) {
         names.push(name.to_owned());

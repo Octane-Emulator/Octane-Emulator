@@ -42,7 +42,10 @@ pub enum Shelf {
     /// Those their friends are in, if they have rights there.
     WithFriends,
     /// Those that most people like.
-    BestLiked,
+    BestLiked {
+        /// Whether hidden ones are among them.
+        with_hidden: bool,
+    },
     /// These.
     These(Vec<i32>),
     /// Those of these people.
@@ -128,6 +131,16 @@ struct Draft {
     keeps_hidden: bool,
 }
 
+impl Draft {
+    /// Its block, without the rooms that are hidden from whoever looks.
+    fn shown(mut self) -> Block {
+        if !self.keeps_hidden {
+            self.block.rooms.retain(is_listed);
+        }
+        self.block
+    }
+}
+
 /// What somebody sees who opens a tab, or types something in it. `None` is no answer at all, which a tab
 /// gets that there is not.
 ///
@@ -166,7 +179,7 @@ pub fn browse<E>(
     let blocks = match (tab, category) {
         (Some(tab), _) if text.is_empty() => finish(tab),
         (Some(tab), _) => {
-            let rooms = tab.into_iter().flat_map(|draft| draft.block.rooms);
+            let rooms = tab.into_iter().flat_map(|draft| draft.shown().rooms);
             find_among(rooms, text)
         }
         (None, _) if !text.is_empty() => {
@@ -190,17 +203,17 @@ fn finish(mut drafts: Vec<Draft>) -> Vec<Block> {
     drafts.sort_by_key(|draft| draft.order);
     drafts
         .into_iter()
-        .map(|mut draft| {
-            if !draft.keeps_hidden {
-                draft
-                    .block
-                    .rooms
-                    .retain(|room| room.access != Access::Invisible);
-            }
-            draft.block.rooms.sort_by_key(busiest);
-            draft.block
+        .map(|draft| {
+            let mut block = draft.shown();
+            block.rooms.sort_by_key(busiest);
+            block
         })
         .collect()
+}
+
+/// Whether a room is listed for everybody.
+pub(super) fn is_listed(room: &Listing) -> bool {
+    room.access != Access::Invisible
 }
 
 pub(crate) const fn busiest(room: &Listing) -> (Reverse<i32>, i32) {
@@ -284,7 +297,9 @@ fn hotel<E>(
     care: &NavigatorCare,
     fetch: &mut impl FnMut(Shelf) -> Result<Vec<Listing>, E>,
 ) -> Result<Vec<Draft>, E> {
-    let at_hand = fetch(Shelf::AtHand)?;
+    let mut at_hand = fetch(Shelf::AtHand)?;
+    // Only so many are shown, and one that is hidden does not take the place of another.
+    at_hand.retain(|room| browser.sees_hidden || is_listed(room));
     let mut drafts = vec![Draft {
         block: browser.block("popular", care.popular_mode, popular(at_hand.clone(), care)),
         order: -1,
@@ -382,8 +397,7 @@ fn favourites<E>(
     }])
 }
 
-/// One of the blocks by itself. Nothing in it is hidden from anybody then, as in the reference
-/// implementation.
+/// One of the blocks by itself. What has nothing to do with whoever looks hides from them what it hides in its tab.
 fn single<E>(
     browser: &Browser,
     care: &NavigatorCare,
@@ -399,18 +413,25 @@ fn single<E>(
         "popular" => Shelf::Crowded,
         "categories" => Shelf::WithEvents,
         "with_friends" => Shelf::WithFriends,
-        "highest_score" => Shelf::BestLiked,
+        "highest_score" => Shelf::BestLiked {
+            with_hidden: browser.sees_hidden,
+        },
         _ => return Ok(None),
     };
-    let is_popular = shelf == Shelf::Crowded;
+    let is_for_all = matches!(
+        view,
+        "official-root" | "popular" | "categories" | "highest_score"
+    );
+    let keeps_hidden = browser.sees_hidden || !is_for_all;
     let mut rooms = fetch(shelf)?;
-    if is_popular {
+    rooms.retain(|room| keeps_hidden || is_listed(room));
+    if view == "popular" {
         rooms = popular(rooms, care);
     }
     Ok(Some(vec![Draft {
         block: browser.block(view, ListMode::List, rooms),
         order: 0,
-        keeps_hidden: true,
+        keeps_hidden,
     }]))
 }
 

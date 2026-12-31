@@ -1,19 +1,16 @@
 //! What a web page asks before anybody is in: over a real connection, on the port the game is on.
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use octane_net::Origins;
 use octane_server::House;
 use octane_server::Settings;
-use octane_server::account::Ban;
 use octane_server::reception::ReceptionCare;
 use octane_server::reception::records::{Bar, Story, Template};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::people::with;
 use crate::world::World;
 
 const LOGIN: &str = "/api/auth/login";
@@ -349,67 +346,6 @@ async fn whoever_is_in_gets_something_to_ask_with_for_their_ticket_once() {
     );
     assert_eq!(world.web("POST", RENEW, &pass, "").await.status, 200);
     assert_eq!(world.send(RENEW, &json!({})).await.status, 401);
-}
-
-#[tokio::test]
-async fn a_ticket_is_known_while_whoever_has_it_is_being_let_in() {
-    let world = hotel().await;
-    world.change(|tables| {
-        with(tables, 7, |_| {});
-        tables.slow_to_let_in = Duration::from_millis(600);
-    });
-    let ticket = json!({"ssoTicket": "a-ticket-for-7"});
-    let mut client = world.connect().await;
-    client.offer("a-ticket-for-7").await;
-    world.wait_for(|tables| tables.tickets.is_empty()).await;
-    let done = world.send(EXCHANGE, &ticket).await;
-    assert_eq!((done.status, text(&done.body, "username")), (200, "user-7"));
-    // That was the one time.
-    assert_eq!(world.send(EXCHANGE, &ticket).await.status, 401);
-    client.until(2491).await;
-
-    // Whoever is not let in has no ticket either.
-    world.change(|tables| {
-        with(tables, 8, |_| {});
-        let ban = Ban {
-            user: Some(8),
-            reason: String::new(),
-            until: i64::MAX,
-        };
-        tables.bans.insert(8, ban);
-    });
-    let mut client = world.connect().await;
-    client.offer("a-ticket-for-8").await;
-    world.wait_for(|tables| tables.tickets.is_empty()).await;
-    let ticket = json!({"ssoTicket": "a-ticket-for-8"});
-    assert_eq!(world.send(EXCHANGE, &ticket).await.status, 401);
-}
-
-#[tokio::test]
-async fn a_ticket_on_several_lines_is_known_if_one_of_them_gets_in() {
-    let ticket = json!({"ssoTicket": "a-ticket-for-7"});
-    // Which of the lines is looked at first is by chance.
-    for _ in 0..4 {
-        let world = hotel().await;
-        world.change(|tables| {
-            with(tables, 7, |_| {});
-            tables.slow_to_let_in = Duration::from_millis(900);
-            tables.slow_to_refuse = Duration::from_millis(300);
-        });
-        let mut first = world.connect().await;
-        first.offer("a-ticket-for-7").await;
-        world.wait_for(|tables| tables.tickets.is_empty()).await;
-        let mut others = Vec::new();
-        for _ in 0..3 {
-            let mut other = world.connect().await;
-            other.offer("a-ticket-for-7").await;
-            others.push(other);
-        }
-        // Long enough for the hotel to have heard of all of them.
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert_eq!(world.send(EXCHANGE, &ticket).await.status, 200);
-        first.until(2491).await;
-    }
 }
 
 #[tokio::test]

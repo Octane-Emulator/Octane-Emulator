@@ -209,6 +209,9 @@ fn more_of_a_track_is_paid_for_once_and_never_lost() {
     assert_eq!(paid, [(-30, 70), (-2, 1)]);
     assert_eq!(hotel.ask(kept), "10 1");
     assert_eq!(upgrade(), Paid::Had);
+    // Nor does it take the points from them that they have paid for.
+    hotel.store.keep_points(7, "summer", 7, false).unwrap();
+    assert_eq!(hotel.ask(kept), "10 1");
     // What was written down before they paid does not take it from them.
     hotel.store.keep_points(7, "summer", 11, false).unwrap();
     assert_eq!(

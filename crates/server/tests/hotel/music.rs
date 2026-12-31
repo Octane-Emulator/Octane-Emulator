@@ -177,8 +177,9 @@ async fn clients_hear_about_the_songs_they_ask_for() {
     assert_eq!(body.read_string().unwrap(), "code2");
     assert_eq!(body.read_i32().unwrap(), 2);
 
-    // The first says there are more than follow, and is not heard.
-    for asked in [&[9, 1][..], &[3, 2, 7, 1]] {
+    // The first says there are more than follow, and is not heard. Nobody is told of the same one twice.
+    for asked in [&[9, 1][..], &[4, 2, 7, 1, 2]] {
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         one.say(3082, |body| {
             for &number in asked {
                 body.write_i32(number);
@@ -194,4 +195,63 @@ async fn clients_hear_about_the_songs_they_ask_for() {
     assert_eq!(texts, ["code2", "Song 2", "1:2,3"]);
     assert_eq!(body.read_i32().unwrap(), 200_000);
     assert_eq!(body.read_string().unwrap(), "Ada");
+}
+
+#[tokio::test]
+async fn whoever_has_many_songs_hears_about_all_of_them() {
+    let world = World::with(|tables| {
+        hall(tables);
+        // One is too long for any client, and there are 480 thousand bytes of the others.
+        tables.songs = (1..=41).map(song).collect();
+        for song in &mut tables.songs {
+            song.notes = "1:1,1".repeat(2_400);
+        }
+        tables.songs[6].notes = "1:1,1".repeat(20_000);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.say(3082, |body| {
+        for number in [41].into_iter().chain(1..=41) {
+            body.write_i32(number);
+        }
+    })
+    .await;
+    let mut heard = Vec::new();
+    while heard.len() < 40 {
+        let body = one.until(SONGS).await;
+        let mut body = PacketReader::new(&body);
+        for _ in 0..body.read_i32().unwrap() {
+            heard.push(body.read_i32().unwrap());
+            for _ in 0..3 {
+                body.read_string().unwrap();
+            }
+            body.read_i32().unwrap();
+            body.read_string().unwrap();
+        }
+    }
+    let right: Vec<i32> = (1..=41).filter(|&song| song != 7).collect();
+    assert_eq!(heard, right);
+}
+
+#[tokio::test]
+async fn whoever_throws_a_jukebox_away_has_the_discs_that_were_in_it() {
+    let world = World::with(|tables| {
+        hall(tables);
+        tables.furniture.get_mut(&5).unwrap().place.room = 0;
+    })
+    .await;
+    let mut one = at_home(&world).await;
+    one.say(10_018, |body| {
+        body.write_i32(5);
+        body.write_i32(1);
+    })
+    .await;
+    one.until(NEW_THINGS).await;
+    one.say(2304, |_| {}).await;
+    assert_eq!(own_discs(&mut one).await, [(10, 1), (11, 2), (12, 3)]);
+    let place = |tables: &Tables| (tables.furniture[&10].place.room, tables.discs.len());
+    world.keeps(place, (0, 0)).await;
+    world
+        .keeps(|tables| tables.furniture.contains_key(&5), false)
+        .await;
 }

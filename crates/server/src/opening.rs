@@ -12,7 +12,7 @@ use octane_persistence::{Database, DatabaseConfig, DatabaseError};
 use octane_server::config::{Config, ConfigError};
 use octane_server::rcon::RconCare;
 use octane_server::store::{MySqlStore, StoreError};
-use octane_server::upgrade::{self, Strictness, UpgradeError};
+use octane_server::upgrade::{self, Backup, OldRanks, Strictness, UpgradeError};
 use octane_server::{Doors, House, RunError, Settings, Window, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
@@ -190,7 +190,8 @@ fn read() -> Result<Told, Trouble> {
 }
 
 impl Told {
-    /// Brings the database up to date, if that is asked for or the settings say so.
+    /// Brings the database up to date, if that is asked for or the settings say so. It gets the indexes that it is slow without
+    /// as well. If they cannot be added the hotel opens all the same.
     fn migrate(&self, is_asked_for: bool) -> Result<(), Trouble> {
         let upgrades = self.config.upgrades(said)?;
         if !is_asked_for && !upgrades.on_startup {
@@ -202,11 +203,31 @@ impl Told {
             backup.folder = self.folder().join(&backup.folder);
         }
         let outcome = upgrade::bring_up_to_date(&self.access, backup.as_ref());
-        match outcome.map_err(|error| self.trouble(error))?.run.len() {
+        let run = outcome.map_err(|error| self.trouble(error))?.run.len();
+        match run {
             0 => tracing::info!("the database is up to date"),
             count => tracing::info!(count, "the database has been brought up to date"),
         }
+        if let Err(error) = upgrade::add_indexes(&self.access) {
+            tracing::warn!(%error, "an index could not be added");
+        }
+        // What was run has been copied before, and a new database has nothing in it to copy.
+        self.drop_old_ranks(backup.as_ref().filter(|_| run == 0));
         Ok(())
+    }
+
+    /// Takes away the table that nothing goes by any more. If it has to stay the hotel opens all the same.
+    fn drop_old_ranks(&self, backup: Option<&Backup>) {
+        match upgrade::drop_old_ranks(&self.access, backup) {
+            Ok(OldRanks::Gone) => {}
+            Ok(OldRanks::Dropped) => tracing::info!(
+                "the old table permissions is gone: permission_ranks and permission_definitions have it all"
+            ),
+            Ok(OldRanks::Kept(why)) => {
+                tracing::warn!(%why, "the old table permissions is still there");
+            }
+            Err(error) => tracing::warn!(%error, "the old table permissions is still there"),
+        }
     }
 
     /// Looks whether what is in the database goes together.

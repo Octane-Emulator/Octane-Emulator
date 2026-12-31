@@ -97,7 +97,7 @@ fn is_of_wired(name: &str) -> bool {
 }
 
 /// Does away with what is over when the hotel opens, with how often each asks what time it is.
-const OVER: [(&str, usize); 5] = [
+const OVER: [(&str, usize); 7] = [
     ("DELETE FROM room_mutes WHERE ends < ?", 1),
     ("DELETE FROM room_bans WHERE ends < ?", 1),
     (
@@ -111,6 +111,20 @@ const OVER: [(&str, usize); 5] = [
         1,
     ),
     ("DELETE FROM users_effects WHERE total <= 0", 0),
+    // Discs in a jukebox that is gone are nowhere. Whoever has them gets them back.
+    (
+        "UPDATE items AS disc INNER JOIN trax_playlist AS listed ON listed.item_id = disc.id \
+         LEFT JOIN items AS jukebox ON jukebox.id = listed.trax_item_id \
+         SET disc.room_id = 0 WHERE disc.room_id = -1 AND jukebox.id IS NULL",
+        0,
+    ),
+    (
+        "DELETE listed FROM trax_playlist AS listed \
+         LEFT JOIN items AS jukebox ON jukebox.id = listed.trax_item_id \
+         LEFT JOIN items AS disc ON disc.id = listed.item_id AND disc.room_id = -1 \
+         WHERE jukebox.id IS NULL AND disc.id IS NULL",
+        0,
+    ),
 ];
 
 impl MySqlStore {
@@ -677,7 +691,7 @@ impl Store for MySqlStore {
     }
 
     fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
-        Ok(market::post(&mut self.database.conn()?, posting))
+        market::post(&mut self.database.conn()?, posting)
     }
 
     fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError> {

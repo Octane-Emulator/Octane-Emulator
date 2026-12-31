@@ -28,6 +28,8 @@ fn newcomers_get_everything_once() {
     assert_eq!(hotel.ask(steps), "0 4 0");
     assert!(store.claim_starter_gift(1).unwrap());
     assert!(!store.claim_starter_gift(1).unwrap());
+    store.return_starter_gift(1).unwrap();
+    assert!(store.claim_starter_gift(1).unwrap());
     tour.end();
     store.toured(1, tour).unwrap();
     assert_eq!(hotel.ask(steps), "1 5 1");

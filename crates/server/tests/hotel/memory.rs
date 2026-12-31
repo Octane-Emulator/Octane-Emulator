@@ -126,10 +126,6 @@ pub(crate) struct Tables {
     pub(crate) refilled: Option<i64>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
-    /// How long it takes from when a ticket is used up until it is said whose it was.
-    pub(crate) slow_to_let_in: Duration,
-    /// How long it takes to say that nobody has a ticket.
-    pub(crate) slow_to_refuse: Duration,
     pub(crate) bans: HashMap<i32, Ban>,
     pub(crate) banned_machines: HashSet<String>,
     pub(crate) rooms: HashMap<i32, RoomRecord>,
@@ -647,7 +643,7 @@ impl Tables {
                     (one == user && is_there(other)) || (other == user && is_there(one))
                 }) && self.has_rights(room, seeker)
             }
-            Shelf::BestLiked => true,
+            Shelf::BestLiked { with_hidden } => *with_hidden || room.access != Access::Invisible,
             Shelf::These(rooms) => rooms.contains(&room.id),
             Shelf::OfPeople(people) => people.contains(&room.owner_id),
             Shelf::NewestOf(owner) => room.owner_name == *owner,
@@ -731,18 +727,13 @@ impl Store for Memory {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
-            let slow = tables.slow_to_refuse;
-            drop(tables);
-            std::thread::sleep(slow);
             return Ok(Login::UnknownTicket);
         };
-        let slow = tables.slow_to_let_in;
         tables.returning.spent.insert(account.id, account.clone());
         account.badges = crate::handout_memory::badges(&tables, account.id);
         account.icons = Some(Box::new(tables.album_of(account.id)));
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
-        std::thread::sleep(slow);
         Ok(match self.ban(account.id, caller, 0)? {
             Some(ban) => Login::Banned(ban),
             None => Login::Known(Box::new(account)),
@@ -1146,6 +1137,14 @@ impl Store for Memory {
                     _ => Refusal::Impossible,
                 }));
             }
+        }
+        if let Some(copy) = order.edition
+            && tables.orders.iter().any(|sold| {
+                sold.offer == order.offer
+                    && sold.edition.is_some_and(|sold| sold.number == copy.number)
+            })
+        {
+            return Ok(Outcome::Refused(Refusal::Taken));
         }
         let (credits, points) = order.charge();
         let part = |currency, amount| {

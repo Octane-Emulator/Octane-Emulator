@@ -3,9 +3,7 @@
 use mysql::{Transaction, TxOpts, params};
 use octane_persistence::{PooledConn, Prepared};
 
-use super::{
-    ForSale, LONGEST_DESCRIPTION, LONGEST_NAME, PAGE, PlayersRoom, Sale, Sold, filled_in, written,
-};
+use super::{ForSale, PAGE, PlayersRoom, Sale, Sold, written};
 use crate::account::table as accounts;
 use crate::shop::till::{Price, award, id_of, take};
 use crate::shop::{StoredOffer, StoredPage, in_map_order};
@@ -172,31 +170,6 @@ fn buy_within(work: &mut Work<'_>, sale: &Sale) -> Result<Sold, StoreError> {
     })
 }
 
-/// Has a room that was made like another speak of its own owner where that has a place for them. Gives back its name, if
-/// there is such a room.
-pub(crate) fn make_over(
-    work: &mut Work<'_>,
-    room: i32,
-    owner: &str,
-) -> Result<Option<String>, StoreError> {
-    let made: Option<(String, String)> =
-        work.exec_first("SELECT name, description FROM rooms WHERE id = ?", (room,))?;
-    let Some((name, description)) = made else {
-        return Ok(None);
-    };
-    let own_name = filled_in(&name, owner, LONGEST_NAME);
-    let own_description = filled_in(&description, owner, LONGEST_DESCRIPTION);
-    if own_name.is_none() && own_description.is_none() {
-        return Ok(Some(name));
-    }
-    let name = own_name.unwrap_or(name);
-    work.exec_drop(
-        "UPDATE rooms SET name = ?, description = ? WHERE id = ?",
-        (&name, own_description.unwrap_or(description), room),
-    )?;
-    Ok(Some(name))
-}
-
 /// Makes a room like another: how it looks, the furniture in it and, if they come with it, the bots.
 fn copy(work: &mut Work<'_>, sale: &Sale) -> Result<Option<(i32, String)>, StoreError> {
     let written = work.exec_iter(
@@ -211,7 +184,9 @@ fn copy(work: &mut Work<'_>, sale: &Sale) -> Result<Option<(i32, String)>, Store
     )?;
     let room = id_of(&written);
     drop(written);
-    let Some(name) = make_over(work, room, &sale.name)? else {
+    let made: Option<(i32, String)> =
+        work.exec_first("SELECT id, name FROM rooms WHERE id = ?", (room,))?;
+    let Some((room, name)) = made else {
         return Ok(None);
     };
     work.exec_drop(

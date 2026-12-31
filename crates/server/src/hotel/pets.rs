@@ -106,7 +106,11 @@ impl Hotel {
     }
 
     /// Somebody takes a pet out of the room they are in.
-    pub(super) fn pick_up_pet(&self, id: ConnectionId, pet: PetId) {
+    pub(super) fn pick_up_pet(&mut self, id: ConnectionId, pet: PetId) {
+        let Some((_, visit)) = self.whereabouts(id) else {
+            return;
+        };
+        let coming = self.visits.get(&visit).map_or(0, |v| v.fetching.pets);
         let Some(guest) = self.guest(id) else {
             return;
         };
@@ -114,8 +118,11 @@ impl Hotel {
         let licence = Licence {
             anywhere: rank.holds(OWNS_ANY_ROOM),
             without_limit: rank.holds(HAS_ANY_NUMBER)
-                || guest.pets.len() < self.house.pets.per_person,
+                || guest.pets.len().saturating_add(coming) < self.house.pets.per_person,
         };
+        if let Some(visit) = self.visits.get_mut(&visit) {
+            visit.fetching.pets = coming.saturating_add(1);
+        }
         self.act(id, |visit| Command::TakePet(visit, pet, licence));
     }
 
@@ -180,7 +187,7 @@ impl Hotel {
         }
         let theirs = session.guest().and_then(|guest| guest.pets.find(pet));
         if let Some(theirs) = theirs {
-            name.clone_into(&mut theirs.name);
+            theirs.rename(name);
             let theirs = theirs.clone();
             self.desk
                 .note(MOVABLES, "what a pet is called", move |store| {

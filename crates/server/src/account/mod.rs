@@ -192,9 +192,6 @@ pub struct Preferences {
     pub online_notices: i32,
     /// How they left the wired menu; the client's own text.
     pub wired_menu: String,
-    /// Whether they try rooms out as anybody would find them who comes in, and build nothing. That stands in the text as well,
-    /// but nobody begins to because they did when they were last here: they would not know why nothing is theirs.
-    pub tries_rooms: bool,
     /// Whether they do not want to be told what the hotel tells everybody.
     pub blocks_alerts: bool,
     /// Whether they want to hear nothing of what bots say.
@@ -205,6 +202,14 @@ pub struct Preferences {
     pub shuns_mentions: bool,
     /// Whether they are not told when that names many at once.
     pub shuns_crowds: bool,
+}
+
+impl Preferences {
+    /// Whether they try rooms out as anybody would find them who comes in, and build nothing.
+    #[must_use]
+    pub fn tries_rooms(&self) -> bool {
+        self.wired_menu.split(',').nth(2) == Some("1")
+    }
 }
 
 /// How somebody likes the creator tools, as their client says it.
@@ -299,7 +304,7 @@ impl Account {
     /// Whether they build nothing for now, as they only try rooms out.
     #[must_use]
     pub fn builds_nothing(&self) -> bool {
-        self.preferences.tries_rooms && !self.rank.holds(MOVES_ANYTHING)
+        self.preferences.tries_rooms() && !self.rank.holds(MOVES_ANYTHING)
     }
 
     /// They may trade from now on, or not.
@@ -319,7 +324,7 @@ impl Account {
     /// What their client is told they may do in a room where they may do this much.
     #[must_use]
     pub fn shown_rights(&self, rights: Rights) -> Rights {
-        if self.preferences.tries_rooms {
+        if self.preferences.tries_rooms() {
             Rights::None
         } else {
             rights

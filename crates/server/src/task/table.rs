@@ -94,7 +94,8 @@ pub(crate) fn keep(
 }
 
 /// Writes down that somebody has taken the reward for a task, and gives it to them, or has it wait for them. `None`, and
-/// nothing of it, when neither can be.
+/// nothing of it, when neither can be, or they have taken it already: whoever comes back quickly can be let in before it is
+/// written down.
 pub(crate) fn claim(
     conn: &mut Conn,
     present: &Present,
@@ -104,6 +105,15 @@ pub(crate) fn claim(
 ) -> Result<Option<Receipt>, StoreError> {
     let (user, status) = (present.user, effort.status.get());
     hand_out(conn, present, fauna, now, |work| {
+        let before: Option<u8> = work.exec_first(
+            "SELECT status FROM users_daily_tasks \
+             WHERE user_id = ? AND task_id = ? AND task_day = DATE_ADD('1970-01-01', INTERVAL ? DAY) \
+             FOR UPDATE",
+            (user, task, day),
+        )?;
+        if before == Some(Status::Claimed.get()) {
+            return Ok(false);
+        }
         work.exec_drop(KEEP, (user, task, day, effort.repeats, status, now))?;
         Ok(true)
     })

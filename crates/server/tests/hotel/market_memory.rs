@@ -215,6 +215,13 @@ impl Tables {
             self.put_up(id, item, (posting.seller, posting.price), posting.now);
             let kept = self.market.offers.get_mut(&id).unwrap();
             kept.recipient = posting.recipient;
+            if let Some((_, state)) = posting.statues.iter().find(|(statue, _)| *statue == item) {
+                self.promises.0.remove(&item);
+                if let Some(state) = state {
+                    let statue = self.furniture.get_mut(&item).unwrap();
+                    state.clone_into(&mut statue.state);
+                }
+            }
             kept.offer.ware.is_collectible = posting.collectible.is_some();
             posted.push((item, id));
         }

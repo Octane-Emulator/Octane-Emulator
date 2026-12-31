@@ -32,6 +32,11 @@ impl NewcomerRecords for Memory {
         Ok(self.tables()?.newcomers.rewarded.insert(user))
     }
 
+    fn return_starter_gift(&self, user: i32) -> Result<(), StoreError> {
+        self.tables()?.newcomers.rewarded.remove(&user);
+        Ok(())
+    }
+
     fn toured(&self, user: i32, tour: Tour) -> Result<(), StoreError> {
         self.tables()?.newcomers.tours.insert(user, tour);
         Ok(())

@@ -75,7 +75,8 @@ impl Hotel {
             at: now.seconds(),
         };
         let mute_for = self.house.chat.mute_for_reported;
-        if let Some(word) = &wording.is_reported {
+        let is_news = wording.is_reported.is_some() && guest.pace.is_to_be_reported(now.instant);
+        if let Some(word) = wording.is_reported.as_ref().filter(|_| is_news) {
             self.report_by_itself(id, "Automatic WordFilter", said.text.clone(), now);
             self.tell_staff_of(id, word);
         }
@@ -137,7 +138,7 @@ impl Hotel {
             return true;
         }
 
-        let verdict = self.pace(id, wording.text.is_empty(), now);
+        let verdict = self.pace(id, &wording, now);
         if verdict == Verdict::Said
             && self.house.habits.has_eggs
             && wording.text.eq_ignore_ascii_case(PIRATE)
@@ -312,8 +313,8 @@ impl Hotel {
     }
 
     /// What becomes of a line, given how much somebody has been saying. They are muted for it if it
-    /// is too much.
-    fn pace(&mut self, id: ConnectionId, is_empty: bool, now: Moment) -> Verdict {
+    /// is too much. One of which the filter has left nothing counts, and is not said.
+    fn pace(&mut self, id: ConnectionId, wording: &Wording, now: Moment) -> Verdict {
         let Some(session) = self.sessions.get_mut(&id) else {
             return Verdict::Dropped;
         };
@@ -324,7 +325,7 @@ impl Hotel {
         let Some(stay) = guest.stay().copied() else {
             return Verdict::Dropped;
         };
-        let verdict = if is_empty {
+        let verdict = if wording.written.is_empty() {
             Verdict::Dropped
         } else if guest.account.rank.holds(NEVER_FLOODS) {
             Verdict::Said
@@ -335,6 +336,9 @@ impl Hotel {
         };
         if let Verdict::Muted(seconds) = verdict {
             self.keep_quiet(id, seconds, now);
+        }
+        if verdict == Verdict::Said && wording.text.is_empty() {
+            return Verdict::Dropped;
         }
         verdict
     }

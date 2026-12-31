@@ -49,10 +49,12 @@ impl Hotel {
         let takes_sales = matches!(which, Which::All | Which::One(Category::Marketplace))
             && self.house.earnings.waits(Category::Marketplace)
             && earner.is_some_and(|earner| earner.sold.1 > 0);
+        let currency = self.house.market.currency;
         let held: Vec<i32> = match self.guest_mut(id).filter(|_| takes_sales) {
             Some(guest) => {
-                let held = guest.stall.hold(crate::market::Offer::is_owed);
-                held.iter().map(|offer| offer.id).collect()
+                let owed = guest.stall.owed(guest.account.purse.amount(currency)).0;
+                guest.stall.hold(|offer| owed.contains(&offer.id));
+                owed
             }
             None => Vec::new(),
         };
@@ -107,7 +109,9 @@ impl Hotel {
             user: account.id,
             score: account.achievement_score,
             level: account.talents.highest(),
-            sold: guest.stall.owed(),
+            sold: guest
+                .stall
+                .owed(account.purse.amount(self.house.market.currency)),
             currency: self.house.market.currency,
             pieces: pieces.collect(),
         })
@@ -121,7 +125,7 @@ impl Hotel {
         ask: impl FnOnce(&mut Window<'_>) -> T + Send + 'static,
         then: impl FnOnce(&mut Self, T, Moment) + Send + 'static,
     ) {
-        let sold = self.guest(id).map(|guest| guest.stall.owed().0);
+        let sold = self.earner(id).map(|earner| earner.sold.0);
         self.at_the_window_with(id, now, (key, sold.unwrap_or_default()), ask, then);
     }
 

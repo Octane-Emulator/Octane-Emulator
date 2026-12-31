@@ -62,13 +62,13 @@ impl Hotel {
         }
     }
 
-    /// Tells somebody that there are gifts to choose, if there are.
+    /// Tells somebody that there are gifts to choose, if there are and they may choose one.
     pub(super) fn tell_gifts_wait(&self, id: ConnectionId, now: Moment) {
         let Some(guest) = self.guest(id) else { return };
         let account = &guest.account;
         let gifts = account.club.gifts(now.seconds());
         let left = gifts.saturating_sub(account.club_gifts.into());
-        if left > 0 {
+        if left > 0 && account.club.runs(now.seconds()) {
             self.tell(id, packet::gifts_wait(left));
         }
     }
@@ -239,16 +239,16 @@ impl Hotel {
             return;
         }
         let payday = payday.clone();
-        let next = payday.after(today, &self.house.timezone);
-        let written = Payday::write(next, &self.house.timezone);
-        if next <= today {
+        // Those that nobody held, with the hotel closed or an old date in its settings, are not made up for.
+        let Some(next) = payday.first_after(today, now, &self.house.timezone) else {
             tracing::error!(
                 every = payday.every,
                 "there is no next payday, so there is none now"
             );
             self.house.payday.next = None;
             return;
-        }
+        };
+        let written = Payday::write(next, &self.house.timezone);
         self.is_payday = true;
         self.desk.ask(
             MOVABLES,

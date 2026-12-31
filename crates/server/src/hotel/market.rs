@@ -4,12 +4,13 @@
 //! The client is only told once it is done. All that changes what is for sale goes through one clerk, so that what is said
 //! of an offer is said in the order in which it was done.
 
-use octane_game::furniture::Mount;
+use octane_game::furniture::{Mount, Nature};
 use octane_game::{Item, ItemId};
 use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::ledger::MOVABLES;
+use super::promises::handed_on;
 use super::{Hotel, Message, Moment};
 use crate::earnings::Category;
 use crate::furniture::Article;
@@ -531,6 +532,10 @@ impl Hotel {
             is_sold.then(|| guest.furniture.discard(item)).flatten()
         });
         let items: Vec<Item> = items.collect();
+        let statues = items
+            .iter()
+            .filter(|item| item.definition.kind.nature == Nature::Promise);
+        let statues = statues.map(|item| (item.id.get(), handed_on(item)));
         if items.is_empty() {
             return self.say_what_is_posted(id, how, false, at);
         }
@@ -545,6 +550,7 @@ impl Hotel {
             },
             takes_token,
             collectible,
+            statues: statues.collect(),
             now: at,
         };
         self.ask_about_market(
@@ -916,17 +922,12 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
-        let held = guest.stall.hold(Offer::is_owed);
-        let offers: Vec<i32> = held.iter().map(|offer| offer.id).collect();
-        let amount: i64 = held.iter().map(|offer| i64::from(offer.price)).sum();
-        let is_sound = held.iter().all(|offer| offer.price >= 0);
-        let amount = i32::try_from(amount).ok().filter(|&amount| amount > 0);
-        let Some(amount) = amount.filter(|_| is_sound) else {
-            if !offers.is_empty() {
-                tracing::error!(user, "what they have sold cannot be paid for");
-            }
-            return self.sales_seen_to(id, &offers, false, after, at);
-        };
+        let has = guest.account.purse.amount(currency);
+        let (offers, amount) = guest.stall.owed(has);
+        if amount == 0 {
+            return self.sales_seen_to(id, &[], false, after, at);
+        }
+        guest.stall.hold(|offer| offers.contains(&offer.id));
         let claimed = offers.clone();
         self.ask_about_market(
             MOVABLES,

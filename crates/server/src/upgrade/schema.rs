@@ -7,19 +7,19 @@ use serde::Deserialize;
 
 use super::UpgradeError;
 use super::history::TABLE;
+use super::old_ranks::{OLD, RANKS};
 
 /// What the hotel needs of it, as the emulator has it after all of its migrations.
 const CONTRACT: &str = include_str!("../../../../database/emulator/contract.json");
 
 /// What the database of any hotel of this family has, old or new.
-const SIGNATURE: [(&str, &[&str]); 8] = [
+const SIGNATURE: [(&str, &[&str]); 7] = [
     ("users", &["id", "username", "password", "auth_ticket"]),
     ("rooms", &["id", "owner_id", "model"]),
     ("items", &["id", "user_id", "room_id", "item_id"]),
     ("items_base", &["id", "interaction_type"]),
     ("catalog_pages", &["id", "page_layout"]),
     ("emulator_settings", &["key", "value"]),
-    ("permissions", &["id", "rank_name"]),
     ("users_currency", &["user_id", "type", "amount"]),
 ];
 
@@ -137,6 +137,13 @@ impl Schema {
             let lacks = columns.iter().filter(|it| !self.has_column(table, it));
             missing.extend(lacks.map(|column| format!("{table}.{column}")));
         }
+        // Its ranks are in either of these.
+        if ![OLD, RANKS]
+            .iter()
+            .any(|it| self.has_column(it, "rank_name"))
+        {
+            missing.push(RANKS.to_owned());
+        }
         missing
     }
 
@@ -147,6 +154,10 @@ impl Schema {
         let mut faults = Vec::new();
         for (table, columns) in contract.tables {
             let table = table.to_lowercase();
+            // The emulator has it still, and nothing here goes by it.
+            if table == OLD {
+                continue;
+            }
             if !self.has_table(&table) {
                 faults.push(format!("missing table {table}"));
                 continue;

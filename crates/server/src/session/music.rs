@@ -1,5 +1,7 @@
 //! What a client may ask about songs, and of the jukebox of a room.
 
+use std::time::Duration;
+
 use octane_game::ItemId;
 use octane_protocol::{Header, PacketReader, ReadError};
 
@@ -10,6 +12,14 @@ const OWN_DISCS: Header = Header::new(2304);
 const DISCS: Header = Header::new(1435);
 const INSERT: Header = Header::new(753);
 const EJECT: Header = Header::new(3050);
+
+/// How soon a client may ask the same thing again. It gathers what it wants to know of songs for a second.
+pub(super) const fn pause_after(header: Header) -> Option<Duration> {
+    match header {
+        DESCRIBE_SONGS => Some(Duration::from_millis(250)),
+        _ => None,
+    }
+}
 
 /// How many songs a client may ask about at once.
 const SONGS_AT_ONCE: usize = 1000;

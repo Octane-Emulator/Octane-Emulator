@@ -19,6 +19,10 @@ const LIFTED: Header = Header::new(3104);
 const EVENTS: Header = Header::new(3244);
 const SEARCHES: Header = Header::new(3984);
 
+/// How long a packet may be before rooms are left out, so that the rest of it still fits. One that is longer than
+/// [`octane_protocol::MAX_FRAME_LENGTH`] is not sent at all.
+const MOST_BYTES: usize = 400_000;
+
 /// The tabs there are.
 const TAB_NAMES: [&str; 4] = [
     "official_view",
@@ -246,10 +250,28 @@ fn write_block(packet: &mut PacketWriter, block: &Block, now: i64) -> Result<(),
     });
     packet.write_bool(block.is_closed);
     packet.write_i32(block.mode.number());
-    packet.write_i32(count(block.rooms.len()));
-    for room in &block.rooms {
-        write_listing(packet, room, now)?;
+    write_listings(packet, &block.rooms, now)
+}
+
+/// Writes how many rooms there are, and each of them, as far as they fit. The busiest come first in a long list.
+fn write_listings(
+    packet: &mut PacketWriter,
+    rooms: &[Listing],
+    now: i64,
+) -> Result<(), WriteError> {
+    let left = MOST_BYTES.saturating_sub(packet.body_len());
+    let mut listed = PacketWriter::new(packet.header());
+    let (mut fit, mut length) = (0_usize, 0);
+    for room in rooms {
+        write_listing(&mut listed, room, now)?;
+        if listed.body_len() > left {
+            tracing::warn!(rooms = rooms.len(), fit, "more rooms than fit in a list");
+            break;
+        }
+        (fit, length) = (fit.saturating_add(1), listed.body_len());
     }
+    packet.write_i32(count(fit));
+    packet.write_raw(listed.body().get(..length).unwrap_or_default());
     Ok(())
 }
 
@@ -330,10 +352,7 @@ fn rooms(rooms: &[Listing], now: i64) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(ROOMS);
     packet.write_i32(2);
     packet.write_string("")?;
-    packet.write_i32(count(rooms.len()));
-    for room in rooms {
-        write_listing(&mut packet, room, now)?;
-    }
+    write_listings(&mut packet, rooms, now)?;
     // An advertisement, of which every hotel has the same one.
     packet.write_bool(true);
     packet.write_i32(0);
@@ -393,10 +412,7 @@ fn official(
     if !events.is_empty() {
         packet.write_string("promoted")?;
         packet.write_string("")?;
-        packet.write_i32(count(events.len()));
-        for room in events {
-            write_listing(&mut packet, room, now)?;
-        }
+        write_listings(&mut packet, events, now)?;
     }
     Packet::seal(packet)
 }
@@ -410,4 +426,58 @@ pub fn meeting_place(is_found: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(MEETING_PLACE);
     packet.write_bool(is_found);
     Packet::seal(packet)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use octane_protocol::PacketReader;
+
+    use super::{Block, Listed, Listing, More, Results, listed, results};
+    use crate::navigator::ListMode;
+    use crate::room::Access;
+
+    fn rooms(count: i32) -> Vec<Listing> {
+        let room = |id| Listing {
+            id,
+            name: "A room".to_owned(),
+            description: "é".repeat(255),
+            owner_id: 1,
+            owner_name: "Ada".to_owned(),
+            access: Access::Open,
+            people: 0,
+            max_users: 25,
+            score: 0,
+            category: 1,
+            tags: Vec::new(),
+            is_public: false,
+            group: None,
+            event: None,
+        };
+        (1..=count).map(room).collect()
+    }
+
+    #[test]
+    fn a_list_that_is_too_long_is_told_as_far_as_it_fits() {
+        let told = listed(&Listed::Rooms(rooms(2_000)), 0).unwrap();
+        let mut body = PacketReader::new(told.frame().get(6..).unwrap());
+        assert_eq!(body.read_i32().unwrap(), 2);
+        assert_eq!(body.read_string().unwrap(), "");
+        assert!((600..2_000).contains(&body.read_i32().unwrap()));
+
+        let block = |rooms| Block {
+            code: "my".to_owned(),
+            caption: String::new(),
+            more: More::None,
+            is_closed: false,
+            mode: ListMode::List,
+            rooms,
+        };
+        let shown = Results {
+            view: String::new(),
+            text: String::new(),
+            blocks: vec![block(rooms(2_000)), block(rooms(2_000)), block(rooms(1))],
+        };
+        assert!(results(&shown, 0).is_ok());
+    }
 }

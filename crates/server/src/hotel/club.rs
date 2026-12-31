@@ -40,7 +40,12 @@ impl Hotel {
                 }
             }
             ClubRequest::Stay => {
-                let extension = self.shop.plans.extension(&self.house.club);
+                let mut care = self.house.club;
+                if !self.has_deal(id, now) {
+                    // They would be refused it.
+                    care.deals_within = None;
+                }
+                let extension = self.shop.plans.extension(&care);
                 self.tell_extension(id, extension, now);
             }
             ClubRequest::Gifts => self.tell_gifts(id, now),
@@ -131,7 +136,7 @@ impl Hotel {
             return self.tell(id, notice::setback(Setback::Failure));
         }
         let plan = self.shop.plans.get(plan);
-        let Some(plan) = plan.filter(|plan| plan.is_in(window, &self.house.club)) else {
+        let Some(plan) = plan.filter(|plan| plan.is_sold_in(window, &self.house.club)) else {
             return self.tell(id, notice::setback(Setback::Failure));
         };
         let is_for_builders = window == window::BUILDERS || window == window::MORE_FURNITURE;

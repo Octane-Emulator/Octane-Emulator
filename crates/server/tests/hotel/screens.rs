@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use octane_game::furniture::Kind;
+use octane_game::{Playlist, Playlists};
 use octane_protocol::PacketReader;
 use octane_server::House;
 use octane_server::reception::care::Secret;
@@ -233,7 +234,9 @@ async fn staff_add_a_playlist() {
     told(&mut one, "The playlist has been added successfully!").await;
     assert_eq!(asked.lock().unwrap().len(), before);
 
-    world.keeps(|tables| tables.playlists.len(), 5).await;
+    // The screen had it already.
+    world.keeps(|tables| tables.playlists.len(), 4).await;
+    assert_eq!(playlists(&mut one, 2).await.0, lists);
     world.change(|tables| tables.playlists.truncate(2));
     talk(&mut one, ":update_youtube").await;
     told(&mut one, "YouTube playlists have been refreshed!").await;
@@ -282,4 +285,34 @@ async fn it_says_why_a_playlist_is_not_known() {
         assert!(!error.to_string().contains("another"), "{error}");
         assert!(!error.to_string().contains("the-key"), "{error}");
     }
+}
+
+#[tokio::test]
+async fn a_playlist_that_youtube_says_nothing_of_now_stays() {
+    let (youtube, _) = youtube().await;
+    let refused = YouTube {
+        key: Secret("another".to_owned()),
+        ..youtube.clone()
+    };
+    let listed = || ["ab", "more"].map(|id| (1, id.to_owned())).to_vec();
+    let (known, kept, gone) = tokio::task::spawn_blocking(move || {
+        let known = youtube.playlists(listed(), &Playlists::default());
+        let kept = refused.playlists(listed(), &known);
+        // One that is not there any more is not kept.
+        let mut before = Playlists::default();
+        before.add(
+            1,
+            Arc::new(Playlist {
+                id: "nothing".to_owned(),
+                ..youtube.playlist("ab").unwrap()
+            }),
+        );
+        let gone = youtube.playlists(vec![(1, "nothing".to_owned())], &before);
+        (known, kept, gone)
+    })
+    .await
+    .unwrap();
+    assert!(known.get("ab").is_some() && known.get("more").is_some());
+    assert_eq!(kept, known);
+    assert_eq!(gone, Playlists::default());
 }

@@ -1,8 +1,9 @@
 //! Putting pictures where web pages find them.
 
 use std::fs::{self, File};
-use std::io::BufWriter;
+use std::io::{BufWriter, Write as _};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use octane_photo::{NotAPicture, Picture};
 use png::{BitDepth, ColorType, Encoder};
@@ -31,15 +32,30 @@ pub enum PictureError {
     Unwritable(#[from] png::EncodingError),
 }
 
+/// Writes a picture beside where it is to be, and puts it there once it is whole. So nobody is ever given half of one, and two
+/// that are written at once are not mixed up.
 pub(crate) fn write(picture: &Picture, file: &Path) -> Result<(), PictureError> {
-    let file = BufWriter::new(File::create(file)?);
-    let mut encoder = Encoder::new(file, picture.width, picture.height);
+    static WRITTEN: AtomicU64 = AtomicU64::new(0);
+    let number = WRITTEN.fetch_add(1, Ordering::Relaxed);
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let aside = file.with_file_name(format!(".{name}.{}-{number}.tmp", std::process::id()));
+    let done = write_to(picture, &aside).and_then(|()| Ok(fs::rename(&aside, file)?));
+    if done.is_err() {
+        // There may be nothing to take away.
+        let _ = fs::remove_file(&aside);
+    }
+    done
+}
+
+fn write_to(picture: &Picture, file: &Path) -> Result<(), PictureError> {
+    let mut file = BufWriter::new(File::create(file)?);
+    let mut encoder = Encoder::new(&mut file, picture.width, picture.height);
     encoder.set_color(ColorType::Rgba);
     encoder.set_depth(BitDepth::Eight);
     let mut writer = encoder.write_header()?;
     writer.write_image_data(picture.points.as_flattened())?;
     writer.finish()?;
-    Ok(())
+    Ok(file.flush()?)
 }
 
 /// Puts a photo in a folder, with a small one beside it, and says what its file is called.
@@ -106,6 +122,27 @@ mod tests {
         assert!(matches!(refused, Err(NotAPicture::Size(5, 4))));
         assert!(Picture::read(sent.get(..40).unwrap(), |_, _| true).is_err());
         assert!(Picture::read(b"\x89PNG", |_, _| true).is_err());
+    }
+
+    #[test]
+    fn nobody_is_given_half_of_a_picture() {
+        let folder = std::env::temp_dir().join(format!("octane-pictures-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("1.png");
+        write(&chequered(5, 4), &file).unwrap();
+        // Somebody who reads the one that was there goes on with that.
+        let mut reader = std::fs::File::open(&file).unwrap();
+        write(&chequered(7, 7), &file).unwrap();
+        let mut sent = Vec::new();
+        std::io::Read::read_to_end(&mut reader, &mut sent).unwrap();
+        assert_eq!(Picture::read(&sent, |_, _| true).unwrap(), chequered(5, 4));
+        let now = std::fs::read(&file).unwrap();
+        assert_eq!(Picture::read(&now, |_, _| true).unwrap(), chequered(7, 7));
+        // Nothing is left beside it, nor of one that cannot be put there.
+        std::fs::create_dir(folder.join("2.png")).unwrap();
+        assert!(write(&chequered(5, 4), &folder.join("2.png")).is_err());
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

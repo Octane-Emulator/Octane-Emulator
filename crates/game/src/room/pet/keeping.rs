@@ -123,7 +123,7 @@ impl<C: Client> Room<C> {
         if !runs_the_room && !licence.anywhere && !self.settings.pets.welcomes_all {
             return Err(Some(PetRefusal::NotWelcome));
         }
-        if self.companions.len() >= self.settings.pets.limit && !licence.without_limit {
+        if self.has_all_pets() && !licence.without_limit {
             return Err(Some(PetRefusal::TooMany));
         }
 

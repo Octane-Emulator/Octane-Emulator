@@ -9,7 +9,6 @@ use super::records::{
     Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
     Renaming, Reset, Story, Template, Trait,
 };
-use crate::bundle::table::make_over;
 use crate::store::{MySqlStore, StoreError, if_there};
 
 const HOLDER: &str = "SELECT id, username, password, `rank`, access_token_version, mail, \
@@ -475,7 +474,6 @@ pub(crate) fn furnish(
     )?;
     let room = number(inserted.last_insert_id())?;
     drop(inserted);
-    make_over(work, room, name)?;
     if has_own_shape == "1" && !heightmap.is_empty() {
         let shape = format!("custom_{room}");
         work.exec_drop(

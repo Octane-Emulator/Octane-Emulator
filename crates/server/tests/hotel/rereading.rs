@@ -58,6 +58,23 @@ async fn the_hotel_is_set_differently_at_once() {
 }
 
 #[tokio::test]
+async fn the_next_payday_is_when_the_settings_say_from_then_on() {
+    let world = World::with(hotel).await;
+    let [mut one, _two] = together(&world).await;
+    world.change(|tables| {
+        let payday = &mut tables.rules.payday;
+        payday.is_held = true;
+        payday.next = Some(crate::people::now() + 90 * 60 + 30);
+    });
+    talk(&mut one, ":update_config").await;
+    told(&mut one, "Configuration reloaded!").await;
+    one.say(869, |_| {}).await;
+    let centre = one.until(3277).await;
+    // How many minutes it is until then.
+    assert_eq!(centre[centre.len() - 4..], [0, 0, 0, 90]);
+}
+
+#[tokio::test]
 async fn a_website_has_what_it_has_changed_read() {
     let world = World::with(|tables| {
         hotel(tables);

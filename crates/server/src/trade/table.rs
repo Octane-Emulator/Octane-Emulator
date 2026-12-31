@@ -1,12 +1,15 @@
 //! Furniture that changes hands, in the database.
 
-use mysql::{TxOpts, params};
+use mysql::{Transaction, TxOpts, Value, params};
 use octane_persistence::{PooledConn, Prepared};
 
 use super::Deal;
 use crate::purse::Verdict;
 use crate::purse::table::book_within;
 use crate::store::StoreError;
+
+/// How many things the database is asked about in one go.
+const AT_ONCE: usize = 500;
 
 /// Does all of a deal, or none of it. It is refused when something in it is not whose it was.
 pub(crate) fn trade(conn: &mut Prepared<PooledConn>, deal: &Deal) -> Result<Verdict, StoreError> {
@@ -35,27 +38,29 @@ pub(crate) fn trade(conn: &mut Prepared<PooledConn>, deal: &Deal) -> Result<Verd
     };
 
     for (from, to) in [(one, two), (two, one)] {
-        for &(item, credits) in &from.gives {
+        for gives in from.gives.chunks(AT_ONCE) {
             if deal.logged_at.is_some() {
+                let lines = vec!["(?, ?, ?)"; gives.len()].join(", ");
+                let with = gives.iter().flat_map(|&(item, _)| -> [Value; 3] {
+                    [log.into(), item.into(), from.user.into()]
+                });
                 work.exec_drop(
-                    "INSERT INTO room_trade_log_items (id, item_id, user_id) VALUES (?, ?, ?)",
-                    (log, item, from.user),
+                    format!(
+                        "INSERT INTO room_trade_log_items (id, item_id, user_id) VALUES {lines}"
+                    ),
+                    with.collect::<Vec<_>>(),
                 )?;
             }
-            let moved = if credits > 0 {
-                work.exec_iter(
-                    "DELETE FROM items WHERE id = ? AND user_id = ? LIMIT 1",
-                    (item, from.user),
-                )?
-            } else {
-                work.exec_iter(
-                    "UPDATE items SET user_id = ? WHERE id = ? AND user_id = ? LIMIT 1",
-                    (to.user, item, from.user),
-                )?
-            };
-            let count = moved.affected_rows();
-            drop(moved);
-            if count != 1 {
+            let (money, goods): (Vec<_>, Vec<_>) = gives.iter().partition(|(_, much)| *much > 0);
+            let is_all_theirs = moved(&mut work, "DELETE FROM items", None, from.user, &money)?
+                && moved(
+                    &mut work,
+                    "UPDATE items SET user_id = ?",
+                    Some(to.user),
+                    from.user,
+                    &goods,
+                )?;
+            if !is_all_theirs {
                 work.rollback()?;
                 return Ok(Verdict::Refused(0));
             }
@@ -68,4 +73,27 @@ pub(crate) fn trade(conn: &mut Prepared<PooledConn>, deal: &Deal) -> Result<Verd
         Verdict::Refused(_) => work.rollback()?,
     }
     Ok(verdict)
+}
+
+/// Does this with all of these things of somebody. Says whether all of them were theirs.
+fn moved(
+    work: &mut Prepared<Transaction<'_>>,
+    what: &str,
+    to: Option<i32>,
+    from: i32,
+    gives: &[(i32, i32)],
+) -> Result<bool, StoreError> {
+    if gives.is_empty() {
+        return Ok(true);
+    }
+    let marks = vec!["?"; gives.len()].join(", ");
+    let with = to
+        .into_iter()
+        .chain([from])
+        .chain(gives.iter().map(|(item, _)| *item));
+    let done = work.exec_iter(
+        format!("{what} WHERE user_id = ? AND id IN ({marks})"),
+        with.collect::<Vec<_>>(),
+    )?;
+    Ok(usize::try_from(done.affected_rows()) == Ok(gives.len()))
 }

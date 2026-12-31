@@ -369,10 +369,9 @@ impl Hotel {
 
     /// Somebody asks what was done to them, or for them.
     fn look_back(&self, id: ConnectionId, request: &ModerationRequest, now: Moment) {
-        let Some(account) = self.guest(id).map(|guest| &guest.account) else {
+        let Some(user) = self.guest(id).map(|guest| guest.account.id) else {
             return;
         };
-        let user = account.id;
         let now = now.seconds();
         match *request {
             ModerationRequest::Standing => {
@@ -380,14 +379,6 @@ impl Hotel {
                     self.look(id, move |store| {
                         store.sanctions_on(user).map(Sight::Standing).map(Some)
                     });
-                } else if account.may_trade && account.chat.mute_left(now) == 0 {
-                    // Without steps nothing counts but what holds just now. Clients say above everything else that there
-                    // is nothing against whoever is on no step, so whoever is muted or may not trade is told nothing.
-                    let clock = Clock {
-                        now,
-                        timezone: &self.house.timezone,
-                    };
-                    self.tell(id, packet::standing(&self.watch.book, &[], clock));
                 }
             }
             ModerationRequest::Appeal(ticket) if ticket > 0 => self.look(id, move |store| {

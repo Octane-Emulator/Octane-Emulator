@@ -155,9 +155,7 @@ async fn the_staff_says_which_poll_a_room_asks() {
             ":setpoll -1",
             "Please specify a valid number. Use 0 to remove the poll.",
         ),
-        // It says so, but there is no poll 0 to be found.
-        (":setpoll 0", "Poll %id% not found!"),
-        (":setpoll 7", "Poll %id% not found!"),
+        (":setpoll 7", "Poll 7 not found!"),
         (":set_poll 6", "Room poll has been updated!"),
     ] {
         talk(&mut client, typed).await;
@@ -176,10 +174,26 @@ async fn the_staff_says_which_poll_a_room_asks() {
 }
 
 #[tokio::test]
+async fn a_room_asks_no_poll_any_more() {
+    let world = World::with(polled).await;
+    let mut client = world.log_in(1).await;
+    client.go_to(1).await;
+    talk(&mut client, ":setpoll 0").await;
+    told(&mut client, "Room poll has been updated!").await;
+    world.wait_for(|tables| tables.rooms[&1].poll == 0).await;
+    let mut other = world.log_in(2).await;
+    other.go_to(1).await;
+    assert!(!other.so_far().await.contains(&OFFER));
+}
+
+#[tokio::test]
 async fn a_whole_room_says_yes_or_no() {
     let world = World::with(polled).await;
     let [mut one, mut two] = together(&world).await;
     talk(&mut one, ":quiz").await;
+    told(&mut one, ":wordquiz <question>").await;
+    // A number alone is for how long, and asks nothing.
+    talk(&mut one, ":quiz 30").await;
     told(&mut one, ":wordquiz <question>").await;
     talk(&mut one, ":quiz Do you like it? 4").await;
     for client in [&mut one, &mut two] {

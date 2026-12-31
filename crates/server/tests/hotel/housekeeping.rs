@@ -665,6 +665,30 @@ async fn a_room_is_muted_handed_over_and_deleted() {
 }
 
 #[tokio::test]
+async fn everybody_is_shown_out_of_a_room_but_those_who_never_are() {
+    let world = World::open(careful(), |tables| {
+        staffed(tables);
+        with(tables, 3, |account| grant(account, "acc_unkickable"));
+    })
+    .await;
+    let [mut boss, mut two] = together(&world).await;
+    let mut three = world.log_in(3).await;
+    three.go_to(1).await;
+    assert_eq!(
+        order(&mut boss, 9114, these(&[1])).await,
+        done("room.kick_all", 1)
+    );
+    two.until(HOTEL_VIEW).await;
+    for stays in [&mut boss, &mut three] {
+        let heard = stays.so_far().await;
+        assert!(!heard.contains(&HOTEL_VIEW), "{heard:?}");
+    }
+    world
+        .wait_for(|tables| has(tables, "user-1 room.kick_all: roomId=1"))
+        .await;
+}
+
+#[tokio::test]
 async fn an_alert_reaches_those_it_is_for() {
     let world = World::open(careful(), |tables| {
         staffed(tables);

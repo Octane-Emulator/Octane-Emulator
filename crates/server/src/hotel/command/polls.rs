@@ -14,6 +14,9 @@ const USUALLY: i32 = 60;
 const AT_LEAST: i32 = 5;
 const AT_MOST: i32 = 3600;
 
+/// What is typed for no poll at all.
+const NONE: i32 = 0;
+
 /// What somebody is told who has polls read again.
 pub(super) const READ_AGAIN: (&str, &str) = (
     "commands.succes.cmd_update_polls",
@@ -55,12 +58,13 @@ impl Hotel {
             return;
         };
         let room = by.room;
-        let is_known = self.polls.get(poll).is_some();
+        let is_known = poll == NONE || self.polls.get(poll).is_some();
         let Some(open) = self.open.get_mut(&room).filter(|_| is_known) else {
-            self.answer(
+            self.answer_about(
                 by,
                 "commands.error.cmd_set_poll.not_found",
                 "Poll %id% not found!",
+                ("%id%", &poll.to_string()),
             );
             return;
         };
@@ -78,7 +82,9 @@ impl Hotel {
 
     /// Somebody has the whole room asked something, unless it is being asked something already.
     fn start_quiz(&self, by: &Typist, typed: &Typed) {
-        if typed.arguments() == 0 {
+        // A number at the end is for how long, and not something that is asked.
+        let (question, seconds) = typed.timed();
+        if question.is_empty() {
             let usage = self
                 .texts
                 .say("commands.description.cmd_word_quiz", ":wordquiz <question>");
@@ -92,8 +98,6 @@ impl Hotel {
             self.tell_room(by.room, Command::Survey(by.visit, question));
             return;
         }
-        // A number at the end is for how long, and not something that is asked.
-        let (question, seconds) = typed.timed();
         let seconds = seconds.unwrap_or(USUALLY).clamp(AT_LEAST, AT_MOST);
         let seconds = u16::try_from(seconds).unwrap_or(u16::MAX);
         self.tell_room(by.room, Command::Quiz(question, seconds));

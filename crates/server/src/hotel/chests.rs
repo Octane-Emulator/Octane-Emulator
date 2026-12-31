@@ -817,8 +817,10 @@ impl Hotel {
         self.pay_out_of_chest(owner, emptied, 0, now);
     }
 
-    /// Some of this may have been chests, and all of it is used up. What was in them goes back to whoever they belonged to.
+    /// Some of this may have been chests or jukeboxes, and all of it is used up. What was in them goes back to whoever it
+    /// belonged to.
     pub(super) fn release_used_up(&self, user: i32, items: &[Item]) {
+        self.empty_jukeboxes(items);
         let chests = items.iter().filter(|item| item.chest.is_some());
         let chests: Vec<ItemId> = chests.map(|item| item.id).collect();
         if chests.is_empty() {
