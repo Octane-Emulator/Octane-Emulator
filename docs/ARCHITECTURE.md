@@ -3604,7 +3604,8 @@ back in, but whoever is on something that is moved walks off it, as whenever wir
 
 **Somebody can try their room out** as a guest finds it (`room/testing.rs`). Their client shows them no rights, and whatever would build
 something is refused before the room hears of it. It is still their room: others see so, and wired takes them for its owner.
-How somebody likes the menu is a text in `users_settings` that belongs to their client, of which only this is read.
+How somebody likes the menu is a text in `users_settings` that belongs to their client, of which only this is read, and only when it is sent:
+nobody tries a room out because they did when they were last here.
 
 **The boxes of a room can be built again in another** (`furniture/wired/blueprint.rs`, `room/wired/copying.rs`). Whoever may set the boxes of
 a room gets a code for all of them, and sends it in another one, or in the same. On the blueprint
