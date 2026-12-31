@@ -326,19 +326,23 @@ async fn without_steps_only_whoever_has_nothing_against_them_hears_so() {
         with(tables, 7, |_| {});
         with(tables, 6, |account| account.may_trade = false);
         with(tables, 5, |account| account.chat.muted_until = now() + 600);
+        with(tables, 4, |account| account.chat.muted_until = now() - 600);
     })
     .await;
-    let mut guest = world.log_in(7).await;
-    ask(&mut guest, 2746, &[]).await;
-    let told = guest.until(STANDING).await;
-    let mut told = PacketReader::new(&told);
-    assert!(!told.read_bool().unwrap() && !told.read_bool().unwrap());
-    assert_eq!(told.read_string().unwrap(), "ALERT");
-    assert_eq!(
-        (told.read_i32().unwrap(), told.read_i32().unwrap()),
-        (0, 30)
-    );
-    assert_eq!(told.read_string().unwrap(), "cfh.reason.EMPTY");
+    // A mute that is over does not count.
+    for user in [7, 4] {
+        let mut guest = world.log_in(user).await;
+        ask(&mut guest, 2746, &[]).await;
+        let told = guest.until(STANDING).await;
+        let mut told = PacketReader::new(&told);
+        assert!(!told.read_bool().unwrap() && !told.read_bool().unwrap());
+        assert_eq!(told.read_string().unwrap(), "ALERT");
+        assert_eq!(
+            (told.read_i32().unwrap(), told.read_i32().unwrap()),
+            (0, 30)
+        );
+        assert_eq!(told.read_string().unwrap(), "cfh.reason.EMPTY");
+    }
     for user in [5, 6] {
         let mut guest = world.log_in(user).await;
         ask(&mut guest, 2746, &[]).await;

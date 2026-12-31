@@ -381,8 +381,8 @@ impl Hotel {
                         store.sanctions_on(user).map(Sight::Standing).map(Some)
                     });
                 } else if account.may_trade && account.chat.mute_left(now) == 0 {
-                    // Without steps nothing counts but what holds just now. There are no words for that, so whoever
-                    // has something of the kind is told nothing.
+                    // Without steps nothing counts but what holds just now. Clients say above everything else that there
+                    // is nothing against whoever is on no step, so whoever is muted or may not trade is told nothing.
                     let clock = Clock {
                         now,
                         timezone: &self.house.timezone,

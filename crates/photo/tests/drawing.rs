@@ -179,8 +179,8 @@ fn the_badge_of_a_guild_is_drawn_from_what_the_hotel_has_now() {
     }
 }
 
-/// A bundle with one drawing under each of these names, which is a single red point.
-fn bundle(drawings: &[&str]) -> Vec<u8> {
+/// A bundle with one drawing under each of these names, which is a single point of this colour.
+fn bundle(colour: [u8; 4], drawings: &[&str]) -> Vec<u8> {
     let names = drawings.iter().map(|name| {
         format!(r#""{name}":{{"frame":{{"x":0,"y":0,"w":1,"h":1}},"sourceSize":{{"w":1,"h":1}}}}"#)
     });
@@ -189,7 +189,7 @@ fn bundle(drawings: &[&str]) -> Vec<u8> {
     let mut file = 2_u16.to_be_bytes().to_vec();
     for (name, bytes) in [
         ("it.json", description.into_bytes()),
-        ("it.png", png(1, &[RED])),
+        ("it.png", png(1, &[colour])),
     ] {
         let mut packed = ZlibEncoder::new(Vec::new(), Compression::fast());
         packed.write_all(&bytes).unwrap();
@@ -206,9 +206,11 @@ fn bundle(drawings: &[&str]) -> Vec<u8> {
 fn the_back_of_the_hair_is_found_where_the_front_is() {
     let mut hotel = Hotel::new("hair");
     let folder = &hotel.folder;
-    fs::write(folder.join("hat.nitro"), bundle(&["h_std_ha_7_2_0"])).unwrap();
+    // Some bundles have a copy of what is another's, which is only taken when the map has nothing better.
+    let hat = bundle(BLUE, &["h_std_ha_7_2_0", "h_std_hr_7_2_0"]);
+    fs::write(folder.join("hat.nitro"), hat).unwrap();
     let both = ["h_std_hr_7_2_0", "h_std_hrb_7_2_0"];
-    fs::write(folder.join("hair.nitro"), bundle(&both)).unwrap();
+    fs::write(folder.join("hair.nitro"), bundle(RED, &both)).unwrap();
     // Maps of hotels name the front alone for many: whoever has that has all of it.
     let map = r#"{"libraries":[{"id":"hat","parts":[{"id":7,"type":"ha"}]},
         {"id":"hair","parts":[{"id":7,"type":"hr"}]}]}"#;
