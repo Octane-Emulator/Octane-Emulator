@@ -594,6 +594,11 @@ impl Session {
         self.outbound = None;
     }
 
+    /// Whether this ticket is being looked up for whoever is on it.
+    pub(crate) fn is_checked_with(&self, ticket: &Ticket) -> bool {
+        matches!(self.stage, Stage::Checking) && self.ticket.as_ref() == Some(ticket)
+    }
+
     /// Whoever is in, to look at.
     pub(crate) fn who(&self) -> Option<&Guest> {
         match &self.stage {

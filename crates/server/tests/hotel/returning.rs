@@ -99,6 +99,22 @@ async fn they_can_lose_it_again_and_again() {
 }
 
 #[tokio::test]
+async fn a_line_that_drops_at_the_door_does_not_cost_the_ticket() {
+    let world = World::open(house(30), rooms).await;
+    world.change(|tables| {
+        with(tables, 1, |_| {});
+        tables.slow_to_let_in = Duration::from_millis(300);
+    });
+    let mut client = world.connect().await;
+    client.offer("a-ticket-for-1").await;
+    world.wait_for(|tables| tables.tickets.is_empty()).await;
+    drop(client);
+    world.wait_for(|tables| !tables.tickets.is_empty()).await;
+    let (_client, greeting, _) = come_back(&world, 1).await;
+    assert_eq!(greeting[..5], [0, 0, 0, 0, 0], "as they were never in");
+}
+
+#[tokio::test]
 async fn a_line_that_is_dead_gives_way_to_another_with_the_same_ticket() {
     let world = World::open(house(30), rooms).await;
     let mut dead = world.log_in(1).await;

@@ -2,7 +2,7 @@
 
 use octane_net::ConnectionId;
 use octane_protocol::{Packet, WriteError};
-use octane_session::{LoginAttempt, Policy, admit};
+use octane_session::{LoginAttempt, Policy, Ticket, admit};
 
 use super::{Hotel, Message, Moment, returning};
 use crate::account::{Account, Ban, packet as account_packet};
@@ -74,25 +74,33 @@ impl Hotel {
         let hands_out = self.house.returning.tokens_last.is_some();
         let mark = Mark::of(token).filter(|_| hands_out);
         let back = self.comes_again(&ticket, now);
+        let offered = (id, ticket.clone());
         self.desk.ask(
             id.get(),
             move |store| {
                 let seconds = now.seconds();
                 returning::find(store, (&ticket, back), mark, &caller, seconds)
             },
-            move |login| Message::TicketChecked { id, login },
+            move |login| Message::TicketChecked { offered, login },
         );
     }
 
     /// The ticket has been looked up, and whoever has asked meanwhile whose it is hears it.
     pub(super) fn ticket_checked(
         &mut self,
-        id: ConnectionId,
+        (id, ticket): (ConnectionId, Ticket),
         login: Result<Login, StoreError>,
         now: Moment,
     ) {
-        self.see_in(id, login, now);
-        self.say_whose(id);
+        if self.sessions.contains_key(&id) {
+            self.see_in(id, login, now);
+            self.say_whose(id);
+        } else if let Ok(Login::Known(account)) = login
+            && self.house.returning.waits_for > 0
+        {
+            // Their line has dropped before they were in. It is no fault of theirs, so they may try again.
+            self.renew_ticket(account.id, ticket);
+        }
     }
 
     /// Lets somebody in, or not, by what the database says of their ticket.
@@ -190,6 +198,7 @@ impl Hotel {
 
         let caller = session.caller.clone();
         self.greet(id, None, icons.as_deref(), now);
+        self.tell_ending(id);
         self.write_down_ends(user, over);
         self.await_effects(now);
         self.await_ends(&own, now);
@@ -202,7 +211,6 @@ impl Hotel {
             self.tell(id, self.closed_notice(false, now));
         }
         self.hand_out_tools(id, now);
-        self.tell_ending(id);
         self.greet_member(id, now);
         self.greet_builder(id, now);
         self.tell_friends(id);
@@ -293,6 +301,7 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
+        let ended = guest.trade_ended.take();
         let seconds = now.seconds().saturating_sub(guest.came_at);
         if let Some(room) = guest.waits_at {
             self.leave_bell(id, room);
@@ -305,12 +314,14 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return;
         };
-        let ended = guest.trade_ended.take();
         self.names.remove(&guest.account.name.to_lowercase());
         let who = Friend::new(&guest.account);
         let friends: Vec<i32> = guest.account.friends.friends.keys().copied().collect();
         session.stage = Stage::Over;
         self.connections.remove(&user);
+        if let Some(ended) = ended {
+            self.keep_ending(user, ended);
+        }
         self.tell_these_friends(&friends, &who);
         self.census.count_people(self.connections.len());
         tracing::info!(user, "out");
@@ -323,9 +334,6 @@ impl Hotel {
     pub(super) fn introduce(&mut self, id: ConnectionId) {
         let Some(session) = self.sessions.get(&id) else {
             return;
-        if let Some(ended) = ended {
-            self.keep_ending(user, ended);
-        }
         };
         let Stage::In(guest) = &session.stage else {
             return;

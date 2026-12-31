@@ -11,7 +11,6 @@ use super::{Hotel, Moment};
 use crate::gauges::{self, Busy, Figures, Present};
 use crate::reception::Enquiry;
 use crate::session::InsigniaRequest;
-use crate::session::Stage;
 use crate::session::packet::{Dismissal, dismissed};
 
 impl Hotel {
@@ -27,7 +26,7 @@ impl Hotel {
             Enquiry::IsIn(user, answer) => {
                 answer.try_send(self.connections.contains_key(&user)).ok();
             }
-            Enquiry::CameWith(ticket, answer) => self.say_who_came(&ticket, answer),
+            Enquiry::CameWith(ticket, answer) => self.say_who_came(&ticket, &answer),
             Enquiry::Fancies(figure, answer) => {
                 answer.try_send(self.fancy(&figure, None, now)).ok();
             }
@@ -84,19 +83,22 @@ impl Hotel {
     /// Says who came with this ticket. It is told once.
     ///
     /// Is it being looked at just now, it is used up and nobody is in with it yet, so whoever asks has to wait.
-    fn say_who_came(&mut self, ticket: &Ticket, answer: SyncSender<Option<i32>>) {
+    fn say_who_came(&mut self, ticket: &Ticket, answer: &SyncSender<Option<i32>>) {
         let who = self.sessions.values_mut().find_map(|session| {
             let user = session.who()?.account.id;
             session.ticket.take_if(|held| held == ticket)?;
             Some(user)
         });
         if who.is_none() {
-            let mut sessions = self.sessions.values_mut();
-            let checked = sessions.find(|session| {
-                matches!(session.stage, Stage::Checking) && session.ticket.as_ref() == Some(ticket)
-            });
-            if let Some(session) = checked {
-                session.asked_whose.push(answer);
+            // It may be offered on several lines, of which one gets in.
+            let mut is_checked = false;
+            for session in self.sessions.values_mut() {
+                if session.is_checked_with(ticket) {
+                    session.asked_whose.push(answer.clone());
+                    is_checked = true;
+                }
+            }
+            if is_checked {
                 return;
             }
         }
@@ -109,9 +111,23 @@ impl Hotel {
         let Some(session) = id.and_then(|id| self.sessions.get_mut(&id)) else {
             return;
         };
-        for answer in std::mem::take(&mut session.asked_whose) {
-            let user = session.who().map(|guest| guest.account.id);
-            let who = user.filter(|_| session.ticket.take().is_some());
+        let asked = std::mem::take(&mut session.asked_whose);
+        if asked.is_empty() {
+            return;
+        }
+        let Some(user) = session.who().map(|guest| guest.account.id) else {
+            // Whoever is still being let in with the same ticket on another line has been asked as well.
+            let ticket = session.ticket.clone();
+            let mut others = self.sessions.values();
+            if !others.any(|other| ticket.as_ref().is_some_and(|it| other.is_checked_with(it))) {
+                for answer in asked {
+                    answer.try_send(None).ok();
+                }
+            }
+            return;
+        };
+        for answer in asked {
+            let who = session.ticket.take().map(|_| user);
             answer.try_send(who).ok();
         }
     }

@@ -128,6 +128,8 @@ pub(crate) struct Tables {
     pub(crate) tickets: HashMap<String, Account>,
     /// How long it takes from when a ticket is used up until it is said whose it was.
     pub(crate) slow_to_let_in: Duration,
+    /// How long it takes to say that nobody has a ticket.
+    pub(crate) slow_to_refuse: Duration,
     pub(crate) bans: HashMap<i32, Ban>,
     pub(crate) banned_machines: HashSet<String>,
     pub(crate) rooms: HashMap<i32, RoomRecord>,
@@ -729,6 +731,9 @@ impl Store for Memory {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
+            let slow = tables.slow_to_refuse;
+            drop(tables);
+            std::thread::sleep(slow);
             return Ok(Login::UnknownTicket);
         };
         let slow = tables.slow_to_let_in;

@@ -278,7 +278,7 @@ so a page that was remembered there is remembered here.
 | The emulator | Here | Why |
 |---|---|---|
 | refuses to renew when the database fails, and a page forgets who it was | says that something is wrong | the page can try again |
-| does not know a ticket (`/sso-token`) from when it is used up until its player is in | has whoever asks then wait for that moment | a page that is told that its ticket is nobody's throws the player out |
+| does not know a ticket (`/sso-token`) from when it is used up until its player is in | has whoever asks then wait for that moment, and says no only when none of the lines it was offered on gets in | a page that is told that its ticket is nobody's throws the player out |
 | makes an account without the room or the money when that fails | makes none, and somebody can try again | an account is made whole or not at all |
 | takes a body in pieces (`chunked`) | asks for its length | no browser sends one like that |
 | counts web connections from one address (`ws.http.connections.per_ip`) | does not | each is let go when it asks nothing for 30 seconds |
@@ -451,6 +451,7 @@ With `session.recovery.enabled` everybody also gets a token when they come in, o
 |---|---|---|
 | Somebody comes with the ticket of a line that is still open | the line is closed, the ticket put back, and then looked for | the same, and one that is quicker than the ticket is put back is let in as well |
 | The same, in a hotel that waits for nobody | the line is closed, and nobody is in any more | whoever is in stays, and the ticket is no good |
+| A line drops while its ticket is being looked up | they are let in all the same, and waited for after that | they are not let in, and their ticket is put back, so that they can come with it again |
 | Somebody banned for their address or machine wants to come back | they are gone at once | they are refused, and gone when the time is over |
 
 `golden/returning.txt` has 60 greetings with their tokens, 80 tokens that may be none, and how long a ticket is good.

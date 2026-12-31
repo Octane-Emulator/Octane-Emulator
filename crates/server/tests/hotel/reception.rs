@@ -386,6 +386,33 @@ async fn a_ticket_is_known_while_whoever_has_it_is_being_let_in() {
 }
 
 #[tokio::test]
+async fn a_ticket_on_several_lines_is_known_if_one_of_them_gets_in() {
+    let ticket = json!({"ssoTicket": "a-ticket-for-7"});
+    // Which of the lines is looked at first is by chance.
+    for _ in 0..4 {
+        let world = hotel().await;
+        world.change(|tables| {
+            with(tables, 7, |_| {});
+            tables.slow_to_let_in = Duration::from_millis(900);
+            tables.slow_to_refuse = Duration::from_millis(300);
+        });
+        let mut first = world.connect().await;
+        first.offer("a-ticket-for-7").await;
+        world.wait_for(|tables| tables.tickets.is_empty()).await;
+        let mut others = Vec::new();
+        for _ in 0..3 {
+            let mut other = world.connect().await;
+            other.offer("a-ticket-for-7").await;
+            others.push(other);
+        }
+        // Long enough for the hotel to have heard of all of them.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(world.send(EXCHANGE, &ticket).await.status, 200);
+        first.until(2491).await;
+    }
+}
+
+#[tokio::test]
 async fn only_somebody_who_is_in_can_go_on_asking() {
     let world = hotel().await;
     let done = world.send(LOGIN, &credentials()).await;

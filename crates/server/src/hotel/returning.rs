@@ -143,7 +143,7 @@ impl Hotel {
     }
 
     /// Lets somebody use their ticket once more, for a while.
-    fn renew_ticket(&self, user: i32, ticket: Ticket) {
+    pub(super) fn renew_ticket(&self, user: i32, ticket: Ticket) {
         let lasts = seconds(self.house.returning.ticket_lasts());
         let same = ticket.clone();
         self.ask_then(
