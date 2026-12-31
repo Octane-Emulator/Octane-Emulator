@@ -72,6 +72,7 @@ mod words;
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::sync::mpsc::SyncSender;
 use std::time::Instant;
 
 use octane_game::room::pet::Words;
@@ -172,6 +173,8 @@ pub(crate) struct Session {
     pub(crate) stage: Stage,
     /// The ticket it came with, until a web page has asked whose it was.
     pub(crate) ticket: Option<Ticket>,
+    /// The web pages that have asked whose it is while that was being found out.
+    pub(crate) asked_whose: Vec<SyncSender<Option<i32>>>,
     /// The connection it is on, by whichever it is known.
     pub(crate) line: ConnectionId,
     /// How long it takes to answer, once it has.
@@ -529,6 +532,7 @@ impl Session {
     pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
             ticket: None,
+            asked_whose: Vec::new(),
             line: outbound.id(),
             visitor,
             is_counted: true,

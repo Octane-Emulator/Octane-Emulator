@@ -84,13 +84,19 @@ impl Hotel {
         );
     }
 
-    /// The ticket has been looked up.
+    /// The ticket has been looked up, and whoever has asked meanwhile whose it is hears it.
     pub(super) fn ticket_checked(
         &mut self,
         id: ConnectionId,
         login: Result<Login, StoreError>,
         now: Moment,
     ) {
+        self.see_in(id, login, now);
+        self.say_whose(id);
+    }
+
+    /// Lets somebody in, or not, by what the database says of their ticket.
+    fn see_in(&mut self, id: ConnectionId, login: Result<Login, StoreError>, now: Moment) {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };

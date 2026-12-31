@@ -126,6 +126,8 @@ pub(crate) struct Tables {
     pub(crate) refilled: Option<i64>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
+    /// How long it takes from when a ticket is used up until it is said whose it was.
+    pub(crate) slow_to_let_in: Duration,
     pub(crate) bans: HashMap<i32, Ban>,
     pub(crate) banned_machines: HashSet<String>,
     pub(crate) rooms: HashMap<i32, RoomRecord>,
@@ -729,11 +731,13 @@ impl Store for Memory {
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        let slow = tables.slow_to_let_in;
         tables.returning.spent.insert(account.id, account.clone());
         account.badges = crate::handout_memory::badges(&tables, account.id);
         account.icons = Some(Box::new(tables.album_of(account.id)));
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
+        std::thread::sleep(slow);
         Ok(match self.ban(account.id, caller, 0)? {
             Some(ban) => Login::Banned(ban),
             None => Login::Known(Box::new(account)),

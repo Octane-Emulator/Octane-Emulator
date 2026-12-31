@@ -273,6 +273,7 @@ so a page that was remembered there is remembered here.
 | The emulator | Here | Why |
 |---|---|---|
 | refuses to renew when the database fails, and a page forgets who it was | says that something is wrong | the page can try again |
+| does not know a ticket (`/sso-token`) from when it is used up until its player is in | has whoever asks then wait for that moment | a page that is told that its ticket is nobody's throws the player out |
 | makes an account without the room or the money when that fails | makes none, and somebody can try again | an account is made whole or not at all |
 | takes a body in pieces (`chunked`) | asks for its length | no browser sends one like that |
 | counts web connections from one address (`ws.http.connections.per_ip`) | does not | each is let go when it asks nothing for 30 seconds |
