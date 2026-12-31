@@ -1922,7 +1922,7 @@ and what was said is marked as evidence only when it really is in the log.
 |---|---|---|
 | The text of a call that is longer than its column, as it may be in an older database | the call is lost when the hotel restarts | is cut to what fits |
 | Whoever is at the highest step | is told nothing, since the next is not there | is told that the next is the same |
-| How somebody stands in a hotel without steps | an empty packet | nothing is sent |
+| How somebody stands in a hotel without steps | nothing is sent | that nothing counts against them, unless they are muted or may not trade just now: the packet has no words for that without a step, so nothing is sent then |
 | A second call while the first is being written down | makes two | is ignored |
 
 The background toner, notes, badge displays and furniture put where there is no floor make such calls by themselves, when a client asks for what it never would.

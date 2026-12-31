@@ -320,6 +320,33 @@ async fn it_gets_worse_for_whoever_does_not_learn() {
 }
 
 #[tokio::test]
+async fn without_steps_only_whoever_has_nothing_against_them_hears_so() {
+    let world = World::open(World::house(), |tables| {
+        watched(tables);
+        with(tables, 7, |_| {});
+        with(tables, 6, |account| account.may_trade = false);
+        with(tables, 5, |account| account.chat.muted_until = now() + 600);
+    })
+    .await;
+    let mut guest = world.log_in(7).await;
+    ask(&mut guest, 2746, &[]).await;
+    let told = guest.until(STANDING).await;
+    let mut told = PacketReader::new(&told);
+    assert!(!told.read_bool().unwrap() && !told.read_bool().unwrap());
+    assert_eq!(told.read_string().unwrap(), "ALERT");
+    assert_eq!(
+        (told.read_i32().unwrap(), told.read_i32().unwrap()),
+        (0, 30)
+    );
+    assert_eq!(told.read_string().unwrap(), "cfh.reason.EMPTY");
+    for user in [5, 6] {
+        let mut guest = world.log_in(user).await;
+        ask(&mut guest, 2746, &[]).await;
+        assert!(!guest.so_far().await.contains(&STANDING), "{user}");
+    }
+}
+
+#[tokio::test]
 async fn whoever_comes_in_still_has_what_was_done_to_them() {
     let world = World::open(strict(), |tables| {
         watched(tables);
