@@ -263,6 +263,7 @@ impl Hotel {
             found.icons.as_deref(),
             now,
         );
+        self.recall_trade(id);
         self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
         if self.office.maintenance.is_on {
             self.tell(id, self.closed_notice(false, now));

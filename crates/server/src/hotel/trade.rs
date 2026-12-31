@@ -8,7 +8,7 @@ use octane_protocol::{Packet, WriteError};
 use super::ledger::MOVABLES;
 use super::promises::handed_on;
 use super::{Hotel, Message, Moment};
-use crate::account::packet::may_trade;
+use crate::account::packet::{may_trade, user_data};
 use crate::furniture::packet::{items_are_new, out_of_date};
 use crate::purse::{Currency, Verdict, Worth};
 use crate::session::TradeRequest;
@@ -138,9 +138,51 @@ impl Hotel {
     }
 
     fn begin(&mut self, trade: Trade) {
+        for side in &trade.sides {
+            if let Some(guest) = self.guest_called(side.user) {
+                guest.trade_ended = None;
+            }
+        }
         self.show_trading(&trade, true);
         self.tell_both(&trade, &packet::begun(&trade));
         self.trades.push(trade);
+    }
+
+    /// Tells somebody who is back after their line had dropped how their trade stands by now: the other may have changed
+    /// everything about it, and what they were told meanwhile is lost.
+    ///
+    /// It is told from the beginning, as whoever opened the page anew knows of no trade, nor who they are. If the
+    /// database is at it already, they are told what comes of it in a moment.
+    pub(super) fn recall_trade(&mut self, id: ConnectionId) {
+        if let Some((trade, _)) = self.trade_of(id) {
+            let trade = trade.clone();
+            if let Some(guest) = self.guest(id) {
+                self.tell(id, user_data(&guest.account, &self.house));
+            }
+            self.tell(id, packet::begun(&trade));
+            self.tell(id, packet::offers(&trade));
+            for side in trade.sides.iter().filter(|side| side.has_accepted) {
+                self.tell(id, packet::accepted(side));
+            }
+            if trade.sides.iter().all(|side| side.has_accepted) {
+                self.tell(id, packet::confirm());
+            }
+        } else if let Some(ended) = self
+            .guest_mut(id)
+            .and_then(|guest| guest.trade_ended.take())
+        {
+            self.tell(id, Ok(ended));
+            self.tell(id, out_of_date());
+        }
+    }
+
+    /// Keeps how a trade has ended, for whoever of the two may not have heard it.
+    fn remember_end(&mut self, trade: &Trade, said: &Result<Packet, WriteError>) {
+        for side in &trade.sides {
+            if let Some(guest) = self.guest_called(side.user) {
+                guest.trade_ended = said.as_ref().ok().cloned();
+            }
+        }
     }
 
     /// Has the room see that two are trading, or are not any more.
@@ -330,6 +372,7 @@ impl Hotel {
         let [one, two] = &trade.sides;
         self.trades
             .retain(|open| !(open.is_settled && open.sides[0].user == one.user));
+        self.remember_end(trade, &packet::window_closed());
         let lines = match verdict {
             Ok(Verdict::Done(lines)) => lines,
             refused => {
@@ -435,6 +478,8 @@ impl Hotel {
             side.offers.clear();
         }
         self.tell_both(&trade, &packet::offers(&trade));
-        self.tell_both(&trade, &packet::stopped(user, Why::CalledOff));
+        let stopped = packet::stopped(user, Why::CalledOff);
+        self.tell_both(&trade, &stopped);
+        self.remember_end(&trade, &stopped);
     }
 }
