@@ -7,9 +7,10 @@ use serde::Serialize;
 
 use super::form::{is_mail, length};
 use super::joining::{NO_MAIL, SHORTEST_PASSWORD, hash};
+use super::login::LONGEST_PASSWORD;
 use super::mail::Letter;
 use super::records::{NewPassword, Reset};
-use super::{Answered, Page, Reception, Trouble, random, reply, wrong, wrong_for};
+use super::{Answered, Enquiry, Page, Reception, Trouble, random, reply, wrong, wrong_for};
 use crate::store::StoreError;
 
 /// How many seconds a link is good.
@@ -24,6 +25,7 @@ const NOWHERE: &str = "http://localhost/";
 const OLD_DEFAULT: &str = "http://localhost/reset-password";
 
 pub(super) const TOO_SHORT: &str = "Password must be at least 8 characters.";
+pub(super) const TOO_LONG: &str = "Password too long.";
 pub(super) const NOT_FILLED_IN: &str = "All fields are required.";
 
 #[derive(Serialize)]
@@ -46,8 +48,8 @@ fn bad_link() -> WebReply {
 
 /// What is wrong with a password somebody chooses, if anything.
 pub(super) fn is_wrong(password: &str, again: &str) -> Option<&'static str> {
-    if length(password) > LONGEST_CHOICE {
-        Some("Password too long.")
+    if length(password) > LONGEST_CHOICE || password.len() > LONGEST_PASSWORD {
+        Some(TOO_LONG)
     } else if password != again {
         Some("New passwords do not match.")
     } else if length(password) < SHORTEST_PASSWORD {
@@ -177,6 +179,8 @@ impl Reception {
             return Ok(bad_link());
         }
         tracing::info!(user, "somebody has a new password for one they forgot");
+        // Whoever had the old one may be in.
+        self.tell(Enquiry::LoggedOut(user))?;
         let said = Said {
             message: "Your password has been changed. You can now log in with it.",
         };

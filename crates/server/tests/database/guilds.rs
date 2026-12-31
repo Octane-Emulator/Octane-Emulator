@@ -511,6 +511,14 @@ fn a_hotel_knows_which_forums_are_read() {
     hotel.run("UPDATE guilds_members SET level_id = 1 WHERE guild_id = 2");
     unread.push(store.unread_forums(2, false).unwrap());
     assert_eq!(unread, [1, 2, 2]);
+    // What only those who run a group may read is no news to anybody else in it.
+    hotel.run("UPDATE guilds SET read_forum = 'ADMINS' WHERE id = 1");
+    unread = vec![store.unread_forums(2, false).unwrap()];
+    unread.push(store.unread_forums(2, true).unwrap());
+    hotel.run("UPDATE guilds SET user_id = 2 WHERE id = 1");
+    unread.push(store.unread_forums(2, false).unwrap());
+    hotel.run("UPDATE guilds SET user_id = 1, read_forum = 'EVERYONE' WHERE id = 1");
+    assert_eq!(unread, [1, 2, 2]);
 
     assert_eq!(store.forum_seen(2, 1).unwrap(), 0);
     store.visit_forum(2, 1, 150).unwrap();

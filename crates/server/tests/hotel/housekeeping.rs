@@ -428,6 +428,7 @@ async fn a_rank_is_given_for_good_or_for_a_while() {
 async fn a_password_is_told_only_to_whoever_asked_for_it() {
     let world = World::open(careful(), staffed).await;
     let mut boss = world.log_in(1).await;
+    let mut other = world.log_in(4).await;
     let (action, is_done, user, password) = order(&mut boss, 9109, these(&[4])).await;
     assert_eq!((&*action, is_done, user), ("user.reset_password", true, 4));
     assert_eq!(password.len(), 12);
@@ -438,6 +439,35 @@ async fn a_password_is_told_only_to_whoever_asked_for_it() {
         assert!(has(tables, "4 $2a$10$"));
         assert!(!has(tables, &password));
     });
+    let (told, _): (Vec<u16>, _) = other.farewell().await;
+    assert_eq!(
+        told.last(),
+        Some(&4000),
+        "whoever was in with the old one is shown out"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(2020)).await;
+    let (_, is_done, user, own) = order(&mut boss, 9109, these(&[1])).await;
+    assert_eq!(
+        (is_done, user, own.len()),
+        (true, 1, 12),
+        "and can still read their own"
+    );
+}
+
+#[tokio::test]
+async fn whoever_gets_another_password_while_their_line_is_down_does_not_come_back_with_the_old_ticket()
+ {
+    let mut house = careful();
+    house.returning.waits_for = 30;
+    let world = World::open(house, staffed).await;
+    let mut boss = world.log_in(1).await;
+    drop(world.log_in(4).await);
+    let is_back = |tables: &Tables| tables.tickets.contains_key("a-ticket-for-4");
+    world.wait_for(is_back).await;
+    let (_, is_done, ..) = order(&mut boss, 9109, these(&[4])).await;
+    assert!(is_done);
+    world.wait_for(|tables| !tables.online.contains(&4)).await;
+    world.wait_for(|tables| !is_back(tables)).await;
 }
 
 #[tokio::test]

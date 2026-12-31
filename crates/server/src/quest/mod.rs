@@ -141,6 +141,13 @@ impl Pursuit {
     pub const fn is_completed_today(self, now: i64) -> bool {
         self.is_completed() && self.completed_at >= now - now.rem_euclid(SECONDS_IN_A_DAY)
     }
+
+    /// Whether this stands, whatever somebody is said to have come to who was thought not to have completed it. One of the day
+    /// they can take again on a later one.
+    #[must_use]
+    pub const fn stands_against(self, later: Self, is_daily: bool) -> bool {
+        self.is_completed() && (!is_daily || self.is_completed_today(later.accepted_at))
+    }
 }
 
 /// How far somebody is with all quests they ever took, by the numbers of those.
@@ -376,6 +383,8 @@ pub struct Completion {
     pub user: i32,
     /// Which quest.
     pub quest: i32,
+    /// Whether it is one of the day.
+    pub is_daily: bool,
     /// How far they are with it now.
     pub pursuit: Pursuit,
     /// What they are paid, if anything.
@@ -391,6 +400,8 @@ pub struct Rewards {
     pub paid: Option<Booked>,
     /// The badge that is new to them.
     pub badge: Option<NewBadge>,
+    /// Whether they had completed it before, and so get nothing.
+    pub was_done: bool,
 }
 
 #[cfg(test)]

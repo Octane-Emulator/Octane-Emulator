@@ -4,13 +4,12 @@ use octane_net::WebReply;
 use serde::Serialize;
 
 use super::form::{is_mail, is_name, length};
-use super::joining::{NO_MAIL, hash};
+use super::joining::{LONGEST_MAIL, NO_MAIL, hash};
 use super::login::is_password;
 use super::records::{Holder, NewPassword, Renaming, Trait};
 use super::reset::{LONGEST_CHOICE, NOT_FILLED_IN, is_wrong};
 use super::{Answered, Enquiry, Page, Reception, Trouble, reply, wrong};
 
-const LONGEST_MAIL: usize = 254;
 const LONGEST_NAME: usize = 25;
 const DAY: i64 = 86400;
 const HOUR: i64 = 3600;

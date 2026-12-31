@@ -10,7 +10,7 @@ use octane_game::room::bot::Lodger;
 use octane_game::room::pet::Lodging;
 use octane_game::{BotId, PetId};
 use octane_net::{Origins, Proxies};
-use octane_protocol::{Header, PacketReader, PacketWriter, frame};
+use octane_protocol::{Header, PacketReader, PacketWriter};
 use octane_server::furniture::StoredItem;
 use octane_server::returning::ReturnCare;
 use octane_server::{Doors, House, RunError, Window, run, sample};
@@ -476,9 +476,14 @@ impl Client {
             match message {
                 Some(Ok(Message::Binary(bytes))) => {
                     let mut rest: &[u8] = &bytes;
-                    while let Some((frame, length)) = frame::decode(rest).unwrap() {
-                        self.unread.push((frame.header.get(), frame.body.to_vec()));
-                        rest = &rest[length..];
+                    while let Some((&length, more)) = rest.split_first_chunk() {
+                        // Not as the hotel reads frames: what a client is told may be longer than what it may say.
+                        let length = usize::try_from(u32::from_be_bytes(length)).unwrap();
+                        let (frame, after) = more.split_at(length);
+                        let (&header, body) = frame.split_first_chunk().unwrap();
+                        self.unread
+                            .push((u16::from_be_bytes(header), body.to_vec()));
+                        rest = after;
                     }
                 }
                 Some(Ok(Message::Close(close))) => {

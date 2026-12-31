@@ -176,6 +176,21 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A year has other clocks in another file.** What a time in 1901 is by the clocks of Amsterdam depends on which list of time zones a program
   has. Leave numbers that stand for such times out of a recording.
 
+- **Whatever somebody was told while their line was down is lost, and nobody says so.** They were still in their trade when they came back, and the other had changed what was on the table meanwhile. Their client
+  showed the old offer. For anything that goes on without somebody, ask what they see when they are back, also if it has ended by then.
+- **What is on its way from one place to another is in neither.** A ticket is gone from the database before its player is in the hotel, and whoever asked both in turn was told by both that they had never heard of it. The one that
+  has begun with something has to say so, and have whoever asks wait.
+- **A list of where things are may leave some out that everybody finds all the same.** The list of what is in which bundle has the back of the hair for less than half of all hair. Clients load the bundle for the front and find both, so
+  nobody ever saw what was missing. Count what a list names against what is really in the files.
+- **That something is written down does not mean that it holds.** The switch for trying rooms out is part of a text that is kept for the client. The emulator reads that text when somebody comes in and leaves the switch off on purpose, in
+  a line that is easily taken for the usual beginning of a field.
+- **What cannot be told must not have happened.** A packet that was too long was noted in the log and dropped, and the change it told of stood. In a trade somebody could give their things for what was no longer on the table. Where two agree on
+  something, make the packet first, and do nothing if there is none. Try each list with as much in it, and as much written on each piece, as the database holds.
+- **Whoever is asked again has not answered yet.** A yes was taken back, and that it had been for good was kept beside it. The clients asked both once more, and one of the answers was there already. Whatever has a client ask anew has to let
+  go of the earlier answer.
+- **Told is not heard.** What was said on a line that dropped a moment later was taken for known. A client has heard something once it has answered what it was asked after that; until then it is kept.
+- **A test with the store in memory says nothing of what is read from the database.** The switch for trying rooms out was mended and tested, and with the old line back in `table.rs` every test passed still. Put the fault back where it was, and not only somewhere on the way.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes
@@ -302,7 +317,7 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   whatever becomes of it. A test only shows this if it sends everything in one go; one after the other, it passed.
 - **What was planned for later has to ask whether it is still meant.** A snowball burst two seconds after it was thrown, whichever round there was by then, and somebody who was out was taken off the field even if they played again. The
   same goes for the database: a reward was handed out because the hotel remembered that it was still to be had, and somebody who came back quickly was remembered as they had been before. Whatever happens after a while says what it was
-  meant for, and looks whether that is still so.
+  meant for, and looks whether that is still so. When this was found for one sort of reward, the others that are given the same way were not looked at, and quests could be paid twice for as long again.
 - **A name that is copied is not a thing that is understood.** "Kick all" in the staff's window sent the furniture home and left the people, for the emulator calls `ejectAll` there, and that is about furniture. It was carried over to the
   letter, with a remark that said so, and nobody held it against what the button says and asks. When what is copied does something odd, look at what whoever presses it is told, before calling it the emulator's way.
 - **A table that was replaced is still in use until it is gone.** The ranks had been moved to a table of their own, and the website went on reading and writing the old one. Staff changed a rank there, were told that the hotel used it now,

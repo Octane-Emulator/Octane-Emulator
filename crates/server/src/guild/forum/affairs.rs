@@ -143,14 +143,18 @@ fn reader(store: &dyn Store, guild: &Guild, by: Asker) -> Result<Reader, StoreEr
     })
 }
 
-/// A forum as somebody sees it. Whoever may not read it is told of nothing in it.
+/// How much there is in a forum for somebody. Whoever may not read it is told of nothing in it.
+fn totals(store: &dyn Store, guild: &Guild, reader: Reader) -> Result<Totals, StoreError> {
+    if !reader.may_read(guild) {
+        return Ok(Totals::default());
+    }
+    let seen = store.forum_seen(reader.user, guild.id)?;
+    store.forum_totals(guild.id, reader, seen)
+}
+
+/// A forum as somebody sees it.
 fn forum(store: &dyn Store, guild: Guild, reader: Reader) -> Result<Told, StoreError> {
-    let totals = if reader.may_read(&guild) {
-        let seen = store.forum_seen(reader.user, guild.id)?;
-        store.forum_totals(guild.id, reader, seen)?
-    } else {
-        Totals::default()
-    };
+    let totals = totals(store, &guild, reader)?;
     Ok(Told::Forum(Box::new(guild), totals, reader))
 }
 
@@ -208,8 +212,7 @@ pub fn list(store: &dyn Store, kind: i32, from: i32, by: Asker, now: i64) -> Ans
     let mut forums = Vec::new();
     for guild in guilds.into_iter().skip(skipped).take(most) {
         let reader = reader(store, &guild, by)?;
-        let seen = store.forum_seen(by.user, guild.id)?;
-        let totals = store.forum_totals(guild.id, reader, seen)?;
+        let totals = totals(store, &guild, reader)?;
         forums.push((guild, totals));
     }
     Ok(vec![Told::Forums {

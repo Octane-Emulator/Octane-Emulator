@@ -138,10 +138,11 @@ impl Hotel {
     }
 
     fn keep_quest(&self, user: i32, quest: i32, pursuit: Pursuit) {
+        let is_daily = self.quests.get(quest).is_some_and(|quest| quest.is_daily);
         self.desk.note(
             key(user),
             "how far somebody is with a quest",
-            move |store| store.keep_quest(user, quest, pursuit),
+            move |store| store.keep_quest(user, (quest, is_daily), pursuit),
         );
     }
 
@@ -281,6 +282,7 @@ impl Hotel {
         let completion = Completion {
             user,
             quest: quest.id,
+            is_daily: quest.is_daily,
             pursuit,
             pay,
             badge: quest.badge.clone(),
@@ -335,6 +337,9 @@ impl Hotel {
             let pursuits = &guest.account.quests;
             let shown = self.quests.show(&quest, pursuits, now.seconds());
             self.tell(id, packet::completed(&shown));
+        }
+        if rewards.was_done {
+            return;
         }
         self.strive_besides(user, Goal::CompleteQuest, now);
         if !quest.campaign.is_empty() && !quest.code.is_empty() {

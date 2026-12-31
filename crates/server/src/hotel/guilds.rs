@@ -175,9 +175,18 @@ impl Hotel {
         id: ConnectionId,
         ask: impl FnOnce(&dyn Store) -> Answer + Send + 'static,
     ) {
-        self.desk.ask(GUILDS, ask, move |answer| {
-            Message::Guild(id, Box::new(answer))
-        });
+        self.at_guilds_by(GUILDS, id, ask);
+    }
+
+    /// The same, in the order of what else is asked by this key and not of everything about groups.
+    pub(super) fn at_guilds_by(
+        &self,
+        key: u64,
+        id: ConnectionId,
+        ask: impl FnOnce(&dyn Store) -> Answer + Send + 'static,
+    ) {
+        self.desk
+            .ask(key, ask, move |answer| Message::Guild(id, Box::new(answer)));
     }
 
     pub(super) fn actor(&self, id: ConnectionId) -> Option<Actor> {

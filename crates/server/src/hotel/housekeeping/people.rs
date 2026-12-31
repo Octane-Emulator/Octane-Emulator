@@ -527,7 +527,11 @@ impl Hotel {
                 let is_there = store.set_password(user, &hash)?;
                 Ok(is_there.then_some(password).ok_or(NOBODY))
             },
-            move |_, by, password, _| {
+            move |hotel, by, password, now| {
+                // Whoever had the old one may be in. Whoever is at the window has yet to read the new one there.
+                if hotel.here(user).is_some_and(|id| by.window() != Some(id)) {
+                    hotel.sign_out(user, now);
+                }
                 let mut act = Act::new(Target::User(user), "password_reset=1");
                 act.says = if by.window().is_some() {
                     password

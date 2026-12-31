@@ -351,15 +351,15 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn quests(&self) -> Result<Vec<Quest>, StoreError>;
 
-    /// Writes down how far a user is with a quest.
+    /// Writes down how far a user is with a quest, which is one of the day or not. One they have completed stays so.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError>;
+    fn keep_quest(&self, user: i32, which: (i32, bool), how: Pursuit) -> Result<(), StoreError>;
 
-    /// Writes down that somebody has completed a quest, and gives them what there is for it. `None` when they cannot be paid.
-    /// Nothing is changed then.
+    /// Writes down that somebody has completed a quest, and gives them what there is for it, unless they had before. `None` when
+    /// they cannot be paid. Nothing is changed then.
     ///
     /// # Errors
     ///

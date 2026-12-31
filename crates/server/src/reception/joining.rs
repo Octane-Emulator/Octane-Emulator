@@ -11,15 +11,15 @@ use super::care::Secret;
 use super::form::{is_look, is_mail, is_name, length};
 use super::login::LONGEST_PASSWORD;
 use super::records::{Newcomer, Objection, Trait};
-use super::reset::TOO_SHORT;
+use super::reset::{TOO_LONG, TOO_SHORT};
 use super::{Answered, Enquiry, Page, Reception, Trouble, reply, wrong, wrong_for};
 
 /// How much work it is to find out whether a password is the right one.
 const COST: u32 = 12;
 /// The shortest a password may be.
 pub(super) const SHORTEST_PASSWORD: usize = 8;
-/// The longest an address for mail may be that is asked after.
-const LONGEST_MAIL: usize = 254;
+/// The longest an address for mail may be.
+pub(super) const LONGEST_MAIL: usize = 254;
 /// How many new accounts can be made at once, as far as they have nothing to do with each other.
 const QUEUES: usize = 64;
 
@@ -200,11 +200,14 @@ impl Reception {
         if !is_name(&newcomer.name) {
             return Ok(wrong(400, NO_NAME));
         }
-        if !is_mail(&newcomer.mail) {
+        if !is_mail(&newcomer.mail) || length(&newcomer.mail) > LONGEST_MAIL {
             return Ok(wrong(400, NO_MAIL));
         }
         if length(&password) < SHORTEST_PASSWORD {
             return Ok(wrong(400, TOO_SHORT));
+        }
+        if password.len() > LONGEST_PASSWORD {
+            return Ok(wrong(400, TOO_LONG));
         }
 
         // Always in this order, so that no two wait for each other.

@@ -212,6 +212,8 @@ impl ForumRecords for Memory {
     }
 
     fn active_forums(&self, since: i64) -> Result<Vec<i32>, StoreError> {
+        let slow = self.tables()?.slow_to_count_posts;
+        std::thread::sleep(slow);
         let tables = self.tables()?;
         Ok(most(&tables, |guild| {
             let threads = tables.threads.values();
@@ -249,12 +251,16 @@ impl ForumRecords for Memory {
         for guild in self.forums_of(user)? {
             let seen = self.forum_seen(user, guild)?;
             let tie = self.tables()?.ties.get(&(guild, user)).map(|(tie, _)| *tie);
+            let known = self.tables()?.guilds[&guild].clone();
             let reader = Reader {
                 user,
                 is_staff,
-                is_owner: false,
+                is_owner: known.owner == user,
                 tie,
             };
+            if !reader.may_read(&known) {
+                continue;
+            }
             unread += i32::from(self.forum_totals(guild, reader, seen)?.unread > 0);
         }
         Ok(unread)

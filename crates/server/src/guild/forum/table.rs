@@ -347,9 +347,10 @@ impl ForumRecords for MySqlStore {
              LEFT JOIN (SELECT guild_id, MAX(timestamp) AS seen FROM guild_forum_views \
                  WHERE user_id = ? GROUP BY guild_id) v ON v.guild_id = g.id \
              WHERE m.user_id = ? AND m.level_id <= 2 \
+                 AND (g.read_forum <> 'ADMINS' OR m.level_id < 2 OR g.user_id = ? OR ?) \
                  AND (t.state NOT IN (10, 20) OR ? OR t.state = 10 AND m.level_id < 2) \
                  AND c.created_at > COALESCE(v.seen, 0)",
-            (user, user, is_staff),
+            (user, user, user, is_staff, is_staff),
         )?;
         Ok(count.unwrap_or(0))
     }

@@ -1,6 +1,6 @@
 //! The forums of groups.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use octane_protocol::PacketReader;
 use octane_server::guild::forum::affairs::{self, Asker, Told};
@@ -199,6 +199,60 @@ async fn an_owner_says_who_may_read() {
     ask(&mut guest, 3149, &[3]).await;
     let body = guest.until(FORUM).await;
     assert!(String::from_utf8_lossy(&body).contains("not_member"));
+}
+
+#[tokio::test]
+async fn a_forum_that_only_those_who_run_it_may_read_is_no_news_to_a_member() {
+    let world = World::open(house(), |tables| {
+        with_forum(tables);
+        grant_staff(tables);
+        crate::guilds::tie(tables, 8, Tie::Member);
+        thread(tables, 1, 10);
+        tables.guilds.get_mut(&3).unwrap().rules = Rules::numbered([2, 2, 2, 2]).unwrap();
+    })
+    .await;
+    let mut news = Vec::new();
+    for user in [1, 7, 8] {
+        let mut client = world.log_in(user).await;
+        ask(&mut client, 2908, &[]).await;
+        let unread = number(&client.until(UNREAD).await);
+        // It is still among their forums, without what is in it and who has written there.
+        ask(&mut client, 873, &[2, 0, 20]).await;
+        let body = client.until(LISTED).await;
+        let mut body = PacketReader::new(&body);
+        let told: [i32; 5] = std::array::from_fn(|_| body.read_i32().unwrap());
+        assert_eq!(told, [2, 1, 0, 1, 3]);
+        for _ in 0..3 {
+            body.read_string().unwrap();
+        }
+        let totals: [i32; 6] = std::array::from_fn(|_| body.read_i32().unwrap());
+        news.push((unread, totals));
+    }
+    let all = (1, [1, 0, 1, 1, 1, 7]);
+    assert_eq!(news, [all, (0, [0, 0, 0, 0, -1, -1]), all]);
+}
+
+#[tokio::test]
+async fn nobody_waits_for_what_somebody_else_reads_in_a_forum() {
+    let slow = Duration::from_secs(2);
+    let world = World::open(house(), |tables| {
+        with_forum(tables);
+        thread(tables, 1, 10);
+        tables.slow_to_count_posts = slow;
+    })
+    .await;
+    let [mut owner, mut member] = enter(&world, [1, 7]).await;
+    let began = Instant::now();
+    ask(&mut member, 873, &[0, 0, 20]).await;
+    // By then somebody is looking for them.
+    tokio::time::sleep(slow / 10).await;
+    ask(&mut owner, 286, &[3, 1, 1, 10]).await;
+    owner.until(POST_CHANGED).await;
+    ask(&mut owner, 3149, &[3]).await;
+    owner.until(FORUM).await;
+    assert!(began.elapsed() < slow);
+    member.until(LISTED).await;
+    assert!(began.elapsed() >= slow);
 }
 
 /// When the emulator was asked.

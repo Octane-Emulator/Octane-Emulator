@@ -5,6 +5,7 @@ use octane_server::account::{Preferences, Privacy, Volumes};
 use octane_server::friend::Whom;
 use octane_server::profile::records::ProfileRecords as _;
 use octane_server::profile::{Chooser, Flourish, Part, Setting, stood};
+use octane_server::store::{Caller, Login, Store as _};
 
 use crate::fixture::Fixture;
 
@@ -130,4 +131,28 @@ fn what_somebody_picks_and_likes_is_kept() {
          AND block_following = '0' AND ui_flags = 65535 AND chat_mode = 1 AND chat_bubble_width = 2 \
          AND online_indicator_preference = 2 AND wired_menu_preferences = '1,0,1,0,illumina'";
     assert_eq!(hotel.ask(is_kept), "1");
+}
+
+#[test]
+fn whoever_tried_rooms_out_the_last_time_does_not_when_they_come_in() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO permission_ranks (id, rank_name, level, badge, prefix, prefix_color, log_commands) \
+             VALUES (1, 'User', 1, '', '', '', '0');\n \
+         INSERT INTO users (id, username, password, account_created, ip_register, ip_current, auth_ticket) \
+             VALUES (1, 'Ada', '', 0, '', '', 'a-ticket-for-ada');\n \
+         INSERT INTO users_settings (user_id, wired_menu_preferences) VALUES (1, '0,0,1,0,');",
+    );
+    let ticket = octane_session::ticket::validate("a-ticket-for-ada").unwrap();
+    let caller = Caller {
+        address: "203.0.113.7".parse().unwrap(),
+        machine: String::new(),
+    };
+    let login = hotel.store.redeem(&ticket, &caller, 100).unwrap();
+    let Login::Known(account) = login else {
+        panic!("they are let in");
+    };
+    let likes = account.preferences;
+    assert_eq!(likes.wired_menu, "0,0,1,0,", "their client has it back");
+    assert!(!likes.tries_rooms);
 }

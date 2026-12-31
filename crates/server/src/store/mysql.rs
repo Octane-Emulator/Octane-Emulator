@@ -344,8 +344,8 @@ impl Store for MySqlStore {
         quests::all(&mut self.database.conn()?)
     }
 
-    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
-        quests::keep(&mut self.database.conn()?, user, quest, how)
+    fn keep_quest(&self, user: i32, which: (i32, bool), how: Pursuit) -> Result<(), StoreError> {
+        quests::keep(&mut self.database.conn()?, user, which, how)
     }
 
     fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
@@ -1524,6 +1524,12 @@ impl MySqlStore {
             return Ok(Login::Banned(ban));
         }
         let mut account = accounts::find(&mut conn, user, now)?;
+        if account.is_none() {
+            tracing::error!(
+                user,
+                "has a rank that is not in permission_ranks, so they are not let in"
+            );
+        }
         if let Some(account) = &mut account {
             // It is no reason to keep somebody out.
             account.icons = habbicons::album(&mut conn, user)

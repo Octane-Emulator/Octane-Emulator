@@ -77,8 +77,11 @@ fn it_is_kept_how_far_somebody_is_and_what_they_got() {
         accepted_at: 50,
         completed_at: 0,
     };
-    hotel.store.keep_quest(7, 1, Pursuit::default()).unwrap();
-    hotel.store.keep_quest(7, 1, on).unwrap();
+    hotel
+        .store
+        .keep_quest(7, (1, false), Pursuit::default())
+        .unwrap();
+    hotel.store.keep_quest(7, (1, false), on).unwrap();
     let kept = "SELECT GROUP_CONCAT(CONCAT_WS(' ', quest_id, progress, accepted, accepted_at, completed_at)) \
          FROM users_quests WHERE user_id = 7";
     assert_eq!(hotel.ask(kept), "1 1 1 50 0");
@@ -86,6 +89,7 @@ fn it_is_kept_how_far_somebody_is_and_what_they_got() {
     let mut done = Completion {
         user: 7,
         quest: 1,
+        is_daily: false,
         pursuit: Pursuit {
             is_accepted: false,
             completed_at: 90,
@@ -117,6 +121,63 @@ fn it_is_kept_how_far_somebody_is_and_what_they_got() {
     let count = "SELECT COUNT(*) FROM users_quests WHERE user_id = 7";
     assert_eq!(hotel.ask(count), "2");
     assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 7"), "105");
+}
+
+#[test]
+fn whoever_has_completed_a_quest_is_not_paid_for_it_again() {
+    const DAY: i64 = 86_400;
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(QUESTS);
+    let done = |quest, is_daily, accepted_at, completed_at| Completion {
+        user: 7,
+        quest,
+        is_daily,
+        pursuit: Pursuit {
+            progress: 1,
+            is_accepted: false,
+            accepted_at,
+            completed_at,
+        },
+        pay: Some(Booking::grant(7, Currency::CREDITS, 5, "quests.reward")),
+        badge: "TALKER".to_owned(),
+    };
+    let complete = |done: &Completion| {
+        let rewards = hotel.store.complete_quest(done).unwrap().unwrap();
+        (rewards.was_done, rewards.paid.is_some())
+    };
+    let kept = |quest: i32| {
+        hotel.ask(&format!(
+            "SELECT CONCAT_WS(' ', progress, accepted, accepted_at, completed_at) \
+             FROM users_quests WHERE user_id = 7 AND quest_id = {quest}"
+        ))
+    };
+    for (quest, is_daily) in [(1, false), (5, true)] {
+        let since = 5 * DAY;
+        let first = done(quest, is_daily, since, since + 9);
+        assert_eq!(complete(&first), (false, true));
+        // They come back before that is written down, and the hotel takes them to be on it still, or has them take it again.
+        assert_eq!(
+            complete(&done(quest, is_daily, since, since + 20)),
+            (true, false)
+        );
+        let again = Pursuit {
+            is_accepted: true,
+            completed_at: 0,
+            ..done(quest, is_daily, since + 30, 0).pursuit
+        };
+        hotel.store.keep_quest(7, (quest, is_daily), again).unwrap();
+        assert_eq!(kept(quest), format!("1 0 {since} {}", since + 9));
+        assert_eq!(
+            complete(&done(quest, is_daily, since + 30, since + 40)),
+            (true, false)
+        );
+        // One of the day is there again on the next, and no other is.
+        let next = done(quest, is_daily, since + DAY, since + DAY + 3);
+        assert_eq!(complete(&next), (!is_daily, is_daily));
+    }
+    assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 7"), "115");
 }
 
 #[test]
