@@ -5,6 +5,7 @@ use std::time::Duration;
 use octane_server::House;
 use octane_server::returning::ReturnCare;
 
+use crate::memory::Tables;
 use crate::people::{rooms, talk, with};
 use crate::world::{Client, World, number};
 
@@ -191,6 +192,9 @@ async fn after_the_hotel_has_closed_a_token_brings_people_into_the_next() {
     let token = String::from_utf8(greeting[7..].to_vec()).unwrap();
     assert_eq!(token.len(), 43);
     client.until(LAST_OF_GREETING).await;
+    // It is written down in another line than that it is good, and either can be first if the hotel closes at once.
+    let has_token = |tables: &Tables| tables.returning.tokens.contains_key(&1);
+    world.wait_for(has_token).await;
     let (store, _) = tokio::join!(world.close(), client.farewell());
     let mut returning = std::mem::take(&mut store.tables.lock().unwrap().returning);
     assert!(returning.tokens[&1].1 > 0, "it is good by now");

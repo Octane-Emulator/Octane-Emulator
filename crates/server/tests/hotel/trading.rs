@@ -254,6 +254,7 @@ async fn a_promise_ends_when_its_statue_changes_hands() {
     begin(&mut one, &mut two).await;
     offer(&mut one, &[1, 2]).await;
     both_say(&mut one, &mut two, 3863).await;
+    one.until(CONFIRM).await;
     both_say(&mut one, &mut two, 2760).await;
     world.wait_for(|tables| tables.promises.0.is_empty()).await;
     world
@@ -716,10 +717,11 @@ async fn whoever_takes_back_their_yes_has_taken_back_that_it_was_for_good() {
     let [mut one, mut two] = at_the_table(&world).await;
     offer(&mut one, &[1]).await;
     table(&mut two).await;
-    both_say(&mut one, &mut two, 3863).await;
+    one.say(3863, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    two.say(3863, |_| {}).await;
     one.until(CONFIRM).await;
     one.say(2760, |_| {}).await;
-    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
     assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
     assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
     // The other has the window open again, and whoever had confirmed does not want it any more.
