@@ -297,11 +297,17 @@ impl Chest {
     pub fn draw(&self, order: Order, luck: i64, most: usize) -> Vec<Stowed> {
         let mut inside = self.inside_mut();
         let ids = in_order(&inside, order, self.seeds, luck, most);
-        let place: HashMap<i32, usize> = ids.into_iter().zip(0..).collect();
-        let (mut drawn, left): (Vec<Stowed>, Vec<Stowed>) = std::mem::take(&mut inside.furniture)
-            .into_iter()
-            .partition(|stowed| place.contains_key(&stowed.id));
-        inside.furniture = left;
+        let place: HashMap<i32, usize> = ids.iter().copied().zip(0..).collect();
+        let mut sorted = ids;
+        sorted.sort_unstable();
+        let mut drawn = Vec::with_capacity(sorted.len());
+        inside.furniture.retain(|stowed| {
+            let is_drawn = sorted.binary_search(&stowed.id).is_ok();
+            if is_drawn {
+                drawn.push(stowed.clone());
+            }
+            !is_drawn
+        });
         drawn.sort_by_key(|stowed| place.get(&stowed.id).copied());
         drawn
     }

@@ -4,6 +4,7 @@ use octane_server::moderation::records::{
     Caution, Deed, Log, ModerationRecords, NewBan, Reach, Sanction, Tally,
 };
 use octane_server::moderation::{Condition, Drawer, Handling, Kind, Penalty, Ticket};
+use octane_server::rcon::records::RconRecords;
 use octane_server::store::{Caller, Store};
 
 use crate::fixture::Fixture;
@@ -354,4 +355,56 @@ INSERT INTO namechange_log (user_id, old_name, new_name, timestamp)
     assert!(told.ban.is_none());
     let (_, bans) = store.records_on(1, Drawer::Bans).unwrap();
     assert_eq!(bans.first().unwrap().reason, "unbanned: Rude ");
+}
+
+#[test]
+fn a_ban_is_lifted_however_long_its_reason_is() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let ban = NewBan {
+        whom: store.subject(1).unwrap().unwrap(),
+        staff: 3,
+        at: NOW,
+        until: NOW + 600,
+        reason: "é".repeat(500),
+        reach: Reach::Account,
+        topic: 0,
+    };
+    store.banish(&ban).unwrap();
+    assert!(store.lift_bans("Ada", (3, 7), "unbanned", NOW).unwrap());
+    let (_, bans) = store.records_on(1, Drawer::Bans).unwrap();
+    let reason = format!("unbanned: {}", "é".repeat(190));
+    assert_eq!(bans.first().unwrap().reason, reason);
+}
+
+#[test]
+fn whoever_may_speak_again_is_not_muted_when_they_come_in_next() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let mute = Sanction {
+        level: 2,
+        reason: "Rude".to_owned(),
+        is_mute: true,
+        muted_until: NOW + 600,
+        ..Sanction::default()
+    };
+    let left = |user: i32| {
+        let sanctions = store.sanctions_on(user).unwrap();
+        let last = sanctions.last().unwrap();
+        (last.is_mute, last.muted_until)
+    };
+    for user in [1, 2] {
+        store.sanction(user, &mute).unwrap();
+        store.mute(user, NOW + 600).unwrap();
+    }
+    assert_eq!(left(1), (true, NOW + 600), "it is still running");
+    store.mute(1, 0).unwrap();
+    assert_eq!(left(1), (true, 0));
+    assert_eq!(left(2), (true, NOW + 600), "nobody else is");
+    assert!(store.mute_until(2, 0).unwrap());
+    assert_eq!(left(2), (true, 0));
 }

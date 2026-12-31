@@ -58,7 +58,7 @@ impl Hotel {
         let Some(guest) = self.sessions.get_mut(&id).and_then(super::Session::guest) else {
             return;
         };
-        let Some(chosen) = guest.furniture.get(item) else {
+        let Some(chosen) = guest.furniture.at_hand(item) else {
             return;
         };
         let category = category_of(&self.catalogue, chosen);
@@ -97,10 +97,11 @@ impl Hotel {
     }
 
     /// Furniture that somebody had is gone for good. They have what was in chests among it, or if that cannot be given to
-    /// them those chests.
+    /// them those chests. Discs in jukeboxes go back to whoever put them there.
     pub(super) fn do_away_with(&self, user: i32, gone: Vec<Item>) {
         let is_chest = |item: &Item| item.chest.is_some();
         let (chests, others): (Vec<_>, Vec<_>) = gone.into_iter().partition(is_chest);
+        self.empty_jukeboxes(&others);
         if !others.is_empty() {
             let others: Vec<ItemId> = others.iter().map(|item| item.id).collect();
             self.desk

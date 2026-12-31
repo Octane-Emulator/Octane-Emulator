@@ -42,8 +42,14 @@ pub struct Playlists(HashMap<i32, Vec<Arc<Playlist>>>);
 
 impl Playlists {
     /// Has a playlist for all screens of a sort, or for one screen, whichever has this number.
-    pub fn add(&mut self, number: i32, playlist: Arc<Playlist>) {
-        self.0.entry(number).or_default().push(playlist);
+    /// Says whether it did not have it yet.
+    pub fn add(&mut self, number: i32, playlist: Arc<Playlist>) -> bool {
+        let playlists = self.0.entry(number).or_default();
+        let is_new = playlists.iter().all(|known| known.id != playlist.id);
+        if is_new {
+            playlists.push(playlist);
+        }
+        is_new
     }
 
     /// The playlist known by this.

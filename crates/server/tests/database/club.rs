@@ -188,6 +188,29 @@ fn a_code_is_counted_and_thrown_away_at_last() {
 }
 
 #[test]
+fn a_code_that_is_used_up_leaves_one_alone_that_differs_only_in_its_capitals() {
+    let Some(hotel) = hotel() else { return };
+    hotel.run(
+        "INSERT INTO vouchers (id, code, credits, amount, `limit`) VALUES (3, 'code', 9, 5, 1);",
+    );
+    let (voucher, _) = hotel.store.voucher("CODE", 1).unwrap().unwrap();
+    let fauna = hotel.store.fauna().unwrap();
+    let take = |user| {
+        let redemption = Redemption {
+            voucher: voucher.clone(),
+            user,
+            order: None,
+            now: 1000,
+        };
+        hotel.store.take_voucher(&redemption, &fauna).unwrap()
+    };
+    assert!(matches!(take(1), Redeemed::Done { .. }));
+    assert!(matches!(take(2), Redeemed::Done { .. }));
+    assert_eq!(take(2), Redeemed::Not(Validity::UsedUp));
+    assert_eq!(column(&hotel, "id", "id", "vouchers"), "2,3");
+}
+
+#[test]
 fn a_code_for_what_cannot_be_had_stays_good() {
     let Some(hotel) = hotel() else { return };
     let (voucher, _) = hotel.store.voucher("CHAIR", 1).unwrap().unwrap();
@@ -337,6 +360,27 @@ fn a_gift_is_given_as_often_as_there_is_one() {
         column(&hotel, "hc_gifts_claimed", "user_id", "users_settings"),
         "1,0"
     );
+}
+
+#[test]
+fn a_gift_that_cannot_be_made_is_not_used_up() {
+    let Some(hotel) = hotel() else { return };
+    // Of this they can have one, and they have it.
+    hotel.run(
+        "UPDATE items_base SET item_name = 'wf_xtra_var_web_api' WHERE id = 1;
+        INSERT INTO items (user_id, item_id, extra_data) VALUES (1, 1, '')",
+    );
+    let choice = Choice {
+        user: 1,
+        offer: 41,
+        name: "box".to_owned(),
+        articles: vec![1],
+        gifts: 1,
+        now: 250,
+    };
+    assert_eq!(hotel.store.give_club_gift(&choice).unwrap(), None);
+    let counted = column(&hotel, "hc_gifts_claimed", "user_id", "users_settings");
+    assert_eq!(counted, "0,0");
 }
 
 #[test]

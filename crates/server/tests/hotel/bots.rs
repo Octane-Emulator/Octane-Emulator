@@ -218,6 +218,30 @@ async fn nobody_takes_back_more_bots_than_they_may_keep() {
 }
 
 #[tokio::test]
+async fn bots_taken_back_at_once_count_from_the_first() {
+    let mut house = careful();
+    house.bots.per_person = 2;
+    let world = World::open(house, |tables| {
+        two_bots(tables);
+        for bot in 7..16 {
+            tables.lodge(sample::bot(bot, 1), 1, 2, 1);
+        }
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    // One that is not there leaves room for another as soon as that is known.
+    pick_up(&mut one, 99).await;
+    assert_eq!(inventory(&mut one).await, [5]);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    one.say_of_each(3323, (6..16).map(|bot: i32| -bot)).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let told = one.so_far().await;
+    assert_eq!(inventory(&mut one).await, [5, 6]);
+    assert_eq!(told.iter().filter(|&&told| told == ALERT).count(), 9);
+}
+
+#[tokio::test]
 async fn a_bot_is_moved_and_stays_there() {
     let world = World::with(two_bots).await;
     let mut one = world.log_in(1).await;

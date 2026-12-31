@@ -33,7 +33,7 @@ enum Making {
 }
 
 impl Making {
-    /// Gives somebody this, unless they have had a gift. `None` when they have.
+    /// Gives somebody this, unless they have had a gift. `None` when they have. If it cannot be made they have not had it.
     fn claim(
         self,
         store: &dyn Store,
@@ -44,7 +44,21 @@ impl Making {
         if !store.claim_starter_gift(user)? {
             return Ok(None);
         }
-        Ok(Some(match self {
+        let made = self.make(store, user, fauna, now);
+        if !matches!(made, Ok(Made::Things(_) | Made::Room(_))) {
+            store.return_starter_gift(user)?;
+        }
+        made.map(Some)
+    }
+
+    fn make(
+        self,
+        store: &dyn Store,
+        user: i32,
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Made, StoreError> {
+        Ok(match self {
             Self::Thing(article) => {
                 let good = Good::piece(article, String::new());
                 store
@@ -59,7 +73,7 @@ impl Making {
                 }
             },
             Self::Nothing => Made::Nothing,
-        }))
+        })
     }
 }
 
@@ -262,8 +276,12 @@ impl Hotel {
             move |store| making.claim(store, user, &fauna, at),
             move |hotel, made, now| {
                 let Some(id) = hotel.here(user) else { return };
+                let has_had_one = matches!(made, Ok(None | Some(Made::Things(_) | Made::Room(_))));
                 if let Some(guest) = hotel.guest_mut(id) {
-                    guest.account.tour.is_rewarded = true;
+                    let tour = &mut guest.account.tour;
+                    tour.is_rewarded = has_had_one;
+                    // They can choose another.
+                    tour.has_chosen = has_had_one;
                 }
                 match made {
                     Ok(Some(made)) => {

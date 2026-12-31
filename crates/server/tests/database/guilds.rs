@@ -146,6 +146,36 @@ fn people_come_into_a_group_and_go() {
     assert_eq!(store.tie(id, 2).unwrap(), None);
 }
 
+/// The emulator has whoever was not in the hotel go on showing it, and does not let them stop as they are not in it.
+#[test]
+fn whoever_is_put_out_of_a_group_does_not_show_it_any_more() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    let shown = |user| {
+        hotel.ask(&format!(
+            "SELECT guild_id FROM users_settings WHERE user_id = {user}"
+        ))
+    };
+    for (user, for_good) in [(2, false), (3, true)] {
+        store.enter_guild(id, user, Tie::Member, 1).unwrap();
+        store.wear_guild(user, id).unwrap();
+        affairs::remove(store, id, user, for_good, actor(1))
+            .unwrap()
+            .unwrap();
+        assert_eq!(shown(user), "0");
+    }
+    // Another group stays on show.
+    store.enter_guild(id, 4, Tie::Member, 1).unwrap();
+    store.wear_guild(4, 77).unwrap();
+    affairs::remove(store, id, 4, false, actor(1))
+        .unwrap()
+        .unwrap();
+    assert_eq!(shown(4), "77");
+}
+
 #[test]
 fn what_is_a_groups_goes_with_it() {
     let Some(hotel) = hotel_with_people() else {
@@ -480,6 +510,14 @@ fn a_hotel_knows_which_forums_are_read() {
     unread.push(store.unread_forums(2, true).unwrap());
     hotel.run("UPDATE guilds_members SET level_id = 1 WHERE guild_id = 2");
     unread.push(store.unread_forums(2, false).unwrap());
+    assert_eq!(unread, [1, 2, 2]);
+    // What only those who run a group may read is no news to anybody else in it.
+    hotel.run("UPDATE guilds SET read_forum = 'ADMINS' WHERE id = 1");
+    unread = vec![store.unread_forums(2, false).unwrap()];
+    unread.push(store.unread_forums(2, true).unwrap());
+    hotel.run("UPDATE guilds SET user_id = 2 WHERE id = 1");
+    unread.push(store.unread_forums(2, false).unwrap());
+    hotel.run("UPDATE guilds SET user_id = 1, read_forum = 'EVERYONE' WHERE id = 1");
     assert_eq!(unread, [1, 2, 2]);
 
     assert_eq!(store.forum_seen(2, 1).unwrap(), 0);

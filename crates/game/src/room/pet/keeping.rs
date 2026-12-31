@@ -91,6 +91,7 @@ impl<C: Client> Room<C> {
         self.ledger
             .enter(Entry::Pet(PetEntry::MovedIn(visit, lodging)));
         self.show_pet(id);
+        self.be_put(Who::Pet(id), None);
     }
 
     /// Has a pet come out of something that stood here.
@@ -107,6 +108,7 @@ impl<C: Client> Room<C> {
                 .enter(Entry::Pet(PetEntry::Changed(Box::new(lodging))));
         }
         self.show_pet(id);
+        self.be_put(Who::Pet(id), None);
     }
 
     /// Where a pet goes, and where whoever brings it is.
@@ -121,7 +123,7 @@ impl<C: Client> Room<C> {
         if !runs_the_room && !licence.anywhere && !self.settings.pets.welcomes_all {
             return Err(Some(PetRefusal::NotWelcome));
         }
-        if self.companions.len() >= self.settings.pets.limit && !licence.without_limit {
+        if self.has_all_pets() && !licence.without_limit {
             return Err(Some(PetRefusal::TooMany));
         }
 
@@ -203,12 +205,19 @@ impl<C: Client> Room<C> {
 
     /// Takes a pet off the floor, and says where it was.
     pub(super) fn see_off(&mut self, id: PetId) -> Option<Lodging> {
+        // Whoever rides it is on what is under it, and stays there.
+        let was_ridden = self.is_ridden(id);
         self.throw_off(id, false);
         self.with_companion(id, Companion::leave_off);
         let index = self.companions.iter().position(|c| c.pet.id == id)?;
         let companion = self.companions.remove(index);
         self.leave_variables(self.keeper_of(Who::Pet(id)));
-        self.ground.occupied.remove(companion.unit.position());
+        let last_at = companion.unit.position();
+        self.ground.occupied.remove(last_at);
+        let under = self.ground.arrangement.top(last_at, None);
+        if let Some(under) = under.map(|item| item.item.id).filter(|_| !was_ridden) {
+            self.lighten(under);
+        }
         self.tell(packet::user_removed(companion.unit.id()));
         Some(companion.lodging())
     }
@@ -247,6 +256,7 @@ impl<C: Client> Room<C> {
             companion.unit.turn_to(facing);
         });
         self.tell_where_pet_is(id);
+        self.be_put(Who::Pet(id), Some(from));
         self.write_down_pet(id);
     }
 

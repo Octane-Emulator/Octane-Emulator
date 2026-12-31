@@ -86,7 +86,8 @@ fn redeem_within(
         Validity::Good if is_there.is_some() => {}
         Validity::EnoughForThem => return Ok(Redeemed::Not(Validity::EnoughForThem)),
         _ => {
-            work.exec_drop("DELETE FROM vouchers WHERE code = ?", (&voucher.code,))?;
+            // By its number, for the database takes a code that differs only in its capitals for the same.
+            work.exec_drop("DELETE FROM vouchers WHERE id = ?", (voucher.id,))?;
             return Ok(Redeemed::Not(Validity::UsedUp));
         }
     }

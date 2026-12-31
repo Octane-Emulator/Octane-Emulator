@@ -142,6 +142,20 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Whether there are as many pets in the room as may be, with those that are about to come out of a box or a seed. The
+    /// hotel takes a moment over each, in which more could be opened than there is room for.
+    pub(super) fn has_all_pets(&self) -> bool {
+        let holds_one = |id: &&ItemId| {
+            let item = self.ground.arrangement.item(**id);
+            item.is_some_and(|item| {
+                let definition = &item.definition;
+                definition.kind.nature == Nature::Seed || definition.service.parcel.is_some()
+            })
+        };
+        let coming = self.spending.iter().filter(holds_one).count();
+        self.companions.len().saturating_add(coming) >= self.settings.pets.limit
+    }
+
     /// Somebody plants a seed of theirs, which is theirs for good.
     fn plant_seed(&mut self, visit: VisitId, id: ItemId, without_limit: bool) {
         let user = self.visitor(visit).map(|visitor| visitor.profile.id);
@@ -153,7 +167,7 @@ impl<C: Client> Room<C> {
         let Some(item) = item.cloned() else {
             return;
         };
-        if self.companions.len() >= self.settings.pets.limit && !without_limit {
+        if self.has_all_pets() && !without_limit {
             self.tell_one(visit, pet_packet::refused(PetRefusal::TooMany));
         } else if !self.is_going(id) {
             let end = End::Plant(without_limit);
@@ -183,8 +197,7 @@ impl<C: Client> Room<C> {
             self.tell_one(visit, pet_packet::parcel_named(id, Err(*fault), detail));
             return;
         }
-        let is_full = self.companions.len() >= self.settings.pets.limit;
-        if is_full && !naming.licence.without_limit {
+        if self.has_all_pets() && !naming.licence.without_limit {
             self.tell_one(visit, pet_packet::refused(PetRefusal::TooMany));
             return;
         }
@@ -205,7 +218,7 @@ impl<C: Client> Room<C> {
         let Some(parcel) = parcel.filter(|parcel| parcel.opens) else {
             return false;
         };
-        if self.companions.len() >= self.settings.pets.limit {
+        if self.has_all_pets() {
             return false;
         }
         let figure = parcel.figure(&item.state);

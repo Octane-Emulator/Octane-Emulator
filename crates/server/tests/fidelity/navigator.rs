@@ -165,7 +165,7 @@ impl World {
             Shelf::OfGroups => these(numbers(&self.of["groups"])),
             Shelf::WithRights => these(numbers(&self.of["rights"])),
             Shelf::WithFriends => these(numbers(&self.of["friends"])),
-            Shelf::BestLiked => these(numbers(&self.of["liked"])),
+            Shelf::BestLiked { .. } => these(numbers(&self.of["liked"])),
             Shelf::These(ids) => these(ids),
             Shelf::OfPeople(_) | Shelf::NewestOf(_) | Shelf::Newest { .. } | Shelf::Called(_) => {
                 unreachable!("no tab asks for {wanted:?}")
@@ -189,9 +189,44 @@ impl World {
         }
     }
 
+    /// Whether the emulator shows hidden rooms to whoever looks here, which are hidden from them in this hotel.
+    fn shows_hidden(view: &str, typed: &str) -> bool {
+        let by_itself = ["official-root", "popular", "categories", "highest_score"];
+        by_itself.contains(&view)
+            || (["official_view", "roomads_view"].contains(&view) && !typed.is_empty())
+    }
+
+    /// Whether a hidden room takes the place of another in the emulator, or leaves a heading with nothing under it, and
+    /// in this hotel does not.
+    fn wastes_places(&self, view: &str, typed: &str) -> bool {
+        let is_hotel = ["hotel_view", "query", "groups"].contains(&view) && typed.is_empty();
+        if !is_hotel || self.browser.sees_hidden {
+            return false;
+        }
+        let is_hidden = |room: &Listing| room.access == Access::Invisible;
+        let at_hand = self.fetch(Shelf::AtHand);
+        let popular = at_hand.iter().filter(|room| room.people > 0);
+        let is_full = popular.count() > self.care.popular
+            || self.directory.categories.iter().any(|category| {
+                let rooms = at_hand.iter().filter(|room| room.category == category.id);
+                rooms.count() > self.care.per_category
+            });
+        let is_empty = |category: &Category| {
+            let mut rooms = at_hand.iter();
+            let is_in_it = |room: &&Listing| !room.is_public && room.category == category.id;
+            let hides = rooms.clone().filter(is_in_it).any(is_hidden);
+            hides && rooms.all(|room| !is_in_it(&room) || is_hidden(room))
+        };
+        is_full && at_hand.iter().any(is_hidden) || self.directory.categories.iter().any(is_empty)
+    }
+
     fn browse(&self, view: &str, typed: &str) -> String {
+        let browser = Browser {
+            sees_hidden: self.browser.sees_hidden || Self::shows_hidden(view, typed),
+            ..self.browser.clone()
+        };
         let results = browse(
-            &self.browser,
+            &browser,
             &self.directory,
             &self.care,
             view,
@@ -258,7 +293,7 @@ fn room(of: &Value) -> Listing {
 #[test]
 fn the_navigator_shows_and_finds_what_it_does_there() {
     let mut world = None;
-    let mut compared = 0;
+    let (mut compared, mut passed_over) = (0, 0);
     for line in GOLDEN.lines().filter(|line| !line.starts_with('#')) {
         let (kind, rest) = line.split_once('\t').unwrap();
         if kind == "world" {
@@ -275,6 +310,10 @@ fn the_navigator_shows_and_finds_what_it_does_there() {
             }
             "rooms" => {
                 let asked: [String; 2] = serde_json::from_str(asked).unwrap();
+                if world.wastes_places(&asked[0], &asked[1]) {
+                    passed_over += 1;
+                    continue;
+                }
                 world.browse(&asked[0], &asked[1])
             }
             kind => panic!("what is {kind}?"),
@@ -283,4 +322,5 @@ fn the_navigator_shows_and_finds_what_it_does_there() {
         compared += 1;
     }
     assert!(compared > 800, "only {compared} compared");
+    assert!(passed_over < 40, "{passed_over} are not compared");
 }

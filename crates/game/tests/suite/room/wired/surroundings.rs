@@ -5,9 +5,9 @@ use octane_game::furniture::wired::{
     Bidding, Check, Deed, Extra, Holder, Operand, Order, Quantifier, Setup, Subject, Trigger,
     UserSource, Variable,
 };
-use octane_game::furniture::{FloorItem, Kind};
+use octane_game::furniture::{FloorItem, Kind, Owner};
 use octane_game::room::pet::{Grooming, Lodging};
-use octane_game::{Command, Direction, ExactSpot, ItemId, Rights, VisitId};
+use octane_game::{Command, Direction, Entry, ExactSpot, ItemId, Rights, VisitId};
 use octane_runtime::Room as _;
 
 use super::super::riding::{HORSE, horse};
@@ -302,4 +302,28 @@ fn boxes_know_how_somebody_has_come_in() {
         stage.room.apply(Command::Enter(Box::new(coming)));
         assert!(is_so(&mut stage, VisitId::new(2), &ear), "{sent:?}");
     }
+}
+
+#[test]
+fn an_area_that_wired_moves_gives_back_what_was_built_in_it() {
+    let mut area = there("buildarea");
+    area.item.state = "builders=user 2".to_owned();
+    let mut built = piece(3, "default", 1, FURNITURE, 0.0);
+    built.item.owner = Owner {
+        id: 2,
+        name: "user 2".into(),
+    };
+    let shift = effect(Deed::Shift {
+        picks: picked(&[LAMP]),
+        columns: 1,
+        rows: 0,
+    });
+    let mut stage = Stage::around(vec![area, built], &[&[says("go"), shift]]);
+    let (visit, _) = enter(&mut stage.room, 2);
+    settle(&mut stage.room, visit, START);
+    stage.pages.take_all();
+    stage.say(visit, "go");
+    let entries = stage.pages.take_all();
+    let is_back = |entry: &Entry| matches!(entry, Entry::Cleared(items) if items.len() == 1);
+    assert!(entries.iter().any(is_back), "{entries:?}");
 }

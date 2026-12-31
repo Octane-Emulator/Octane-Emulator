@@ -132,7 +132,9 @@ INSERT INTO room_enter_log (room_id, user_id, timestamp, exit_timestamp)
     assert_eq!(ids(Shelf::Own), [1]);
     assert_eq!(ids(Shelf::Visited(10)), [4, 2]);
     assert_eq!(ids(Shelf::WithRights), [7, 4]);
-    assert_eq!(ids(Shelf::BestLiked)[..3], [4, 1, 2]);
+    let liked = |with_hidden| ids(Shelf::BestLiked { with_hidden });
+    assert_eq!(liked(true)[..3], [4, 1, 2]);
+    assert!(liked(true).contains(&3) && !liked(false).contains(&3));
     assert_eq!(ids(Shelf::These(Vec::new())), [0; 0]);
 
     // Room 3 is hidden from all but its owner and those to whom every room is theirs.

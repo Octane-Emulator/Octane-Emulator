@@ -479,12 +479,13 @@ impl ModerationRecords for MySqlStore {
             "UPDATE bans INNER JOIN users ON bans.user_id = users.id \
                  LEFT JOIN users staff ON staff.id = bans.user_staff_id \
              SET bans.ban_expire = :now, \
-                 bans.ban_reason = CONCAT(:remark, ': ', bans.ban_reason) \
+                 bans.ban_reason = LEFT(CONCAT(:remark, ': ', bans.ban_reason), :longest) \
              WHERE users.username = :name AND bans.ban_expire > :now \
                  AND (staff.id IS NULL OR staff.id = :staff OR staff.`rank` <= :rank)",
             params! {
                 "now" => now,
                 "remark" => remark,
+                "longest" => BAN_REASON,
                 "name" => name,
                 "staff" => staff,
                 "rank" => rank,

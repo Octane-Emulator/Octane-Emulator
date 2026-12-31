@@ -71,6 +71,12 @@ impl PacketWriter {
         self.buffer.len().saturating_sub(LENGTH_PREFIX + 2)
     }
 
+    /// The body so far.
+    #[must_use]
+    pub fn body(&self) -> &[u8] {
+        self.buffer.get(LENGTH_PREFIX + 2..).unwrap_or_default()
+    }
+
     /// Appends one byte.
     pub fn write_u8(&mut self, value: u8) {
         self.buffer.push(value);

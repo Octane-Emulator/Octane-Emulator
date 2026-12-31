@@ -1,5 +1,7 @@
 //! Rooms, and what somebody is to one.
 
+use std::cmp::Reverse;
+
 use mysql::{TxOpts, params};
 use octane_persistence::{PooledConn, Prepared};
 
@@ -19,7 +21,10 @@ type Conn = Prepared<PooledConn>;
 const NO_PAPER: &str = "0.0";
 
 /// How many visits a doorman remembers.
-const VISITS_TOLD: i32 = 10;
+const VISITS_TOLD: usize = 10;
+
+/// How many visits are looked at at once to find them.
+const VISITS_AT_ONCE: usize = 50;
 
 /// A room as it stands. `None` when there is none, or none with a floor plan.
 pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, StoreError> {
@@ -212,18 +217,40 @@ pub(crate) fn visitors(
     except: i32,
     since: i64,
 ) -> Result<Vec<Visitor>, StoreError> {
-    let visitors: Vec<(String, i64)> = conn.exec(
-        "SELECT u.username, MAX(v.timestamp) AS at \
-         FROM (SELECT user_id, timestamp FROM room_enter_log \
-             WHERE room_id = ? AND user_id <> ? AND timestamp >= ? \
-             ORDER BY timestamp DESC, id DESC LIMIT ?) v \
-         JOIN users u ON u.id = v.user_id \
-         GROUP BY u.id, u.username \
-         ORDER BY at DESC, u.id",
-        (room, except, since, VISITS_TOLD),
-    )?;
-    let visitors = visitors.into_iter();
-    Ok(visitors.map(|(name, at)| Visitor { name, at }).collect())
+    let mut found: Vec<(i64, i32, Option<String>)> = Vec::new();
+    let (mut before, mut left) = (i32::MAX, VISITS_TOLD);
+    // From the last back to the first that counts. A room may have had very many before that, and the database would sort
+    // them all if it was asked for the last few by when they were.
+    'pages: loop {
+        let page: Vec<(i32, i32, i64, Option<String>)> = conn.exec(
+            "SELECT v.id, v.user_id, v.timestamp, u.username \
+             FROM room_enter_log v LEFT JOIN users u ON u.id = v.user_id \
+             WHERE v.room_id = ? AND v.id < ? ORDER BY v.id DESC LIMIT ?",
+            (room, before, VISITS_AT_ONCE),
+        )?;
+        let is_last = page.len() < VISITS_AT_ONCE;
+        for (id, user, at, name) in page {
+            before = id;
+            if at < since || left == 0 {
+                break 'pages;
+            }
+            if user == except {
+                continue;
+            }
+            left -= 1;
+            if !found.iter().any(|&(_, known, _)| known == user) {
+                found.push((at, user, name));
+            }
+        }
+        if is_last {
+            break;
+        }
+    }
+    found.sort_by_key(|&(at, user, _)| (Reverse(at), user));
+    let found = found.into_iter();
+    Ok(found
+        .filter_map(|(at, _, name)| Some(Visitor { name: name?, at }))
+        .collect())
 }
 
 fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {

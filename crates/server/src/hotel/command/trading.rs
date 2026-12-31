@@ -77,7 +77,9 @@ impl Hotel {
                 "Target Habbo does not exist.",
             );
         };
-        if user != by.user && !self.ranks.may_act_on(by.rank, rank) {
+        // Not their own either: everybody holds the permission in the hotel's own database, and nobody lets themselves
+        // trade again.
+        if !self.ranks.may_act_on(by.rank, rank) {
             return self.refuse(by);
         }
         let is_allowed = *is_allowed;

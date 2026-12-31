@@ -218,15 +218,22 @@ impl YouTube {
     }
 
     /// Asks what is in all of these playlists, each with the number of what it is for. Those that nothing is known of
-    /// are left out, and so are those that nobody has got to after a minute.
+    /// are left out. Those that `YouTube` does not say anything of now, or that nobody has got to after a minute, are as they are
+    /// `known` if they are.
     #[must_use]
-    pub fn playlists(&self, listed: Vec<(i32, String)>) -> Playlists {
+    pub fn playlists(&self, listed: Vec<(i32, String)>, known: &Playlists) -> Playlists {
         let until = Instant::now().checked_add(PATIENCE_WITH_ALL);
         let threads = listed.len().min(AT_ONCE);
         let found: Mutex<Vec<(usize, i32, Arc<Playlist>)>> = Mutex::default();
         let waiting = Mutex::new(listed.into_iter().enumerate());
+        let keep = |place, number, playlist| {
+            found
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((place, number, playlist));
+        };
         let read = || {
-            while until.is_none_or(|until| Instant::now() < until) {
+            loop {
                 let next = waiting
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
@@ -234,15 +241,24 @@ impl YouTube {
                 let Some((place, (number, id))) = next else {
                     return;
                 };
-                match self.playlist(&id) {
-                    Ok(playlist) => found.lock().unwrap_or_else(PoisonError::into_inner).push((
-                        place,
-                        number,
-                        Arc::new(playlist),
-                    )),
-                    Err(error) => {
+                let is_late = until.is_some_and(|until| Instant::now() >= until);
+                let asked = (!is_late).then(|| self.playlist(&id));
+                let is_gone = matches!(
+                    asked,
+                    Some(Err(VideoError::NoSuchPlaylist | VideoError::NoVideos))
+                );
+                match asked {
+                    Some(Ok(playlist)) => {
+                        keep(place, number, Arc::new(playlist));
+                        continue;
+                    }
+                    Some(Err(error)) => {
                         tracing::error!(playlist = %id, %error, "a playlist is not known");
                     }
+                    None => tracing::error!(playlist = %id, "there was no time for a playlist"),
+                }
+                if let Some(before) = known.get(&id).filter(|_| !is_gone) {
+                    keep(place, number, Arc::clone(before));
                 }
             }
         };

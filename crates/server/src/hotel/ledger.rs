@@ -7,7 +7,7 @@ use std::sync::mpsc::Sender;
 
 use octane_game::room::bot::BotEntry;
 use octane_game::room::pet::PetEntry;
-use octane_game::{End, Entry, Item, Ledger, Provision};
+use octane_game::{End, Entry, Item, Ledger, Lodged, Provision};
 
 use super::chests::keep_chest;
 use super::commons::Written;
@@ -134,6 +134,15 @@ impl Hotel {
             Entry::Plays(visit, plays) => {
                 if let Some(visit) = self.visits.get_mut(&visit) {
                     visit.plays = plays;
+                }
+            }
+            Entry::Fetched(visit, lodged) => {
+                if let Some(visit) = self.visits.get_mut(&visit) {
+                    let fetching = match lodged {
+                        Lodged::Pet => &mut visit.fetching.pets,
+                        Lodged::Bot => &mut visit.fetching.bots,
+                    };
+                    *fetching = fetching.saturating_sub(1);
                 }
             }
             Entry::Gagged(visit, is_gagged) => self.gagged(visit, is_gagged),
@@ -362,6 +371,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Called(..)
         | Entry::Departed(_)
         | Entry::Plays(..)
+        | Entry::Fetched(..)
         | Entry::WiredStopped(_)
         | Entry::Relinked(..)
         | Entry::Met(..) => {}

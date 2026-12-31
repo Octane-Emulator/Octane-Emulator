@@ -22,7 +22,7 @@ const DAYS_KEPT: u32 = 30;
 /// How much is kept of a conversation.
 const MOST_KEPT: u32 = 500;
 /// How much is thrown away at once.
-const THROWN_AWAY_AT_ONCE: u32 = 1_000;
+const THROWN_AWAY_AT_ONCE: u64 = 1_000;
 
 /// What two people have written to each other in the log, the last first.
 const LOGGED: &str = "(SELECT id, user_from_id, message, timestamp FROM chatlogs_private \
@@ -331,23 +331,42 @@ pub(crate) fn mark_read(
     Ok(true)
 }
 
-/// Throws away some of what is older than the hotel keeps it, or more than it keeps of a conversation.
-pub(crate) fn throw_away_old(conn: &mut Conn) -> Result<(), StoreError> {
-    conn.exec_drop(
+/// Throws away some of what is older than the hotel keeps it, or more than it keeps of a conversation. Says whether there
+/// may be more of it.
+pub(crate) fn throw_away_old(conn: &mut Conn) -> Result<bool, StoreError> {
+    let expired = conn.exec_iter(
         "DELETE FROM messenger_messages WHERE created_at < UTC_TIMESTAMP() - INTERVAL ? DAY LIMIT ?",
         (DAYS_KEPT, THROWN_AWAY_AT_ONCE),
     )?;
-    Ok(conn.exec_drop(
-        "DELETE messages FROM messenger_messages messages JOIN ( \
-             SELECT too_many.id FROM ( \
-                 SELECT older.id FROM messenger_messages older \
-                 JOIN messenger_messages newer \
-                     ON newer.conversation_id = older.conversation_id AND newer.id > older.id \
-                 GROUP BY older.id HAVING COUNT(newer.id) >= ? LIMIT ? \
-             ) too_many \
-         ) doomed ON doomed.id = messages.id",
-        (MOST_KEPT, THROWN_AWAY_AT_ONCE),
-    )?)
+    let mut left = THROWN_AWAY_AT_ONCE.saturating_sub(expired.affected_rows());
+    drop(expired);
+    if left == 0 {
+        return Ok(true);
+    }
+    // Holding every letter against all that came after it takes seconds, and this a moment.
+    let full: Vec<u64> = conn.exec(
+        "SELECT conversation_id FROM messenger_messages \
+         GROUP BY conversation_id HAVING COUNT(*) > ?",
+        (MOST_KEPT,),
+    )?;
+    for conversation in full {
+        let last: Option<u64> = conn.exec_first(
+            "SELECT id FROM messenger_messages WHERE conversation_id = ? \
+             ORDER BY id DESC LIMIT 1 OFFSET ?",
+            (conversation, MOST_KEPT),
+        )?;
+        let Some(last) = last else { continue };
+        let thrown_away = conn.exec_iter(
+            "DELETE FROM messenger_messages WHERE conversation_id = ? AND id <= ? \
+             ORDER BY id LIMIT ?",
+            (conversation, last, left),
+        )?;
+        left = left.saturating_sub(thrown_away.affected_rows());
+        if left == 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Writes down in the log what somebody has written to somebody.

@@ -9,6 +9,7 @@ use super::records::{
     Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
     Renaming, Reset, Story, Template, Trait,
 };
+use crate::bundle::table::make_over;
 use crate::store::{MySqlStore, StoreError, if_there};
 
 const HOLDER: &str = "SELECT id, username, password, `rank`, access_token_version, mail, \
@@ -18,6 +19,8 @@ const DUPLICATE: u16 = 1062;
 
 type HolderRow = (i32, String, Option<String>, i32, i64, Option<String>, i64);
 const END_FAMILIES: &str = "UPDATE users_remember_families SET revoked = 1 WHERE user_id = ?";
+/// Ends the link for a forgotten password somebody was mailed.
+pub(crate) const END_RESETS: &str = "DELETE FROM password_resets WHERE user_id = ?";
 
 type StoryRow = (i32, String, String, Option<String>, String, String);
 type Work<'a> = Prepared<Transaction<'a>>;
@@ -267,14 +270,18 @@ impl ReceptionRecords for MySqlStore {
             (&new.password.0, new.user),
         )?;
         work.exec_drop(END_FAMILIES, (new.user,))?;
+        work.exec_drop(END_RESETS, (new.user,))?;
         work.commit()?;
         Ok(true)
     }
 
     fn set_mail(&self, user: i32, mail: &str) -> Result<(), StoreError> {
-        Ok(self
-            .conn()?
-            .exec_drop("UPDATE users SET mail = ? WHERE id = ?", (mail, user))?)
+        let mut conn = self.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        work.exec_drop("UPDATE users SET mail = ? WHERE id = ?", (mail, user))?;
+        // A link that went to the old address is for whoever reads what comes there.
+        work.exec_drop(END_RESETS, (user,))?;
+        Ok(work.commit()?)
     }
 
     fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError> {
@@ -474,6 +481,7 @@ pub(crate) fn furnish(
     )?;
     let room = number(inserted.last_insert_id())?;
     drop(inserted);
+    make_over(work, room, name)?;
     if has_own_shape == "1" && !heightmap.is_empty() {
         let shape = format!("custom_{room}");
         work.exec_drop(

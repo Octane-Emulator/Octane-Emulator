@@ -328,7 +328,12 @@ impl Hotel {
             return;
         }
         let room = room.id;
-        self.change_room(id, Change::Listing { room, category }, move |store| {
+        let change = Change::Listing {
+            room,
+            category,
+            trade_mode,
+        };
+        self.change_room(id, change, move |store| {
             store.classify_room(room, category, trade_mode)
         });
     }

@@ -9,6 +9,7 @@ use super::{PetId, Temper, Vocal};
 use crate::floor::{Direction, Position};
 use crate::room::Room;
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::Who;
 
 /// The most a pet can be relied on, of a hundred times.
 const MOST_RELIABLE: i32 = 95;
@@ -186,6 +187,7 @@ impl<C: Client> Room<C> {
                 }
                 continue;
             }
+            let from = self.companion(pet).map(|c| c.unit.position());
             self.with_companion(pet, |companion, scene| match teaching {
                 // In a hotel where they obey nobody but their owners, they still know their names.
                 None if wish.is_empty() => {
@@ -199,6 +201,8 @@ impl<C: Client> Room<C> {
                 }
                 Some(teaching) => companion.obey(&teaching, speaker, temper, scene),
             });
+            // It may be somewhere else from one moment to the next.
+            self.be_put(Who::Pet(pet), from);
         }
     }
 }

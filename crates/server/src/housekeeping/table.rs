@@ -8,6 +8,7 @@ use super::{Citizen, LogLine, Sheet, Tallies};
 use crate::club::table::membership;
 use crate::club::{Club, Membership};
 use crate::moderation::records::{Deed, ModerationRecords as _};
+use crate::reception::table::END_RESETS;
 use crate::shop::NewBadge;
 use crate::shop::till;
 use crate::store::{Columns, MySqlStore, StoreError, escaped};
@@ -398,6 +399,7 @@ impl HousekeepingRecords for MySqlStore {
                 "UPDATE users_remember_families SET revoked = 1 WHERE user_id = ?",
                 (user,),
             )?;
+            conn.exec_drop(END_RESETS, (user,))?;
         }
         Ok(is_there)
     }

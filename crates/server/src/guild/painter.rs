@@ -4,7 +4,6 @@
 //! other parts in throws the pictures away. The hotel's thread only ever says what is to be drawn.
 
 use std::collections::{HashSet, VecDeque};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::Builder;
@@ -234,12 +233,5 @@ fn paint(
         height: side,
         points: picture.pixels().to_vec(),
     };
-    // Nobody is given half of it.
-    let aside = folder.join(format!(".{badge}.tmp"));
-    let done = write(&picture, &aside).and_then(|()| Ok(fs::rename(&aside, &file)?));
-    if done.is_err() {
-        // There may be nothing to take away.
-        let _ = fs::remove_file(&aside);
-    }
-    done.map(|()| true)
+    write(&picture, &file).map(|()| true)
 }

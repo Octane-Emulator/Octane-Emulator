@@ -170,10 +170,7 @@ fn a_copy_of_an_edition_is_sold_once() {
         first.furniture[0].limited,
         Some(Limited { number: 1, of: 2 })
     );
-    assert_eq!(
-        buy(&hotel, &limited(1)),
-        Outcome::Refused(Refusal::Impossible)
-    );
+    assert_eq!(buy(&hotel, &limited(1)), Outcome::Refused(Refusal::Taken));
     let careful = |daily| Order {
         daily: Some(daily),
         ..limited(2)
@@ -212,6 +209,28 @@ fn badges_and_effects_are_somebodys() {
     );
     let mixed = order(Way::Mixed, vec![effect(7), furniture("")]);
     assert_eq!(buy(&hotel, &mixed), Outcome::Refused(Refusal::HasEffect));
+}
+
+#[test]
+fn whoever_has_all_of_it_already_does_not_pay_again() {
+    let Some(hotel) = hotel() else { return };
+    let effect = Good::Effect(Effect {
+        number: 7,
+        lasts: 60,
+    });
+    let badge = |code: &str| Good::Badge(code.to_owned());
+    for (goods, refusal) in [
+        (vec![effect], Refusal::HasEffect),
+        (vec![badge("HAS"), badge("has")], Refusal::HasBadge),
+        (Vec::new(), Refusal::Impossible),
+    ] {
+        let outcome = buy(&hotel, &order(Way::Honours, goods));
+        assert_eq!(outcome, Outcome::Refused(refusal));
+    }
+    assert_eq!(
+        hotel.ask("SELECT CONCAT(credits, '') FROM users WHERE id = 1"),
+        "100"
+    );
 }
 
 #[test]

@@ -5,6 +5,7 @@ use octane_server::furniture::Catalogue;
 use octane_server::pet::Fauna;
 use octane_server::prize::{Present, Reward};
 use octane_server::purse::Currency;
+use octane_server::shop::Good;
 use octane_server::store::Store as _;
 use octane_server::task::{Effort, Status, name_of_reward};
 
@@ -112,6 +113,42 @@ fn a_reward_is_given_once_and_only_with_everything_else() {
         (Currency::CREDITS, 5, 105)
     );
     assert_eq!(hotel.ask(kept), "3 1 1,2 2 0,3 1 2,2 2 0");
-    assert_eq!(claim(&present).unwrap().unwrap().paid, []);
+    assert_eq!(claim(&present).unwrap(), None);
     assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 7"), "105");
+}
+
+#[test]
+fn furniture_for_a_task_is_given_once_to_whoever_asks_for_it_twice() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(PEOPLE);
+    hotel.run(TASKS);
+    hotel.run(
+        "INSERT INTO items_base (id, sprite_id, item_name, public_name, type) VALUES (1, 1, 'chair', 'Chair', 's');",
+    );
+    let at = (20_000, 3);
+    let effort = |status| Effort { repeats: 1, status };
+    hotel
+        .store
+        .keep_task(7, at, effort(Status::Completed), 50)
+        .unwrap();
+    let present = Present {
+        user: 7,
+        pay: None,
+        goods: vec![Good::piece(1, String::new())],
+        owed: None,
+    };
+    let claim = || {
+        let how = (at, effort(Status::Claimed));
+        let fauna = Fauna::default();
+        hotel.store.claim_task(&present, how, &fauna, 50).unwrap()
+    };
+    assert_eq!(claim().map(|receipt| receipt.furniture.len()), Some(1));
+    // They have come back before that was written down, and nobody told the hotel.
+    assert_eq!(claim(), None);
+    assert_eq!(
+        hotel.ask("SELECT COUNT(*) FROM items WHERE user_id = 7"),
+        "1"
+    );
 }

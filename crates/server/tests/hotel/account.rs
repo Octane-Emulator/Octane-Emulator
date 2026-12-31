@@ -121,9 +121,16 @@ async fn somebody_who_forgot_their_password_is_mailed_a_link_for_another() {
     let wrong = form("aaaaaaaaaaaaaaaaaaaaaaaa", "eight888", "eight888");
     is_told(&world.send(RESET, &wrong).await, 400, bad);
 
+    let long = "8".repeat(73);
+    let long = world.send(RESET, &form(token, &long, &long)).await;
+    is_told(&long, 400, "Password too long.");
+    // Whoever has found out the old one may be in.
+    let mut other = world.log_in(7).await;
     let good = form(token, "eight888", "eight888");
     let done = world.send(RESET, &good).await;
     assert_eq!(done.status, 200, "{}", done.body);
+    let (told, _): (Vec<u16>, _) = other.farewell().await;
+    assert_eq!(told.last(), Some(&4000), "they are shown out");
     is_told(&world.send(RESET, &good).await, 400, bad);
     assert_eq!(world.send(LOGIN, &credentials()).await.status, 401);
     let new = json!({"username": "user-7", "password": "eight888"});

@@ -318,6 +318,11 @@ pub(crate) fn give(
         )?);
         given.extend(furniture::one(&mut work, item)?);
     }
+    if given.is_empty() {
+        // It would be counted, and they would have nothing.
+        work.rollback()?;
+        return Ok(None);
+    }
     let name: String = choice.name.chars().take(NAME).collect();
     work.exec_drop(
         "INSERT INTO club_gift_claims (user_id, catalog_item_id, catalog_name, claimed_at) \

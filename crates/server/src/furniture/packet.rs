@@ -19,6 +19,10 @@ const OUT_OF_DATE: Header = Header::new(3151);
 /// How many items one packet holds.
 const ITEMS_PER_PACKET: usize = 1000;
 
+/// The most bytes in one packet of them. A thousand pieces that all have much written on them are more than other packets
+/// may hold, and without theirs somebody would seem to have nothing at all.
+const LONGEST_PART: usize = 8 * 1024 * 1024;
+
 /// The number of a kind of new thing, of which furniture is the first.
 pub const FURNITURE: i32 = 1;
 /// The client's number for pets among what is new.
@@ -60,7 +64,7 @@ pub fn inventory(items: &[&Item], catalogue: &Catalogue) -> Result<Vec<Packet>, 
                 // client goes by the time that is left.
                 write_item(&mut packet, item, article, true)?;
             }
-            Packet::seal(packet)
+            Packet::seal_long(packet, LONGEST_PART)
         })
         .collect()
 }

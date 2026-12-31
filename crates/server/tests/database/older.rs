@@ -104,7 +104,9 @@ impl Desk {
                         .map(|(_, id)| id)
                         .filter(|id| self.people.contains(id));
                 }
-                let around = (&self.around, self.sees_hidden);
+                // The emulator hides rooms only from who looks for a name, and here they are hidden in every list.
+                let sees_hidden = self.sees_hidden || !matches!(what, Older::Named(_));
+                let around = (&self.around, sees_hidden);
                 let listed = list(&what, around, &self.directory, fetch).unwrap();
                 hex(&packet::listed(&listed, NOW).unwrap())
             }

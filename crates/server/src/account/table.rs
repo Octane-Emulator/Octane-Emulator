@@ -191,7 +191,8 @@ pub(crate) fn find(conn: &mut Conn, user: i32, now: i64) -> Result<Option<Accoun
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
 ///
-/// The settings have a column for the end of the club as well, which nothing writes any more.
+/// The settings have a column for the end of the club as well, which nothing writes any more. The group they show may be one
+/// that the emulator has put them out of while they were away, and is then none.
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
         format!(
@@ -210,7 +211,9 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
          FROM users u \
          JOIN users_settings s ON s.user_id = u.id \
          JOIN permission_ranks r ON r.id = u.`rank` \
-         LEFT JOIN guilds g ON g.id = s.guild_id \
+         LEFT JOIN guilds g ON g.id = s.guild_id AND (g.user_id = u.id OR EXISTS( \
+             SELECT 1 FROM guilds_members m \
+             WHERE m.guild_id = g.id AND m.user_id = u.id AND m.level_id < 3)) \
          LEFT JOIN user_nick_icons i ON i.user_id = u.id AND i.active = 1 \
          LEFT JOIN user_prefixes p ON p.user_id = u.id AND p.active = 1 \
          LEFT JOIN user_visual_settings v ON v.user_id = u.id \
@@ -532,6 +535,7 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         chat_text_size: Some(row.get("chat_font_size")?).filter(|size| (0..=4).contains(size)),
         online_notices: row.get("online_indicator_preference")?,
         wired_menu: row.get("wired_menu_preferences")?,
+        tries_rooms: false,
         blocks_alerts: row.flag("block_alerts")?,
         ignores_bots: row.flag("ignore_bots")?,
         ignores_pets: row.flag("ignore_pets")?,

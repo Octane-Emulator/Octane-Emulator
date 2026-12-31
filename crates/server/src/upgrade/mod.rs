@@ -5,7 +5,8 @@
 //! nothing can be seen in it. A database that is no hotel's is left alone. After that it has to have everything the hotel
 //! needs.
 //!
-//! The history is the one the emulator goes by, so either of the two can open the hotel after the other.
+//! The history is the one the emulator goes by, so either of the two can open the hotel after the other, until
+//! the old table of ranks has been taken away ([`drop_old_ranks`]).
 //!
 //! The database cannot undo what a migration does to a table. That is why it is copied first, and why a hotel does
 //! not open after one that failed.
@@ -16,6 +17,7 @@ mod coded;
 mod evidence;
 mod history;
 mod indexes;
+mod old_ranks;
 mod schema;
 mod scripts;
 
@@ -30,7 +32,8 @@ pub use self::audit::{Audit, REPORT, Report, Strictness, audit, look_through};
 pub use self::backup::{Backup, BackupError};
 use self::evidence::Findings;
 use self::history::History;
-pub use self::indexes::{Indexes, audit_indexes, look_at_indexes};
+pub use self::indexes::{Indexes, add_indexes, audit_indexes, look_at_indexes};
+pub use self::old_ranks::{OldRanks, drop_old_ranks};
 use self::schema::{Schema, State};
 use self::scripts::{Script, Work};
 
@@ -240,6 +243,7 @@ pub fn bring_up_to_date(
     // All of them over one connection, as the emulator does, since what the first says of how it wants to be understood
     // holds for those after it too. It is not the one that has the lock.
     let mut work = connect(access)?;
+    old_ranks::stand_in(&mut work, &schema, &pending)?;
     for script in pending {
         run(&mut work, &mut conn, script)?;
         upgraded.run.push(script.version);
@@ -260,7 +264,8 @@ fn copy(
     if let (Some(backup), [first, .., last] | [first @ last]) = (backup, pending) {
         let versions = pending.iter().map(|script| script.version.to_string());
         let versions: Vec<String> = versions.collect();
-        backup.make(access, (first.version, last.version), &versions)?;
+        let why = format!("v{}-v{}", first.version, last.version);
+        backup.make(access, &why, &versions)?;
     }
     Ok(())
 }

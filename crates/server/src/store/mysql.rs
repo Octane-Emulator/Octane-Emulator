@@ -97,7 +97,7 @@ fn is_of_wired(name: &str) -> bool {
 }
 
 /// Does away with what is over when the hotel opens, with how often each asks what time it is.
-const OVER: [(&str, usize); 5] = [
+const OVER: [(&str, usize); 7] = [
     ("DELETE FROM room_mutes WHERE ends < ?", 1),
     ("DELETE FROM room_bans WHERE ends < ?", 1),
     (
@@ -111,6 +111,20 @@ const OVER: [(&str, usize); 5] = [
         1,
     ),
     ("DELETE FROM users_effects WHERE total <= 0", 0),
+    // Discs in a jukebox that is gone are nowhere. Whoever has them gets them back.
+    (
+        "UPDATE items AS disc INNER JOIN trax_playlist AS listed ON listed.item_id = disc.id \
+         LEFT JOIN items AS jukebox ON jukebox.id = listed.trax_item_id \
+         SET disc.room_id = 0 WHERE disc.room_id = -1 AND jukebox.id IS NULL",
+        0,
+    ),
+    (
+        "DELETE listed FROM trax_playlist AS listed \
+         LEFT JOIN items AS jukebox ON jukebox.id = listed.trax_item_id \
+         LEFT JOIN items AS disc ON disc.id = listed.item_id AND disc.room_id = -1 \
+         WHERE jukebox.id IS NULL AND disc.id IS NULL",
+        0,
+    ),
 ];
 
 impl MySqlStore {
@@ -330,8 +344,8 @@ impl Store for MySqlStore {
         quests::all(&mut self.database.conn()?)
     }
 
-    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
-        quests::keep(&mut self.database.conn()?, user, quest, how)
+    fn keep_quest(&self, user: i32, which: (i32, bool), how: Pursuit) -> Result<(), StoreError> {
+        quests::keep(&mut self.database.conn()?, user, which, how)
     }
 
     fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
@@ -677,7 +691,7 @@ impl Store for MySqlStore {
     }
 
     fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
-        Ok(market::post(&mut self.database.conn()?, posting))
+        market::post(&mut self.database.conn()?, posting)
     }
 
     fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError> {
@@ -1299,7 +1313,7 @@ impl Store for MySqlStore {
         letters::mark_read(&mut self.database.conn()?, conversation, user, letter)
     }
 
-    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
+    fn throw_away_old_letters(&self) -> Result<bool, StoreError> {
         letters::throw_away_old(&mut self.database.conn()?)
     }
 
@@ -1510,6 +1524,12 @@ impl MySqlStore {
             return Ok(Login::Banned(ban));
         }
         let mut account = accounts::find(&mut conn, user, now)?;
+        if account.is_none() {
+            tracing::error!(
+                user,
+                "has a rank that is not in permission_ranks, so they are not let in"
+            );
+        }
         if let Some(account) = &mut account {
             // It is no reason to keep somebody out.
             account.icons = habbicons::album(&mut conn, user)

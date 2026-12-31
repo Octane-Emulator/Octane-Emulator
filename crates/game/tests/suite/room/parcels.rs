@@ -182,3 +182,44 @@ fn whoever_may_not_open_a_box_is_told_why() {
         assert_eq!(ear.take(), [right], "{user} {rights:?} {limit} {fault:?}");
     }
 }
+
+/// A box with a pet in it and a seed, both the first user's.
+fn two_to_come() -> Arrangement {
+    let laid = |item, x| FloorItem {
+        item,
+        position: at(x, 1),
+        rotation: Direction::East,
+        z: 0.0,
+    };
+    let mut with_a_pet = item("default", BOX, "");
+    Arc::make_mut(&mut with_a_pet.definition).service.parcel = Parcel::of("box", "3 nest_x");
+    let seed = item("monsterplant_seed", ItemId::new(6), "");
+    Arrangement::new([laid(with_a_pet, 2), laid(seed, 3)], [], false)
+}
+
+#[test]
+fn a_pet_that_is_to_come_out_of_something_counts_as_there() {
+    let (mut room, pages) = furnished(pets(1, false), two_to_come());
+    let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+    let plant = || Command::UseUp(visit, ItemId::new(6), End::Plant(false));
+    pages.take_all();
+    ear.take();
+    open(&mut room, visit, None, Licence::default());
+    assert_eq!(entries(&pages), ["5 for Rex"]);
+    // The hotel has not said yet what comes out of the box.
+    room.apply(plant());
+    let own = Box::new(pet(71, 1));
+    room.apply(Command::PlacePet(visit, own, None, Licence::default()));
+    let refused = PetEntry::Refused(visit, pet(71, 1).id);
+    assert_eq!(pages.take_all(), [Entry::Pet(refused)]);
+    assert_eq!(ear.take().len(), 2, "both times they are told");
+    // Nothing did.
+    room.apply(Command::Spent(BOX, false));
+    room.apply(plant());
+    assert!(matches!(
+        &pages.take_all()[..],
+        [Entry::UsedUp(_, End::Plant(false), _)]
+    ));
+    open(&mut room, visit, None, Licence::default());
+    assert_eq!(entries(&pages), [""; 0], "now it is the plant that comes");
+}

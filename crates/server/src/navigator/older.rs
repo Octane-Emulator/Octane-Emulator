@@ -3,11 +3,10 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use super::browse::{Shelf, busiest};
+use super::browse::{Shelf, busiest, is_listed};
 use super::personal::cut;
 use super::search::{is_same, trim};
 use super::{Directory, Listing};
-use crate::room::Access;
 
 /// How much of what is typed is looked at.
 const TEXT_LENGTH: usize = 64;
@@ -79,7 +78,8 @@ pub fn owner_in(text: &str) -> Option<&str> {
     typed(text).strip_prefix("owner:").map(typed)
 }
 
-/// Looks up a list.
+/// Looks up a list. Hidden rooms are only among those that somebody has to do with themselves, unless they see all there
+/// are.
 ///
 /// # Errors
 ///
@@ -90,23 +90,28 @@ pub fn list<E>(
     directory: &Directory,
     mut fetch: impl FnMut(Shelf) -> Result<Vec<Listing>, E>,
 ) -> Result<Listed, E> {
+    let mut fetch_listed = |shelf| {
+        let mut rooms = fetch(shelf)?;
+        rooms.retain(|room| sees_hidden || is_listed(room));
+        Ok(rooms)
+    };
     let mut rooms = match what {
-        Older::Official => return official(directory, &mut fetch),
-        Older::Tags => return Ok(Listed::Tags(tags(&fetch(Shelf::AtHand)?))),
+        Older::Official => return official(directory, &mut fetch_listed),
+        Older::Tags => return Ok(Listed::Tags(tags(&fetch_listed(Shelf::AtHand)?))),
         Older::Named(text) => {
             let mut rooms = find(typed(text), around.owner, &mut fetch)?;
-            rooms.retain(|room| sees_hidden || room.access != Access::Invisible);
+            rooms.retain(|room| sees_hidden || is_listed(room));
             return Ok(Listed::Rooms(rooms));
         }
         Older::OfGroup => Vec::new(),
-        Older::Popular | Older::BestLiked => fetch(Shelf::AtHand)?,
+        Older::Popular | Older::BestLiked => fetch_listed(Shelf::AtHand)?,
         Older::Own => fetch(Shelf::Own)?,
         Older::FriendsHere => {
-            let there = by_number(fetch(Shelf::These(around.rooms.clone()))?);
+            let there = by_number(fetch_listed(Shelf::These(around.rooms.clone()))?);
             let there = around.rooms.iter().filter_map(|room| there.get(room));
             there.cloned().collect()
         }
-        Older::FriendsOwn => fetch(Shelf::OfPeople(around.friends.clone()))?,
+        Older::FriendsOwn => fetch_listed(Shelf::OfPeople(around.friends.clone()))?,
         Older::WithRights => fetch(Shelf::WithRights)?,
         Older::Favourites => fetch(Shelf::Favourites)?,
         Older::Visited => fetch(Shelf::Visited(VISITS))?,
@@ -229,7 +234,7 @@ pub fn meant<E>(
     let at_hand = fetch(Shelf::AtHand)?;
     let named = at_hand
         .iter()
-        .filter(|room| room.access != Access::Invisible && is_same(&room.name, text))
+        .filter(|room| is_listed(room) && is_same(&room.name, text))
         .map(|room| room.id)
         .min();
     if named.is_some() {

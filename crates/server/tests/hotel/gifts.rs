@@ -374,6 +374,22 @@ async fn time_in_the_club_can_be_given() {
 }
 
 #[tokio::test]
+async fn what_is_for_those_who_are_nearly_out_is_not_given_away() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        for plan in &mut tables.assortment.plans {
+            plan.is_a_deal = true;
+        }
+    })
+    .await;
+    let _two = world.log_in(2).await;
+    let mut giver = world.log_in(1).await;
+    giver.so_far().await;
+    give(&mut giver, 3, 1, ("user-2", 0, 0, 0, true)).await;
+    assert_eq!(giver.hear(1).await, [FAILED]);
+}
+
+#[tokio::test]
 async fn time_for_the_loyal_is_not_given_away() {
     let world = World::open(quick(), |tables| {
         shop(tables);

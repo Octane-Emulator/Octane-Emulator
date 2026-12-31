@@ -2,10 +2,12 @@
 
 use std::sync::Arc;
 
+use octane_game::furniture::Kind;
 use octane_protocol::PacketReader;
 use octane_server::friend::Friend;
 use octane_server::house::House;
 use octane_server::market::{CollectibleCare, MarketCare, State, Ware};
+use octane_server::promise::Promise;
 use octane_server::purse::{Currency, Purse};
 use octane_server::sample;
 
@@ -214,6 +216,29 @@ async fn a_seller_who_was_away_is_paid_for_what_is_used_up() {
     assert_eq!(own(&mut seller).await, (0, vec![]));
 }
 
+/// The emulator pays for all of it or for nothing, so whoever has sold for more than can be counted is never paid.
+#[tokio::test]
+async fn a_seller_is_paid_as_much_as_they_can_have() {
+    let world = World::open(market(), |tables| {
+        people(tables);
+        for (id, item) in [(1, 10), (2, 11), (3, 12)] {
+            tables.put_up(id, item, (1, 900_000_000), now());
+            tables.market.offers.get_mut(&id).unwrap().offer.state = State::Sold;
+        }
+    })
+    .await;
+    let mut seller = come(&world, 1).await;
+    assert_eq!(own(&mut seller).await.0, i32::MAX);
+    ask(&mut seller, 2650, &[]).await;
+    world
+        .wait_for(|tables| {
+            let claimed = tables.market.offers.values().map(|kept| kept.is_claimed);
+            claimed.collect::<Vec<_>>() == [true, true, false]
+        })
+        .await;
+    assert_eq!(own(&mut seller).await.0, 900_000_000);
+}
+
 #[tokio::test]
 async fn whoever_cannot_have_it_is_told_why() {
     let world = World::open(market(), |tables| {
@@ -357,6 +382,46 @@ async fn what_nobody_has_bought_is_taken_back() {
     pause(2000).await;
     ask(&mut seller, 2058, &[1]).await;
     assert_eq!(seller.until(CLEARED).await, [0]);
+}
+
+#[tokio::test]
+async fn a_promise_ends_when_its_statue_is_put_up_for_sale() {
+    let world = World::open(market(), |tables| {
+        people(tables);
+        for article in &mut tables.catalogue {
+            let definition = Arc::make_mut(&mut article.definition);
+            definition.kind = Kind::named("achievement_resolution");
+        }
+        for (item, state) in [
+            (10, "1\tA\tada\t1-1-2026\t2000000000"),
+            (11, "2\tA\tada\t1-1-2026\t5"),
+        ] {
+            state.clone_into(&mut tables.furniture.get_mut(&item).unwrap().state);
+            let promise = Promise {
+                item,
+                user: 1,
+                achievement: item,
+                level: 1,
+                badge: "A".to_owned(),
+                since: 1,
+                until: 2_000_000_000,
+                kept_at: 0,
+            };
+            tables.promises.0.insert(item, promise);
+        }
+    })
+    .await;
+    let mut seller = come(&world, 1).await;
+    for item in [10, 11] {
+        assert_eq!(sell(&mut seller, item, 60).await, 1);
+        pause(500).await;
+    }
+    world.change(|tables| {
+        assert!(tables.promises.0.is_empty());
+        // What was kept stays on it.
+        let states = [10, 11].map(|item| tables.furniture[&item].state.as_str());
+        assert_eq!(states, ["0\tACH_0\t\t\t0", "2\tA\tada\t1-1-2026\t5"]);
+    });
 }
 
 #[tokio::test]

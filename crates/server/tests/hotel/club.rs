@@ -210,6 +210,8 @@ async fn not_everything_on_offer_is_sold() {
         (2, 3, FAILED),
         (3, 1, FAILED),
         (2, 2, UNAVAILABLE),
+        // This is for those whose time is nearly over, and not here.
+        (2, 4, FAILED),
     ] {
         buy(&mut one, page, plan, 1).await;
         assert_eq!(one.hear(1).await, [told], "plan {plan}");
@@ -229,10 +231,14 @@ async fn whoever_is_nearly_out_may_stay_for_less() {
     two.so_far().await;
     one.say(2462, |_| {}).await;
     assert_eq!(one.hear(1).await, [EXTENSION]);
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    one.say(352, |_| {}).await;
+    assert_eq!(number(&one.until(EXTENSION).await), 4);
     // Nobody whose time is not nearly over hears of it, but whoever asks for it does.
     two.say(2462, |_| {}).await;
     two.say(352, |_| {}).await;
-    assert_eq!(two.hear(1).await, [EXTENSION]);
+    // The cheapest of the usual offers, for they could not have the other.
+    assert_eq!(number(&two.until(EXTENSION).await), 2);
     two.say(3407, |body| body.write_i32(4)).await;
     assert_eq!(two.hear(1).await, [UNAVAILABLE]);
 
@@ -464,6 +470,35 @@ async fn people_are_paid_on_payday() {
     let mut three = world.log_in(3).await;
     assert_eq!(three.hear(2).await, [CREDITS, ALERT]);
     assert_eq!(world.change(|tables| tables.money[&(3, -1)]), 105);
+}
+
+#[tokio::test]
+async fn paydays_that_nobody_held_are_not_made_up_for() {
+    let world = World::open(paying(now() - 100 * DAY), |tables| {
+        shop(tables);
+        tables.memberships.insert(1, member_for(300 * DAY));
+        with(tables, 1, |one| one.club = member_for(300 * DAY));
+    })
+    .await;
+    let _one = world.log_in(1).await;
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    assert_eq!(world.change(|tables| tables.money[&(1, -1)]), 105, "once");
+    let next = world.change(|tables| tables.next_payday.clone());
+    let next = Payday::read(&next, "UTC").unwrap();
+    assert!((now()..now() + 7 * DAY).contains(&next));
+}
+
+#[tokio::test]
+async fn whoever_is_out_of_the_club_is_not_told_to_choose_a_gift() {
+    let world = World::open(paying(now() + 7 * DAY), |tables| {
+        with_gifts(tables);
+        with(tables, 1, |one| one.club = member_for(-DAY));
+    })
+    .await;
+    let mut one = world.let_in(1).await;
+    let mut heard = one.hear(5).await;
+    heard.extend(one.so_far().await);
+    assert!(!heard.contains(&GIFTS_WAIT), "{heard:?}");
 }
 
 #[tokio::test]

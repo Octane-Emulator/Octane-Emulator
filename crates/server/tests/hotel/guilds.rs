@@ -5,11 +5,13 @@ use std::time::Duration;
 use octane_protocol::PacketReader;
 use octane_server::House;
 use octane_server::club::Membership;
+use octane_server::furniture::Place;
 use octane_server::guild::badge::{Part, PartKind};
 use octane_server::guild::painter::PainterCare;
 use octane_server::guild::{Guild, GuildCare, Openness, Tie};
 use octane_server::profile::Portrait;
 use octane_server::purse::{Currency, Purse};
+use octane_server::sample;
 
 use crate::memory::Tables;
 use crate::people::{grant, now, rooms, with};
@@ -26,6 +28,7 @@ const MEMBERS: u16 = 1200;
 const FAILED: u16 = 1404;
 const DETAILS_CHANGED: u16 = 1459;
 const STATUS: u16 = 1640;
+const NEW_THINGS: u16 = 2103;
 const INFO: u16 = 1702;
 const TO_REMOVE: u16 = 1876;
 const ROOMS: u16 = 2159;
@@ -439,6 +442,67 @@ async fn a_group_that_is_deleted_is_nobodys_any_more() {
     owner.until(SHOWN).await;
     ask(&mut admin, 367, &[]).await;
     assert_eq!(number(&admin.until(LISTED).await), 0);
+}
+
+/// Users 7 and 1 have a piece of furniture each in room 1: numbers 10 and 11.
+fn furnished(tables: &mut Tables) {
+    tables.catalogue = vec![sample::article(4)];
+    for (id, owner) in [(10, 7), (11, 1)] {
+        let mut item = sample::stored(id, owner);
+        item.article = 4;
+        item.place = Place {
+            room: 1,
+            x: 2,
+            y: 2,
+            ..item.place
+        };
+        tables.furniture.insert(id, item);
+    }
+}
+
+#[tokio::test]
+async fn whoever_is_put_out_has_their_furniture_back_from_a_room_nobody_is_in() {
+    let world = World::open(house(), |tables| {
+        with_guild(tables);
+        furnished(tables);
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    let mut member = world.log_in(7).await;
+    owner
+        .say(593, |body| {
+            body.write_i32(3);
+            body.write_i32(7);
+            body.write_bool(false);
+        })
+        .await;
+    owner.until(LIST_CHANGED).await;
+    member.until(NEW_THINGS).await;
+    let room_of = |id| move |tables: &Tables| tables.furniture[&id].place.room;
+    world.keeps(room_of(10), 0).await;
+    world.keeps(room_of(11), 1).await;
+
+    // The room works as before for whoever comes next.
+    owner.go_to(1).await;
+    owner.until(MAY_PROTECT).await;
+}
+
+#[tokio::test]
+async fn whoever_loses_their_rights_to_a_new_group_has_their_furniture_back() {
+    let world = World::open(house(), |tables| {
+        hotel(tables);
+        furnished(tables);
+        tables.standing(1, 7).has_rights = true;
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    let mut other = world.log_in(7).await;
+    found(&mut owner, "New", &[1, 4, 5, 3, 1, 3, 0]).await;
+    owner.until(FOUNDED).await;
+    other.until(NEW_THINGS).await;
+    let room_of = |id| move |tables: &Tables| tables.furniture[&id].place.room;
+    world.keeps(room_of(10), 0).await;
+    world.keeps(room_of(11), 1).await;
 }
 
 /// How many of those on a level of the group somebody is shown, and on which level.

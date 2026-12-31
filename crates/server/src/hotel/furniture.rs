@@ -265,6 +265,7 @@ impl Hotel {
             | Entry::DiscOut(..)
             | Entry::Played(_)
             | Entry::Plays(..)
+            | Entry::Fetched(..)
             | Entry::WiredStopped(_)
             | Entry::Scored(_)
             | Entry::HighScores(..)

@@ -355,6 +355,115 @@ async fn how_somebody_has_a_block_is_how_they_see_it() {
     assert_eq!(body.read_i32().unwrap(), 1);
 }
 
+/// Room 3 of user 1, which is hidden, with people in it, and with room 4 among the hotel's own under a heading.
+fn a_hidden_room_among_others(tables: &mut Tables) {
+    some_rooms(tables);
+    for id in [3, 4] {
+        tables.rooms.get_mut(&id).unwrap().is_public = true;
+    }
+    tables.rooms.get_mut(&3).unwrap().score = 9;
+    tables.directory.publics.push(PublicCategory {
+        id: 1,
+        name: "Ours".to_owned(),
+        mode: ListMode::List,
+        order: 1,
+        rooms: vec![3, 4],
+    });
+}
+
+#[tokio::test]
+async fn a_hidden_room_is_hidden_in_a_list_by_itself_and_from_a_text_as_well() {
+    let world = World::with(|tables| {
+        a_hidden_room_among_others(tables);
+        with(tables, 2, |staff| {
+            let held = octane_server::account::Grant::Held;
+            let permission = "acc_enteranyroom".to_owned();
+            staff.rank.permissions.insert(permission, held);
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut staff = world.log_in(2).await;
+    let mut seven = world.log_in(7).await;
+    one.go_to(3).await;
+
+    for (view, text, listed) in [
+        ("official-root", "", vec![4]),
+        ("official_view", "room", vec![4]),
+        ("official-root", "room", vec![4]),
+        ("highest_score", "", vec![1, 2, 4]),
+    ] {
+        let of = |blocks: Vec<(String, Vec<i32>)>| -> Vec<i32> {
+            blocks.into_iter().flat_map(|(_, rooms)| rooms).collect()
+        };
+        assert_eq!(of(look(&mut seven, view, text).await), listed, "{view}");
+        assert!(
+            of(look(&mut staff, view, text).await).contains(&3),
+            "{view}"
+        );
+    }
+    // What is theirs is still listed for them.
+    assert_eq!(look(&mut one, "my", "").await, [block("my", &[3, 1, 2])]);
+}
+
+#[tokio::test]
+async fn a_hidden_room_does_not_take_the_place_of_another() {
+    let settings = [
+        ("hotel.navigator.popular.amount", "1"),
+        ("hotel.navigator.popular.category.maxresults", "1"),
+    ];
+    let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    let house = House {
+        releases: "TEST".to_owned(),
+        ..House::new(&Settings::new(settings.into()))
+    };
+    let world = World::open(house, some_rooms).await;
+    let mut one = world.log_in(1).await;
+    let mut two = world.log_in(2).await;
+    let mut seven = world.log_in(7).await;
+    let mut eight = world.log_in(8).await;
+    // More people are in the hidden one.
+    one.go_to(3).await;
+    world.change(|tables| tables.standing(3, 7).has_rights = true);
+    seven.go_to(3).await;
+    two.go_to(4).await;
+
+    let expected = [block("popular", &[4]), block("Category 1", &[4])];
+    assert_eq!(look(&mut eight, "hotel_view", "").await[..2], expected);
+    assert_eq!(look(&mut eight, "popular", "").await, expected[..1]);
+}
+
+#[tokio::test]
+async fn older_clients_are_shown_no_hidden_rooms_and_nobody_hops_to_one() {
+    let world = World::with(|tables| {
+        a_hidden_room_among_others(tables);
+        with(tables, 7, |account| {
+            let friend = Friend::new(&sample::account(1));
+            account.friends.friends.insert(friend.id, friend);
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut seven = world.log_in(7).await;
+    one.go_to(3).await;
+    assert_eq!(listed(&mut seven, 1786, |_| {}).await, [0; 0]);
+    assert_eq!(listed(&mut seven, 2266, |_| {}).await, [1, 2]);
+    let liked = listed(&mut seven, 2939, |body| body.write_i32(0)).await;
+    assert_eq!(liked, [1, 2, 4]);
+    seven.say(1229, |body| body.write_i32(0)).await;
+    // A heading and the one room under it that is not hidden.
+    assert_eq!(number(&seven.until(438).await), 2);
+
+    // Even if it is the one they would rather go to.
+    seven
+        .say(3736, |body| {
+            body.write_i32(1);
+            body.write_i32(3);
+        })
+        .await;
+    assert_eq!(number(&seven.until(FORWARD).await), 4);
+}
+
 /// The rooms in a list for older clients.
 async fn listed(
     client: &mut Client,
@@ -392,7 +501,8 @@ async fn older_clients_ask_for_one_list_at_a_time() {
         body.write_i32(0);
     })
     .await;
-    assert_eq!(popular, [4, 1, 2, 3]);
+    // The third is hidden, though it is theirs: they have it among their own.
+    assert_eq!(popular, [4, 1, 2]);
     let named = listed(&mut two, 3943, |body| {
         body.write_string("owner:USER-1").unwrap();
     })

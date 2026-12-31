@@ -257,6 +257,69 @@ async fn words_are_replaced_hidden_or_answered_for() {
     );
 }
 
+/// Has the filter hide one word and report another.
+fn watched(tables: &mut Tables) {
+    rooms(tables);
+    let word = |text: &str| Word {
+        text: text.to_owned(),
+        ..Word::default()
+    };
+    tables.words = vec![
+        Word {
+            hides: true,
+            ..word("secret")
+        },
+        Word {
+            is_reported: true,
+            ..word("scam")
+        },
+    ];
+}
+
+#[tokio::test]
+async fn what_nobody_reads_counts_as_much_as_what_is_said() {
+    let world = World::open(careful(), watched).await;
+    let [_one, mut two] = together(&world).await;
+    for _ in 0..4 {
+        talk(&mut two, "a secret").await;
+    }
+    two.until(SILENCED).await;
+}
+
+#[tokio::test]
+async fn a_command_with_a_hidden_word_in_it_is_not_done() {
+    let world = World::open(careful(), watched).await;
+    let [mut one, mut two] = together(&world).await;
+    talk(&mut two, ":sit secret").await;
+    talk(&mut two, "so?").await;
+    assert_eq!(heard(&mut one).await, "so?");
+    let (store, ..) = tokio::join!(world.close(), one.farewell(), two.farewell());
+    let tables = store.tables.lock().unwrap();
+    let written: Vec<_> = tables.chatlog.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(written, [":sit secret", "so?"], "it is no command");
+}
+
+#[tokio::test]
+async fn the_staff_hear_once_of_somebody_who_goes_on_and_on() {
+    let mut house = careful();
+    // Nobody is muted for it, and the owner of a room says as much as they like.
+    house.chat.mute_for_reported = 0;
+    let world = World::open(house, watched).await;
+    let [mut one, mut two] = together(&world).await;
+    for _ in 0..5 {
+        talk(&mut one, "a scam").await;
+    }
+    talk(&mut two, "a scam").await;
+    talk(&mut two, "well").await;
+    heard(&mut one).await;
+    let (store, ..) = tokio::join!(world.close(), one.farewell(), two.farewell());
+    let tables = store.tables.lock().unwrap();
+    let mut reported: Vec<_> = tables.calls.iter().map(|call| call.reported.0).collect();
+    reported.sort_unstable();
+    assert_eq!(reported, [1, 2]);
+    assert_eq!(tables.chatlog.len(), 7, "all of it is written down");
+}
+
 #[tokio::test]
 async fn a_room_and_everybody_in_it_have_words_of_their_own() {
     let world = World::with(|tables| {

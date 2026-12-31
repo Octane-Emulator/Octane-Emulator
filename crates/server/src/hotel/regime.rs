@@ -10,6 +10,7 @@ use octane_net::ConnectionId;
 
 use super::entrance::key;
 use super::furniture::may_build_high;
+use super::ledger::MOVABLES;
 use super::rooms::{Lookup, OpenRoom};
 use super::{Hotel, Message, Moment};
 use crate::chat::packet::muted;
@@ -380,15 +381,43 @@ impl Hotel {
         self.amendment(room, user, |of| of.enlisted = Some(rank.ok_or(NotInIt)));
     }
 
-    /// Those who had rights in a room that is open have none any more, because it is a group's.
+    /// Those who had rights in a room have none any more, because it is a group's.
     pub(super) fn dismiss(&mut self, room: i32, users: &[i32], now: Moment) {
         for &user in users {
             self.amendment(room, user, |of| of.has_rights = Some(false));
-            self.tell_room(room, Command::ReturnTo(user));
+            self.send_back(room, user, now);
         }
         for id in self.people_in(room) {
             self.refresh_rights(id, now);
         }
+    }
+
+    /// Gives somebody back what they have put down in a room. If it is not open and something of theirs is in it, it opens
+    /// for that and closes again, as whoever has lost their rights there cannot fetch it themselves.
+    pub(super) fn send_back(&self, room: i32, user: i32, now: Moment) {
+        let is_between = self.is_between(room);
+        if self.is_open(room) && !is_between {
+            return self.tell_room(room, Command::ReturnTo(user));
+        }
+        // What has just been put down is written down by whoever has the furniture.
+        self.ask_then(
+            MOVABLES,
+            move |store| {
+                if !is_between && store.count_furniture(room, user)? == 0 {
+                    return Ok(None);
+                }
+                Ok(store
+                    .room(room, 0, now.seconds())?
+                    .map(|(record, _)| record))
+            },
+            move |hotel, record, now| match record {
+                Ok(Some(record)) => hotel.open_for(record, Command::ReturnTo(user), now),
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::error!(user, room, %error, "somebody does not get their things back");
+                }
+            },
+        );
     }
 
     pub(super) fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {

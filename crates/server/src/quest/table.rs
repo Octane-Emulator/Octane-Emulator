@@ -1,6 +1,6 @@
 //! Quests in the database.
 
-use mysql::{Row, TxOpts};
+use mysql::{Row, Transaction, TxOpts};
 use octane_game::{Goal, OpenTo};
 use octane_persistence::{PooledConn, Prepared};
 
@@ -18,6 +18,32 @@ const KEEP: &str = "INSERT INTO users_quests (user_id, quest_id, progress, accep
      VALUES (?, ?, ?, ?, ?, ?) \
      ON DUPLICATE KEY UPDATE progress = VALUES(progress), accepted = VALUES(accepted), \
          accepted_at = VALUES(accepted_at), completed_at = VALUES(completed_at)";
+
+fn read_kept(row: (i32, bool, i64, i64)) -> Pursuit {
+    let (progress, is_accepted, accepted_at, completed_at) = row;
+    Pursuit {
+        progress,
+        is_accepted,
+        accepted_at,
+        completed_at,
+    }
+}
+
+/// Whether somebody has completed a quest already, whatever the hotel thinks: whoever comes back quickly can be let in
+/// before it is written down.
+fn is_done(
+    work: &mut Prepared<Transaction<'_>>,
+    user: i32,
+    (quest, is_daily): (i32, bool),
+    how: Pursuit,
+) -> Result<bool, StoreError> {
+    let before = work.exec_first(
+        "SELECT progress, accepted, accepted_at, completed_at FROM users_quests \
+         WHERE user_id = ? AND quest_id = ? FOR UPDATE",
+        (user, quest),
+    )?;
+    Ok(before.is_some_and(|before| read_kept(before).stands_against(how, is_daily)))
+}
 
 /// All that people can take, without those for something nobody knows and those of campaigns that are off.
 pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Quest>, StoreError> {
@@ -108,13 +134,8 @@ pub(crate) fn of(conn: &mut Conn, user: i32) -> Result<Pursuits, StoreError> {
     let rows = rows.into_iter();
     let pursuits = rows.map(
         |(quest, progress, is_accepted, accepted_at, completed_at)| {
-            let pursuit = Pursuit {
-                progress,
-                is_accepted,
-                accepted_at,
-                completed_at,
-            };
-            (quest, pursuit)
+            let kept = (progress, is_accepted, accepted_at, completed_at);
+            (quest, read_kept(kept))
         },
     );
     Ok(Pursuits(pursuits.collect()))
@@ -131,17 +152,31 @@ const fn kept(user: i32, quest: i32, how: Pursuit) -> (i32, i32, i32, bool, i64,
     )
 }
 
-/// Writes down how far somebody is with a quest.
-pub(crate) fn keep(conn: &mut Conn, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
-    conn.exec_drop(KEEP, kept(user, quest, how))?;
+/// Writes down how far somebody is with a quest, unless they have completed it.
+pub(crate) fn keep(
+    conn: &mut Conn,
+    user: i32,
+    which: (i32, bool),
+    how: Pursuit,
+) -> Result<(), StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    if !is_done(&mut work, user, which, how)? {
+        work.exec_drop(KEEP, kept(user, which.0, how))?;
+    }
+    work.commit()?;
     Ok(())
 }
 
 /// Writes down that somebody has completed a quest, and gives them all there is for it. `None`, and nothing of it, when they
-/// cannot be paid.
+/// cannot be paid. Whoever has completed it before gets nothing.
 pub(crate) fn complete(conn: &mut Conn, done: &Completion) -> Result<Option<Rewards>, StoreError> {
     let mut work = conn.transaction(TxOpts::default())?;
     let mut rewards = Rewards::default();
+    let which = (done.quest, done.is_daily);
+    if is_done(&mut work, done.user, which, done.pursuit)? {
+        rewards.was_done = true;
+        return Ok(Some(rewards));
+    }
     if let Some(pay) = &done.pay {
         let verdict = book_within(&mut work, std::slice::from_ref(pay))?;
         if matches!(verdict, Verdict::Refused(_)) {

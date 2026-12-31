@@ -15,6 +15,7 @@ use crate::estate::{some_rooms, wish};
 use crate::friends::{nothing, people};
 use crate::memory::Tables;
 use crate::people::{now, rooms, talk, with};
+use crate::tasks::{reward, task};
 use crate::world::{Client, World};
 
 const TRACKED: u16 = 230;
@@ -232,6 +233,34 @@ async fn whoever_cannot_be_paid_has_not_completed_it() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     let all = list(&mut one, 3333, LIST).await;
     assert_eq!(all, [(1, true, 2)]);
+}
+
+#[tokio::test]
+async fn whoever_comes_back_before_it_is_written_down_is_paid_once() {
+    let world = World::with(|tables| {
+        rooms(tables);
+        tables.quests.all = vec![quest(1, "walk", Goal::VisitRoom, 1)];
+        tables.tasks.all = vec![task(1, Goal::CompleteQuest, 3, reward("credits", "", 5))];
+        // Their account was read before the database had written down that they were done.
+        on(tables, 1, 1, 0);
+        let done = Pursuit {
+            progress: 1,
+            is_accepted: false,
+            accepted_at: now() - 60,
+            completed_at: now() - 1,
+        };
+        tables.quests.pursuits.insert((1, 1), done);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let before = world.change(|tables| tables.has(1, 0));
+    one.go_to(2).await;
+    one.until(COMPLETED).await;
+    let has = world.change(|tables| tables.has(1, 0));
+    assert_eq!(has, before);
+    assert_eq!(list(&mut one, 3333, LIST).await, [(0, false, 0)]);
+    // Nor have they completed one more.
+    assert!(world.change(|tables| tables.tasks.efforts.is_empty()));
 }
 
 #[tokio::test]

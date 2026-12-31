@@ -20,12 +20,36 @@ pub fn code(song: &Song) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// Everything there is to know about some songs.
-///
-/// # Errors
-///
-/// [`WriteError`] when their notes are too long to send.
-pub fn songs(songs: &[&Song]) -> Result<Packet, WriteError> {
+/// How many bytes of songs go in one packet, unless one of them is longer. There is a limit to what a client takes at once, and
+/// the songs of whoever collects discs go beyond it.
+const MOST_AT_ONCE: usize = 256 * 1024;
+
+/// Everything there is to know about some songs, in as many packets as it takes. A song that is too long to send is left out,
+/// and keeps nobody from hearing about the others.
+#[must_use]
+pub fn songs(songs: &[&Song]) -> Vec<Result<Packet, WriteError>> {
+    let mut parts: Vec<Vec<&Song>> = vec![Vec::new()];
+    let mut length = 0_usize;
+    for &song in songs {
+        let texts = [&song.code, &song.name, &song.notes, &song.author];
+        if texts.iter().any(|text| text.len() > usize::from(u16::MAX)) {
+            tracing::warn!(song = song.id, "a song is too long for clients");
+            continue;
+        }
+        let adds = texts.iter().fold(16, |sum, text| text.len() + sum);
+        if length > 0 && length + adds > MOST_AT_ONCE {
+            parts.push(Vec::new());
+            length = 0;
+        }
+        length += adds;
+        if let Some(part) = parts.last_mut() {
+            part.push(song);
+        }
+    }
+    parts.iter().map(|part| some_songs(part)).collect()
+}
+
+fn some_songs(songs: &[&Song]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(SONGS);
     packet.write_i32(i32::try_from(songs.len()).unwrap_or(i32::MAX));
     for song in songs {

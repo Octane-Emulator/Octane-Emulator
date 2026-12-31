@@ -481,7 +481,7 @@ impl Hotel {
         let guest = self.guest_mut(id).filter(|_| may);
         // What is only rented is not theirs to give up for something they keep.
         let guest = guest.filter(|guest| {
-            let held = guest.furniture.get(item);
+            let held = guest.furniture.at_hand(item);
             held.is_some_and(|held| held.rented_for < 0)
         });
         let Some(item) = guest.and_then(|guest| guest.furniture.discard(item)) else {

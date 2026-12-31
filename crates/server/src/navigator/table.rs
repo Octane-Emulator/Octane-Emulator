@@ -170,7 +170,10 @@ pub(crate) fn shelf(
                 .with(")", []);
             return Ok(super::top(rooms.fetch(conn, seeker)?, MOST_LISTED));
         }
-        Shelf::BestLiked => rooms.with("ORDER BY r.score DESC, r.id LIMIT 25", []),
+        Shelf::BestLiked { with_hidden } => rooms.with(
+            "WHERE (? OR r.state <> 'invisible') ORDER BY r.score DESC, r.id LIMIT 25",
+            [(*with_hidden).into()],
+        ),
         Shelf::Found {
             search,
             with_hidden,

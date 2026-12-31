@@ -256,6 +256,24 @@ async fn nobody_takes_back_more_pets_than_they_may_keep() {
 }
 
 #[tokio::test]
+async fn pets_taken_back_at_once_count_from_the_first() {
+    let world = World::open(strict(|house| house.pets.per_person = 2), |tables| {
+        two_pets(tables);
+        for pet in 7..16 {
+            tables.shelter(sample::pet(pet, 1), 1, 2, 1);
+        }
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    one.say_of_each(1581, 6..16).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let told = one.so_far().await;
+    assert_eq!(inventory(&mut one).await.0, 2);
+    assert_eq!(told.iter().filter(|&&told| told == ALERT).count(), 9);
+}
+
+#[tokio::test]
 async fn a_pet_is_moved_and_stays_there() {
     let world = World::with(two_pets).await;
     let mut one = world.log_in(1).await;

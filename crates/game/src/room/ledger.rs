@@ -33,6 +33,15 @@ use crate::furniture::wired::contract::Withdrawal;
 use crate::furniture::wired::{Blueprint, Boon, Enrolling, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
+/// What lives in a room and can be taken out of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lodged {
+    /// A pet.
+    Pet,
+    /// A bot.
+    Bot,
+}
+
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
 ///
 /// A room does not know how they are saved or where they go when they are picked up. Everything
@@ -238,6 +247,8 @@ pub enum Entry {
     Played(Option<(ItemId, u32)>),
     /// Somebody has come to be in a team of a game, or is not any more.
     Plays(VisitId, bool),
+    /// Whatever came of it, the room has seen to one of these that somebody wanted to take out.
+    Fetched(VisitId, Lodged),
     /// Wired does nothing in the room for so many minutes, as it had too much to do.
     WiredStopped(u32),
     /// A round of a game is over.

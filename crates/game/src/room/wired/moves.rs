@@ -572,8 +572,25 @@ impl<C: Client> Room<C> {
         if has_gone || !manner.is_usual {
             self.take_along(&riders, &moved, manner, pace, jump);
         }
+        self.gone_from_there(&piece, &moved, &along);
         self.tell_at_once(manner.is_usual);
         true
+    }
+
+    /// Sees to what a piece leaves behind that is somewhere else now, or faces another way. Whoever has gone along with it
+    /// is still on it.
+    fn gone_from_there(&mut self, piece: &FloorItem, moved: &FloorItem, along: &[Who]) {
+        let id = piece.item.id;
+        if piece.position == moved.position && piece.rotation == moved.rotation {
+            return;
+        }
+        self.free_fixture(id);
+        self.close_passage(id);
+        let Some(there) = self.piece(id) else {
+            return;
+        };
+        self.moved_from_under_all_but(along, piece, &there);
+        self.close_area(piece);
     }
 
     fn see_slide(&mut self, slide: Slide) {

@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use octane_server::upgrade::{self, Audit, Backup, REPORT, Strictness, UpgradeError, Upgraded};
+use octane_server::upgrade::{
+    self, Audit, Backup, OldRanks, REPORT, Strictness, UpgradeError, Upgraded,
+};
 
 use crate::fixture::{Fixture, OLD_SCHEMA, SCHEMA};
 
@@ -101,6 +103,149 @@ fn an_index_that_is_gone(hotel: &Fixture) {
     hotel.run("ALTER TABLE room_mutes DROP INDEX another, ADD INDEX idx_room_mutes_ends (ends);\n");
 }
 
+#[test]
+fn somebodys_furniture_is_not_looked_for_among_that_of_everybody() {
+    let Some(hotel) = Fixture::new() else { return };
+    let add = || upgrade::add_indexes(&hotel.access()).unwrap();
+    let missing = || upgrade::look_at_indexes(&hotel.access()).unwrap().missing;
+    let is_missed = || missing().iter().any(|it| it.starts_with("items."));
+    // The hotel that has run for years is without, and a new one is not.
+    assert_eq!(is_missed(), Fixture::is_old());
+    if !Fixture::is_old() {
+        assert_eq!(add(), [""; 0]);
+        hotel.run("ALTER TABLE items DROP INDEX room_id;\n");
+        assert!(is_missed());
+    }
+    assert_eq!(add(), ["idx_items_user_room"]);
+    assert!(!is_missed());
+    assert_eq!(add(), [""; 0], "it is there");
+
+    // One that does as well is left as it is.
+    hotel.run(
+        "ALTER TABLE items DROP INDEX idx_items_user_room, ADD INDEX own (user_id, room_id, item_id);\n",
+    );
+    assert_eq!(add(), [""; 0]);
+
+    // A name that something else has is no reason to change that.
+    hotel.run("ALTER TABLE items DROP INDEX own, ADD INDEX idx_items_user_room (x);\n");
+    assert!(upgrade::add_indexes(&hotel.access()).is_err());
+    assert!(is_missed());
+}
+
+/// The old table of ranks, in a hotel that has the new ones as well, with somebody of the fifth rank.
+fn with_old_ranks() -> Option<Fixture> {
+    let hotel = Fixture::new()?;
+    if !hotel.has_column("permissions", "id") {
+        hotel.run("CREATE TABLE permissions LIKE permission_ranks;\n");
+    }
+    // As a website that has been running for years may have it.
+    hotel.run(
+        "ALTER TABLE permissions CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+DELETE FROM permissions;
+DELETE FROM permission_ranks;
+DELETE FROM permission_definitions;
+INSERT INTO permission_ranks (id, rank_name, badge, staff_color, job_description) VALUES
+    (1, 'Player', 'A', '#327fa8', 'Here to help'), (5, 'Guard', 'B', '#111111', 'Here to help'),
+    (6, 'Chief', 'C', '#327fa8', 'Leads');
+INSERT INTO permissions (id, rank_name, badge, staff_color, job_description, hidden_rank, prefix, prefix_color) VALUES
+    (1, 'Old', 'X', '#327fa8', 'Here to help', 0, '', ''), (5, 'Old', 'X', '#222222', 'Guards', 1, '', ''),
+    (6, 'Old', 'X', '#333333', 'Here to help', 0, '', ''), (9, 'Nobody has it', '', '', '', 0, '', '');
+INSERT INTO permission_definitions (permission_key, comment) VALUES ('acc_a', '');
+INSERT INTO users (id, username, password, account_created, ip_register, ip_current, `rank`)
+    VALUES (501, 'guard', '', 0, '', '', 5);
+",
+    );
+    Some(hotel)
+}
+
+#[test]
+fn the_old_ranks_go_once_what_is_in_them_is_with_the_new() {
+    let Some(hotel) = with_old_ranks() else {
+        return;
+    };
+    let drop = || upgrade::drop_old_ranks(&hotel.access(), None).unwrap();
+    assert_eq!(drop(), OldRanks::Dropped);
+    assert_eq!(drop(), OldRanks::Gone);
+    let ranks = "SELECT id, rank_name, badge, staff_color, job_description, hidden_rank, staff_background \
+                 FROM permission_ranks ORDER BY id";
+    assert_eq!(
+        hotel.rows(ranks),
+        [
+            [
+                "1",
+                "Player",
+                "A",
+                "#327fa8",
+                "Here to help",
+                "0",
+                "staff-bg.png"
+            ],
+            ["5", "Guard", "B", "#111111", "Guards", "1", "staff-bg.png"],
+            ["6", "Chief", "C", "#333333", "Leads", "0", "staff-bg.png"],
+        ],
+        "what somebody said of a rank in the new table counts, and what the hotel shows of it stays"
+    );
+}
+
+#[test]
+fn the_old_ranks_stay_as_long_as_somebody_needs_them() {
+    let Some(hotel) = with_old_ranks() else {
+        return;
+    };
+    let drop = || upgrade::drop_old_ranks(&hotel.access(), None).unwrap();
+    let is_kept = |why: &str| {
+        let OldRanks::Kept(reason) = drop() else {
+            panic!("they are gone");
+        };
+        assert!(reason.contains(why), "{reason}");
+        assert!(hotel.has_column("permissions", "rank_name"));
+    };
+    hotel.run("UPDATE users SET `rank` = 9 WHERE id = 501;\n");
+    is_kept("[9]");
+    hotel.run("DELETE FROM permission_definitions;\n");
+    is_kept("permission_definitions");
+    hotel.run(
+        "UPDATE users SET `rank` = 5 WHERE id = 501;
+INSERT INTO permission_definitions (permission_key, comment) VALUES ('acc_a', '');
+CREATE TABLE octane_cms_migrations (id INT UNSIGNED NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL);
+INSERT INTO octane_cms_migrations VALUES (83, 'furni icons');
+",
+    );
+    is_kept("Octane-CMS");
+
+    // Without the copy that was asked for they stay as well.
+    hotel.run("INSERT INTO octane_cms_migrations VALUES (84, 'ranks');\n");
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("copies-{}", hotel.name));
+    let backup = Backup {
+        folder: folder.clone(),
+        program: "no-such-program".to_owned(),
+        ..Backup::default()
+    };
+    let error = upgrade::drop_old_ranks(&hotel.access(), Some(&backup)).unwrap_err();
+    assert!(matches!(error, UpgradeError::Backup(_)));
+    assert!(hotel.has_column("permissions", "rank_name"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(drop(), OldRanks::Dropped);
+}
+
+#[test]
+fn a_table_of_that_name_that_is_something_else_is_left_alone() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "DROP TABLE IF EXISTS permissions;
+CREATE TABLE permissions (name VARCHAR(64) NOT NULL PRIMARY KEY, meaning TEXT);
+",
+    );
+    let drop = || upgrade::drop_old_ranks(&hotel.access(), None).unwrap();
+    assert_eq!(drop(), OldRanks::Gone);
+    assert!(hotel.has_column("permissions", "meaning"));
+    hotel.run(
+        "DROP TABLE permissions;\nCREATE VIEW permissions AS SELECT * FROM permission_ranks;\n",
+    );
+    assert_eq!(drop(), OldRanks::Gone);
+    assert!(hotel.has_column("permissions", "rank_name"));
+}
+
 /// One after the other in one database, as it takes a while to make it.
 #[test]
 fn a_new_database_is_made_and_kept_up() {
@@ -135,6 +280,7 @@ fn a_new_database_is_made_and_kept_up() {
     no_copy_no_change(&hotel);
     chests_and_boxes(&hotel);
     ranks(&hotel);
+    the_old_ranks_go(&hotel);
     something_that_is_gone(&hotel);
 }
 
@@ -273,6 +419,33 @@ INSERT INTO permissions (id, rank_name, prefix, prefix_color) VALUES (12, 'Mine'
     );
     let odd = "SELECT COUNT(*) FROM permission_definitions WHERE permission_key = 'odd'";
     assert_eq!(hotel.ask(odd), "0");
+}
+
+/// The hotel goes by the two tables alone, and what the emulator still does to the old one does no harm.
+fn the_old_ranks_go(hotel: &Fixture) {
+    let drop = || upgrade::drop_old_ranks(&hotel.access(), None).unwrap();
+    assert_eq!(drop(), OldRanks::Dropped);
+    assert!(!hotel.has_column("permissions", "id"));
+    assert_eq!(drop(), OldRanks::Gone);
+    assert_eq!(bring(hotel).unwrap(), Upgraded::default());
+    let status = upgrade::status(&hotel.access()).unwrap();
+    assert!(status.ends_with("Runtime schema: compatible\n"), "{status}");
+
+    let held = "SELECT GROUP_CONCAT(CONCAT_WS(' ', permission_key, rank_1, rank_7, rank_12) ORDER BY permission_key) \
+                FROM permission_definitions";
+    let before = hotel.ask_long(held);
+    let named = ["20260721090000", "20260801090000"];
+    forget(hotel, &format!("'{}'", named.join("', '")));
+    assert_eq!(versions(&bring(hotel).unwrap()), named);
+    assert_eq!(hotel.ask_long(held), before);
+    assert_eq!(drop(), OldRanks::Dropped, "what stood in for it goes too");
+
+    // Without a history it is still known for a hotel's, and nothing is done again because of what is gone.
+    hotel.run("DELETE FROM flyway_schema_history;\n");
+    let ran = versions(&bring(hotel).unwrap());
+    assert!(ran.len() < 15, "{ran:?}");
+    assert_eq!(hotel.ask_long(held), before);
+    drop();
 }
 
 fn something_that_is_gone(hotel: &Fixture) {

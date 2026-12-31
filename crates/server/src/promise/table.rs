@@ -151,7 +151,11 @@ pub(crate) fn kept(
 }
 
 /// Writes down what is on a statue that is in no room that is open.
-pub(crate) fn engrave(conn: &mut Conn, item: i32, state: &str) -> Result<(), StoreError> {
+pub(crate) fn engrave<C: Queryable>(
+    conn: &mut Prepared<C>,
+    item: i32,
+    state: &str,
+) -> Result<(), StoreError> {
     Ok(conn.exec_drop(
         "UPDATE items SET extra_data = ? WHERE id = ?",
         (state, item),
@@ -159,7 +163,11 @@ pub(crate) fn engrave(conn: &mut Conn, item: i32, state: &str) -> Result<(), Sto
 }
 
 /// Somebody else has this statue from now on, for whom nothing is promised. What was kept stays on it.
-pub(crate) fn hand_on(conn: &mut Conn, item: i32, state: Option<&str>) -> Result<(), StoreError> {
+pub(crate) fn hand_on<C: Queryable>(
+    conn: &mut Prepared<C>,
+    item: i32,
+    state: Option<&str>,
+) -> Result<(), StoreError> {
     forget(conn, item)?;
     state.map_or(Ok(()), |state| engrave(conn, item, state))
 }

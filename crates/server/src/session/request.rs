@@ -42,7 +42,7 @@ use super::market::{self, MarketRequest};
 use super::mention::MentionRequest;
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
-use super::music::MusicRequest;
+use super::music::{self, MusicRequest};
 use super::naming::{self, NamingRequest};
 use super::navigator::{self, NavigatorRequest};
 use super::newcomer::{self, NewcomerRequest};
@@ -188,6 +188,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             cinema::pause_after(header),
             translation::pause_after(header),
             composer::pause_after(header),
+            music::pause_after(header),
             contest::pause_after(header),
             guide::pause_after(header),
             earnings::pause_after(header),

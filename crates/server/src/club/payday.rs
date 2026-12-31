@@ -107,6 +107,34 @@ impl Payday {
         then.timestamp().as_second()
     }
 
+    /// The first payday after `day` that is still to come. `None` when there is no telling.
+    #[must_use]
+    pub fn first_after(&self, day: i64, now: i64, timezone: &str) -> Option<i64> {
+        /// So many that have gone by are counted one by one, and the next is counted from now when there are more.
+        const MOST: usize = 5_000;
+        let mut next = day;
+        for _ in 0..MOST {
+            let later = self.after(next, timezone);
+            if later <= next {
+                return None;
+            }
+            next = later;
+            if next >= now {
+                return Some(next);
+            }
+        }
+        Some(self.after(now, timezone))
+    }
+
+    /// When the next one is once the settings have been read again. A day that has gone by may have been read before
+    /// that payday was held, so it is only taken when there was none.
+    #[must_use]
+    pub fn next_as_set(&self, before: Option<i64>, now: i64) -> Option<i64> {
+        self.next
+            .filter(|next| *next > now || before.is_none())
+            .or(before)
+    }
+
     /// Since when it counts what somebody spends who joins the club at `now`.
     #[must_use]
     pub fn counts_from(&self, now: i64) -> i64 {
@@ -255,7 +283,7 @@ pub struct Payment {
 
 #[cfg(test)]
 mod tests {
-    use super::{Currency, Due, Payday, seconds_in};
+    use super::{A_DAY, Currency, Due, Payday, seconds_in};
 
     #[test]
     fn a_length_of_time_is_told_in_words() {
@@ -363,5 +391,30 @@ mod tests {
             ..payday()
         };
         assert_eq!(anew.counts_from(500), 500);
+    }
+
+    #[test]
+    fn the_next_payday_is_still_to_come() {
+        let mut payday = Payday {
+            every: "1 week".to_owned(),
+            ..payday()
+        };
+        let next = |payday: &Payday, day, now| payday.first_after(day, now, "UTC");
+        assert_eq!(next(&payday, 0, 1), Some(7 * A_DAY));
+        assert_eq!(next(&payday, 0, 20 * A_DAY), Some(21 * A_DAY));
+        "1 second".clone_into(&mut payday.every);
+        assert_eq!(next(&payday, 0, 20 * A_DAY), Some(20 * A_DAY + 1));
+        "never".clone_into(&mut payday.every);
+        assert_eq!(next(&payday, 0, 20 * A_DAY), None);
+    }
+
+    #[test]
+    fn a_payday_that_is_set_anew_is_taken_unless_it_may_have_been_held() {
+        let set = |next| Payday { next, ..payday() };
+        assert_eq!(set(Some(300)).next_as_set(Some(200), 100), Some(300));
+        assert_eq!(set(Some(150)).next_as_set(Some(200), 100), Some(150));
+        assert_eq!(set(Some(50)).next_as_set(Some(200), 100), Some(200));
+        assert_eq!(set(Some(50)).next_as_set(None, 100), Some(50));
+        assert_eq!(set(None).next_as_set(Some(200), 100), Some(200));
     }
 }

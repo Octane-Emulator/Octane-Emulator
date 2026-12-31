@@ -121,7 +121,7 @@ impl Hotel {
 
     /// Tells a room of a pet that is there now, or has whoever it belongs to keep it when the room is closed.
     fn take_young(&mut self, room: i32, news: Command<Occupant>, young: Option<Pet>) {
-        if self.open.contains_key(&room) {
+        if self.hears(room) {
             return self.tell_room(room, news);
         }
         if let Some(young) = young

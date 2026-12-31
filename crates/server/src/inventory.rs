@@ -197,6 +197,15 @@ impl<T: Belonging> Inventory<T> {
         }
     }
 
+    /// One of the things in it that can be taken out: not what is on its way to a room, nor what lies on the table of a
+    /// trade. Whoever is to give something up is asked for it by this, and not by [`get`](Self::get), or they keep it.
+    pub(crate) fn at_hand(&self, id: T::Id) -> Option<&T> {
+        match &self.known {
+            Known::Unread(_) => None,
+            Known::Read(held) => held.get(&id).and_then(Held::at_rest),
+        }
+    }
+
     /// Everything in it, for a client that asks. Without an answer the client is to have it as soon
     /// as it has been read.
     pub(crate) fn list(&mut self) -> Option<Vec<&T>> {
@@ -425,6 +434,8 @@ mod tests {
         assert_eq!(inventory.len(), 2);
 
         inventory.send(ItemId::new(3), VISIT);
+        assert!(inventory.at_hand(ItemId::new(3)).is_none());
+        assert!(inventory.at_hand(ItemId::new(1)).is_some());
         assert_eq!(inventory.clear(), Some(vec![ItemId::new(1)]));
         assert_eq!(ids(&mut inventory), [3]);
     }

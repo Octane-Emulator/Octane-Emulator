@@ -10,7 +10,7 @@ use octane_game::room::bot::Lodger;
 use octane_game::room::pet::Lodging;
 use octane_game::{BotId, PetId};
 use octane_net::{Origins, Proxies};
-use octane_protocol::{Header, PacketReader, PacketWriter, frame};
+use octane_protocol::{Header, PacketReader, PacketWriter};
 use octane_server::furniture::StoredItem;
 use octane_server::returning::ReturnCare;
 use octane_server::{Doors, House, RunError, Window, run, sample};
@@ -395,6 +395,18 @@ impl Client {
             .unwrap();
     }
 
+    /// Asks for the same with each of these, all of it in one go.
+    pub(crate) async fn say_of_each(&mut self, header: u16, numbers: impl Iterator<Item = i32>) {
+        for number in numbers {
+            let mut packet = PacketWriter::new(Header::new(header));
+            packet.write_i32(number);
+            let bytes = packet.finish().unwrap();
+            let message = Message::Binary(bytes.into());
+            self.socket.feed(message).await.unwrap();
+        }
+        self.socket.flush().await.unwrap();
+    }
+
     /// Before it sends another line: waits when it has sent as many as anybody may at once, for they
     /// would not all get through.
     pub(crate) async fn breathe(&mut self) {
@@ -464,9 +476,14 @@ impl Client {
             match message {
                 Some(Ok(Message::Binary(bytes))) => {
                     let mut rest: &[u8] = &bytes;
-                    while let Some((frame, length)) = frame::decode(rest).unwrap() {
-                        self.unread.push((frame.header.get(), frame.body.to_vec()));
-                        rest = &rest[length..];
+                    while let Some((&length, more)) = rest.split_first_chunk() {
+                        // Not as the hotel reads frames: what a client is told may be longer than what it may say.
+                        let length = usize::try_from(u32::from_be_bytes(length)).unwrap();
+                        let (frame, after) = more.split_at(length);
+                        let (&header, body) = frame.split_first_chunk().unwrap();
+                        self.unread
+                            .push((u16::from_be_bytes(header), body.to_vec()));
+                        rest = after;
                     }
                 }
                 Some(Ok(Message::Close(close))) => {

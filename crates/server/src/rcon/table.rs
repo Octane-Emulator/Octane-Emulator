@@ -5,6 +5,7 @@ use octane_persistence::{PooledConn, Prepared};
 
 use super::order::{Respects, Update};
 use super::records::RconRecords;
+use crate::chat::table::mute;
 use crate::friend::Asker;
 use crate::store::{MySqlStore, StoreError};
 
@@ -32,10 +33,7 @@ impl RconRecords for MySqlStore {
 
     fn mute_until(&self, user: i32, until: i64) -> Result<bool, StoreError> {
         let mut conn = self.conn()?;
-        conn.exec_drop(
-            "UPDATE users_settings SET mute_end_timestamp = LEAST(?, 2147483647) WHERE user_id = ? LIMIT 1",
-            (until, user),
-        )?;
+        mute(&mut conn, user, until)?;
         has_settings(&mut conn, user)
     }
 

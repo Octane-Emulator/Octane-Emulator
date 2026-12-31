@@ -192,8 +192,22 @@ impl Hotel {
         }
     }
 
+    /// The same unless somebody else has that very copy, as the database says.
+    pub(super) fn give_back_unless_taken(&mut self, order: &Order, refusal: Refusal) {
+        if refusal != Refusal::Taken {
+            self.give_back(Some(order));
+        }
+    }
+
+    /// Has the copy that was for somebody be theirs.
+    pub(super) fn count_sold(&mut self, order: &Order) {
+        if let Some(copy) = order.edition {
+            self.shop.count_sold(order.offer, copy);
+        }
+    }
+
     pub(super) fn not_ordered(&mut self, order: &Order, refusal: Refusal) {
-        self.give_back(Some(order));
+        self.give_back_unless_taken(order, refusal);
         if let Some(&id) = self.connections.get(&order.user) {
             self.tell_refused(id, order, refusal);
         }

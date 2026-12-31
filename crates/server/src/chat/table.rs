@@ -145,11 +145,19 @@ pub(crate) fn stop_ignoring(conn: &mut Conn, user: i32, other: i32) -> Result<()
     )?)
 }
 
-/// Writes down until when somebody is muted.
+/// Writes down until when somebody is muted, or with 0 that they are not any more.
 pub(crate) fn mute(conn: &mut Conn, user: i32, until: i64) -> Result<(), StoreError> {
-    Ok(conn.exec_drop(
-        "UPDATE users_settings SET mute_end_timestamp = ? WHERE user_id = ?",
+    conn.exec_drop(
+        "UPDATE users_settings SET mute_end_timestamp = LEAST(?, 2147483647) WHERE user_id = ?",
         (until, user),
+    )?;
+    if until > 0 {
+        return Ok(());
+    }
+    // They would be muted by what was done to them again, as soon as they come in.
+    Ok(conn.exec_drop(
+        "UPDATE sanctions SET mute_duration = 0 WHERE habbo_id = ? AND mute_duration > 0",
+        (user,),
     )?)
 }
 

@@ -189,6 +189,16 @@ pub(super) struct Visit {
     pub(super) plays: bool,
     /// Whether they may say nothing there now, as wired shows their view around.
     pub(super) is_gagged: bool,
+    /// How many pets and bots they have asked for there that the room has not seen to yet.
+    pub(super) fetching: Fetching,
+}
+
+/// Pets and bots that somebody wants to take out of a room, from when they ask until the room has seen to it. Until then
+/// they count as if they had them already, or they could ask for more at once than they may keep.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Fetching {
+    pub(super) pets: usize,
+    pub(super) bots: usize,
 }
 
 /// A room people are in, as far as the hotel has to know of it.
@@ -770,6 +780,7 @@ impl Hotel {
                 since: came_at,
                 plays: false,
                 is_gagged: false,
+                fetching: Fetching::default(),
             },
         );
         if self.house.habits.logs_visits {
@@ -1036,16 +1047,26 @@ impl Hotel {
         self.open.contains_key(&room)
     }
 
+    /// Whether a room is open and hears what it is told. One that is closing hears nothing any more.
+    pub(super) fn hears(&self, room: i32) -> bool {
+        let open = self.open.get(&room);
+        open.is_some_and(|open| open.closing.is_none())
+    }
+
     /// Whether a room is about to open or to close, so that nobody can say for sure what is in it.
     pub(super) fn is_between(&self, room: i32) -> bool {
         let closes = |open: &OpenRoom| open.closing.is_some();
         self.is_awaited(room) || self.open.get(&room).is_some_and(closes)
     }
 
-    /// Notes what an open room is listed under now.
-    pub(super) fn reclassify(&mut self, room: i32, category: i32) {
-        if let Some(open) = self.open.get_mut(&room) {
-            open.record.category = category;
+    /// Notes what a room is listed under now and who may trade in it, for those in it and those at its door.
+    pub(super) fn reclassify(&mut self, room: i32, category: i32, trade_mode: i32) {
+        let open = self.open.get_mut(&room).map(|open| &mut open.record);
+        let guests = self.sessions.values_mut().filter_map(Session::guest);
+        let at_door = guests.filter_map(|guest| guest.place.record_mut());
+        let records = open.into_iter().chain(at_door);
+        for record in records.filter(|record| record.id == room) {
+            (record.category, record.trade_mode) = (category, trade_mode);
         }
     }
 

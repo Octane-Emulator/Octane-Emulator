@@ -262,8 +262,8 @@ impl Hotel {
                 ..Struck::default()
             }
         });
-        if receipts.is_empty() {
-            self.give_back(Some(order));
+        if let Some(refusal) = refusal.filter(|_| receipts.is_empty()) {
+            self.give_back_unless_taken(order, refusal);
         }
         if let Some(&id) = self.connections.get(&order.user) {
             self.settle_price(id, paid);

@@ -120,7 +120,7 @@ impl Hotel {
                 let mut laid = Laid::new();
                 for item in items {
                     // The same thing twice counts twice here, which only tells of more than can be made.
-                    let item = guest.furniture.get(item);
+                    let item = guest.furniture.at_hand(item);
                     if let Some(item) = item.filter(|item| item.rented_for < 0) {
                         add(&mut laid, item.definition.id);
                     }

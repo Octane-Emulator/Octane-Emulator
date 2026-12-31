@@ -1,6 +1,7 @@
 //! Giving furniture for a box, and opening that.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use octane_protocol::PacketReader;
 use octane_server::House;
@@ -9,15 +10,18 @@ use octane_server::purse::{Currency, Purse};
 use octane_server::recycler::{Prize, RecyclerCare};
 use octane_server::sample;
 use octane_server::shop::ShopCare;
+use octane_server::trade::TradeCare;
 
 use crate::memory::Tables;
-use crate::people::{rooms, with};
+use crate::people::{rooms, together, with};
 use crate::world::{Client, World};
 
 const UNWRAPPED: u16 = 56;
 const FINISHED: u16 = 468;
 const NEW_BUBBLE: u16 = 2580;
 const FAILED: u16 = 1404;
+const ON_THE_TABLE: u16 = 2024;
+const TRADING: u16 = 2505;
 const NEW: u16 = 2103;
 const MONEY: u16 = 2275;
 const WHISPERED: u16 = 2704;
@@ -164,6 +168,44 @@ async fn the_recycler_takes_only_what_it_may() {
     }
     assert_eq!(world.change(|tables| tables.furniture.len()), 7);
     give(&mut client, &[21, 22]).await;
+    assert_eq!(finished(&mut client).await, (1, 5000));
+}
+
+#[tokio::test]
+async fn nobody_gets_a_box_for_what_lies_on_a_trading_table() {
+    let trading = TradeCare {
+        is_open: true,
+        pause: Duration::ZERO,
+        ..TradeCare::default()
+    };
+    let house = House {
+        trading,
+        ..house(0, 0, "")
+    };
+    let world = World::open(house, |tables| {
+        recycler(tables);
+        for room in tables.rooms.values_mut() {
+            room.trade_mode = 2;
+        }
+        with(tables, 1, |_| {});
+    })
+    .await;
+    let [mut other, mut client] = together(&world).await;
+    client.say(3150, |_| {}).await;
+    client.until(994).await;
+    other.say(1481, |body| body.write_i32(1)).await;
+    client.until(TRADING).await;
+    for item in [21, 22] {
+        client.say(3107, |body| body.write_i32(item)).await;
+        client.until(ON_THE_TABLE).await;
+    }
+    // Neither for all of that, nor for one of it and something else.
+    for items in [[21, 22], [22, 23]] {
+        give(&mut client, &items).await;
+        assert_eq!(finished(&mut client).await, (2, 0), "{items:?}");
+    }
+    assert_eq!(world.change(|tables| tables.furniture.len()), 7);
+    give(&mut client, &[23, 24]).await;
     assert_eq!(finished(&mut client).await, (1, 5000));
 }
 

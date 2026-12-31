@@ -281,3 +281,60 @@ fn a_second_gate_shows_only_those_the_first_has_no_room_for() {
         .filter(|h| h.starts_with("item 2 ") || h.starts_with("item 9 "));
     assert_eq!(gates.collect::<Vec<_>>(), ["item 2 is 1", "item 9 is 0"]);
 }
+
+/// Ends the round that goes on.
+fn end_round(room: &mut Room<Ear>, visit: VisitId) {
+    use_clock(room, visit, START);
+    room.apply(Command::UseAt(visit, CLOCK, 2));
+}
+
+#[test]
+fn a_snowball_of_the_last_round_does_not_burst_in_the_next() {
+    let (mut room, _) = field(things(), FreezeRules::default());
+    let (one, ear) = red(&mut room);
+    throw(&mut room, one, MIDDLE);
+    end_round(&mut room, one);
+    use_clock(&mut room, one, START);
+    ear.take();
+    let heard = hear(&mut room, &ear, 6);
+    assert!(!heard.contains(&"0 has 2 lives".to_owned()), "{heard:?}");
+    assert!(!heard.contains(&"item 21: 11100".to_owned()), "{heard:?}");
+}
+
+#[test]
+fn whoever_was_out_and_plays_again_by_then_is_not_taken_off_the_field() {
+    let (mut room, _) = field(things(), FreezeRules::default());
+    let (two, other) = enter(&mut room, 2, Rights::None);
+    walk(&mut room, two, &[(1, 0), (2, 0), (3, 0)]);
+    let (one, ear) = red(&mut room);
+    for _ in 1..=3 {
+        walk(&mut room, one, &[(3, 1)]);
+        throw(&mut room, one, MIDDLE);
+        walk(&mut room, one, &[(4, 2)]);
+        hear(&mut room, &ear, 6);
+        other.take();
+        let mut heard = Vec::new();
+        for _ in 0..10 {
+            heard = hear(&mut room, &other, 1);
+            if heard.contains(&"0 wears 4".to_owned()) {
+                break;
+            }
+        }
+        if heard.contains(&"0 wears 4".to_owned()) {
+            break;
+        }
+    }
+    end_round(&mut room, one);
+    room.apply(Command::Walk(two, at(1, 0)));
+    let heard = hear(&mut room, &other, 3);
+    assert!(heard.contains(&"you play".to_owned()), "{heard:?}");
+    for _ in 0..8 {
+        cycle(&mut room);
+    }
+    let heard = other.take();
+    assert!(!heard.contains(&"0 wears 0".to_owned()), "{heard:?}");
+    assert!(
+        !heard.iter().any(|heard| heard.starts_with("0 at 1,1")),
+        "{heard:?}"
+    );
+}

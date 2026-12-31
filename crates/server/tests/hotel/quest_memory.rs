@@ -17,8 +17,20 @@ pub(crate) struct Kept {
 }
 
 impl Tables {
+    pub(crate) fn keep_quest(&mut self, user: i32, (quest, is_daily): (i32, bool), how: Pursuit) {
+        let before = self.quests.pursuits.entry((user, quest)).or_default();
+        if !before.stands_against(how, is_daily) {
+            *before = how;
+        }
+    }
+
     pub(crate) fn complete_quest(&mut self, done: &Completion) -> Option<Rewards> {
         let mut rewards = Rewards::default();
+        let before = self.quests.pursuits.get(&(done.user, done.quest));
+        if before.is_some_and(|before| before.stands_against(done.pursuit, done.is_daily)) {
+            rewards.was_done = true;
+            return Some(rewards);
+        }
         if let Some(pay) = &done.pay {
             let verdict = self.book_money(std::slice::from_ref(pay));
             if matches!(verdict, Verdict::Refused(_)) {

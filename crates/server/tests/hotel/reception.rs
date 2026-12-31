@@ -1,16 +1,19 @@
 //! What a web page asks before anybody is in: over a real connection, on the port the game is on.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use octane_net::Origins;
 use octane_server::House;
 use octane_server::Settings;
+use octane_server::account::Ban;
 use octane_server::reception::ReceptionCare;
 use octane_server::reception::records::{Bar, Story, Template};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
+use crate::people::with;
 use crate::world::World;
 
 const LOGIN: &str = "/api/auth/login";
@@ -349,6 +352,67 @@ async fn whoever_is_in_gets_something_to_ask_with_for_their_ticket_once() {
 }
 
 #[tokio::test]
+async fn a_ticket_is_known_while_whoever_has_it_is_being_let_in() {
+    let world = hotel().await;
+    world.change(|tables| {
+        with(tables, 7, |_| {});
+        tables.slow_to_let_in = Duration::from_millis(600);
+    });
+    let ticket = json!({"ssoTicket": "a-ticket-for-7"});
+    let mut client = world.connect().await;
+    client.offer("a-ticket-for-7").await;
+    world.wait_for(|tables| tables.tickets.is_empty()).await;
+    let done = world.send(EXCHANGE, &ticket).await;
+    assert_eq!((done.status, text(&done.body, "username")), (200, "user-7"));
+    // That was the one time.
+    assert_eq!(world.send(EXCHANGE, &ticket).await.status, 401);
+    client.until(2491).await;
+
+    // Whoever is not let in has no ticket either.
+    world.change(|tables| {
+        with(tables, 8, |_| {});
+        let ban = Ban {
+            user: Some(8),
+            reason: String::new(),
+            until: i64::MAX,
+        };
+        tables.bans.insert(8, ban);
+    });
+    let mut client = world.connect().await;
+    client.offer("a-ticket-for-8").await;
+    world.wait_for(|tables| tables.tickets.is_empty()).await;
+    let ticket = json!({"ssoTicket": "a-ticket-for-8"});
+    assert_eq!(world.send(EXCHANGE, &ticket).await.status, 401);
+}
+
+#[tokio::test]
+async fn a_ticket_on_several_lines_is_known_if_one_of_them_gets_in() {
+    let ticket = json!({"ssoTicket": "a-ticket-for-7"});
+    // Which of the lines is looked at first is by chance.
+    for _ in 0..4 {
+        let world = hotel().await;
+        world.change(|tables| {
+            with(tables, 7, |_| {});
+            tables.slow_to_let_in = Duration::from_millis(900);
+            tables.slow_to_refuse = Duration::from_millis(300);
+        });
+        let mut first = world.connect().await;
+        first.offer("a-ticket-for-7").await;
+        world.wait_for(|tables| tables.tickets.is_empty()).await;
+        let mut others = Vec::new();
+        for _ in 0..3 {
+            let mut other = world.connect().await;
+            other.offer("a-ticket-for-7").await;
+            others.push(other);
+        }
+        // Long enough for the hotel to have heard of all of them.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(world.send(EXCHANGE, &ticket).await.status, 200);
+        first.until(2491).await;
+    }
+}
+
+#[tokio::test]
 async fn only_somebody_who_is_in_can_go_on_asking() {
     let world = hotel().await;
     let done = world.send(LOGIN, &credentials()).await;
@@ -394,6 +458,18 @@ async fn somebody_who_logs_out_is_shown_out_and_nothing_they_had_is_good() {
     // Nobody at all may log out as well.
     let out = world.send(LOGOUT, &json!({})).await;
     assert_eq!((out.status, out.header("Set-Cookie")), (200, ""));
+}
+
+#[tokio::test]
+async fn a_ticket_that_was_put_back_is_not_good_once_the_hotel_has_closed() {
+    let mut house = house_with(&[]);
+    house.returning.waits_for = 30;
+    let world = World::open(house, |_| {}).await;
+    drop(world.log_in(7).await);
+    let is_back = |tables: &crate::memory::Tables| tables.tickets.contains_key("a-ticket-for-7");
+    world.wait_for(is_back).await;
+    let store = world.close().await;
+    assert!(!is_back(&store.tables.lock().unwrap()));
 }
 
 #[tokio::test]
@@ -482,6 +558,17 @@ async fn somebody_makes_an_account_and_logs_in_with_it() {
         text(&refused.body, "error"),
         "Password must be at least 8 characters."
     );
+    let mut long = newcomer("Ada", "a@b.c");
+    long["password"] = json!("8".repeat(73));
+    let far = newcomer("Ada", &format!("{}@b.c", "a".repeat(251)));
+    for (form, error) in [
+        (long, "Password too long."),
+        (far, "Invalid email address."),
+    ] {
+        let refused = world.send(REGISTER, &form).await;
+        let told = (refused.status, text(&refused.body, "error"));
+        assert_eq!(told, (400, error));
+    }
 
     let made = world.send(REGISTER, &newcomer("Ada", "a@b.c")).await;
     assert_eq!(made.status, 200, "{}", made.body);

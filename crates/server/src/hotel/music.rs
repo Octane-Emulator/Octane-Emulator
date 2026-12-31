@@ -3,6 +3,7 @@
 //! A room keeps the discs in its jukebox, and the hotel those that people have with them. The hotel knows which songs
 //! are on them.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use octane_game::furniture::Nature;
@@ -83,8 +84,12 @@ impl Hotel {
                 }
             }
             MusicRequest::DescribeSongs(Some(songs)) => {
-                let songs = songs.into_iter().filter_map(|song| self.songs.get(song));
-                self.tell(id, packet::songs(&songs.collect::<Vec<_>>()));
+                let mut told = HashSet::new();
+                let songs = songs.into_iter().filter(|&song| told.insert(song));
+                let songs: Vec<_> = songs.filter_map(|song| self.songs.get(song)).collect();
+                for packet in packet::songs(&songs) {
+                    self.tell(id, packet);
+                }
             }
             MusicRequest::DescribeSongs(None) => {}
             MusicRequest::WhatPlays => self.order_music(id, MusicOrder::AskSong),
@@ -149,6 +154,41 @@ impl Hotel {
     pub(super) fn disc_out(&mut self, room: i32, disc: Item) {
         self.given_back(vec![disc]);
         self.tell_discs(room);
+    }
+
+    /// Some of this may have been jukeboxes, and all of it is gone for good. Whoever has discs in them gets those back.
+    pub(super) fn empty_jukeboxes(&self, gone: &[Item]) {
+        let boxes = gone
+            .iter()
+            .filter(|item| item.definition.kind.nature == Nature::Jukebox);
+        let boxes: Vec<ItemId> = boxes.map(|item| item.id).collect();
+        if boxes.is_empty() {
+            return;
+        }
+        self.ask_then(
+            MOVABLES,
+            move |store| {
+                let mut freed = Vec::new();
+                for jukebox in boxes {
+                    for mut disc in store.discs_in(jukebox)? {
+                        store.take_disc(jukebox, ItemId::new(disc.id))?;
+                        disc.place.room = 0;
+                        freed.push(disc);
+                    }
+                }
+                Ok(freed)
+            },
+            |hotel, freed, now| match freed {
+                Ok(freed) => {
+                    for disc in hotel.catalogue.items(freed, now.seconds()) {
+                        hotel.given_back(vec![disc]);
+                    }
+                }
+                Err(error) => {
+                    tracing::error!(%error, "discs are only given back once the hotel opens again");
+                }
+            },
+        );
     }
 
     /// A room has another jukebox, and is to know what is in it.

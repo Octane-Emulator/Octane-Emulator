@@ -217,10 +217,14 @@ impl Bargain {
                     return false;
                 }
                 let mut left: Vec<&Offered> = offered.iter().collect();
-                price.iter().all(|term| {
-                    let Term::Furniture(sort, amount) = term else {
-                        return true;
-                    };
+                let furniture = price.iter().filter_map(|term| match term {
+                    Term::Furniture(sort, amount) => Some((sort, amount)),
+                    Term::Coins(_) => None,
+                });
+                let mut furniture: Vec<(&Sort, &i32)> = furniture.collect();
+                // Any poster would do for one of them, and take the one that another has to be.
+                furniture.sort_by_key(|(sort, _)| sort.poster.is_empty());
+                furniture.into_iter().all(|(sort, amount)| {
                     let mut wanted = amount.saturating_mul(times);
                     left.retain(|one| {
                         let is_taken = wanted > 0 && one.is_like(sort);
@@ -444,5 +448,26 @@ mod tests {
         assert_eq!(Times::new(Repeats::Any, 9).for_nothing(), 1);
         assert_eq!(Times::new(Repeats::Fixed, 9).for_nothing(), 9);
         assert_eq!([0, 1, 2, 3].map(|n| Repeats::of(n).number()), [0, 1, 2, 0]);
+    }
+
+    #[test]
+    fn a_poster_that_has_to_be_that_one_is_not_used_up_as_any() {
+        let price = vec![
+            Term::Furniture(sort(50, ""), 1),
+            Term::Furniture(sort(50, "5"), 1),
+        ];
+        let bargain = Bargain {
+            prices: vec![price],
+            returns: Vec::new(),
+        };
+        let poster = |poster: &str| Offered {
+            is_wall: true,
+            article: 50,
+            poster: poster.to_owned(),
+            coins: 0,
+        };
+        assert_eq!(bargain.covered(3, &[poster("5"), poster("7")]), 1);
+        assert_eq!(bargain.exactly(3, &[poster("5"), poster("7")]), 1);
+        assert_eq!(bargain.covered(3, &[poster("6"), poster("7")]), 0);
     }
 }

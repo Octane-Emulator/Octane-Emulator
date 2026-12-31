@@ -134,9 +134,11 @@ async fn the_staff_give_money_to_one() {
     // More than they have.
     talk(&mut one, ":credits user-2 -121").await;
     told(&mut one, "The credits of user-2 could not be changed.").await;
-    // Numbers of currencies nobody can have.
-    talk(&mut one, ":points user-2 3 -2").await;
-    told(&mut one, "The points of user-2 could not be changed.").await;
+    // Numbers of currencies nobody has here, and that of credits, which are no points.
+    for number in ["-2", "999", "-1", "gold"] {
+        talk(&mut one, &format!(":points user-2 3 {number}")).await;
+        told(&mut one, "Invalid points type. Choose from: 0, 5").await;
+    }
 
     let booked = world.change(|tables| tables.bookings.clone());
     let books: Vec<_> = booked

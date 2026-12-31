@@ -176,6 +176,14 @@ fn whoever_has_called_is_told_of() {
         store.entered(5, 8, at).unwrap();
     }
     assert_eq!(callers(0), [visitor("Bob", 310)]);
+
+    // The owner's own do not count, however many there are, and nor does what was before.
+    for at in 400..520 {
+        store.entered(5, 7, at).unwrap();
+    }
+    store.entered(5, 9, 520).unwrap();
+    assert_eq!(callers(310), [visitor("Cat", 520), visitor("Bob", 310)]);
+    assert_eq!(callers(400), [visitor("Cat", 520)]);
 }
 
 #[test]

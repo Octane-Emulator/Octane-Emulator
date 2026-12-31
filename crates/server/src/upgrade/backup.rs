@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use octane_persistence::{DatabaseConfig, Version};
+use octane_persistence::DatabaseConfig;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -99,20 +99,17 @@ impl Drop for Draft {
 }
 
 impl Backup {
-    /// Makes one before these migrations are run, of which the first and the last are named.
+    /// Makes one before these migrations are run, or before something else is done. Its name says what that is.
     pub(super) fn make(
         &self,
         access: &DatabaseConfig,
-        (first, last): (Version, Version),
+        what: &str,
         pending: &[String],
     ) -> Result<(), BackupError> {
         fs::create_dir_all(&self.folder)?;
         let now = jiff::Timestamp::now();
         let moment = now.strftime("%Y%m%dT%H%M%S%3fZ");
-        let base = format!(
-            "{BEGINS}{}-{moment}-before-v{first}-v{last}",
-            tame(&access.database)
-        );
+        let base = format!("{BEGINS}{}-{moment}-before-{what}", tame(&access.database));
         let name = |more: &str| self.folder.join(format!("{base}{ENDS}{more}"));
         let ended = |file: &Path| {
             let name = file.file_name().unwrap_or_default().to_string_lossy();
@@ -382,14 +379,13 @@ mod with_a_program {
     }
 
     fn make(backup: &Backup) -> Result<(), BackupError> {
-        let version = |text| Version::parse(text).unwrap();
-        let versions = (version("20260518000000"), version("20260519000000"));
         let access = DatabaseConfig {
             password: "secret".to_owned(),
             database: "hotel".to_owned(),
             ..DatabaseConfig::default()
         };
-        backup.make(&access, versions, &["20260518000000".to_owned()])
+        let what = "v20260518000000-v20260519000000";
+        backup.make(&access, what, &["20260518000000".to_owned()])
     }
 
     #[test]

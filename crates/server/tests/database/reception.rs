@@ -1,5 +1,6 @@
 //! What web pages have the database asked before anybody is in.
 
+use octane_server::housekeeping::records::HousekeepingRecords as _;
 use octane_server::reception::care::{ReceptionCare, Secret, Welcome};
 use octane_server::reception::records::{
     Admission, Barred, Family, NewPassword, Newcomer, Objection, ReceptionRecords, Renaming, Reset,
@@ -235,6 +236,19 @@ fn a_new_account_has_all_that_everybody_begins_with() {
     );
     assert_eq!(hotel.ask(&inside), "20|1|2|4|1|1");
 
+    // The room of a newcomer is called after them, if the one it is made like has a place for that.
+    hotel.run(
+        "UPDATE room_templates SET name = '%username%s flat', room_description = 'By %username%' \
+         WHERE template_id = 4",
+    );
+    let user = hotel
+        .store
+        .join(&newcomer("Di", "di@y.z", 4), &welcome)
+        .unwrap();
+    let called =
+        format!("SELECT CONCAT(name, '|', description) FROM rooms WHERE owner_id = {user}");
+    assert_eq!(hotel.ask(&called), "Dis flat|By Di");
+
     // A room that is not to be had is no reason to turn somebody away.
     let other = hotel
         .store
@@ -300,8 +314,28 @@ fn a_link_for_a_forgotten_password_is_good_once() {
     assert_eq!((&*ada.password.0, ada.version), ("b-hash", 5));
     assert!(store.family("family", 1).unwrap().unwrap().is_over);
     assert_eq!(store.ticket_holder("A-ticket").unwrap(), None);
+    let link = |token| store.keep_reset(1, token, NOW, "10.0.0.1").unwrap();
+    link(first);
     assert!(store.renew_password(&new(None)).unwrap());
     assert_eq!(store.holder(1).unwrap().unwrap().version, 6);
+    assert_eq!(
+        store.reset(first).unwrap(),
+        None,
+        "another password ends it"
+    );
+    link(last);
+    store.set_mail(1, "ida@example.com").unwrap();
+    assert_eq!(
+        store.reset(last).unwrap(),
+        None,
+        "and so does another address"
+    );
+    assert_eq!(store.holder(1).unwrap().unwrap().mail, "ida@example.com");
+    link(first);
+    store.keep_reset(2, last, NOW, "10.0.0.1").unwrap();
+    assert!(store.set_password(1, "c-hash").unwrap());
+    assert_eq!(store.reset(first).unwrap(), None, "and one from the staff");
+    assert!(store.reset(last).unwrap().is_some(), "but not of others");
 }
 
 #[test]

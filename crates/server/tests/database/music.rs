@@ -74,3 +74,18 @@ fn playlists_for_screens_are_listed() {
     let listed = [(4, "two".to_owned()), (9, "one".to_owned())];
     assert_eq!(hotel.store.playlists().unwrap(), listed);
 }
+
+#[test]
+fn discs_in_a_jukebox_that_is_gone_come_back() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id, extra_data) VALUES
+             (700, 7, 5, 1, ''), (701, 7, -1, 1, 'a'), (702, 7, -1, 1, 'b'), (703, 7, 6, 1, 'c');
+         INSERT INTO trax_playlist (trax_item_id, item_id) VALUES (700, 701), (799, 702), (799, 703), (799, 798);",
+    );
+    hotel.store.begin_anew(0).unwrap();
+    let rooms = "SELECT GROUP_CONCAT(room_id ORDER BY id) FROM items WHERE id >= 700";
+    assert_eq!(hotel.ask(rooms), "5,-1,0,6");
+    let listed = "SELECT GROUP_CONCAT(item_id ORDER BY item_id) FROM trax_playlist";
+    assert_eq!(hotel.ask(listed), "701");
+}

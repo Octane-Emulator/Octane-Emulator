@@ -12,6 +12,7 @@ use super::{
     WINDOW, Ware, is_price, minutes_left, with_commission,
 };
 use crate::furniture;
+use crate::promise::table::hand_on;
 use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Name, Verdict};
 use crate::store::{Columns, StoreError, escaped};
@@ -504,44 +505,67 @@ fn sides(
     sides
 }
 
-/// Puts things up for sale, each on its own: what cannot be stays whose it is, and the rest is done. Says which offer each
-/// of those is that are for sale now.
-pub(crate) fn post(conn: &mut Conn, posting: &Posting) -> Vec<(i32, i32)> {
+/// Puts things up for sale: what cannot be stays whose it is, and the rest is done. Says which offer each of those is that are
+/// for sale now.
+///
+/// It is all done at once. Each on its own had the database write to its disk for every one of up to 500, while everybody else
+/// waited to put anything down in a room.
+pub(crate) fn post(conn: &mut Conn, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let most = most_posted(&mut work, posting)?;
     let mut posted = Vec::new();
     for &item in &posting.items {
-        match post_one(conn, posting, item) {
-            Ok(Some(offer)) => posted.push((item, offer)),
-            Ok(None) => {}
-            // What is done already stays done, and has to be said.
-            Err(error) => {
-                tracing::error!(user = posting.seller, item, %error, "something is not for sale");
-            }
+        if posted.len() >= most {
+            break;
+        }
+        if let Some(offer) = post_one(&mut work, posting, item)? {
+            posted.push((item, offer));
         }
     }
-    posted
+    if posting.takes_token && !posted.is_empty() {
+        work.exec_drop(
+            "UPDATE users_marketplace_tokens SET tokens = tokens - ? WHERE user_id = ?",
+            (posted.len(), posting.seller),
+        )?;
+    }
+    work.commit()?;
+    Ok(posted)
 }
 
-fn post_one(conn: &mut Conn, posting: &Posting, item: i32) -> Result<Option<i32>, StoreError> {
-    let mut work = conn.transaction(TxOpts::default())?;
-    if let Some((most, window)) = posting.collectible {
+/// How many more somebody can put up for sale: as many as they have tokens for, or as there may be collectibles of theirs.
+fn most_posted(work: &mut Work<'_>, posting: &Posting) -> Result<usize, StoreError> {
+    let mut most = usize::MAX;
+    if posting.takes_token {
+        // Nobody else spends or buys any until this is done.
+        let tokens: Option<i32> =
+            work.exec_first(format!("{TOKENS} FOR UPDATE"), (posting.seller,))?;
+        most = usize::try_from(tokens.unwrap_or_default()).unwrap_or_default();
+    }
+    if let Some((allowed, window)) = posting.collectible {
         let open: Option<i32> = work.exec_first(
             "SELECT COUNT(*) FROM marketplace_items \
              WHERE user_id = ? AND nft = 1 AND state = 1 AND timestamp > ?",
             (posting.seller, posting.now.saturating_sub(window)),
         )?;
-        if open.unwrap_or_default() >= most {
-            return Ok(None);
-        }
+        let left = allowed.saturating_sub(open.unwrap_or_default());
+        most = most.min(usize::try_from(left).unwrap_or_default());
     }
-    if posting.takes_token {
-        let spent = changed(
-            &mut work,
-            "UPDATE users_marketplace_tokens SET tokens = tokens - 1 WHERE user_id = ? AND tokens >= 1",
-            (posting.seller,),
-        )?;
-        if spent == 0 {
-            return Ok(None);
-        }
+    Ok(most)
+}
+
+/// Puts one up for sale, unless it is not theirs.
+fn post_one(work: &mut Work<'_>, posting: &Posting, item: i32) -> Result<Option<i32>, StoreError> {
+    let taken = changed(
+        work,
+        "UPDATE items SET user_id = ? WHERE id = ? AND user_id = ?",
+        (NOBODY, item, posting.seller),
+    )?;
+    if taken != 1 {
+        return Ok(None);
+    }
+    let statue = posting.statues.iter().find(|(statue, _)| *statue == item);
+    if let Some((_, state)) = statue {
+        hand_on(work, item, state.as_deref())?;
     }
     let offer = work
         .exec_iter(
@@ -558,17 +582,10 @@ fn post_one(conn: &mut Conn, posting: &Posting, item: i32) -> Result<Option<i32>
         )?
         .last_insert_id()
         .and_then(|id| i32::try_from(id).ok());
-    let taken = changed(
-        &mut work,
-        "UPDATE items SET user_id = ? WHERE id = ? AND user_id = ?",
-        (NOBODY, item, posting.seller),
-    )?;
-    if taken != 1 || offer.is_none() {
-        work.rollback()?;
-        return Ok(None);
-    }
-    work.commit()?;
-    Ok(offer)
+    offer.map(Some).ok_or_else(|| StoreError::Column {
+        column: "id",
+        problem: "an offer has a number nobody can be told".to_owned(),
+    })
 }
 
 /// Gives somebody back what they had put up for sale, each on its own.

@@ -493,6 +493,13 @@ impl Shop {
         Some(Limited { number, of })
     }
 
+    /// Has a number be somebody's. When the shop was read while it was being sold, it is among those that are left.
+    pub(crate) fn count_sold(&mut self, offer: i32, copy: Limited) {
+        if let Some(left) = self.editions.get_mut(&offer) {
+            left.retain(|&number| number != copy.number);
+        }
+    }
+
     /// Puts a number back that nobody has got after all.
     pub(crate) fn return_copy(&mut self, offer: i32, copy: Limited) {
         if let Some(left) = self.editions.get_mut(&offer)
