@@ -3,7 +3,7 @@
 use mysql::{Transaction, TxOpts, params};
 use octane_persistence::{PooledConn, Prepared};
 
-use super::{ForSale, PAGE, PlayersRoom, Sale, Sold, written};
+use super::{ForSale, PAGE, PlayersRoom, Sale, Sold, named_after, written};
 use crate::account::table as accounts;
 use crate::shop::till::{Price, award, id_of, take};
 use crate::shop::{StoredOffer, StoredPage, in_map_order};
@@ -186,9 +186,13 @@ fn copy(work: &mut Work<'_>, sale: &Sale) -> Result<Option<(i32, String)>, Store
     drop(written);
     let made: Option<(i32, String)> =
         work.exec_first("SELECT id, name FROM rooms WHERE id = ?", (room,))?;
-    let Some((room, name)) = made else {
+    let Some((room, mut name)) = made else {
         return Ok(None);
     };
+    if let Some(own) = named_after(&name, &sale.name) {
+        work.exec_drop("UPDATE rooms SET name = ? WHERE id = ?", (&own, room))?;
+        name = own;
+    }
     work.exec_drop(
         format!(
             "INSERT INTO items (user_id, room_id, item_id, wall_pos, x, y, z, rot, extra_data, \
