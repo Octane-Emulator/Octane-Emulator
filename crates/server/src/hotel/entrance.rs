@@ -150,7 +150,6 @@ impl Hotel {
         }
     }
 
-    /// Somebody is let in. Were they in already, somewhere else, they are not any more.
     /// Makes over what somebody wears who comes in, if the hotel does that.
     fn fit_arrival(&self, account: &mut Account, now: Moment) {
         let worn = (account.figure.clone(), account.gender);
@@ -166,6 +165,7 @@ impl Hotel {
             });
     }
 
+    /// Somebody is let in. Were they in already, somewhere else, they are not any more.
     fn check_in(&mut self, id: ConnectionId, mut account: Account, now: Moment) {
         let user = account.id;
         let name = account.name.to_lowercase();

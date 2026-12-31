@@ -11,6 +11,7 @@ use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::clock::{Countdown, seconds};
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::Who;
 use crate::room::{Order, Room, packet};
 use crate::walking::Status;
 
@@ -126,6 +127,12 @@ impl Escort {
 }
 
 impl Resident {
+    /// Somebody has put them here by hand, and this is where they belong from now on.
+    pub(in crate::room) const fn stay_here(&mut self, position: Position, facing: Direction) {
+        self.home = position;
+        self.escort.settle(position, facing);
+    }
+
     fn is_on_the_move(&self) -> bool {
         self.unit.status(Status::Move).is_some()
     }
@@ -346,13 +353,15 @@ impl<C: Client> Room<C> {
         let Some((home, facing)) = frank.escort.home else {
             return;
         };
-        if is_put_there && frank.unit.position() != home {
+        let from = frank.unit.position();
+        if is_put_there && from != home {
             self.ground.leap(&mut frank.unit, home);
         }
         frank.unit.turn_to(facing);
         if let Some(status) = frank.unit.report(self.wired.seen()) {
             self.tell(packet::user_status(&[status]));
         }
+        self.be_put(Who::Bot(bot), Some(from));
         self.write_down(bot);
     }
 

@@ -2946,8 +2946,8 @@ impl Store for Memory {
         Ok(there_is)
     }
 
-    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
-        Ok(())
+    fn throw_away_old_letters(&self) -> Result<bool, StoreError> {
+        Ok(false)
     }
 
     fn log_letter(&self, from: i32, to: i32, text: &str, _now: i64) -> Result<(), StoreError> {

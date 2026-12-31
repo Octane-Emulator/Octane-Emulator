@@ -146,6 +146,36 @@ fn people_come_into_a_group_and_go() {
     assert_eq!(store.tie(id, 2).unwrap(), None);
 }
 
+/// The emulator has whoever was not in the hotel go on showing it, and does not let them stop as they are not in it.
+#[test]
+fn whoever_is_put_out_of_a_group_does_not_show_it_any_more() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    let shown = |user| {
+        hotel.ask(&format!(
+            "SELECT guild_id FROM users_settings WHERE user_id = {user}"
+        ))
+    };
+    for (user, for_good) in [(2, false), (3, true)] {
+        store.enter_guild(id, user, Tie::Member, 1).unwrap();
+        store.wear_guild(user, id).unwrap();
+        affairs::remove(store, id, user, for_good, actor(1))
+            .unwrap()
+            .unwrap();
+        assert_eq!(shown(user), "0");
+    }
+    // Another group stays on show.
+    store.enter_guild(id, 4, Tie::Member, 1).unwrap();
+    store.wear_guild(4, 77).unwrap();
+    affairs::remove(store, id, 4, false, actor(1))
+        .unwrap()
+        .unwrap();
+    assert_eq!(shown(4), "77");
+}
+
 #[test]
 fn what_is_a_groups_goes_with_it() {
     let Some(hotel) = hotel_with_people() else {

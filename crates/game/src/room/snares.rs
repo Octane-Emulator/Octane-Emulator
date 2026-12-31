@@ -188,13 +188,13 @@ impl<C: Client> Room<C> {
         self.show_anew(id);
     }
 
-    /// Equipment is turned, or moved from under whoever is on it.
-    pub(super) fn shift_equipment(&mut self, was: &FloorItem, is: &FloorItem) {
+    /// Equipment is turned, or moved from under whoever is on it, but for some who have gone along with it.
+    pub(super) fn shift_equipment(&mut self, along: &[Who], was: &FloorItem, is: &FloorItem) {
         let squares: Vec<Position> = was.footprint().collect();
         for (who, _) in self.people_on(&squares) {
             if was.position == is.position {
                 self.work_out(who, is.item.id);
-            } else {
+            } else if !along.contains(&who) {
                 self.stop_working_out(who, is.item.id);
             }
         }

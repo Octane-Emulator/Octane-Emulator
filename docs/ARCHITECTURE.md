@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 78 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1497 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1512 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 20 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2017 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2022 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -644,8 +644,8 @@ later, and has a number of the client's that comes back with what became of it.
 
 Before there were conversations there was only the log, `chatlogs_private`. Whoever opens their console has
 conversations made of it, once in twelve hours. One without letters is read from the log, and the first letter in
-it takes the last 500 lines along. Every hour some of what is older than 30 days is thrown away, and of what is
-beyond 500 letters in one conversation.
+it takes the last 500 lines along. Every hour what is older than 30 days is thrown away, and what is
+beyond 500 letters in one conversation: a thousand at once, and whatever else is asked of the database in between.
 
 A line is in its conversation before the other hears of it, who may look at once. What somebody asks about
 conversations is answered in the order they asked, as it all goes through their own key at the desk.
@@ -659,6 +659,8 @@ mutes does so for what is written to friends, and not for what is said in a room
 | A command in the staff's talk, typed in no room | some work | none does |
 | Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
 | A line in the log | is written some time later, with others | at once |
+| What is too old or too much | at most a thousand of each go in an hour, so where more is written there is ever more of it | goes until there is none left |
+| What is too much in a conversation | is found by holding every letter against all that came after it, which takes seconds | is found by counting, which takes a moment |
 
 A letter can be a [habbicon](#habbicons) (type 4), of which only the number is sent and which whoever sends it has to have. The log has its name, as
 `:name:`.
@@ -1265,8 +1267,7 @@ gives back what they are to be told, one after the other, so that all of it can 
 handlers answer: every rank, under every rule, about threads in every state.
 
 What looks odd and is the emulator's: colours a group cannot have are refused as if its name were wrong; whoever runs
-every group in the hotel still has to be in one to put somebody out of it; whoever is put out while they are not
-in the hotel goes on showing it; and whoever is refused by a group that is full is shown it once more. In a forum, whoever started a thread, wrote in
+every group in the hotel still has to be in one to put somebody out of it; and whoever is refused by a group that is full is shown it once more. In a forum, whoever started a thread, wrote in
 it last or moderated it is only named while they are in the hotel, though whoever wrote a post always is; the threads of
 a forum that is switched off can still be listed; and whoever has asked to be in a group is told that they may write
 where only members may, and then cannot.
@@ -1276,13 +1277,13 @@ where only members may, and then cannot.
 | The groups somebody is in, in their list | are in no particular order | go by number |
 | Paying for a group, making it and giving it its room | are one after the other, and the money may be gone for nothing | are one transaction |
 | Two who do something about a group at once | may both be let into the last place, or undo each other's change | go one after the other |
+| Somebody who is put out of a group while they are not in the hotel | goes on showing it with their name, and cannot stop as they are not in it | shows none, and neither does whoever was put out by the emulator |
 | A badge from long ago whose code has parts of four digits | cannot be changed any more, as the window for it does not open | is taken apart like the others |
 | Somebody asks twice at once whom they may ask only once | may both go through | go one after the other, so the second is told that they have been asked |
 | Threads that are pinned, or in which something was written in the same second | are in no order among each other | have the one in which something was written last first |
 | The forums in a list, and how much is unread in one | may be up to half an hour and five minutes old | are as they are now |
 | The forums most people are in | count visits of this week that it has seen, or that were written down when it started | count those who came for the first time or have read them this week |
 | A post and how many there are | are written down one after the other, the count much later | are one transaction |
-| Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
 What plugins may do about any of it is not here.
@@ -2337,7 +2338,8 @@ clients have shown it.
 
 **What people strike until it breaks** (`room/cracking.rs`) holds what `items_crackable` says. The room counts the
 blows and draws what is in it, and the hotel writes that down together with the end of the thing itself, so that
-neither is lost nor there twice. Only then does the room show it.
+neither is lost nor there twice. Only then does the room show it. Until then nobody picks it up, and it stays when the room is
+cleared or the area it was built in closes.
 
 **What is gone once it is used** (`room/spending.rs`) stays in the room until the hotel has written down what became of
 it, and nobody picks it up meanwhile. That is boxes with a pet in them, and clothing: `clothing/` knows the list `catalog_clothing`, which gets
@@ -2772,6 +2774,7 @@ hundred things to say, sent by clients that mean well and by others. Beyond that
 | `:emptybots` with the name of somebody else, for whoever may not do that | does away with their own bots | is refused |
 | A bot that stays where it is, just put down | walks to whoever it serves until the room is loaded again | hands things over from where it stands |
 | A bot that has been moved | strolls around where it was | strolls around where it is |
+| Furniture a bot is moved onto or off by hand | does not notice, so a plate stays down under nobody | notices, as when the bot walks |
 | A barkeeper that cannot get to somebody | goes on holding what they asked for | hands it over if it is near enough, or puts it away |
 | A word to order by, in another script than the Latin | never heard | heard |
 | A "yes" to a doorman with nobody to tell of | is answered with a list of 0 visits | is not answered |
@@ -2790,6 +2793,8 @@ back to where he was looking before he has handed something over. Somebody who r
 | Two of his words in one line | either answers | the first that is written down answers |
 | After somebody has asked him for something | looks every 750 milliseconds whether he is there, for 30 seconds | looks every second, as that is as fine as the time of a room is, for as long |
 | A word with an accent at its beginning or end | is never heard | is heard |
+| Frank, once somebody has moved or turned him, by hand or in the creator tools | goes back to where he was before | stays as he is |
+| Something under him as he is put back at once | does not notice | notices |
 
 `golden/frank.txt` has 60 ways to write down what he says, and what he makes of 1500 lines.
 
@@ -2841,6 +2846,7 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
 | Moving a pet onto a square somebody is on | puts it there | is refused |
 | A pet that is moved onto furniture | stands at the height of the floor, in it | stands on it |
+| Furniture a pet is put down on, moved onto or off by hand, or taken from | does not notice: a tile goes on counting it, and a pet out of the water goes on swimming | notices, as when the pet walks |
 | Telling a walking pet to do something for which it stops | has it do so while it walks on | has it stop |
 | A pet that is told to play dead | looks as it did, as what shows it is taken away again at once | lies there as if it were dead |
 | A pet that rolls over, or lies down with no nest there | gets up at the next cycle | lies there until it is done |
@@ -3414,6 +3420,7 @@ and were told the same, but for the order within one packet, and this:
 | Furniture that goes back and forth, in a text without a direction or with one or a detour there is not | is kept as it was written | sets out to the north, and waits where it cannot go on |
 | Somebody whom furniture has taken along | is told of again when the time is over by the clock | is told of again in the first cycle after that |
 | A bot that was put down since the room was loaded | is not taken along | is, like any other |
+| A plate that takes somebody along, or a thing that has them wear something | comes up under them, and what they wear for it comes off | stays down, and they go on wearing it: they are still on it |
 | The direction of a distance of nothing | is kept | is not, as it says nothing |
 | Something on a wall that is picked for a group | is moved about the floor's squares without anybody seeing it | is left out |
 | The number of a variable | may be in the digits of any script | is in those from 0 to 9 |

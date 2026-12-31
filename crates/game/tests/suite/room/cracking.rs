@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use octane_game::furniture::{Cracks, FloorItem, Item, ItemId};
 use octane_game::{
-    Arrangement, Broken, Command, Direction, Entry, Position, Rights, Room, Settings, VisitId,
+    Adorning, Arrangement, Broken, Command, Direction, Entry, Position, Rights, Room, Settings,
+    VisitId,
 };
 use octane_runtime::Room as _;
 
@@ -183,7 +184,7 @@ fn a_monster_gets_over_a_blow_and_comes_back_elsewhere_in_a_public_room() {
 }
 
 #[test]
-fn what_is_broken_is_not_lost_when_the_room_goes_but_is_when_it_is_cleared() {
+fn what_is_broken_is_not_lost_when_the_room_goes_nor_when_it_is_cleared() {
     for is_cleared in [false, true] {
         let (mut room, pages) = room(Settings::default(), egg("crackable", "2", |_| {}));
         let (visit, _) = enter(&mut room, 1, Rights::Owner);
@@ -193,6 +194,51 @@ fn what_is_broken_is_not_lost_when_the_room_goes_but_is_when_it_is_cleared() {
             room.apply(Command::PickAll(visit));
         }
         drop(room);
-        assert_eq!(written(&pages).1.len(), usize::from(!is_cleared));
+        assert_eq!(written(&pages).1.len(), 1, "cleared: {is_cleared}");
     }
+}
+
+#[test]
+fn what_is_broken_stays_when_the_area_it_was_built_in_closes() {
+    let mut area = item("buildarea", ItemId::new(6), "0");
+    area.owner.id = 1;
+    let area = FloorItem {
+        item: area,
+        ..egg("crackable", "0", |_| {})
+    };
+    let egg = egg("crackable", "2", |_| {});
+    let builders = egg.item.owner.name.to_string();
+    let (mut room, pages) = furnished(
+        Settings::default(),
+        Arrangement::new([egg, area], [], false),
+    );
+    let (visit, _) = enter(&mut room, 1, Rights::Owner);
+    beside(&mut room, visit, at(1, 1));
+    let values = [
+        ("tilesLeft", "1"),
+        ("tilesRight", "1"),
+        ("tilesFront", "1"),
+        ("tilesBack", "1"),
+        ("builders", &builders),
+    ];
+    let own = |(name, value): (&str, &str)| (name.to_owned(), value.to_owned());
+    room.apply(Command::Adorn(
+        visit,
+        ItemId::new(6),
+        Adorning::Set {
+            values: values.map(own).to_vec(),
+            may_advertise: false,
+            may_link: false,
+            hosts: String::new(),
+            sign: None,
+        },
+    ));
+    strike(&mut room, visit, 1);
+    pages.take_all();
+    room.apply(Command::PickUp(visit, ItemId::new(6)));
+    let entries = pages.take_all();
+    let went_back = |entry: &Entry| matches!(entry, Entry::Cleared(_));
+    assert!(!entries.iter().any(went_back), "{entries:?}");
+    drop(room);
+    assert_eq!(written(&pages).1.len(), 1);
 }

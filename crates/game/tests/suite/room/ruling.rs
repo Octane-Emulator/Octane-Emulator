@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use octane_game::furniture::{FloorItem, Item, ItemId, Owner};
 use octane_game::room::packet::{self, Ruling};
 use octane_game::{
-    Adorning, Arrangement, Arrival, Client, Command, Departure, Direction, Entry, Layout, Order,
-    Placement, Position, Rights, Room, Settings, VisitId, Voice,
+    Adorning, Arrangement, Arrival, Client, Command, Departure, Direction, Entry, ExactSpot,
+    Layout, Order, Placement, Position, Rights, Room, Settings, VisitId, Voice,
 };
 use octane_protocol::Packet;
 use octane_runtime::{Room as _, RoomId};
@@ -255,6 +255,38 @@ fn whoever_is_named_builds_in_an_area_with_what_is_theirs() {
     room.apply(Command::Adorn(one, CONTROL, set(&[("tilesRight", "0")])));
     let kept = states(&pages);
     assert_eq!(kept.last().unwrap(), "back: [\"6 of 2\"]", "{kept:?}");
+}
+
+#[test]
+fn an_area_that_is_put_elsewhere_gives_back_what_was_built_in_it() {
+    for is_exact in [false, true] {
+        let (mut room, pages) = room(
+            "buildarea",
+            "0",
+            vec![standing(theirs("default"), at(3, 1))],
+        );
+        let (one, _) = owner(&mut room);
+        let named = [
+            ("tilesRight", "1"),
+            ("tilesBack", "1"),
+            ("builders", "user 2"),
+        ];
+        room.apply(Command::Adorn(one, CONTROL, set(&named)));
+        states(&pages);
+        room.apply(if is_exact {
+            let spot = ExactSpot {
+                square: at(1, 2),
+                rotation: Direction::North,
+                z: 0.5,
+                may_choose_height: true,
+            };
+            Command::PutAt(one, CONTROL, spot)
+        } else {
+            Command::Move(one, CONTROL, at(1, 2), Direction::North)
+        });
+        let back = "back: [\"6 of 2\"]".to_owned();
+        assert!(states(&pages).contains(&back), "exactly: {is_exact}");
+    }
 }
 
 #[test]

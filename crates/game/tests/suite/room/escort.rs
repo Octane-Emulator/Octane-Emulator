@@ -1,11 +1,13 @@
 //! Frank, who serves, answers and shows people out.
 
 use octane_game::room::bot::{BotEntry, Lesson, Manners, Trade};
-use octane_game::{Bot, BotId, Command, Position, Room, Settings};
+use octane_game::{
+    Bot, BotId, Command, Direction, Position, Room, Settings, Sway, ToolWish, VisitId, WiredCommand,
+};
 use octane_runtime::Room as _;
 
 use super::bots::{bot, enter_owner, of_unit, room_of, say, settings, standing, ticks};
-use super::stage::{Ear, at, enter, settle};
+use super::stage::{Ear, arrival, at, enter, settle};
 
 const FRANK: BotId = BotId::new(50);
 
@@ -150,4 +152,44 @@ fn frank_can_be_taught_nothing_but_to_turn() {
     assert_eq!(pages.take(), []);
     room.apply(teach(Lesson::Turn));
     assert_eq!(ear.take(), ["0 at 3,1 facing 4 /"]);
+}
+
+/// The emulator has him walk back to where he was first put.
+#[test]
+fn frank_stays_where_somebody_has_moved_him() {
+    let (mut room, _) = with_frank(true, at(3, 1));
+    let (owner, ear) = enter_owner(&mut room, at(1, 1));
+    say(&mut room, owner, "hello");
+    ticks(&mut room, 6);
+    let to = Command::MoveBot(owner, FRANK, at(4, 0), Direction::South);
+    room.apply(to);
+    ear.take();
+    say(&mut room, owner, "hello");
+    ticks(&mut room, 20);
+    let heard = of_unit(ear.take(), "0");
+    assert!(!heard.iter().any(|h| h.contains("mv")), "{heard:?}");
+}
+
+/// The emulator has him go back to where he was first put.
+#[test]
+fn frank_stays_where_somebody_has_moved_him_in_the_creator_tools() {
+    let (mut room, _) = with_frank(true, at(3, 1));
+    let (owner, ear) = (VisitId::new(1), Ear::default());
+    let mut builder = arrival(1, 1, &ear);
+    builder.wired.may_set = Sway::Everything;
+    room.apply(Command::Enter(Box::new(builder)));
+    settle(&mut room, owner, at(1, 1));
+    say(&mut room, owner, "hello");
+    ticks(&mut room, 6);
+    let mut heard_after = |to: (i32, i32), way| {
+        let shift = ToolWish::Shift { unit: 0, to, way };
+        room.apply(WiredCommand::Tool(owner, shift).into());
+        ticks(&mut room, 6);
+        ear.take();
+        say(&mut room, owner, "hello");
+        ticks(&mut room, 20);
+        of_unit(ear.take(), "0")
+    };
+    assert_eq!(heard_after((4, 0), 4), [""; 0], "he was moved");
+    assert_eq!(heard_after((4, 0), 2), [""; 0], "he was turned");
 }

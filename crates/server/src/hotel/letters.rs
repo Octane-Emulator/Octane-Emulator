@@ -31,6 +31,8 @@ use crate::store::{Store, StoreError};
 const BETWEEN_LETTERS: Duration = Duration::from_millis(750);
 /// How often what is too old is thrown away.
 pub(super) const BETWEEN_CLEANINGS: Duration = Duration::from_secs(3_600);
+/// The key at the desk for throwing away what is too old. Nobody waits for it.
+const CLEANING: u64 = u64::MAX - 15;
 /// How long the hotel remembers for whom it has made conversations of the log.
 const REMEMBERS_FOR: Duration = Duration::from_secs(12 * 3_600);
 
@@ -565,9 +567,20 @@ impl Hotel {
         self.cleans_at = next.unwrap_or(now.instant);
         self.codes_tried
             .retain(|_, tries| !tries.are_over(now.instant));
-        self.desk
-            .note(super::friends::FRIENDSHIPS, "what is too old", |store| {
-                store.throw_away_old_letters()
-            });
+        self.throw_away_old();
+    }
+
+    /// Has some of what is too old thrown away, and then some more, until there is none. Whatever else is asked of the
+    /// database comes in between.
+    fn throw_away_old(&self) {
+        self.ask_then(
+            CLEANING,
+            Store::throw_away_old_letters,
+            |hotel, is_more, _| match is_more {
+                Ok(true) => hotel.throw_away_old(),
+                Ok(false) => {}
+                Err(error) => tracing::error!(%error, "what is too old is not thrown away"),
+            },
+        );
     }
 }

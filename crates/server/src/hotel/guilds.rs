@@ -30,7 +30,7 @@ use crate::store::{Store, StoreError};
 
 /// The key at the desk for everything about groups. It is one for all of it, so that nobody comes
 /// between what is looked up and what is written down.
-pub(super) const GUILDS: u64 = u64::MAX - 1;
+pub(super) const GUILDS: u64 = u64::MAX - 11;
 
 /// How long a group keeps its forum, or stays without one.
 const FORUM_STAYS: Duration = Duration::from_secs(30);
@@ -516,9 +516,7 @@ impl Hotel {
             self.tell_room(room, Command::BelongTo(guild.id));
         }
         self.enlist(room, guild.owner, Some(GroupRank::Owner));
-        if self.open.contains_key(&room) {
-            self.dismiss(room, &dismissed, now);
-        }
+        self.dismiss(room, &dismissed, now);
 
         self.painter.draw(&guild.badge);
         self.tell(id, notice::done());
@@ -828,9 +826,7 @@ impl Hotel {
                 self.tell_boxes_of_group(whom, guild.id, true);
             }
         }
-        if let Some(room) = self.room_of_guild(guild.id) {
-            self.tell_room(room, Command::ReturnTo(user));
-        }
+        self.send_back(guild.room, user, now);
     }
 
     fn guild_ranked(&mut self, id: ConnectionId, ranked: &Ranked, now: Moment) {

@@ -1979,12 +1979,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError>;
 
-    /// Throws away some of what is too old, and of what is too much in one conversation.
+    /// Throws away some of what is too old, and of what is too much in one conversation. Says whether there may be
+    /// more of it.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn throw_away_old_letters(&self) -> Result<(), StoreError>;
+    fn throw_away_old_letters(&self) -> Result<bool, StoreError>;
 
     /// Puts something that a user has written to another in the log.
     ///

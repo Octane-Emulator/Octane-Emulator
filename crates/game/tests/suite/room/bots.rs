@@ -1,18 +1,23 @@
 //! Bots in a room, as the clients of the people there see them.
 
+use std::sync::Arc;
+
 use octane_game::Licence;
-use octane_game::furniture::Owner;
+use octane_game::furniture::{FloorItem, Owner};
 use octane_game::room::bot::{
     Account, BotEntry, BotRules, Briefing, Lesson, Lodger, Patter, Phrases, Serve, Serving, Trade,
 };
 use octane_game::room::profile::Gender;
 use octane_game::{
-    Answer, Bot, BotId, BotRule, Command, Direction, Ears, Order, Position, Question, Rights, Room,
-    Settings, VisitId, Voice,
+    Answer, Arrangement, Bot, BotId, BotRule, Command, Direction, Ears, ItemId, Order, Position,
+    Question, Rights, Room, Settings, VisitId, Voice,
 };
 use octane_runtime::Room as _;
 
-use super::stage::{Ear, Pages, arrival, at, enter, line, room_with_ledger, settle, tick};
+use super::building::item;
+use super::stage::{
+    Ear, Pages, arrival, at, enter, furnished, line, room_with_ledger, settle, tick,
+};
 
 /// Whose room it is, and whose bots are in it.
 const OWNER: u8 = 1;
@@ -431,7 +436,7 @@ fn strolls(settings: Settings, bot: Bot) -> Vec<String> {
         octane_runtime::RoomId::new(1),
         layout,
         settings,
-        octane_game::Arrangement::default(),
+        Arrangement::default(),
         Pages::default(),
     )
     .with_bots([standing(bot, at(8, 8))]);
@@ -842,4 +847,29 @@ fn a_bot_is_where_it_has_walked_to_when_the_room_opens_again() {
     let there = place(&pages);
     drop(room);
     assert_eq!(place(&pages), there);
+}
+
+/// Whoever is set down by hand is on what is under them as if they had walked there.
+#[test]
+fn a_plate_is_down_under_a_bot_that_is_set_down_on_it_and_up_once_it_is_taken_off() {
+    let mut plate = item("pressureplate", ItemId::new(5), "0");
+    Arc::make_mut(&mut plate.definition).allows_walking = true;
+    let plate = FloorItem {
+        item: plate,
+        position: at(4, 1),
+        rotation: Direction::North,
+        z: 0.0,
+    };
+    let (room, _) = furnished(settings(), Arrangement::new([plate], [], false));
+    let mut room = room.with_bots([standing(bot(50), at(3, 1))]);
+    let (owner, ear) = enter_owner(&mut room, at(1, 1));
+    let mv = |to| Command::MoveBot(owner, BOT, to, Direction::East);
+    room.apply(mv(at(4, 1)));
+    let heard = ear.take();
+    assert!(heard.contains(&"item 5 is 1".to_owned()), "{heard:?}");
+    room.apply(Command::MoveBot(owner, BOT, at(4, 1), Direction::North));
+    assert_eq!(ear.take().len(), 1, "it is only turned");
+    room.apply(mv(at(3, 1)));
+    let heard = ear.take();
+    assert!(heard.contains(&"item 5 is 0".to_owned()), "{heard:?}");
 }

@@ -61,18 +61,12 @@ pub struct Broken {
 }
 
 impl<C> Room<C> {
-    /// Whether something is broken. Nobody picks it up then.
+    /// Whether something is broken. Nobody picks it up then, and it stays when the room is cleared: it would never break
+    /// again, and whoever broke it would have nothing.
     pub(super) fn is_broken(&self, id: ItemId) -> bool {
         self.cracked
             .iter()
             .any(|cracked| cracked.item == id && cracked.breaking.is_some())
-    }
-
-    /// Whether what is in something is on its way already. It stays where it is until that is there.
-    pub(super) fn is_being_emptied(&self, id: ItemId) -> bool {
-        let is_asked = |breaking: &Breaking| breaking.is_asked;
-        let mut cracked = self.cracked.iter();
-        cracked.any(|cracked| cracked.item == id && cracked.breaking.as_ref().is_some_and(is_asked))
     }
 
     /// What people have broken is not lost when the room is taken away before it is empty.

@@ -102,3 +102,21 @@ fn a_promise_that_is_not_kept_in_time_is_broken_and_gone_once_picked_up() {
     room.apply(Command::PickUp(visit, STATUE));
     assert_eq!(news(&pages), ["picked up as 0\tACH_0\t\t\t0"]);
 }
+
+#[test]
+fn a_broken_promise_is_gone_as_well_when_the_whole_room_is_cleared() {
+    let until = now() - 1;
+    let broken = Engraving {
+        outcome: Engraving::BROKEN,
+        ..open_until(until)
+    };
+    let (mut room, pages) = room(&broken.state());
+    let (visit, _) = enter(&mut room, 1, Rights::Owner);
+    pages.take_all();
+    room.apply(Command::PickAll(visit));
+    let back = pages.take_all().into_iter().find_map(|entry| match entry {
+        Entry::Cleared(items) => Some(items),
+        _ => None,
+    });
+    assert_eq!(back.unwrap()[0].state, "0\tACH_0\t\t\t0");
+}

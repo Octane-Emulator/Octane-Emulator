@@ -303,11 +303,22 @@ impl<C: Client> Room<C> {
             let is_put =
                 self.change_by_hand(|room| room.put_somebody_facing(&manner, who, to, Some(way)));
             if is_put {
+                self.belong_here(who, to, way);
                 return;
             }
         }
         if turns {
             self.turn_at_once(who, way);
+            self.belong_here(who, at, way);
+        }
+    }
+
+    /// A bot that somebody has moved does not go back to where it was.
+    fn belong_here(&mut self, who: Who, at: Position, way: Direction) {
+        if let Who::Bot(id) = who
+            && let Some(resident) = self.residents.iter_mut().find(|r| r.bot.id == id)
+        {
+            resident.stay_here(at, way);
         }
     }
 

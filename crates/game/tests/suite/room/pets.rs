@@ -10,8 +10,9 @@ use octane_game::room::pet::{
     Words,
 };
 use octane_game::{
-    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Goal, Item, ItemId,
-    Licence, Pet, PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
+    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, ExactSpot, Goal, Item,
+    ItemId, Licence, Pet, PetId, Position, Question, Rights, Room, Settings, Status, VisitId,
+    Voice,
 };
 use octane_runtime::{Next, Room as _};
 
@@ -1097,6 +1098,32 @@ fn a_pet_that_cannot_find_its_toy_any_more_is_free_again() {
 }
 
 #[test]
+fn a_pet_leaves_off_when_its_toy_is_put_exactly_elsewhere() {
+    let toy = furniture(THING, "pet_toy", 2, "0", at(1, 2));
+    let (mut room, _, owner, ear) = playground(pet(50, OWNER), Some(toy));
+    tell(&mut room, owner, &ear, "Rex play");
+    let is_playing = |heard: &[String]| heard.iter().any(|line| line == "item 2 is 1");
+    let mut heard = Vec::new();
+    for _ in 0..20 {
+        tick(&mut room);
+        heard.extend(ear.take());
+        if is_playing(&heard) {
+            break;
+        }
+    }
+    assert!(is_playing(&heard), "{heard:?}");
+    let spot = ExactSpot {
+        square: at(4, 2),
+        rotation: Direction::South,
+        z: 0.0,
+        may_choose_height: false,
+    };
+    room.apply(Command::PutAt(owner, THING, spot));
+    let heard = ear.take();
+    assert!(heard.contains(&"item 2 is 0".to_owned()), "{heard:?}");
+}
+
+#[test]
 fn a_pet_that_has_just_come_can_play_dead() {
     let (mut room, owner, ear) = just_come(pet(50, OWNER), None);
     say(&mut room, owner, "Rex play dead");
@@ -1417,4 +1444,56 @@ fn pets_learn_what_the_hotel_has_changed() {
     room.apply(Command::KnowSpecies([other.into(), clever.into()].into()));
     room.apply(Command::AskPet(owner, REX));
     assert_eq!(ear.take(), ["50 can do 3 of 3"]);
+}
+
+fn swimmer() -> Pet {
+    let species = Species {
+        swims: true,
+        ..species()
+    };
+    Pet {
+        species: species.into(),
+        ..pet(50, OWNER)
+    }
+}
+
+/// By hand or by a trick, it is out of the water from one moment to the next.
+#[test]
+fn a_pet_swims_only_while_it_is_in_the_water() {
+    let water = furniture(THING, "water", 1, "0", at(4, 1));
+    let (mut room, _, owner, ear) = playground(swimmer(), Some(water));
+    let swims = |heard: Vec<String>| heard.last().is_some_and(|last| last.contains("swm"));
+    let mv = |x, y| Command::MovePet(owner, REX, at(x, y), Direction::North);
+    room.apply(mv(4, 1));
+    assert!(swims(of_pet(&ear)), "it is put into the water");
+    room.apply(mv(3, 1));
+    let heard = of_pet(&ear);
+    assert!(!swims(heard.clone()) && !heard.is_empty(), "{heard:?}");
+    room.apply(mv(4, 1));
+    assert!(swims(of_pet(&ear)));
+    tell(&mut room, owner, &ear, "Rex teleport");
+    tick(&mut room);
+    assert!(!swims(of_pet(&ear)), "it is with its owner");
+}
+
+#[test]
+fn a_tile_that_counts_has_one_less_on_it_once_a_pet_is_taken_away() {
+    let tile = furniture(THING, "colorplate", 5, "0", at(4, 1));
+    let (mut room, _, owner, ear) = playground(pet(50, OWNER), Some(tile));
+    let mv = |x, y| Command::MovePet(owner, REX, at(x, y), Direction::North);
+    let count = |ear: &Ear| {
+        let heard = of_pet(ear).into_iter();
+        heard.filter(|h| h.starts_with("item")).collect::<Vec<_>>()
+    };
+    room.apply(mv(4, 1));
+    assert_eq!(count(&ear), ["item 2 is 1"]);
+    room.apply(mv(3, 1));
+    assert_eq!(count(&ear), ["item 2 is 0"]);
+    room.apply(mv(4, 1));
+    let any = Licence {
+        anywhere: true,
+        without_limit: true,
+    };
+    room.apply(Command::TakePet(owner, REX, any));
+    assert_eq!(count(&ear), ["item 2 is 1", "item 2 is 0"]);
 }
