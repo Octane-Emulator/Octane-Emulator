@@ -176,6 +176,15 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A year has other clocks in another file.** What a time in 1901 is by the clocks of Amsterdam depends on which list of time zones a program
   has. Leave numbers that stand for such times out of a recording.
 
+- **Whatever somebody was told while their line was down is lost, and nobody says so.** They were still in their trade when they came back, and the other had changed what was on the table meanwhile. Their client
+  showed the old offer. For anything that goes on without somebody, ask what they see when they are back, also if it has ended by then.
+- **What is on its way from one place to another is in neither.** A ticket is gone from the database before its player is in the hotel, and whoever asked both in turn was told by both that they had never heard of it. The one that
+  has begun with something has to say so, and have whoever asks wait.
+- **A list of where things are may leave some out that everybody finds all the same.** The list of what is in which bundle has the back of the hair for less than half of all hair. Clients load the bundle for the front and find both, so
+  nobody ever saw what was missing. Count what a list names against what is really in the files.
+- **That something is written down does not mean that it holds.** The switch for trying rooms out is part of a text that is kept for the client. The emulator reads that text when somebody comes in and leaves the switch off on purpose, in
+  a line that is easily taken for the usual beginning of a field.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

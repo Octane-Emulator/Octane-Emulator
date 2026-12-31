@@ -75,8 +75,8 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1497 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
-| `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2002 tests |
+| `photo` | what a client says is on a photo, and the picture of it | **done**, 20 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2009 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -140,6 +140,11 @@ recorded again at `841c57a`, as there are three more on it. Nothing else in them
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
+
+**Some questions are not answered, and that is the emulator's as well.** Whoever asks for the settings of a group from elsewhere than its room or
+without running it (1004), for the settings of a room without rights in it (3129), or for a talent track that is off or that there is not (196)
+hears nothing, there and here. No packet that every client reads says why, and a group or a track with nothing in it would be a lie. A client
+has to stop waiting by itself.
 
 ## Quality gates
 
