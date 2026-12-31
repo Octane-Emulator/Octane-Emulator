@@ -153,6 +153,7 @@ fn whoever_gets_no_room_pays_nothing() {
 fn a_room_is_named_after_whoever_buys_it() {
     let Some(hotel) = hotel() else { return };
     let longest = format!("%username% {}", "x".repeat(49));
+    hotel.run("UPDATE rooms SET description = 'Home of %username%' WHERE id = 5");
     for (called, name) in [
         ("%username%s house", "ones house".to_owned()),
         ("At %username%'s, %username%", "At one's, one".to_owned()),
@@ -186,6 +187,8 @@ fn a_room_is_named_after_whoever_buys_it() {
         let kept = format!("SELECT name FROM rooms WHERE id = {room}");
         assert_eq!(text(&hotel, &kept), name);
         assert_eq!(text(&hotel, "SELECT name FROM rooms WHERE id = 5"), called);
+        let kept = format!("SELECT description FROM rooms WHERE id = {room}");
+        assert_eq!(text(&hotel, &kept), format!("Home of {}", sale.name));
     }
 }
 

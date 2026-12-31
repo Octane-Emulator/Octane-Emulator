@@ -101,18 +101,21 @@ impl ForSale {
     }
 }
 
-/// What stands in the name of a room that is sold for whoever buys it.
-const BUYER: &str = "%username%";
+/// What stands in the name of a room, or in what is said of it, for whoever gets one like it.
+const NEW_OWNER: &str = "%username%";
 
 /// The most characters the name of a room has in the database.
-const LONGEST_NAME: usize = 60;
+pub(crate) const LONGEST_NAME: usize = 60;
 
-/// What the room of this buyer is called, if one like it is called this. `None` when it is called the same.
+/// The most characters there are of what is said of a room.
+pub(crate) const LONGEST_DESCRIPTION: usize = 512;
+
+/// The same text for the room of this owner, up to so many characters. `None` when it says nothing of an owner.
 #[must_use]
-pub fn named_after(name: &str, buyer: &str) -> Option<String> {
-    let has_place = name.contains(BUYER);
-    let fits = |name: String| name.chars().take(LONGEST_NAME).collect();
-    has_place.then(|| fits(name.replace(BUYER, buyer)))
+pub fn filled_in(text: &str, owner: &str, longest: usize) -> Option<String> {
+    let has_place = text.contains(NEW_OWNER);
+    let fits = |text: String| text.chars().take(longest).collect();
+    has_place.then(|| fits(text.replace(NEW_OWNER, owner)))
 }
 
 /// Writes down what is in a room for its offer: how many of what, and one of the piece that the offer may

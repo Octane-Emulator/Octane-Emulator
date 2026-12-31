@@ -1205,7 +1205,7 @@ there are only so many of: the copy is an ordinary one.
 
 | | The emulator | Here |
 |---|---|---|
-| `%username%` in the name of a room that is sold | stays in that of every copy | is the name of whoever buys it, and what is longer than 60 characters then is cut off |
+| `%username%` in the name of a room that is sold, or in what is said of it | stays in that of every copy | is the name of whoever buys it, and what is then longer than the database holds is cut off. The same goes for the rooms somebody can begin with who makes an account |
 | Paying | comes first, and is given back when there is no room | is in one transaction with making the room |
 | Somebody who has as many rooms as they may | is told before they pay, by a count from before | is told by a count in that transaction |
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
