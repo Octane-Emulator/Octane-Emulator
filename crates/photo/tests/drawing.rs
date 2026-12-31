@@ -4,11 +4,14 @@
 
 use std::cell::RefCell;
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use octane_badge::{Colour, Element, Elements};
 use octane_photo::{
     Assets, Brief, Fetch, Fetching, Late, Limits, NotAPicture, NotAScene, Picture, Places, Scene,
@@ -174,6 +177,53 @@ fn the_badge_of_a_guild_is_drawn_from_what_the_hotel_has_now() {
         hotel.assets.learn_badges(elements.clone());
         assert_eq!(hotel.draw(scene, None).unwrap().points, [looks; 8]);
     }
+}
+
+/// A bundle with one drawing under each of these names, which is a single red point.
+fn bundle(drawings: &[&str]) -> Vec<u8> {
+    let names = drawings.iter().map(|name| {
+        format!(r#""{name}":{{"frame":{{"x":0,"y":0,"w":1,"h":1}},"sourceSize":{{"w":1,"h":1}}}}"#)
+    });
+    let names: Vec<String> = names.collect();
+    let description = format!(r#"{{"spritesheet":{{"frames":{{{}}}}}}}"#, names.join(","));
+    let mut file = 2_u16.to_be_bytes().to_vec();
+    for (name, bytes) in [
+        ("it.json", description.into_bytes()),
+        ("it.png", png(1, &[RED])),
+    ] {
+        let mut packed = ZlibEncoder::new(Vec::new(), Compression::fast());
+        packed.write_all(&bytes).unwrap();
+        let packed = packed.finish().unwrap();
+        file.extend(u16::try_from(name.len()).unwrap().to_be_bytes());
+        file.extend(name.as_bytes());
+        file.extend(u32::try_from(packed.len()).unwrap().to_be_bytes());
+        file.extend(packed);
+    }
+    file
+}
+
+#[test]
+fn the_back_of_the_hair_is_found_where_the_front_is() {
+    let mut hotel = Hotel::new("hair");
+    let folder = &hotel.folder;
+    fs::write(folder.join("hat.nitro"), bundle(&["h_std_ha_7_2_0"])).unwrap();
+    let both = ["h_std_hr_7_2_0", "h_std_hrb_7_2_0"];
+    fs::write(folder.join("hair.nitro"), bundle(&both)).unwrap();
+    // Maps of hotels name the front alone for many: whoever has that has all of it.
+    let map = r#"{"libraries":[{"id":"hat","parts":[{"id":7,"type":"ha"}]},
+        {"id":"hair","parts":[{"id":7,"type":"hr"}]}]}"#;
+    fs::write(folder.join("map.json"), map).unwrap();
+    hotel.assets = Assets::new(Places {
+        figures: Some(folder.clone()),
+        figure_map: Some(folder.join("map.json")),
+        kept: 1 << 20,
+        longest: 1 << 20,
+        ..Places::default()
+    });
+    let scene = r#"{"sprites":[{"name":"h_std_hrb_7_2_0","x":0,"y":0},{"name":"h_std_hr_7_2_0","x":2,"y":0},
+        {"name":"h_std_hrb_8_2_0","x":3,"y":0}]}"#;
+    let photo = hotel.draw(scene, None).unwrap();
+    assert_eq!(photo.points.get(..4).unwrap(), [RED, BEHIND, RED, BEHIND]);
 }
 
 #[test]

@@ -1857,6 +1857,7 @@ wall that ends has only its first drawing; and `overlay` adds up.
 | How long there is between two photos somebody publishes | is forgotten when they leave, so logging in again is a way around it | is remembered until the hotel closes |
 | A photo with sixteen bits to a colour, or in shades of grey | is written as it came | is written with eight bits and in colour, as it looks |
 | The folder of the pictures for the navigator | is made at the start, and its name has to end with a slash | is made when it is needed, with or without one |
+| The back of the hair, and sleeves, that the list of what is in which bundle leaves out | are missing on photos | are looked for in the bundles that have something else with the same number, as clients have loaded the bundle of the hair or the shirt |
 | Pictures from elsewhere on photos | anything Java reads | PNG, GIF and JPEG; a JPEG may differ by a shade, and grey ones are as they look |
 | How long pictures from elsewhere may take | one that is begun in time may take all of `camera.render.fetch.budget_ms` once more | all of them together take no longer than that |
 | A photo in the room of whoever reports it | is looked for in the room | is looked for in the database |
