@@ -147,8 +147,16 @@ impl Trade {
 
     /// What is on the table has changed, so nobody has said yes to it.
     pub fn reconsider(&mut self) {
+        self.ask_again();
         for side in &mut self.sides {
-            (side.has_accepted, side.has_confirmed) = (false, false);
+            side.has_accepted = false;
+        }
+    }
+
+    /// Whoever has said yes for good has to do so once more.
+    pub fn ask_again(&mut self) {
+        for side in &mut self.sides {
+            side.has_confirmed = false;
         }
     }
 }

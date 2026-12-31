@@ -154,7 +154,11 @@ impl Hotel {
     /// It is told from the beginning, as whoever opened the page anew knows of no trade, nor who they are. If the
     /// database is at it already, they are told what comes of it in a moment.
     pub(super) fn recall_trade(&mut self, id: ConnectionId) {
-        if let Some((trade, _)) = self.trade_of(id) {
+        if let Some((trade, user)) = self.trade_of(id) {
+            // They are asked once more, so what they said before counts no longer.
+            if let Some(side) = trade.side_mut(user) {
+                side.has_confirmed = false;
+            }
             let trade = trade.clone();
             if let Some(guest) = self.guest(id) {
                 self.tell(id, user_data(&guest.account, &self.house));
@@ -275,6 +279,8 @@ impl Hotel {
         let Some((trade, user)) = self.trade_of(id) else {
             return;
         };
+        // Whoever has confirmed did so to what stood then. A client says that it is all open again, and asks once more.
+        trade.ask_again();
         let Some(side) = trade.side_mut(user) else {
             return;
         };

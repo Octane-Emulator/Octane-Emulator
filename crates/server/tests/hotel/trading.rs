@@ -598,7 +598,7 @@ async fn whoever_comes_back_sees_what_is_on_the_table_by_now() {
     two.say(3863, |_| {}).await;
     assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
     two.until(CONFIRM).await;
-    two.say(2760, |_| {}).await;
+    both_say(&mut one, &mut two, 2760).await;
     two.until(OVER).await;
     assert_eq!(has(&mut two).await, [1, 12]);
 }
@@ -677,4 +677,52 @@ async fn whoever_comes_back_hears_that_the_other_did_not() {
     let mut two = back(&world, 2).await;
     assert_eq!(numbers(&mut two, STOPPED).await, [1, 0]);
     assert_eq!(has(&mut two).await, [11, 12]);
+}
+
+#[tokio::test]
+async fn whoever_takes_back_their_yes_has_taken_back_that_it_was_for_good() {
+    let world = World::open(market(), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut one, &[1]).await;
+    table(&mut two).await;
+    both_say(&mut one, &mut two, 3863).await;
+    one.until(CONFIRM).await;
+    one.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    // The other has the window open again, and whoever had confirmed does not want it any more.
+    two.say(1444, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 0]);
+    one.say(1444, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 0]);
+    both_say(&mut two, &mut one, 3863).await;
+    two.until(CONFIRM).await;
+    two.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
+    assert!(!two.so_far().await.contains(&OVER));
+    assert_eq!(has(&mut one).await, [1, 2, 3, 4], "it is all still theirs");
+    one.say(2760, |_| {}).await;
+    two.until(OVER).await;
+}
+
+#[tokio::test]
+async fn whoever_comes_back_has_to_confirm_what_they_are_asked_again() {
+    let world = World::open(patient_market(30), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    both_say(&mut one, &mut two, 3863).await;
+    two.until(CONFIRM).await;
+    one.until(CONFIRM).await;
+    two.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut one, ACCEPTED).await, [2, 1]);
+    lose_line(two, &mut one).await;
+    let mut two = back(&world, 2).await;
+    two.until(CONFIRM).await;
+    one.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    assert!(!two.so_far().await.contains(&OVER));
+    two.say(2760, |_| {}).await;
+    two.until(OVER).await;
 }

@@ -705,11 +705,13 @@ otherwise; and confirming looks the same to the client as accepting.
 | The order of what somebody gets | any | that in which it was put on the table |
 | A trade that cannot be finished, while one of the two leaves | the room waits for it | they are gone, and what is theirs is there when they come back |
 | `:tradelock` on somebody who is in the hotel | is saved when they leave | is saved at once |
-| Somebody comes back in the middle of a trade after their line had dropped | hears nothing of it, so what they see may be gone from the table | is told who they are and of the whole trade as it stands: that it is open, what is on the table, who has accepted, and that both are to confirm if so |
+| Somebody has confirmed, and then either of the two says that they do not accept it after all | they have confirmed still, so that the other can finish the trade without them | both have to confirm once more when both have accepted again, which is what their clients ask them |
+| Somebody comes back in the middle of a trade after their line had dropped | hears nothing of it, so what they see may be gone from the table | is told who they are and of the whole trade as it stands: that it is open, what is on the table, who has accepted, and that both are to confirm if so. What they had confirmed counts no longer, as they are asked again |
 | Such a trade has ended meanwhile | nobody says so, and its window stays | they are told how, and that their furniture has to be asked for again |
 
 What somebody accepts counts for what is on the table and nothing else: any change to it takes back what both had accepted and confirmed, also of
-somebody who is away. A client that gives a trade up when its line is back (it calls it off as soon as it is in) ends the trade that it is being told of.
+somebody who is away. The packet for accepting does not say what is accepted, here nor there: one that crosses with a change counts for what is on the table by then, and
+only confirming, which is asked for after that, has anything change hands. A client that gives a trade up when its line is back (it calls it off as soon as it is in) ends the trade that it is being told of.
 
 What people trade by contracts with chests is wired, and is described there.
 
