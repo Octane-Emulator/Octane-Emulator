@@ -164,11 +164,11 @@ impl Hotel {
         let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
             return;
         };
-        let (user, was_testing) = (guest.account.id, guest.account.preferences.tries_rooms());
+        let (user, was_testing) = (guest.account.id, guest.account.preferences.tries_rooms);
         let likes = &mut guest.account.preferences;
         likes.no_wired_whispers = menu.mutes_whispers;
         likes.wired_menu = menu.text();
-        let tests_now = likes.tries_rooms();
+        likes.tries_rooms = menu.tries_rooms;
         let (text, is_muted) = (likes.wired_menu.clone(), menu.mutes_whispers);
         self.desk.note(
             super::entrance::key(user),
@@ -176,7 +176,7 @@ impl Hotel {
             move |store| store.keep_menu(user, &text, is_muted),
         );
         self.prick_ears(id);
-        if was_testing != tests_now {
+        if was_testing != menu.tries_rooms {
             self.refresh_rights(id, now);
         }
     }

@@ -7,6 +7,7 @@ use octane_protocol::PacketReader;
 use octane_server::House;
 use octane_server::account::{Rank, Ranks};
 use octane_server::promise::Promise;
+use octane_server::returning::ReturnCare;
 use octane_server::sample;
 use octane_server::trade::TradeCare;
 
@@ -28,6 +29,9 @@ const CONFIRM: u16 = 2720;
 const OVER: u16 = 3128;
 const OUT_OF_DATE: u16 = 3151;
 const CREDITS: u16 = 3475;
+const COMES_IN: u16 = 2491;
+const EFFECT: u16 = 1167;
+const USER_DATA: u16 = 2725;
 
 fn market() -> House {
     House {
@@ -250,6 +254,7 @@ async fn a_promise_ends_when_its_statue_changes_hands() {
     begin(&mut one, &mut two).await;
     offer(&mut one, &[1, 2]).await;
     both_say(&mut one, &mut two, 3863).await;
+    one.until(CONFIRM).await;
     both_say(&mut one, &mut two, 2760).await;
     world.wait_for(|tables| tables.promises.0.is_empty()).await;
     world
@@ -537,4 +542,259 @@ async fn whoever_is_trading_is_not_summoned_with_their_rank() {
         heard.retain(|&header| header != 1640);
         assert_eq!(heard, [0; 0]);
     }
+}
+
+/// The same, in a hotel that waits for whoever loses their line.
+fn patient_market(waits_for: i32) -> House {
+    House {
+        returning: ReturnCare {
+            waits_for,
+            ..House::default().returning
+        },
+        ..market()
+    }
+}
+
+/// Offers the ticket of somebody whose line has dropped, and reads until the hotel has let them back in.
+async fn back(world: &World, user: i32) -> Client {
+    let mut client = world.connect().await;
+    client.offer(&format!("a-ticket-for-{user}")).await;
+    client.until(COMES_IN).await;
+    client
+}
+
+/// Has somebody lose their line, and waits until the other sees it.
+async fn lose_line(client: Client, other: &mut Client) {
+    drop(client);
+    other.until(EFFECT).await;
+}
+
+#[tokio::test]
+async fn whoever_comes_back_sees_what_is_on_the_table_by_now() {
+    let world = World::open(patient_market(30), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut one, &[1, 4]).await;
+    offer(&mut two, &[11]).await;
+    both_say(&mut one, &mut two, 3863).await;
+    two.until(CONFIRM).await;
+    two.so_far().await;
+
+    lose_line(two, &mut one).await;
+    one.say(1444, |_| {}).await;
+    one.say(3845, |body| body.write_i32(4)).await;
+    one.say(3863, |_| {}).await;
+    assert_eq!(numbers(&mut one, ACCEPTED).await, [1, 0]);
+    assert_eq!(numbers(&mut one, ACCEPTED).await, [1, 1]);
+
+    let mut two = back(&world, 2).await;
+    two.until(USER_DATA).await;
+    assert_eq!(numbers(&mut two, BEGUN).await, [1, 1, 2, 1]);
+    let left = [(1, vec![1], 0), (2, vec![11], 0)];
+    assert_eq!(table(&mut two).await, left);
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    // What they had accepted was something else, so it takes more than saying so once more.
+    two.say(2760, |_| {}).await;
+    one.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    two.say(3863, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
+    two.until(CONFIRM).await;
+    both_say(&mut one, &mut two, 2760).await;
+    two.until(OVER).await;
+    assert_eq!(has(&mut two).await, [1, 12]);
+}
+
+#[tokio::test]
+async fn whoever_comes_back_is_asked_once_more_if_both_have_accepted() {
+    let world = World::open(patient_market(30), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut one, &[1]).await;
+    table(&mut two).await;
+    two.say(3863, |_| {}).await;
+    assert_eq!(numbers(&mut one, ACCEPTED).await, [2, 1]);
+
+    lose_line(two, &mut one).await;
+    one.say(3863, |_| {}).await;
+    one.until(CONFIRM).await;
+    let mut two = back(&world, 2).await;
+    two.until(BEGUN).await;
+    assert_eq!(table(&mut two).await, [(1, vec![1], 0), (2, vec![], 0)]);
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
+    two.until(CONFIRM).await;
+    both_say(&mut one, &mut two, 2760).await;
+    two.until(OVER).await;
+}
+
+#[tokio::test]
+async fn whoever_comes_back_hears_how_a_trade_has_ended() {
+    let world = World::open(patient_market(30), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    lose_line(two, &mut one).await;
+    one.say(2341, |_| {}).await;
+    one.until(STOPPED).await;
+    let mut two = back(&world, 2).await;
+    assert_eq!(numbers(&mut two, STOPPED).await, [1, 0]);
+    two.until(OUT_OF_DATE).await;
+    assert_eq!(has(&mut two).await, [11, 12]);
+
+    // And the same of one that they had seen through before their line dropped.
+    begin(&mut one, &mut two).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    both_say(&mut one, &mut two, 3863).await;
+    one.until(CONFIRM).await;
+    two.say(2760, |_| {}).await;
+    one.until(ACCEPTED).await;
+    lose_line(two, &mut one).await;
+    one.say(2760, |_| {}).await;
+    one.until(OVER).await;
+    let mut two = back(&world, 2).await;
+    two.until(WINDOW_CLOSED).await;
+    two.until(OUT_OF_DATE).await;
+    assert_eq!(has(&mut two).await, [12]);
+
+    // Nobody knows whether they have heard it if that line drops as well.
+    lose_line(two, &mut one).await;
+    let mut two = back(&world, 2).await;
+    two.until(WINDOW_CLOSED).await;
+    two.until(OUT_OF_DATE).await;
+
+    // Of what has begun since then they hear, and not of what is over.
+    begin(&mut one, &mut two).await;
+    lose_line(two, &mut one).await;
+    let mut two = back(&world, 2).await;
+    let told = two.so_far().await;
+    assert!(told.contains(&BEGUN));
+    assert!(!told.contains(&WINDOW_CLOSED) && !told.contains(&STOPPED));
+}
+
+#[tokio::test]
+async fn whoever_comes_back_too_late_hears_how_their_trade_has_ended() {
+    let world = World::open(patient_market(1), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    drop(two);
+    assert_eq!(numbers(&mut one, STOPPED).await, [2, 0]);
+    world.wait_for(|tables| !tables.online.contains(&2)).await;
+    let mut two = back(&world, 2).await;
+    assert_eq!(numbers(&mut two, STOPPED).await, [2, 0]);
+    two.until(OUT_OF_DATE).await;
+    assert_eq!(has(&mut two).await, [11, 12]);
+
+    // Whoever was in none hears of none.
+    let mut three = world.log_in(3).await;
+    three.go_to(1).await;
+    drop(three);
+    world.wait_for(|tables| !tables.online.contains(&3)).await;
+    let mut three = back(&world, 3).await;
+    let told = three.so_far().await;
+    assert!(!told.contains(&STOPPED) && !told.contains(&OUT_OF_DATE));
+}
+
+#[tokio::test]
+async fn whoever_comes_back_hears_that_the_other_did_not() {
+    let world = World::open(patient_market(2), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    drop(one);
+    two.until(EFFECT).await;
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    drop(two);
+    world.wait_for(|tables| !tables.online.contains(&1)).await;
+    let mut two = back(&world, 2).await;
+    assert_eq!(numbers(&mut two, STOPPED).await, [1, 0]);
+    assert_eq!(has(&mut two).await, [11, 12]);
+}
+
+#[tokio::test]
+async fn whoever_takes_back_their_yes_has_taken_back_that_it_was_for_good() {
+    let world = World::open(market(), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut one, &[1]).await;
+    table(&mut two).await;
+    one.say(3863, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    two.say(3863, |_| {}).await;
+    one.until(CONFIRM).await;
+    one.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    // The other has the window open again, and whoever had confirmed does not want it any more.
+    two.say(1444, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 0]);
+    one.say(1444, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 0]);
+    both_say(&mut two, &mut one, 3863).await;
+    two.until(CONFIRM).await;
+    two.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [2, 1]);
+    assert!(!two.so_far().await.contains(&OVER));
+    assert_eq!(has(&mut one).await, [1, 2, 3, 4], "it is all still theirs");
+    one.say(2760, |_| {}).await;
+    two.until(OVER).await;
+}
+
+#[tokio::test]
+async fn whoever_comes_back_has_to_confirm_what_they_are_asked_again() {
+    let world = World::open(patient_market(30), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    both_say(&mut one, &mut two, 3863).await;
+    two.until(CONFIRM).await;
+    one.until(CONFIRM).await;
+    two.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut one, ACCEPTED).await, [2, 1]);
+    lose_line(two, &mut one).await;
+    let mut two = back(&world, 2).await;
+    two.until(CONFIRM).await;
+    one.say(2760, |_| {}).await;
+    assert_eq!(numbers(&mut two, ACCEPTED).await, [1, 1]);
+    assert!(!two.so_far().await.contains(&OVER));
+    two.say(2760, |_| {}).await;
+    two.until(OVER).await;
+}
+
+#[tokio::test]
+async fn an_offer_of_any_size_is_shown_or_not_taken() {
+    // As many things as somebody may offer, with as much written on each as the database holds.
+    let ids: Vec<i32> = (100..1600).collect();
+    // And more than any database holds of a piece.
+    let huge: Vec<i32> = (2000..2080).collect();
+    let world = World::open(market(), |tables| {
+        traders(tables);
+        for &id in &ids {
+            let mut item = sample::stored(id, 1);
+            item.state = "x".repeat(1024);
+            tables.furniture.insert(id, item);
+        }
+        for &id in &huge {
+            let mut item = sample::stored(id, 2);
+            item.state = "x".repeat(60_000);
+            tables.furniture.insert(id, item);
+        }
+    })
+    .await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut one, &ids).await;
+    let [(_, seen, _), _] = table(&mut two).await;
+    assert_eq!(seen.len(), 1500);
+
+    offer(&mut two, &[11]).await;
+    table(&mut two).await;
+    offer(&mut two, &huge).await;
+    let [_, (_, left, _)] = table(&mut two).await;
+    assert_eq!(left, [11], "whoever offers it sees that it is not taken");
+    table(&mut one).await;
+    table(&mut one).await;
+    assert!(!one.so_far().await.contains(&OFFERS));
+    // It is still theirs to give.
+    offer(&mut two, &huge[..1]).await;
+    let [_, (_, seen, _)] = table(&mut one).await;
+    assert_eq!(seen, [11, 2000]);
 }

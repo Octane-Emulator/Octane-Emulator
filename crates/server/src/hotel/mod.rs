@@ -185,7 +185,7 @@ use crate::store::{Desk, Login, Store, StoreError};
 use crate::talent::Talents;
 use crate::task::Tasks;
 use crate::track::Tracks;
-use crate::trade::Trade;
+use crate::trade::{Ending, Trade};
 use crate::translation::Translator;
 use crate::voucher::Tries;
 use crate::wheel::Wheel;
@@ -247,8 +247,8 @@ pub enum Message {
     },
     /// The ticket on a connection has been looked up.
     TicketChecked {
-        /// Which connection.
-        id: ConnectionId,
+        /// On which connection, and which ticket.
+        offered: (ConnectionId, octane_session::Ticket),
         /// Whose it is.
         login: Result<Login, StoreError>,
     },
@@ -1092,7 +1092,7 @@ impl Hotel {
     fn handle(&mut self, message: Message, now: Moment) {
         match message {
             Message::Connection(event) => self.connection(event, now),
-            Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
+            Message::TicketChecked { offered, login } => self.ticket_checked(offered, login, now),
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
             Message::LeadsOut { visit, to } => self.leads_out(visit, to, now),
             Message::TeleporterLeads { visit, to } => self.teleporter_leads(visit, to, now),
@@ -1216,6 +1216,10 @@ impl Hotel {
                 let known_as = self.returning.known_as(id);
                 if let Some(session) = known_as.and_then(|id| self.sessions.get_mut(&id)) {
                     session.latency = Some(Latency::after(session.latency, round_trip));
+                    if let Some(guest) = session.guest() {
+                        let heard = |ended: &mut Ending| ended.is_heard(now.instant, round_trip);
+                        guest.trade_ended.take_if(heard);
+                    }
                 }
             }
             ConnectionEvent::Closed { id, reason } => {
