@@ -185,7 +185,7 @@ use crate::store::{Desk, Login, Store, StoreError};
 use crate::talent::Talents;
 use crate::task::Tasks;
 use crate::track::Tracks;
-use crate::trade::Trade;
+use crate::trade::{Ending, Trade};
 use crate::translation::Translator;
 use crate::voucher::Tries;
 use crate::wheel::Wheel;
@@ -1220,6 +1220,10 @@ impl Hotel {
             }
             ConnectionEvent::Closed { id, reason } => {
                 tracing::debug!(connection = id.get(), ?reason, "closed");
+                    if let Some(guest) = session.guest() {
+                        let heard = |ended: &mut Ending| ended.is_heard(now.instant, round_trip);
+                        guest.trade_ended.take_if(heard);
+                    }
                 if let Some(id) = self.returning.was_known_as(id) {
                     self.line_dropped(id, true, now);
                 }

@@ -1,5 +1,7 @@
 //! Beginning a trade, what is put on the table, and seeing it through.
 
+use std::time::Instant;
+
 use octane_game::furniture::Nature;
 use octane_game::{Command, Encounter, ItemId, Rights};
 use octane_net::ConnectionId;
@@ -14,7 +16,7 @@ use crate::purse::{Currency, Verdict, Worth};
 use crate::session::TradeRequest;
 use crate::store::StoreError;
 use crate::trade::packet::{self, Why};
-use crate::trade::{Deal, MOST_OFFERED, Obstacle, Offer, Party, Side, Trade};
+use crate::trade::{Deal, Ending, MOST_OFFERED, Obstacle, Offer, Party, Side, Trade};
 
 /// Whether somebody with these rights counts as in charge of the room. A member of its group does not.
 const fn controls(rights: Rights) -> bool {
@@ -173,18 +175,24 @@ impl Hotel {
             }
         } else if let Some(ended) = self
             .guest_mut(id)
-            .and_then(|guest| guest.trade_ended.take())
+            .and_then(|guest| guest.trade_ended.as_mut())
         {
-            self.tell(id, Ok(ended));
+            // This line may drop as well before they hear it, so it is kept until they are known to have.
+            *ended = Ending::told(ended.said.clone(), Instant::now());
+            let said = ended.said.clone();
+            self.tell(id, Ok(said));
             self.tell(id, out_of_date());
         }
     }
 
     /// Keeps how a trade has ended, for whoever of the two may not have heard it.
     fn remember_end(&mut self, trade: &Trade, said: &Result<Packet, WriteError>) {
+        let Ok(said) = said else { return };
         for side in &trade.sides {
-            if let Some(guest) = self.guest_called(side.user) {
-                guest.trade_ended = said.as_ref().ok().cloned();
+            let ended = Ending::told(said.clone(), Instant::now());
+            match self.guest_called(side.user) {
+                Some(guest) => guest.trade_ended = Some(ended),
+                None => self.keep_ending(side.user, ended),
             }
         }
     }

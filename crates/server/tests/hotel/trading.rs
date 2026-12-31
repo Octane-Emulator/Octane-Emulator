@@ -655,12 +655,43 @@ async fn whoever_comes_back_hears_how_a_trade_has_ended() {
     two.until(OUT_OF_DATE).await;
     assert_eq!(has(&mut two).await, [12]);
 
-    // They hear of it once.
+    // Nobody knows whether they have heard it if that line drops as well.
+    lose_line(two, &mut one).await;
+    let mut two = back(&world, 2).await;
+    two.until(WINDOW_CLOSED).await;
+    two.until(OUT_OF_DATE).await;
+
+    // Of what has begun since then they hear, and not of what is over.
+    begin(&mut one, &mut two).await;
     lose_line(two, &mut one).await;
     let mut two = back(&world, 2).await;
     let told = two.so_far().await;
+    assert!(told.contains(&BEGUN));
     assert!(!told.contains(&WINDOW_CLOSED) && !told.contains(&STOPPED));
-    assert!(!told.contains(&BEGUN));
+}
+
+#[tokio::test]
+async fn whoever_comes_back_too_late_hears_how_their_trade_has_ended() {
+    let world = World::open(patient_market(1), traders).await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut two, &[11]).await;
+    table(&mut one).await;
+    drop(two);
+    assert_eq!(numbers(&mut one, STOPPED).await, [2, 0]);
+    world.wait_for(|tables| !tables.online.contains(&2)).await;
+    let mut two = back(&world, 2).await;
+    assert_eq!(numbers(&mut two, STOPPED).await, [2, 0]);
+    two.until(OUT_OF_DATE).await;
+    assert_eq!(has(&mut two).await, [11, 12]);
+
+    // Whoever was in none hears of none.
+    let mut three = world.log_in(3).await;
+    three.go_to(1).await;
+    drop(three);
+    world.wait_for(|tables| !tables.online.contains(&3)).await;
+    let mut three = back(&world, 3).await;
+    let told = three.so_far().await;
+    assert!(!told.contains(&STOPPED) && !told.contains(&OUT_OF_DATE));
 }
 
 #[tokio::test]

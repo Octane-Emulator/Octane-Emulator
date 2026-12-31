@@ -256,8 +256,8 @@ pub(crate) struct Guest {
     pub(crate) searched_at: Option<Instant>,
     /// When they last began a trade, or else came in.
     pub(crate) traded_at: Instant,
-    /// What was said when their last trade ended, for as long as they may not have heard it.
-    pub(crate) trade_ended: Option<Packet>,
+    /// How their last trade has ended, for as long as they may not have heard it.
+    pub(crate) trade_ended: Option<crate::trade::Ending>,
     /// When they last wrote to a friend.
     pub(crate) wrote_at: Option<Instant>,
     /// When they last bought something, in seconds since 1970.

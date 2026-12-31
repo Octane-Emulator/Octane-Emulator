@@ -19,8 +19,9 @@ use crate::achievement;
 use crate::guild::invitation::packet as invitation;
 use crate::returning::{Mark, token};
 use crate::room::occupant::Occupant;
-use crate::session::Stage;
+use crate::session::{Session, Stage};
 use crate::store::{Login, Store, StoreError};
+use crate::trade::Ending;
 use crate::{club::Club, club::packet::Occasion};
 
 /// How much longer the effect is worn than somebody is waited for.
@@ -37,6 +38,9 @@ pub(super) struct Returning {
     lines: HashMap<ConnectionId, Option<ConnectionId>>,
     /// Who has been given a token.
     has_token: HashSet<i32>,
+    /// How the trades of those have ended who were given up meanwhile, and until when they may come back to a client that
+    /// still shows it.
+    endings: HashMap<i32, (Instant, Ending)>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -49,7 +53,9 @@ struct Waiting {
 impl Returning {
     pub(super) fn wakes_at(&self) -> Option<Instant> {
         let people = self.waiting.values().map(|waiting| waiting.until);
-        people.chain(self.tickets.iter().map(|&(at, ..)| at)).min()
+        let endings = self.endings.values().map(|&(at, _)| at);
+        let tickets = self.tickets.iter().map(|&(at, ..)| at);
+        people.chain(tickets).chain(endings).min()
     }
 
     /// The connection that whoever is on this line is known by.
@@ -163,12 +169,35 @@ impl Hotel {
             self.check_out(id, now);
             self.drop_session(id);
         }
+        let endings = &mut self.returning.endings;
+        endings.retain(|_, (at, _)| *at > now.instant);
         let is_over = |(at, ..): &mut (Instant, i32, Ticket)| *at <= now.instant;
         for (_, user, ticket) in self.returning.tickets.extract_if(.., is_over) {
             let what = "that a ticket is good no more";
             self.desk.note(key(user), what, move |store| {
                 store.void_ticket(user, &ticket)
             });
+        }
+    }
+
+    /// Keeps how the trade of somebody has ended who is gone, for as long as their ticket may bring them back. A client that has
+    /// waited for longer than the hotel shows the trade still.
+    pub(super) fn keep_ending(&mut self, user: i32, ended: Ending) {
+        let care = self.house.returning;
+        if care.waits_for > 0 {
+            let until = after(seconds(care.ticket_lasts()));
+            self.returning.endings.insert(user, (until, ended));
+        }
+    }
+
+    /// Tells somebody who comes in how their trade has ended, if they had one when they were given up.
+    pub(super) fn tell_ending(&mut self, id: ConnectionId) {
+        let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
+            return;
+        };
+        if let Some((_, ended)) = self.returning.endings.remove(&guest.account.id) {
+            guest.trade_ended = Some(ended);
+            self.recall_trade(id);
         }
     }
 

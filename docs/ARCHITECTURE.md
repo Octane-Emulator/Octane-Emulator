@@ -708,11 +708,12 @@ otherwise; and confirming looks the same to the client as accepting.
 | An offer of so much, with so much written on it, that telling of it takes more than 4 MiB | is told, at any length | is not taken, and whoever makes it is told what is on the table: nobody accepts what they cannot see |
 | Somebody has confirmed, and then either of the two says that they do not accept it after all | they have confirmed still, so that the other can finish the trade without them | both have to confirm once more when both have accepted again, which is what their clients ask them |
 | Somebody comes back in the middle of a trade after their line had dropped | hears nothing of it, so what they see may be gone from the table | is told who they are and of the whole trade as it stands: that it is open, what is on the table, who has accepted, and that both are to confirm if so. What they had confirmed counts no longer, as they are asked again |
-| Such a trade has ended meanwhile | nobody says so, and its window stays | they are told how, and that their furniture has to be asked for again |
+| Such a trade has ended meanwhile | nobody says so, and its window stays | they are told how, and that their furniture has to be asked for again. That holds for as long as their ticket does, so also for whoever comes back after the hotel has given them up. It is told again whenever they come back, until their client has answered a ping that went out later: harmless to one that has heard it, as it shows no trade then |
 
 What somebody accepts counts for what is on the table and nothing else: any change to it takes back what both had accepted and confirmed, also of
 somebody who is away. The packet for accepting does not say what is accepted, here nor there: one that crosses with a change counts for what is on the table by then, and
-only confirming, which is asked for after that, has anything change hands. A client that gives a trade up when its line is back (it calls it off as soon as it is in) ends the trade that it is being told of.
+only confirming, which is asked for after that, has anything change hands. A client that gives a trade up when its line is back (it calls it off as soon as it is in) ends the trade that it is being told of. So does
+one whose page was loaded anew and that goes into its room once more, for going into a room calls off a trade.
 
 What people trade by contracts with chests is wired, and is described there.
 

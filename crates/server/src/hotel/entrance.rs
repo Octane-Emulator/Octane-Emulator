@@ -202,6 +202,7 @@ impl Hotel {
             self.tell(id, self.closed_notice(false, now));
         }
         self.hand_out_tools(id, now);
+        self.tell_ending(id);
         self.greet_member(id, now);
         self.greet_builder(id, now);
         self.tell_friends(id);
@@ -304,6 +305,7 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return;
         };
+        let ended = guest.trade_ended.take();
         self.names.remove(&guest.account.name.to_lowercase());
         let who = Friend::new(&guest.account);
         let friends: Vec<i32> = guest.account.friends.friends.keys().copied().collect();
@@ -321,6 +323,9 @@ impl Hotel {
     pub(super) fn introduce(&mut self, id: ConnectionId) {
         let Some(session) = self.sessions.get(&id) else {
             return;
+        if let Some(ended) = ended {
+            self.keep_ending(user, ended);
+        }
         };
         let Stage::In(guest) = &session.stage else {
             return;
