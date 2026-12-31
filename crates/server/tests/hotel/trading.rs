@@ -726,3 +726,42 @@ async fn whoever_comes_back_has_to_confirm_what_they_are_asked_again() {
     two.say(2760, |_| {}).await;
     two.until(OVER).await;
 }
+
+#[tokio::test]
+async fn an_offer_of_any_size_is_shown_or_not_taken() {
+    // As many things as somebody may offer, with as much written on each as the database holds.
+    let ids: Vec<i32> = (100..1600).collect();
+    // And more than any database holds of a piece.
+    let huge: Vec<i32> = (2000..2080).collect();
+    let world = World::open(market(), |tables| {
+        traders(tables);
+        for &id in &ids {
+            let mut item = sample::stored(id, 1);
+            item.state = "x".repeat(1024);
+            tables.furniture.insert(id, item);
+        }
+        for &id in &huge {
+            let mut item = sample::stored(id, 2);
+            item.state = "x".repeat(60_000);
+            tables.furniture.insert(id, item);
+        }
+    })
+    .await;
+    let [mut one, mut two] = at_the_table(&world).await;
+    offer(&mut one, &ids).await;
+    let [(_, seen, _), _] = table(&mut two).await;
+    assert_eq!(seen.len(), 1500);
+
+    offer(&mut two, &[11]).await;
+    table(&mut two).await;
+    offer(&mut two, &huge).await;
+    let [_, (_, left, _)] = table(&mut two).await;
+    assert_eq!(left, [11], "whoever offers it sees that it is not taken");
+    table(&mut one).await;
+    table(&mut one).await;
+    assert!(!one.so_far().await.contains(&OFFERS));
+    // It is still theirs to give.
+    offer(&mut two, &huge[..1]).await;
+    let [_, (_, seen, _)] = table(&mut one).await;
+    assert_eq!(seen, [11, 2000]);
+}

@@ -705,6 +705,7 @@ otherwise; and confirming looks the same to the client as accepting.
 | The order of what somebody gets | any | that in which it was put on the table |
 | A trade that cannot be finished, while one of the two leaves | the room waits for it | they are gone, and what is theirs is there when they come back |
 | `:tradelock` on somebody who is in the hotel | is saved when they leave | is saved at once |
+| An offer of so much, with so much written on it, that telling of it takes more than 4 MiB | is told, at any length | is not taken, and whoever makes it is told what is on the table: nobody accepts what they cannot see |
 | Somebody has confirmed, and then either of the two says that they do not accept it after all | they have confirmed still, so that the other can finish the trade without them | both have to confirm once more when both have accepted again, which is what their clients ask them |
 | Somebody comes back in the middle of a trade after their line had dropped | hears nothing of it, so what they see may be gone from the table | is told who they are and of the whole trade as it stands: that it is open, what is on the table, who has accepted, and that both are to confirm if so. What they had confirmed counts no longer, as they are asked again |
 | Such a trade has ended meanwhile | nobody says so, and its window stays | they are told how, and that their furniture has to be asked for again |

@@ -244,15 +244,27 @@ impl Hotel {
         if offers.is_empty() || (offers.len() == 1 && room_left == 0) {
             return;
         }
+        let lay_there = side.offers.len();
         for offer in offers.into_iter().take(room_left) {
             // It stays with them, but can go nowhere else.
             if guest.furniture.send(offer.item.id, visit).is_some() {
                 side.offers.push(offer);
             }
         }
+        let told = packet::offers(trade);
+        if told.is_err() {
+            // Nobody may agree to what cannot be shown to them, so none of it is taken, and whoever offers it sees that.
+            if let Some(side) = trade.side_mut(user) {
+                for offer in side.offers.split_off(lay_there) {
+                    guest.furniture.keep(offer.item.id);
+                }
+            }
+            let left = packet::offers(trade);
+            return self.tell(id, left);
+        }
         trade.reconsider();
         let trade = trade.clone();
-        self.tell_both(&trade, &packet::offers(&trade));
+        self.tell_both(&trade, &told);
     }
 
     /// Somebody takes something off the table, which they can until they accept.
