@@ -184,6 +184,12 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   nobody ever saw what was missing. Count what a list names against what is really in the files.
 - **That something is written down does not mean that it holds.** The switch for trying rooms out is part of a text that is kept for the client. The emulator reads that text when somebody comes in and leaves the switch off on purpose, in
   a line that is easily taken for the usual beginning of a field.
+- **What cannot be told must not have happened.** A packet that was too long was noted in the log and dropped, and the change it told of stood. In a trade somebody could give their things for what was no longer on the table. Where two agree on
+  something, make the packet first, and do nothing if there is none. Try each list with as much in it, and as much written on each piece, as the database holds.
+- **Whoever is asked again has not answered yet.** A yes was taken back, and that it had been for good was kept beside it. The clients asked both once more, and one of the answers was there already. Whatever has a client ask anew has to let
+  go of the earlier answer.
+- **Told is not heard.** What was said on a line that dropped a moment later was taken for known. A client has heard something once it has answered what it was asked after that; until then it is kept.
+- **A test with the store in memory says nothing of what is read from the database.** The switch for trying rooms out was mended and tested, and with the old line back in `table.rs` every test passed still. Put the fault back where it was, and not only somewhere on the way.
 
 ## Working on it
 
