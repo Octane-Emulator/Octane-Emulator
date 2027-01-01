@@ -1,6 +1,6 @@
 //! Guild badges: what their codes mean, and the pictures they stand for.
 //!
-//! A hotel stores a guild's badge as a short code, such as `b01015s02013`: one to five parts, each
+//! A hotel stores a guild's badge as a short code, such as `b010150s020134`: one to five parts, each
 //! an element of the hotel's, a colour and a place. [`BadgeCode`] is such a code, and
 //! [`Elements::draw`] makes the picture of it.
 //!

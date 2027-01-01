@@ -10,7 +10,7 @@ use std::thread::Builder;
 
 use octane_badge::{BadgeCode, Elements, SIZE};
 
-use super::badge::{Parts, is_badge};
+use super::badge::{Parts, code, is_badge, taken_apart};
 use crate::camera::darkroom::elements;
 use crate::camera::picture::{Picture, PictureError, write};
 
@@ -213,18 +213,19 @@ fn paint(
     folder: &Path,
 ) -> Result<bool, PictureError> {
     // What is no badge could lead out of the folder.
-    let Some(code) = badge
-        .parse::<BadgeCode>()
-        .ok()
-        .filter(|_| is_badge(badge, parts))
-    else {
+    let drawn = match badge.parse::<BadgeCode>() {
+        Ok(drawn) => is_badge(badge, parts).then_some(drawn),
+        // One from long ago is made of letters and digits alone as well.
+        Err(_) => BadgeCode::older(badge).filter(|_| is_badge(&code(&taken_apart(badge)), parts)),
+    };
+    let Some(drawn) = drawn else {
         return Ok(false);
     };
     let file = folder.join(format!("{badge}.png"));
     if file.is_file() {
         return Ok(true);
     }
-    let Some(picture) = elements.draw(&code) else {
+    let Some(picture) = elements.draw(&drawn) else {
         return Ok(false);
     };
     let side = u32::try_from(SIZE).unwrap_or_default();

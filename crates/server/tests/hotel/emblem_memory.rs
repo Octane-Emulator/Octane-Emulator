@@ -30,9 +30,14 @@ impl EmblemRecords for Memory {
     }
 
     fn emblem(&self, code: &str) -> Result<Option<Emblem>, StoreError> {
-        let tables = self.tables()?;
-        let mut all = tables.emblems.iter();
-        Ok(all.find(|emblem| emblem.code == code).cloned())
+        let found = {
+            let tables = self.tables()?;
+            let mut all = tables.emblems.iter();
+            all.find(|emblem| emblem.code == code).cloned()
+        };
+        // A database takes a moment as well, in which somebody else can come in between.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        Ok(found)
     }
 
     fn draw_emblem(&self, emblem: &Emblem, price: Option<&Booking>) -> Result<Drawn, StoreError> {

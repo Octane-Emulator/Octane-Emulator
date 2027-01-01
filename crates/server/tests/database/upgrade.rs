@@ -10,7 +10,7 @@ use octane_server::upgrade::{
 use crate::fixture::{Fixture, OLD_SCHEMA, SCHEMA};
 
 /// How many there are, and the first of them, which makes a new database.
-const COUNT: usize = 305;
+const COUNT: usize = 306;
 
 const HISTORY: &str = "SELECT COUNT(*) FROM flyway_schema_history";
 
@@ -309,7 +309,7 @@ fn a_new_database_is_made_and_kept_up() {
         return;
     };
     let status = upgrade::status(&hotel.access()).unwrap();
-    assert_eq!(status, "Schema state: EMPTY\nPending migrations: 305\n");
+    assert_eq!(status, "Schema state: EMPTY\nPending migrations: 306\n");
     let upgraded = bring(&hotel).unwrap();
     assert_eq!((upgraded.taken_over, upgraded.run.len()), (None, COUNT));
     assert_eq!(hotel.ask(HISTORY), COUNT.to_string());
@@ -335,7 +335,29 @@ fn a_new_database_is_made_and_kept_up() {
     chests_and_boxes(&hotel);
     ranks(&hotel);
     the_old_ranks_go(&hotel);
+    larger_photos(&hotel);
     something_that_is_gone(&hotel);
+}
+
+fn larger_photos(hotel: &Fixture) {
+    let names = ["planes", "sprites", "plane_texture_pixels"];
+    for (had, has) in [
+        (["64", "1024", "1048576"], "512,2048,4194304"),
+        (["65", "99", "1048577"], "65,99,1048577"),
+    ] {
+        for (name, value) in names.iter().zip(had) {
+            hotel.run(&format!(
+                "REPLACE INTO emulator_settings (`key`, `value`) VALUES ('camera.render.limits.{name}', '{value}');\n"
+            ));
+        }
+        forget(hotel, "'20270101100000'");
+        bring(hotel).unwrap();
+        let limits = "SELECT GROUP_CONCAT(`value` ORDER BY FIELD(`key`, 'camera.render.limits.planes', \
+                      'camera.render.limits.sprites', 'camera.render.limits.plane_texture_pixels')) \
+                      FROM emulator_settings WHERE `key` IN ('camera.render.limits.planes', \
+                      'camera.render.limits.sprites', 'camera.render.limits.plane_texture_pixels')";
+        assert_eq!(hotel.ask(limits), has, "only what nobody chose moves");
+    }
 }
 
 fn a_history_that_lags_behind(hotel: &Fixture) {
@@ -526,14 +548,14 @@ fn a_hotel_without_a_history_is_taken_over_as_it_is() {
     let status = upgrade::status(&hotel.access()).unwrap();
     assert!(
         status.starts_with(
-            "Schema state: RECOGNISED_EXISTING\nAdoption: record baseline V20261226161000\nPending migrations: 12\n"
+            "Schema state: RECOGNISED_EXISTING\nAdoption: record baseline V20261226161000\nPending migrations: 13\n"
         ),
         "{status}"
     );
     let upgraded = bring(&hotel).unwrap();
     assert_eq!(upgraded.taken_over.unwrap().to_string(), "20261226161000");
-    assert_eq!(upgraded.run.len(), 12);
-    assert_eq!(hotel.ask(HISTORY), "13");
+    assert_eq!(upgraded.run.len(), 13);
+    assert_eq!(hotel.ask(HISTORY), "14");
     assert_eq!(bring(&hotel).unwrap(), Upgraded::default());
 
     // Without its history and a table it is ahead of what can be seen of the first of them.

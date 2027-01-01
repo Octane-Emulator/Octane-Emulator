@@ -658,7 +658,7 @@ fn painter(settings: &Settings) -> PainterCare {
 fn darkroom(settings: &Settings) -> DarkroomCare {
     const MEGABYTE: u64 = 1 << 20;
     let milliseconds = Duration::from_millis;
-    let texture = settings.number("camera.render.limits.plane_texture_pixels", 1_048_576_i64);
+    let texture = settings.number("camera.render.limits.plane_texture_pixels", 4_194_304_i64);
     DarkroomCare {
         workers: settings
             .number("camera.render.workers", 2_usize)
@@ -679,10 +679,10 @@ fn darkroom(settings: &Settings) -> DarkroomCare {
             .clamp(4096, 16 * MEGABYTE),
         limits: SceneLimits {
             planes: settings
-                .number("camera.render.limits.planes", 64_usize)
+                .number("camera.render.limits.planes", 512_usize)
                 .clamp(1, 1024),
             sprites: settings
-                .number("camera.render.limits.sprites", 1024_usize)
+                .number("camera.render.limits.sprites", 2048_usize)
                 .clamp(1, 8192),
             filters: settings
                 .number("camera.render.limits.filters", 16_usize)
@@ -1616,6 +1616,23 @@ mod tests {
 
     fn house(settings: &[(&str, &str)]) -> House {
         House::new(&settings_of(settings))
+    }
+
+    #[test]
+    fn a_photo_has_room_for_what_is_in_large_rooms() {
+        let care = house(&[]).camera.darkroom;
+        let limits = care.limits;
+        assert_eq!(
+            (limits.planes, limits.sprites, limits.filters),
+            (512, 2048, 16)
+        );
+        // A floor of 64 by 64 squares, each 32 points wide on a photo.
+        let floor = (64 * 32) * (64 * 32);
+        assert_eq!(care.largest_texture, floor);
+        let chosen = house(&[("camera.render.limits.planes", "9")])
+            .camera
+            .darkroom;
+        assert_eq!(chosen.limits.planes, 9);
     }
 
     #[test]
