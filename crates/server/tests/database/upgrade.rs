@@ -89,6 +89,59 @@ fn what_does_not_go_together(hotel: &Fixture) {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// What the hotel itself leaves behind when it works as it should is not taken for wrong, and what only looks like it still is.
+fn what_is_as_it_should_be(hotel: &Fixture) {
+    let found = || {
+        let report = upgrade::look_through(&hotel.access(), &Audit::default()).unwrap();
+        let lines = report.lines().into_iter();
+        let lines = lines.map(|line| line.split(" - ").next().unwrap_or_default().to_owned());
+        let lines = lines.map(|line| line.split("] ").last().unwrap_or_default().to_owned());
+        lines.collect::<Vec<_>>()
+    };
+    assert_eq!(found(), [""; 0]);
+    hotel.run(
+        "INSERT INTO users (id, username, password, account_created, ip_register, ip_current)
+    VALUES (987601, 'trader', '', 0, '', '');
+INSERT INTO items_base (id, item_name) VALUES (987600, 'chair');
+INSERT INTO items (id, user_id, room_id, item_id) VALUES
+    (987601, -1, 0, 987600), (987602, -1, 0, 987600), (987603, 987601, 0, 987600),
+    (987604, 987601, 0, 987600), (987605, 987601, -1, 987600);
+INSERT INTO trax_playlist (trax_item_id, item_id) VALUES (987604, 987605);
+INSERT INTO marketplace_items (item_id, user_id, price, timestamp, state) VALUES
+    (987601, 987601, 5, 1, 1), (987602, 987601, 5, 1, 3),
+    (987603, 987601, 5, 1, 2), (987603, 987601, 5, 2, 2), (987601, 987601, 5, 1, 2),
+    (987699, 987601, 5, 1, 2), (987603, 987698, 5, 1, 2);
+",
+    );
+    assert_eq!(found(), [""; 0]);
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id) VALUES
+    (987606, -1, 0, 987600), (987607, 987601, -1, 987600), (987608, 987697, 0, 987600);
+INSERT INTO marketplace_items (item_id, user_id, price, timestamp, state) VALUES
+    (987606, 987601, 5, 1, 2), (987608, 987601, 5, 1, 1),
+    (987601, 987601, 5, 1, 1), (987696, 987601, 5, 1, 1), (987602, 987698, 5, 1, 1);
+",
+    );
+    assert_eq!(
+        found(),
+        [
+            "items.owner (orphan): 2 rows",
+            "items.room (orphan): 1 rows",
+            "marketplace.item (orphan): 1 rows",
+            "marketplace.user (orphan): 1 rows",
+            "duplicates.marketplace-item (duplicate): 2 rows",
+        ]
+    );
+    hotel.run(
+        "DELETE FROM marketplace_items WHERE item_id BETWEEN 987601 AND 987699;
+DELETE FROM trax_playlist WHERE item_id = 987605;
+DELETE FROM items WHERE id BETWEEN 987601 AND 987608;
+DELETE FROM items_base WHERE id = 987600;
+DELETE FROM users WHERE id = 987601;
+",
+    );
+}
+
 /// An index that is not there is missed, and one that another does the work of is not.
 fn an_index_that_is_gone(hotel: &Fixture) {
     let look = || upgrade::look_at_indexes(&hotel.access()).unwrap();
@@ -274,6 +327,7 @@ fn a_new_database_is_made_and_kept_up() {
     assert_eq!(only(&tested, &made), Vec::<Vec<String>>::new());
 
     what_does_not_go_together(&hotel);
+    what_is_as_it_should_be(&hotel);
     an_index_that_is_gone(&hotel);
     a_history_that_lags_behind(&hotel);
     one_that_is_not_known(&hotel);

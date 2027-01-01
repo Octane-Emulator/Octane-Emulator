@@ -452,9 +452,10 @@ impl<C: Client> Room<C> {
         if !self.may_write(place) {
             return false;
         }
-        let Some(before) = self.wired.values.take(place) else {
+        let Some(before) = self.kept_today(place) else {
             return false;
         };
+        self.wired.values.take(place);
         if self.wired.is_kept(place.1, place.0.holder()) {
             self.note(VariableEntry::Lost(place.0, place.1));
         }

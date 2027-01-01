@@ -244,6 +244,11 @@ impl<C: Client> Room<C> {
         })
     }
 
+    /// The same of one of those that have a variable.
+    pub(super) fn as_of_today(&self, id: ItemId, (keeper, held): (Keeper, Held)) -> (Keeper, Held) {
+        (keeper, self.kept_today((keeper, id)).unwrap_or(held))
+    }
+
     /// When the day began by the clocks of the room, in seconds since 1970.
     fn day_began(&self) -> i64 {
         let now = i64::from(self.wired.seconds());

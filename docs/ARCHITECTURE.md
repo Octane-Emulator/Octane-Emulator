@@ -1996,6 +1996,7 @@ needs that: here there are thirty small things that each ask one question.
 | says `Polaris 4.1.0` | says `Octane` | it is not that version |
 | takes all furniture out of a room for "Kick all", and leaves the people | shows the people out, but for its owner and staff, as `:kickall` does | that is what the button says, and what it asks before it does it |
 | deletes a room at once | says so once everybody is out and it is gone | the room is owned by its shard |
+| suggests a punishment for a ticket by the sanctions of the moderation tool alone, which mutes, kicks and bans from the window are not | has a sheet `user.punishments` that counts all of them | otherwise it suggests the first step for ever |
 | lets the ranks that are over end wherever they are | looks once more before it does | they may have been given anew just now |
 
 Whether the hotel is closed is said here or with `:maintenance`. The window counts down first, tells everybody how
@@ -2067,6 +2068,7 @@ databases with rows in them that go wrong in every way that the lists have, a ne
 | | The emulator | Here |
 |---|---|---|
 | The report | is in `logging`, below where it is started | is in `logging`, beside `config.ini` |
+| Furniture that is for sale, a disc in a jukebox, and what is written down of a sale | are taken for rows that go wrong, each time the hotel opens | are as they should be, and not said. Furniture of nobody that is not for sale still is |
 | An old hotel without an index on whose furniture something is | stays slow, and nothing is said | gets one when it opens |
 
 **What is over is cleared away** when the hotel opens, as the emulator does it: mutes and bans of rooms that have ended, favourites that are no longer there, and effects that have run out while nobody was in (`begin_anew`).

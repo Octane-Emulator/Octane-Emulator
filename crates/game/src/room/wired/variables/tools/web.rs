@@ -221,10 +221,7 @@ impl<C: Client> WebRoom for Room<C> {
     }
 
     fn value_of(&self, variable: &WebVariable, sort: WebSort, number: i32) -> Option<Held> {
-        let held = *self
-            .wired
-            .values
-            .get((keeper(sort, number)?, variable.id))?;
+        let held = self.kept_today((keeper(sort, number)?, variable.id))?;
         let number = held.number.unwrap_or_default();
         Some(Held {
             number: variable.has_number.then_some(number),
