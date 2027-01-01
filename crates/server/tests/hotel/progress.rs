@@ -126,6 +126,42 @@ async fn wired_gets_people_further_with_achievements_as_far_as_the_hotel_lets_it
 }
 
 #[tokio::test]
+async fn open_rooms_hear_what_wired_can_get_people_further_with_from_now_on() {
+    let more = changes(40, 1, 2);
+    let world = World::open(letting("", "", 10), |tables| {
+        rooms(tables);
+        // They are on a quest the hotel does not know yet.
+        on(tables, 1, 1, 0);
+        let names = r#"{"achievements":["Tag"]}"#;
+        let about = r#"{"targetValue":0,"variableName":"far","questName":"step1"}"#;
+        lay(tables, 40, "wf_var_quest", about.to_owned(), 1);
+        let boxes = [
+            ("wf_xtra_achievement_enabler", names),
+            ("wf_act_change_var_val", more.as_str()),
+        ];
+        stack(tables, &boxes);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.ask_for_room(1, "").await;
+    one.until(1840).await;
+    one.say(2300, |_| {}).await;
+    let before = achievements_here(&one.until(ENVIRONMENT).await);
+    assert_eq!(before, Vec::<String>::new());
+
+    world.change(|tables| {
+        tables.rules.wired.achievements = Policy::new(true, "Tag", 10, 3600);
+        tables.quests.all = vec![for_wired(1, 4)];
+    });
+    let read = |what: &str| world.order("reloadcontent", serde_json::json!({ "target": what }));
+    assert_eq!(read("config").await.0, 0);
+    assert_eq!(achievements_here(&one.until(ENVIRONMENT).await), ["Tag"]);
+    assert_eq!(read("quests").await.0, 0);
+    talk(&mut one, "hi").await;
+    assert_eq!(tracked(&mut one).await, (1, true, 2));
+}
+
+#[tokio::test]
 async fn wired_moves_people_on_a_track_and_back_again() {
     let does = |amount, adds: bool| {
         format!(

@@ -1,5 +1,6 @@
 //! What can be asked of the wired in a room.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
@@ -10,7 +11,7 @@ use crate::furniture::window::{Order, Window};
 use crate::furniture::wired::contract::{Draft, Outcome};
 use crate::furniture::wired::{Family, Form, Neighbour, Offer, OwnGuild, Raffle, WebKey};
 use crate::furniture::{Item, ItemId};
-use crate::room::syllabus::Headway;
+use crate::room::syllabus::{Headway, Syllabus};
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::contracts::DEALING;
 use crate::room::wired::event::Who;
@@ -101,6 +102,9 @@ pub enum WiredCommand {
     RollBack,
     /// Boxes go by these clocks from now on.
     KeepTime(TimeZone),
+    /// These are the achievements wired may get people further with from now on, and the quests and the tasks of the day there
+    /// are.
+    Learn(Arc<BTreeSet<String>>, Arc<Syllabus>),
     /// Somebody has won something out of a box, which was set to this.
     CountPrize(ItemId, Box<Raffle>),
     /// The hotel wants to know what there is to win in a box.
@@ -191,6 +195,7 @@ impl<C: Client> Room<C> {
             }
             WiredCommand::RollBack => self.roll_back(),
             WiredCommand::KeepTime(zone) => self.settings.wired.zone = zone,
+            WiredCommand::Learn(achievements, syllabus) => self.learn(achievements, syllabus),
             WiredCommand::HearCommand(visit, text) => self.say_to_wired(visit, &text),
             WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
             WiredCommand::SetBox(visit, item, family, form) => {

@@ -141,12 +141,8 @@ impl Hotel {
         let (user, currency, amount) = (booking.user, booking.currency, booking.amount);
         let is_here = self.here(user).is_some();
         let is_taken = amount < 0;
-        let failure = if is_here && !is_taken {
-            // Whoever is here gets it or does not, and nobody hears which.
-            Reply::done()
-        } else {
-            Reply::new(Outcome::Failed, "economy ledger failed")
-        };
+        // Said of whoever is here too: a website that hears that it is done gives nothing back to whoever paid for it.
+        let failure = Reply::new(Outcome::Failed, "economy ledger failed");
         let refusal = if is_taken {
             Reply::new(Outcome::TooPoor, "insufficient funds")
         } else {

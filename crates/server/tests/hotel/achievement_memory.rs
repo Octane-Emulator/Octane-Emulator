@@ -72,7 +72,8 @@ impl Achieved {
     ) -> Option<(i32, Badge)> {
         let code = achievement.badge(levels.last()?.level);
         let score = self.scores.entry(user).or_insert(0);
-        *score += levels.iter().map(|level| level.points).sum::<i32>();
+        let points = levels.iter().map(|level| level.points);
+        *score = score.saturating_add(points.fold(0, i32::saturating_add));
         let badges = self.badges.entry((user, achievement.name.clone()));
         let (badge, slot) = badges.or_default();
         badge.clone_from(&code);

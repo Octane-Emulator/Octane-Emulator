@@ -149,7 +149,10 @@ impl Desk {
         }
         let received = timeout(PATIENCE, receive(&mut stream, self.care.longest)).await;
         let reply = match received {
-            Ok(Received::Whole(sent)) => self.answer(&sent, from).await,
+            Ok(Received::Whole(sent)) => match self.answer(&sent, from).await {
+                Some(reply) => reply,
+                None => return,
+            },
             Ok(Received::Garbled) => Reply::refused("invalid request"),
             Ok(Received::TooLong) => {
                 tracing::warn!(%from, most = self.care.longest, "what was sent to RCON is too long");
@@ -168,39 +171,56 @@ impl Desk {
         }
     }
 
-    async fn answer(&self, sent: &[u8], from: IpAddr) -> Reply {
+    /// What they are told, or `None` if nobody knows what came of it.
+    async fn answer(&self, sent: &[u8], from: IpAddr) -> Option<Reply> {
+        let (key, order) = match self.order(sent, from).await {
+            Ok(wanted) => wanted,
+            Err(reply) => return Some(reply),
+        };
+        let reply = pass_on(&self.hotel, order).await;
+        // Not what came with it: that may be nobody's business.
+        if let Some(reply) = &reply {
+            tracing::info!(%from, key, outcome = ?reply.outcome, "RCON");
+        } else {
+            tracing::error!(%from, key, "RCON got no answer out of the hotel in time");
+        }
+        reply
+    }
+
+    /// What they want, if they may want it.
+    async fn order(&self, sent: &[u8], from: IpAddr) -> Result<(String, Order), Reply> {
         let sent = String::from_utf8_lossy(sent);
         let request: Option<Map<String, Value>> = serde_json::from_str(&sent).ok();
         let Some(request) = request else {
-            return Reply::refused("invalid request");
+            return Err(Reply::refused("invalid request"));
         };
         let Some(key) = request.get("key").and_then(as_text) else {
-            return Reply::refused("invalid request");
+            return Err(Reply::refused("invalid request"));
         };
         let secret = &self.care.secret.0;
         let given = request.get("secret").and_then(Value::as_str);
         if !secret.is_empty() && !given.is_some_and(|given| is_same(given, secret)) {
             tracing::warn!(%from, key, "RCON is asked without the secret, or with another");
-            return Reply::refused("unauthorized");
+            return Err(Reply::refused("unauthorized"));
         }
         let Some(data) = request.get("data") else {
-            return Reply::refused("invalid request");
+            return Err(Reply::refused("invalid request"));
         };
         if !self.has_turn(from).await {
             tracing::warn!(%from, "RCON is asked too often");
-            return Reply::refused("rate limited");
+            return Err(Reply::refused("rate limited"));
         }
         if self.care.disabled.contains(&plain(key.trim())) {
             tracing::warn!(%from, key, "RCON is asked for what is in rcon.disabled_commands");
-            return Reply::refused("command disabled");
+            return Err(Reply::refused("command disabled"));
         }
-        let reply = match Order::read(&key, data, &self.care) {
-            Ok(order) => pass_on(&self.hotel, order).await,
-            Err(reply) => reply,
-        };
-        // Not what came with it: that may be nobody's business.
-        tracing::info!(%from, key, outcome = ?reply.outcome, "RCON");
-        reply
+        match Order::read(&key, data, &self.care) {
+            Ok(order) => Ok((key, order)),
+            Err(reply) => {
+                tracing::info!(%from, key, outcome = ?reply.outcome, "RCON");
+                Err(reply)
+            }
+        }
     }
 
     async fn has_turn(&self, from: IpAddr) -> bool {
@@ -225,24 +245,27 @@ impl Desk {
 }
 
 /// Has the hotel do something, and waits for what comes of it.
-pub(crate) async fn pass_on(hotel: &Sender<Message>, order: Order) -> Reply {
+///
+/// There is no answer if none comes in time. What was asked may still be done then, so nobody is to hear that it was not: a
+/// website would give back money that arrives all the same.
+pub(crate) async fn pass_on(hotel: &Sender<Message>, order: Order) -> Option<Reply> {
     let (answer, answered) = oneshot::channel();
     let order = Message::Ordered(Box::new(order), Waiting(answer));
     if hotel.send(order).is_err() {
-        return Reply::failed();
+        return Some(Reply::failed());
     }
-    match timeout(PATIENCE, answered).await {
-        Ok(Ok(reply)) => reply,
-        _ => Reply::failed(),
-    }
+    timeout(PATIENCE, answered).await.ok()?.ok()
 }
 
 #[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "the tests are to fail then")]
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Turns, is_same};
+    use super::{Turns, is_same, pass_on};
+    use crate::hotel::Message;
     use crate::rcon::care::Pace;
+    use crate::rcon::{Order, Outcome};
 
     const SECOND: Duration = Duration::from_secs(1);
 
@@ -259,6 +282,24 @@ mod tests {
             left: most.into(),
         };
         move |after| turns.take(&pace, since.checked_add(after)?)
+    }
+
+    #[tokio::test]
+    async fn nobody_hears_that_it_failed_when_nobody_knows() {
+        let (hotel, orders) = std::sync::mpsc::channel();
+        let clerk = std::thread::spawn(move || {
+            // It may have been done by then, but nobody is left to say so.
+            matches!(orders.recv(), Ok(Message::Ordered(..)))
+        });
+        let care = crate::rcon::RconCare::default();
+        let order = || Order::read("updatecatalog", &serde_json::json!({}), &care).ok();
+        let reply = pass_on(&hotel, order().unwrap()).await;
+        assert!(reply.is_none(), "{reply:?}");
+        assert!(clerk.join().unwrap());
+
+        // A hotel that is gone never heard of it.
+        let reply = pass_on(&hotel, order().unwrap()).await.unwrap();
+        assert_eq!(reply.outcome, Outcome::Failed);
     }
 
     #[test]

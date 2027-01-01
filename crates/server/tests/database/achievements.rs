@@ -141,6 +141,22 @@ fn what_cannot_be_paid_does_not_count() {
 }
 
 #[test]
+fn somebody_with_all_the_points_there_can_be_still_gets_to_a_level() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(PEOPLE);
+    hotel.run("UPDATE users_settings SET achievement_score = 2147483645 WHERE user_id = 7");
+    let walking = walking(&hotel);
+    let walked = hotel.store.achieve(7, &walking, Due::Now(Step::By(2)));
+    let walked = walked.unwrap().unwrap();
+    assert_eq!(walked.honours.unwrap().0, i32::MAX);
+    assert_eq!(hotel.ask(PROGRESS), "2");
+    let badge = "SELECT badge_code FROM users_badges WHERE user_id = 7";
+    assert_eq!(hotel.ask(badge), "ACH_Walk1");
+}
+
+#[test]
 fn what_is_done_for_somebody_who_is_away_waits_for_them() {
     let Some(hotel) = Fixture::new() else {
         return;

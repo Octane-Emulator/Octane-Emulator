@@ -40,10 +40,22 @@ impl Gains {
         }
     }
 
-    /// The database is done with something somebody has achieved.
-    pub(super) fn settle(&mut self, user: i32, name: &str) {
-        if !self.expected.is_empty() {
-            self.expected.remove(&(user, name.to_owned()));
+    /// The quests or the tasks are others from now on.
+    fn learn(&mut self, quests: &Quests, tasks: &Tasks) {
+        self.syllabus = Arc::new(Syllabus::new(quests.assignments(), tasks.exercises()));
+    }
+
+    /// The database is done with something somebody has achieved, and has them be this far if it came to anything. Of what it
+    /// has not got to yet something is still expected.
+    pub(super) fn settle(&mut self, user: i32, name: &str, progress: Option<i32>) {
+        if self.expected.is_empty() {
+            return;
+        }
+        let key = (user, name.to_owned());
+        let expected = self.expected.get(&key).copied();
+        let is_on_its_way = |expected| progress.is_some_and(|progress| progress < expected);
+        if !expected.is_some_and(is_on_its_way) {
+            self.expected.remove(&key);
         }
     }
 }
@@ -58,6 +70,16 @@ pub(super) fn headway(account: &Account, now: Moment) -> Headway {
 }
 
 impl Hotel {
+    /// Tells the open rooms what wired can get people further with, as that is no longer what it was.
+    pub(super) fn teach_wired(&mut self) {
+        self.gains.learn(&self.quests, &self.tasks);
+        for &room in self.open.keys() {
+            let achievements = Arc::clone(&self.house.wired.achievements.allowed);
+            let syllabus = Arc::clone(&self.gains.syllabus);
+            self.tell_room(room, WiredCommand::Learn(achievements, syllabus).into());
+        }
+    }
+
     /// A box has something done that is for the hotel to do.
     pub(super) fn asked_by_wired(&mut self, room: i32, entry: Entry, now: Moment) {
         match entry {
@@ -304,5 +326,24 @@ impl Hotel {
             let command = WiredCommand::Headway(stay.visit, headway, is_answer);
             self.tell_room(stay.room, command.into());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Gains, Quests, Tasks};
+
+    #[test]
+    fn what_the_database_has_not_got_to_is_still_expected() {
+        let mut gains = Gains::of(&Quests::default(), &Tasks::default());
+        let key = (7, "Tag".to_owned());
+        gains.expected.insert(key.clone(), 8);
+        gains.settle(7, "Tag", Some(5));
+        assert_eq!(gains.expected.get(&key), Some(&8));
+        gains.settle(7, "Tag", Some(8));
+        assert_eq!(gains.expected.get(&key), None);
+        gains.expected.insert(key.clone(), 8);
+        gains.settle(7, "Tag", None);
+        assert_eq!(gains.expected.get(&key), None);
     }
 }
