@@ -191,7 +191,9 @@ fn honour(
     let points = levels.iter().map(|level| level.points);
     let points = points.fold(0, i32::saturating_add);
     tx.exec_drop(
-        "UPDATE users_settings SET achievement_score = achievement_score + ? WHERE user_id = ?",
+        "UPDATE users_settings \
+         SET achievement_score = LEAST(CAST(achievement_score AS SIGNED) + ?, 2147483647) \
+         WHERE user_id = ?",
         (points, user),
     )?;
     let score: Option<i32> = tx.exec_first(

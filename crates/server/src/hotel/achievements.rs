@@ -185,7 +185,9 @@ impl Hotel {
             achievement,
             came_to,
         } = achieved;
-        self.gains.settle(user, &achievement.name);
+        let reached = came_to.as_ref().ok().and_then(Option::as_ref);
+        let reached = reached.map(|advance| advance.progress);
+        self.gains.settle(user, &achievement.name, reached);
         let advance = match came_to {
             Ok(Some(advance)) => advance,
             Ok(None) => return,

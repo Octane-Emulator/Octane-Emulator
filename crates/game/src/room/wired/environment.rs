@@ -3,12 +3,16 @@
 //! Which clicks they have to tell the hotel of, and with which achievements people can get further here. They are told when
 //! they come in, and again whenever that changes.
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use octane_protocol::{Packet, WriteError};
 
 use super::event::Cause;
 use super::packet;
 use crate::furniture::wired::{Deed, Extra, Setup};
 use crate::room::Room;
+use crate::room::syllabus::Syllabus;
 use crate::room::visitor::Client;
 
 /// All there is to tell.
@@ -35,6 +39,13 @@ impl<C: Client> Room<C> {
             _ => None,
         });
         named.flatten().map(String::as_str)
+    }
+
+    /// Goes by other achievements, quests and tasks than before. Whoever is here hears of the achievements.
+    pub(super) fn learn(&mut self, achievements: Arc<BTreeSet<String>>, syllabus: Arc<Syllabus>) {
+        self.settings.wired.achievements = achievements;
+        self.settings.wired.syllabus = syllabus;
+        self.wired.settings = self.wired.settings.wrapping_add(1);
     }
 
     fn environment(&self) -> Environment {

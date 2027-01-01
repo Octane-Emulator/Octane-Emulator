@@ -337,3 +337,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   the room sees, has to count towards how much somebody may do.
 - **Take out until there is nothing left to take out.** Colours were taken out of a line once, and what remained of `@r@red@ed@` was a colour. Whatever is removed from a text can put together what was to be removed, so look again
   after it, and look at what the client reads rather than at what the emulator takes out.
+- **No answer is not a no.** A website that waited too long was told that its order had failed, and the order could still be carried out; one that gave somebody money was told that it was done, whatever came of it. Whoever gives money
+  back by what they hear needs three answers: it is done, it is not, and nobody knows. Say the third one when it is so.

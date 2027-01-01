@@ -360,7 +360,13 @@ impl Website {
         };
         let reply = match Order::read(&what, data, &self.rcon) {
             // This is on a thread that may wait.
-            Ok(order) => Handle::current().block_on(pass_on(&self.hotel, order)),
+            Ok(order) => {
+                let reply = Handle::current().block_on(pass_on(&self.hotel, order));
+                if reply.is_none() {
+                    tracing::error!(key = key.id, what, %from, "the website got no answer out of the hotel in time");
+                }
+                heard(reply)?
+            }
             Err(reply) => reply,
         };
         let is_known = Order::KEYS.contains(&plain(&what).as_str());
@@ -478,6 +484,12 @@ struct Listed {
     commands: Vec<&'static str>,
 }
 
+/// What the hotel said. If that is nothing, what was asked may still be done, which is not what 500 says.
+fn heard(reply: Option<Reply>) -> Result<Reply, Stop> {
+    let why = "no answer in time, it may still be done";
+    reply.ok_or_else(|| Stop(504, Reply::new(Outcome::Failed, why)))
+}
+
 fn told(status: u16, what: &impl Serialize) -> WebReply {
     json(status, crate::rcon::json(what))
 }
@@ -499,4 +511,16 @@ fn unix_now() -> i64 {
     since.map_or(0, |since| {
         i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Stop, heard};
+    use crate::rcon::Reply;
+
+    #[test]
+    fn a_hotel_that_says_nothing_has_not_said_no() {
+        assert!(matches!(heard(Some(Reply::failed())), Ok(reply) if reply == Reply::failed()));
+        assert!(matches!(heard(None), Err(Stop(504, _))));
+    }
 }

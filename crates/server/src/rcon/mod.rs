@@ -158,7 +158,7 @@ pub(crate) fn json(told: &impl Serialize) -> String {
         .replace('\u{2029}', "\\u2029")
 }
 
-/// Whoever waits for an answer. If they get none, they are told that it broke down.
+/// Whoever waits for an answer. If they get none, nobody knows what came of it, and they are told nothing.
 #[derive(Debug)]
 pub struct Waiting(pub(crate) Sender<Reply>);
 

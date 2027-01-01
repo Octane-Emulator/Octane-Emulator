@@ -254,6 +254,26 @@ async fn somebody_gets_money_and_loses_it() {
 }
 
 #[tokio::test]
+async fn a_website_hears_that_somebody_who_is_there_got_no_money() {
+    let world = World::with(|tables| {
+        hotel(tables);
+        tables.money.insert((1, -1), i32::MAX);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let failed = told(4, "economy ledger failed");
+    let give = json!({"user_id": 1, "credits": 1});
+    assert_eq!(world.order("givecredits", give).await, failed, "too much");
+    assert!(!one.so_far().await.contains(&CREDITS));
+    world.change(|tables| tables.is_down = true);
+    let give = json!({"user_id": 1, "points": 8, "type": 5});
+    assert_eq!(world.order("givepoints", give).await, failed, "no database");
+    world.change(|tables| tables.is_down = false);
+    let booked = world.change(|tables| tables.bookings.len());
+    assert_eq!(booked, 0);
+}
+
+#[tokio::test]
 async fn what_changes_about_somebody_is_seen_at_once() {
     let world = World::with(hotel).await;
     let [mut one, mut two] = together(&world).await;

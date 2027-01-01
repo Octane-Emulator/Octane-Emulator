@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 20 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2078 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2084 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1171,6 +1171,8 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `housekeeping` with `hotel.reload` that fails | names a class of Java | says what could not be read |
 | `executecommand` for somebody who is in no room | tries, and what comes of it depends on the command | says that the command failed |
 | Somebody who connects and does not say anything whole | may stay | is let go after 30 seconds |
+| `givecredits`, `givepixels` and `givepoints` for somebody who is there, when it cannot be booked | says that it is done, so a website does not give back what was paid for it | says that it failed, as for somebody who is not there |
+| The hotel has not answered after 30 seconds | is waited for | lets the website go without an answer: it may still be done, and a website that hears that it failed would give the money back |
 | Something after the object that was asked | is another thing that is asked | is not looked at |
 | What is not quite JSON, such as names without quotes | is read | is an invalid request |
 | A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
@@ -1217,6 +1219,7 @@ ask is `*`, a group (`economy:*`) or one order. The orders are those of RCON and
 | Something else than a text for the name of an order | ends the connection | is no name |
 | A page in a browser that may read the hotel's answers (`ws.whitelist`) | may not read these | may, if it can sign |
 | What a key may do in a second (`rate_limit.*`), once it is changed | holds for who has not asked for ten minutes | holds at once |
+| The hotel has not answered after 30 seconds | is waited for | is 504, which is not 500: it may still be done |
 
 `golden/website.txt` has some 1,200 orders against scopes, 1,500 signed requests, right and wrong ones, each sent twice, and addresses, from the emulator's own classes. The way from there to the hotel is tested over real connections. Nobody has tried it with a real website.
 
@@ -1371,6 +1374,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 | | The emulator | Here |
 |---|---|---|
 | A level that the books say was paid, and is worth something else by now | fails, and somebody never gets past it | is not paid again, and the rest goes on |
+| Somebody whose points would be more than the column holds | never gets to a level again, for everything about it is undone | gets to it, and has as many points as there can be |
 | The levels of everything, told to whoever comes in | in the order of a hash table | by their numbers |
 | The tasks and rewards of a level of a track | in the order of a hash table | as the database lists them |
 | A level or a piece in `achievements_talents` that is no number | keeps the hotel from opening | puts the level out of reach, or is left out |
@@ -3239,7 +3243,8 @@ had done it themselves ([`hotel/progress.rs`](../crates/server/src/hotel/progres
 effect gives somebody one step of any achievement. The other effects, which say how far, do nothing unless the hotel lets them:
 `hotel.wired.achievements.*` and `hotel.wired.reward_tracks.*` say whether they may, what they may do something with, and how
 much of each somebody gets in a while, whichever rooms that comes from ([`Policy` and `Rations`](../crates/server/src/wired/progress.rs)).
-A room has to name an achievement as well, by an extra. What a box takes back on a track can always be had,
+A room has to name an achievement as well, by an extra. Open rooms hear of it when the settings,
+the quests or the tasks are read again (`WiredCommand::Learn`). What a box takes back on a track can always be had,
 and earns nothing again when it is done once more. At most fifty people get further each time.
 
 **A quest or a task of the day can be a variable** (`room/wired/variables/pursuits.rs`). One box stands for a quest, for a row

@@ -440,6 +440,7 @@ impl Hotel {
             Lesson::Tracks(tracks) => self.tracks_read(tracks, now),
             Lesson::Campaigns(quests, tracks) => {
                 self.quests = Arc::new(quests);
+                self.teach_wired();
                 self.tracks_read(tracks, now)
             }
             Lesson::Polls(polls) => self.learn_polls(polls),
@@ -481,10 +482,12 @@ impl Hotel {
 
             Lesson::Quests(quests) => {
                 self.quests = Arc::new(quests);
+                self.teach_wired();
                 return None;
             }
             Lesson::Tasks(tasks) => {
                 self.tasks = tasks;
+                self.teach_wired();
                 return None;
             }
             Lesson::Wheel(wheel, care) => {
@@ -547,7 +550,8 @@ impl Hotel {
         }
     }
 
-    /// The hotel is set differently from now on. Rooms that are open go by what held when they were opened, and what
+    /// The hotel is set differently from now on. Rooms that are open go by what held when they were opened, but for
+    /// what wired can get people further with, and what
     /// is only settled when the hotel opens stays as it is.
     fn be_run_as(&mut self, house: House, now: Moment) {
         let before = std::mem::replace(&mut self.house, house);
@@ -564,6 +568,7 @@ impl Hotel {
             self.day_ends_at = Some(now.instant);
         }
         self.equip_rooms();
+        self.teach_wired();
     }
 
     /// Tells the open rooms what is settled about single sorts of furniture, as some of it is no longer what it was.

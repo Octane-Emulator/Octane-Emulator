@@ -1110,8 +1110,7 @@ impl Store for Memory {
     }
 
     fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError> {
-        let mut tables = self.tables.lock().unwrap();
-        Ok(tables.book_money(bookings))
+        Ok(self.tables()?.book_money(bookings))
     }
 
     fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
