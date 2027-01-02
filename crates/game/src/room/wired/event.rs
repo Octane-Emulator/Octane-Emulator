@@ -26,6 +26,8 @@ pub(in crate::room) enum Cause {
     Said,
     /// Somebody has walked onto some furniture.
     WalkedOn,
+    /// Somebody has taken a step on some furniture, the first onto it or a later one.
+    SteppedOn,
     /// Somebody has walked off some furniture.
     WalkedOff,
     /// Somebody has clicked some furniture.
@@ -145,7 +147,7 @@ impl Cause {
     pub(super) const fn name(self) -> &'static str {
         match self {
             Self::Said => "USER_SAYS",
-            Self::WalkedOn => "USER_WALKS_ON",
+            Self::WalkedOn | Self::SteppedOn => "USER_WALKS_ON",
             Self::WalkedOff => "USER_WALKS_OFF",
             Self::Clicked => "USER_CLICKS_FURNI",
             Self::Toggled => "FURNI_STATE_CHANGED",

@@ -28,6 +28,19 @@ const RANKS_AT_ONCE: i32 = 100;
 /// The column how much a rank has of a permission is in begins like this.
 const RANK_COLUMN: &str = "rank_";
 
+/// How often anything was done to somebody. A moderator's usual is a sanction, and a caution or a ban as well. A hotel has had
+/// sanctions for longer than cautions, so whichever there are more of counts. Locks on trading are sanctions only, and what is
+/// done from the staff's own window is only in the book, but for bans.
+const PUNISHMENTS: &str = "SELECT GREATEST((SELECT COUNT(*) FROM bans WHERE user_id = :target) \
+             + (SELECT COUNT(*) FROM user_cautions WHERE user_id = :target AND type <> 'BAN'), \
+         (SELECT COUNT(*) FROM sanctions \
+             WHERE habbo_id = :target AND trade_locked_until = 0)) \
+         + (SELECT COUNT(*) FROM sanctions \
+             WHERE habbo_id = :target AND trade_locked_until > 0) \
+         + (SELECT COUNT(*) FROM housekeeping_log \
+             WHERE target_type = 'user' AND target_id = :target AND success = 1 \
+                 AND action IN ('user.mute', 'user.kick'))";
+
 /// What a sheet is asked with, by who or what it is of and the time.
 const fn question(sheet: Sheet) -> &'static str {
     match sheet {
@@ -66,6 +79,7 @@ const fn question(sheet: Sheet) -> &'static str {
                  IF(is_muted, mute_duration, 0) \
              FROM sanctions WHERE habbo_id = :target ORDER BY id"
         }
+        Sheet::Punishments => PUNISHMENTS,
         Sheet::Notes => {
             "SELECT id, note, author_name, author_id, created_at FROM housekeeping_user_notes \
              WHERE user_id = :target ORDER BY id DESC LIMIT 100"

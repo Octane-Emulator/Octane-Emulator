@@ -112,7 +112,8 @@ impl Hotel {
         }
     }
 
-    fn tell_people_in(&self, room: i32, packet: Result<Packet, WriteError>) {
+    /// Tells everybody in a room, and those who watch it from outside.
+    pub(super) fn tell_people_in(&self, room: i32, packet: Result<Packet, WriteError>) {
         self.show_viewers(room, &packet);
         match packet {
             Ok(packet) => {

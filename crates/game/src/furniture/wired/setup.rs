@@ -83,6 +83,9 @@ pub enum Trigger {
     Says(Keyword),
     /// Somebody walks onto some furniture.
     WalksOn(Picks),
+    /// Somebody takes a step onto some furniture or from one tile of it to the next: "each step" on the form for walking onto
+    /// it.
+    StepsOn(Picks),
     /// Somebody walks off some furniture.
     WalksOff(Picks),
     /// Somebody clicks some furniture.
@@ -1309,6 +1312,7 @@ impl Setup {
         match self {
             Self::Trigger(trigger) => match trigger {
                 Trigger::WalksOn(picks)
+                | Trigger::StepsOn(picks)
                 | Trigger::WalksOff(picks)
                 | Trigger::Clicks(picks)
                 | Trigger::BotArrives { picks, .. }
@@ -1382,6 +1386,7 @@ impl Setup {
         match self {
             Self::Trigger(trigger) => match trigger {
                 Trigger::WalksOn(picks)
+                | Trigger::StepsOn(picks)
                 | Trigger::WalksOff(picks)
                 | Trigger::Clicks(picks)
                 | Trigger::BotArrives { picks, .. }
@@ -1530,7 +1535,7 @@ impl Trigger {
     const fn kind(&self) -> TriggerKind {
         match self {
             Self::Says(_) => TriggerKind::Says,
-            Self::WalksOn(_) => TriggerKind::WalksOn,
+            Self::WalksOn(_) | Self::StepsOn(_) => TriggerKind::WalksOn,
             Self::WalksOff(_) => TriggerKind::WalksOff,
             Self::Clicks(_) => TriggerKind::Clicks,
             Self::Toggled(_) => TriggerKind::Toggled,

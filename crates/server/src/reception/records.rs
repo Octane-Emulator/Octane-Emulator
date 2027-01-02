@@ -97,6 +97,8 @@ pub enum Renaming {
     Taken,
     /// They have just taken another.
     TooSoon,
+    /// As many of their old names are kept as can be.
+    Full,
 }
 
 /// Something a name or an address for mail is looked up for.
@@ -339,12 +341,20 @@ pub trait ReceptionRecords {
     fn set_mail(&self, user: i32, mail: &str) -> Result<(), StoreError>;
 
     /// Gives somebody another name, on their rooms as well, unless they took one less than `pause` seconds
-    /// ago. All they were let in or remembered with ends.
+    /// ago. All they were let in or remembered with ends. The name they had is kept for them, if fewer than `kept`
+    /// are already, and 0 keeps none.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError>;
+    fn rename(
+        &self,
+        user: i32,
+        name: &str,
+        now: i64,
+        pause: i64,
+        kept: i32,
+    ) -> Result<Renaming, StoreError>;
 
     /// What there is against an account, if anything. `most` is how many there may be from one address,
     /// or 0 for any number, and `is_full` whether it is known that there are.

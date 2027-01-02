@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::hash::Hash;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
 
 use octane_badge::{BadgeCode, Elements};
 use serde_json::Value;
@@ -26,6 +27,9 @@ const LONGEST_MAP: u64 = 32 * 1024 * 1024;
 
 /// The most points a sheet has.
 const LARGEST_SHEET: u64 = 16 * 1024 * 1024;
+
+/// How long it is believed that there is no such drawing. A hotel gets new furniture and clothes while it is open.
+const BELIEVED: Duration = Duration::from_secs(60);
 
 /// How many bytes of overlays are kept at hand.
 const OVERLAYS: usize = 16 * 1024 * 1024;
@@ -68,7 +72,7 @@ pub struct Assets {
     libraries: Mutex<Shelf<PathBuf, Library>>,
     pictures: Mutex<Shelf<String, Picture>>,
     overlays: Mutex<Shelf<String, Picture>>,
-    maps: OnceLock<Maps>,
+    maps: Mutex<Option<(Stamps, Arc<Maps>)>>,
     walls: HashMap<String, [u8; 3]>,
 }
 
@@ -81,7 +85,7 @@ impl Assets {
             libraries: Mutex::new(Shelf::new(eighth.saturating_mul(5))),
             pictures: Mutex::new(Shelf::new(eighth.saturating_mul(3))),
             overlays: Mutex::new(Shelf::new(OVERLAYS)),
-            maps: OnceLock::new(),
+            maps: Mutex::default(),
             walls: places
                 .wall_colours
                 .as_deref()
@@ -163,7 +167,7 @@ impl Assets {
     }
 
     fn badge(&self, code: &str) -> Option<Picture> {
-        let code: BadgeCode = code.parse().ok()?;
+        let code = code.parse().ok().or_else(|| BadgeCode::older(code))?;
         let badge = lock(&self.badges).draw(&code)?;
         Some(Picture {
             width: u32::try_from(badge.width()).ok()?,
@@ -181,16 +185,17 @@ impl Assets {
         if let Some(room) = room.and_then(|room| self.open(room)).filter(has) {
             return Some(room);
         }
-        let maps = || self.maps();
-        let worn = match worn(name) {
-            Some(Worn::Effect(number)) => {
-                Some((&places.effects, [maps().effects.get(number), None]))
+        let worn = worn(name);
+        let maps = worn.as_ref().map(|_| self.maps());
+        let worn = match worn.zip(maps.as_deref()) {
+            Some((Worn::Effect(number), maps)) => {
+                Some((&places.effects, [maps.effects.get(number), None]))
             }
-            Some(Worn::Part(part)) => {
+            Some((Worn::Part(part), maps)) => {
                 let number = part.split_once(':').map_or("", |(_, number)| number);
                 // The back of the hair and the sleeves of a shirt are often in no list, but clients have loaded the bundle
                 // for the hair or the shirt itself, which goes by the same number.
-                let lists = [maps().parts.get(&part), maps().numbers.get(number)];
+                let lists = [maps.parts.get(&part), maps.numbers.get(number)];
                 Some((&places.figures, lists))
             }
             None => None,
@@ -231,17 +236,31 @@ impl Assets {
         })
     }
 
-    fn maps(&self) -> &Maps {
-        self.maps.get_or_init(|| {
-            let (parts, numbers) = figure_map(self.places.figure_map.as_deref());
-            Maps {
-                parts,
-                numbers,
-                effects: effect_map(self.places.effect_map.as_deref()),
-            }
-        })
+    /// The lists of which bundle has what, which are read again once one of them is another file than it was.
+    fn maps(&self) -> Arc<Maps> {
+        let files = [&self.places.figure_map, &self.places.effect_map].map(Option::as_deref);
+        let stamps = files.map(|file| {
+            let file = fs::metadata(file?).ok()?;
+            Some((file.modified().ok(), file.len()))
+        });
+        let mut kept = lock(&self.maps);
+        if let Some((_, maps)) = kept.as_ref().filter(|(of, _)| *of == stamps) {
+            return Arc::clone(maps);
+        }
+        let [figures, effects] = files;
+        let (parts, numbers) = figure_map(figures);
+        let maps = Arc::new(Maps {
+            parts,
+            numbers,
+            effects: effect_map(effects),
+        });
+        *kept = Some((stamps, Arc::clone(&maps)));
+        maps
     }
 }
+
+/// When the lists were written and how long they are, for those that are there.
+type Stamps = [Option<(Option<SystemTime>, u64)>; 2];
 
 /// Which bundles have what of a figure.
 #[derive(Debug)]
@@ -410,8 +429,10 @@ fn loose(folder: Option<&Path>, name: &str, bounds: Bounds) -> Option<Picture> {
 /// Things that are kept at hand up to a weight. Those that nobody has asked for the longest go first.
 #[derive(Debug)]
 struct Shelf<K, V> {
-    /// Each with its weight and when it was last asked for. That there is no such thing is kept as well.
+    /// Each with its weight and when it was last asked for. That there is no such thing is kept as well, for a while.
     things: HashMap<K, (Option<Arc<V>>, usize, u64)>,
+    /// Until when it is believed that there is no such thing, for those of which there is none.
+    missing: HashMap<K, Instant>,
     /// What was asked for when.
     order: BTreeMap<u64, K>,
     weight: usize,
@@ -430,6 +451,7 @@ impl<K: Hash + Eq + Clone, V> Shelf<K, V> {
     fn new(most: usize) -> Self {
         Self {
             things: HashMap::new(),
+            missing: HashMap::new(),
             order: BTreeMap::new(),
             weight: 0,
             most,
@@ -437,11 +459,14 @@ impl<K: Hash + Eq + Clone, V> Shelf<K, V> {
         }
     }
 
-    fn get<Q>(&mut self, key: &Q) -> Result<Option<Arc<V>>, Unasked>
+    fn get<Q>(&mut self, key: &Q, now: Instant) -> Result<Option<Arc<V>>, Unasked>
     where
         K: std::borrow::Borrow<Q>,
         Q: Hash + Eq + ?Sized,
     {
+        if self.missing.get(key).is_some_and(|&until| now >= until) {
+            self.forget(|other| other.borrow() == key);
+        }
         let (thing, _, asked) = self.things.get_mut(key).ok_or(Unasked)?;
         self.clock += 1;
         if let Some(key) = self.order.remove(asked) {
@@ -458,13 +483,17 @@ impl<K: Hash + Eq + Clone, V> Shelf<K, V> {
             self.order.remove(&asked);
             self.weight -= weight;
         }
+        self.missing.retain(|key, _| !is_one(key));
     }
 
-    fn put(&mut self, key: K, thing: Option<Arc<V>>, weight: usize) {
+    fn put(&mut self, key: K, thing: Option<Arc<V>>, weight: usize, now: Instant) {
         if weight > self.most || self.things.contains_key(&key) {
             return;
         }
         self.clock += 1;
+        if let Some(until) = now.checked_add(BELIEVED).filter(|_| thing.is_none()) {
+            self.missing.insert(key.clone(), until);
+        }
         self.order.insert(self.clock, key.clone());
         self.things.insert(key, (thing, weight, self.clock));
         self.weight += weight;
@@ -472,6 +501,7 @@ impl<K: Hash + Eq + Clone, V> Shelf<K, V> {
             let Some((_, oldest)) = self.order.pop_first() else {
                 break;
             };
+            self.missing.remove(&oldest);
             if let Some((_, weight, _)) = self.things.remove(&oldest) {
                 self.weight -= weight;
             }
@@ -490,12 +520,12 @@ where
     K: Hash + Eq + Clone + std::borrow::Borrow<Q>,
     Q: Hash + Eq + ToOwned<Owned = K> + ?Sized,
 {
-    if let Ok(thing) = lock(shelf).get(key) {
+    if let Ok(thing) = lock(shelf).get(key, Instant::now()) {
         return thing;
     }
     let thing = make().map(Arc::new);
     let weight = thing.as_deref().map_or(NOTHING, weight);
-    lock(shelf).put(key.to_owned(), thing.clone(), weight);
+    lock(shelf).put(key.to_owned(), thing.clone(), weight, Instant::now());
     thing
 }
 
@@ -508,8 +538,9 @@ fn lock<T>(shelf: &Mutex<T>) -> MutexGuard<'_, T> {
 #[expect(clippy::unwrap_used, reason = "a test may fail that way")]
 mod tests {
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
-    use super::{Shelf, Worn, decoded, without_colour, worn};
+    use super::{BELIEVED, Shelf, Worn, decoded, without_colour, worn};
 
     #[test]
     fn a_drawing_of_somebody_says_what_it_is_of() {
@@ -553,15 +584,35 @@ mod tests {
     #[test]
     fn what_nobody_asks_for_goes_first() {
         let mut shelf = Shelf::new(10);
+        let now = Instant::now();
         for name in ["a", "b"] {
-            shelf.put(name, Some(Arc::new(1)), 4);
+            shelf.put(name, Some(Arc::new(1)), 4, now);
         }
-        assert!(shelf.get("a").unwrap().is_some());
-        shelf.put("c", None, 4);
-        assert!(shelf.get("b").is_err());
-        assert!(shelf.get("a").is_ok());
-        assert!(shelf.get("c").unwrap().is_none());
-        shelf.put("d", Some(Arc::new(1)), 11);
-        assert!(shelf.get("d").is_err(), "it is too heavy for the shelf");
+        assert!(shelf.get("a", now).unwrap().is_some());
+        shelf.put("c", None, 4, now);
+        assert!(shelf.get("b", now).is_err());
+        assert!(shelf.get("a", now).is_ok());
+        assert!(shelf.get("c", now).unwrap().is_none());
+        shelf.put("d", Some(Arc::new(1)), 11, now);
+        assert!(
+            shelf.get("d", now).is_err(),
+            "it is too heavy for the shelf"
+        );
+    }
+
+    #[test]
+    fn it_is_not_believed_for_ever_that_there_is_no_such_thing() {
+        let mut shelf = Shelf::new(10);
+        let now = Instant::now();
+        shelf.put("new", None, 4, now);
+        shelf.put("old", Some(Arc::new(1)), 4, now);
+        let soon = now + Duration::from_secs(59);
+        assert!(shelf.get("new", soon).unwrap().is_none());
+        let later = now + BELIEVED;
+        assert!(shelf.get("new", later).is_err(), "it is looked for again");
+        assert!(shelf.get("old", later).unwrap().is_some());
+        shelf.put("new", Some(Arc::new(2)), 4, later);
+        assert!(shelf.get("new", later + BELIEVED).unwrap().is_some());
+        assert_eq!((shelf.weight, shelf.missing.len()), (8, 0));
     }
 }

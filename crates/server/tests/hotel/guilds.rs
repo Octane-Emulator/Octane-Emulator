@@ -579,6 +579,12 @@ async fn badges_are_drawn_for_websites() {
             ..tables.guilds[&3].clone()
         };
         tables.guilds.insert(9, other);
+        let old = Guild {
+            id: 10,
+            badge: "b01034s02030".to_owned(),
+            ..tables.guilds[&3].clone()
+        };
+        tables.guilds.insert(10, old);
     })
     .await;
     let drawn = |name: &str| folder.join(format!("{name}.png"));
@@ -592,6 +598,8 @@ async fn badges_are_drawn_for_websites() {
         panic!("{name} is not drawn");
     };
     appears("b001030").await;
+    // One from long ago is as well, under its own name.
+    appears("b01034s02030").await;
 
     let [mut one] = enter(&world, [1]).await;
     ask(&mut one, 1991, &[3, 6, 1, 3, 4, 2, 3, 0]).await;
@@ -600,6 +608,6 @@ async fn badges_are_drawn_for_websites() {
     let picture = png::Decoder::new(file).read_info().unwrap();
     assert_eq!((picture.info().width, picture.info().height), (39, 39));
     let files = std::fs::read_dir(&folder).unwrap().count();
-    assert_eq!(files, 2, "nothing else is left there");
+    assert_eq!(files, 3, "nothing else is left there");
     std::fs::remove_dir_all(&place).unwrap();
 }

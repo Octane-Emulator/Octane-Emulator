@@ -241,7 +241,14 @@ impl ReceptionRecords for Memory {
         self.desk(|desk| mail.clone_into(&mut desk.holder(user).mail))
     }
 
-    fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError> {
+    fn rename(
+        &self,
+        user: i32,
+        name: &str,
+        now: i64,
+        pause: i64,
+        _: i32,
+    ) -> Result<Renaming, StoreError> {
         self.leave(user)?;
         self.desk(|desk| {
             let holder = desk.holder(user);

@@ -16,6 +16,7 @@ impl Trigger {
         match self {
             Self::Says(_) => Cause::Said,
             Self::WalksOn(_) => Cause::WalkedOn,
+            Self::StepsOn(_) => Cause::SteppedOn,
             Self::WalksOff(_) => Cause::WalkedOff,
             Self::Clicks(_) => Cause::Clicked,
             Self::Toggled(_) => Cause::Toggled,
@@ -148,7 +149,9 @@ impl<C: Client> Room<C> {
 
     fn is_awaited(&mut self, id: ItemId, trigger: &Trigger, event: &Event) -> bool {
         match trigger {
-            Trigger::WalksOn(picks) | Trigger::WalksOff(picks) => self.is_at(id, picks, event),
+            Trigger::WalksOn(picks) | Trigger::StepsOn(picks) | Trigger::WalksOff(picks) => {
+                self.is_at(id, picks, event)
+            }
             Trigger::BotArrives { bots, picks } => {
                 self.is_awaited_bot(id, bots, event) && self.is_at(id, picks, event)
             }

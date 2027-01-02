@@ -758,6 +758,9 @@ impl Reading<'_> {
         };
         Ok(match kind {
             TriggerKind::Says => Trigger::Says(self.keyword()),
+            TriggerKind::WalksOn if self.is_ticked(0) => {
+                Trigger::StepsOn(self.furni_from(self.trigger_source()))
+            }
             TriggerKind::WalksOn => Trigger::WalksOn(self.furni_from(self.trigger_source())),
             TriggerKind::WalksOff => Trigger::WalksOff(self.furni_from(self.trigger_source())),
             TriggerKind::Clicks => Trigger::Clicks(self.furni_from(self.trigger_source())),

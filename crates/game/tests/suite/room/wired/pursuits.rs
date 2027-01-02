@@ -1,6 +1,6 @@
 //! Quests and tasks of the day as variables, and as parts of a counter.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use octane_game::furniture::wired::{
     Aim, Check, Deed, Holder, Layout, Maker, Moments, Operand, Operation, Order, Origins, Pursuit,
@@ -8,8 +8,8 @@ use octane_game::furniture::wired::{
 };
 use octane_game::{
     Assignment, Command, Entry, Exercise, Headway, Held, ItemId, Keeper, OpenTo, PursuitDeed,
-    QuestHeadway, Settings, Syllabus, TaskHeadway, VariableEntry, VisitId, WiredCommand,
-    WiredRules,
+    QuestHeadway, Settings, Syllabus, TaskHeadway, ToolWish, VariableEntry, VisitId, WebCall,
+    WebSort, WiredCommand, WiredRules,
 };
 use octane_runtime::Room as _;
 
@@ -407,4 +407,91 @@ fn a_counter_beside_a_task_begins_at_nothing_every_day() {
         tick(&mut stage.room);
     }
     assert_eq!(told(&mut stage, visit, "say", &ear), [""; 0]);
+}
+
+/// What somebody has had of the counter since the day before.
+const YESTERDAY: Held = Held {
+    number: Some(7),
+    since: 50,
+    changed: 60,
+};
+
+/// Whether what has just changed was this before.
+fn was(sought: i32) -> Setup {
+    let what = Subject {
+        variable: Some(Variable::BuiltIn("@event.variable_update.old_value".into())),
+        holder: Holder::Context,
+        ..Subject::default()
+    };
+    wants(
+        false,
+        Check::Compares {
+            what,
+            order: Order::Same,
+            with: number(sought),
+            quantifier: Quantifier::All,
+        },
+    )
+}
+
+#[test]
+fn a_program_is_told_what_a_counter_is_today() {
+    let daily = Setup::Pursuit(Pursuit::new(Aim::Task, "", "", 0));
+    let mut stage = stage(&[&[counter(), daily]], &[(3, BOX, YESTERDAY)]);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let hears = Arc::clone(&told);
+    let call = WebCall::new(move |room| {
+        let points = room.variables().remove(0);
+        let mut told = hears.lock().unwrap();
+        told.push(room.value_of(&points, WebSort::Users, 3).unwrap());
+        told.extend(
+            room.holders(&points, WebSort::Users)
+                .iter()
+                .map(|one| one.1),
+        );
+    });
+    stage.room.apply(WiredCommand::Browse(call).into());
+    // When it was changed is what is written down.
+    let today = Held {
+        number: Some(0),
+        ..YESTERDAY
+    };
+    assert_eq!(*told.lock().unwrap(), [today; 2]);
+}
+
+#[test]
+fn whoever_looks_is_told_what_a_counter_is_today() {
+    let daily = Setup::Pursuit(Pursuit::new(Aim::Task, "", "", 4));
+    let mut stage = stage(&[&[counter(), daily]], &[(1, BOX, YESTERDAY)]);
+    let (owner, own) = stage.enter_owner();
+    let mut looks = |id: i32| {
+        news(&own);
+        let ask = ToolWish::ShowHolders(format!("user:{id}"));
+        stage.room.apply(WiredCommand::Tool(owner, ask).into());
+        news(&own)
+    };
+    assert_eq!(looks(BOX), ["the last of its holders: 1=0"]);
+    let reached = looks(part(3));
+    assert_eq!(reached, ["the last of its holders: 1=0"], "nor is a part");
+}
+
+#[test]
+fn what_a_counter_was_when_it_is_taken_is_what_it_was_that_day() {
+    let daily = Setup::Pursuit(Pursuit::new(Aim::Task, "", "", 0));
+    let stacks: &[&[Setup]] = &[
+        &[counter(), daily],
+        &[says("take"), effect(Deed::Take(of(BOX)))],
+        &[watches(BOX), was(0), effect(tells("nothing"))],
+        &[watches(BOX), was(7), effect(tells("seven"))],
+    ];
+    let mut one = stage(stacks, &[(2, BOX, YESTERDAY)]);
+    let (visit, ear) = enter(&mut one, Headway::default());
+    assert_eq!(told(&mut one, visit, "take", &ear), ["nothing"]);
+    // And so it is if it is taken from everybody at once.
+    let mut all = stage(stacks, &[(2, BOX, YESTERDAY)]);
+    let (_, ear) = enter(&mut all, Headway::default());
+    let (owner, _) = all.enter_owner();
+    let clears = ToolWish::Clear("user:10".to_owned());
+    all.room.apply(WiredCommand::Tool(owner, clears).into());
+    assert_eq!(whispers(&ear), ["nothing"]);
 }

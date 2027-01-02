@@ -228,8 +228,8 @@ pub fn taken_apart(code: &str) -> Vec<Piece> {
             let digits = after.get(from..to.min(digits)).unwrap_or_default();
             digits.parse().unwrap_or(0)
         };
-        // With one digit less it has two for what it is.
-        let start = if digits == 5 { 2 } else { 3 };
+        // With less it has two for what it is, and with four none for its place.
+        let start = if digits < 6 { 2 } else { 3 };
         let id: i32 = part(0, start);
         pieces.push(Piece {
             id: if letter == 't' {
@@ -274,6 +274,8 @@ mod tests {
     fn an_older_badge_is_taken_apart_as_well() {
         let old = taken_apart("b01024s05133t07012");
         assert_eq!(old, [piece(1, 2, 4), piece(5, 13, 3), piece(107, 1, 2)]);
+        let placeless = taken_apart("b0503Xs09114");
+        assert_eq!(placeless, [piece(5, 3, 0), piece(9, 11, 4)]);
     }
 
     #[test]

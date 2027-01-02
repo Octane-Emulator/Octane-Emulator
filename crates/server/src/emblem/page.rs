@@ -51,7 +51,8 @@ pub struct Emblems {
     guard: Guard,
     known: Mutex<Known>,
     turns: Mutex<HashMap<i32, Vec<Instant>>>,
-    /// Held while something is made, so that nobody has more than they may.
+    /// Held while something is made, drawn anew or thrown away, so that nobody has more than they may and two at once do
+    /// not lose a badge.
     making: Mutex<()>,
 }
 
@@ -411,6 +412,7 @@ impl Emblems {
     fn update(&self, user: i32, before: &str, sent: Sent) -> Result<WebReply, Refusal> {
         self.may_go_on(user)?;
         let terms = self.terms()?;
+        let making = self.making.lock().unwrap_or_else(PoisonError::into_inner);
         let own = self.own(user, before)?;
         let picture = drawing::read(&sent.picture)?;
         let emblem = Emblem {
@@ -427,6 +429,7 @@ impl Emblems {
             let error = "Could not update the badge.";
             return Err(Refusal::known(500, "db_error", error));
         }
+        drop(making);
         self.retell(Some(before), Some(&emblem));
         self.pass_on(user, None);
         throw_away(&terms, before);
@@ -436,12 +439,14 @@ impl Emblems {
     fn delete(&self, user: i32, code: &str) -> Result<WebReply, Refusal> {
         self.may_go_on(user)?;
         let terms = self.terms()?;
+        let making = self.making.lock().unwrap_or_else(PoisonError::into_inner);
         let own = self.own(user, code)?;
         if let Err(error) = self.store.drop_emblem(&own) {
             tracing::error!(user, %error, "a badge that somebody has drawn is not done away with");
             let error = "Could not delete the badge.";
             return Err(Refusal::known(500, "db_error", error));
         }
+        drop(making);
         self.retell(Some(code), None);
         self.pass_on(user, None);
         throw_away(&terms, code);

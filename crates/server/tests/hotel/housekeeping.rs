@@ -778,6 +778,10 @@ async fn sheets_cover_what_is_nobodys_business() {
         ["rank:1:1:0:User", "rank:5:1:0:Helper", "rank:7:1:1:Boss"]
     );
     assert_eq!(rows[0], ["acc_housekeeping", "", "2", "0", "1", "1"]);
+    let (columns, rows) = pause(&mut boss, "user.punishments", 4, false)
+        .await
+        .unwrap();
+    assert_eq!((columns.len(), rows.len()), (1, 1));
     let why = pause(&mut boss, "user.private", 40, false).await;
     assert_eq!(why, Err("housekeeping.error.user_not_found".to_owned()));
     for (name, target) in [("user.chat", 0), ("user.shoes", 3)] {

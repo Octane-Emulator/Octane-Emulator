@@ -17,6 +17,8 @@ pub enum Sheet {
     Names,
     /// What was done to somebody.
     Sanctions,
+    /// How often anything was done to somebody, whoever did it and with what.
+    Punishments,
     /// What staff have noted about somebody.
     Notes,
     /// The rank somebody has for a while. It has no names of ranks yet.
@@ -49,6 +51,7 @@ impl Sheet {
             "user.clones" => Self::Doubles,
             "user.names" => Self::Names,
             "user.sanctions" => Self::Sanctions,
+            "user.punishments" => Self::Punishments,
             "user.notes" => Self::Notes,
             "user.temp_rank" => Self::TemporaryRank,
             "user.guide_tours" => Self::ToursOf,
@@ -79,6 +82,7 @@ impl Sheet {
                 "trade_locked_until",
                 "mute_minutes",
             ],
+            Self::Punishments => &["count"],
             Self::Notes => &["note_id", "note", "staff", "staff_id", "time"],
             Self::TemporaryRank => &[
                 "rank",
@@ -131,6 +135,9 @@ impl Sheet {
     /// Whether the window is told when it cannot be read. The others are empty then.
     #[must_use]
     pub const fn fails(self) -> bool {
-        matches!(self, Self::Notes | Self::ToursOf | Self::Guides)
+        matches!(
+            self,
+            Self::Punishments | Self::Notes | Self::ToursOf | Self::Guides
+        )
     }
 }

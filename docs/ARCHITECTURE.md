@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 78 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1516 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1520 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 20 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2084 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 2088 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1464,8 +1464,13 @@ keeps the name it was said under.
 `golden/namings.txt` holds 674 answers of the emulator's own classes: names that can be had and that cannot, how many days are left, and what comes
 of paying. All agree.
 
+As in Habbo, the name somebody had can be kept for them (`users.name_change.reserved_names`, 0 by default): nobody else takes it in the hotel,
+through a website or with a new account, until they let it go. Once as many are kept as can be, they cannot pay for another name before they do.
+A change that was given to them goes through all the same. `users_reserved_names` has them, and those of an account that is gone are free.
+
 | | The emulator | Here |
 |---|---|---|
+| The name somebody had before | is free at once | can be kept for them |
 | Paying | is given back when the permission cannot be written down | is one change with the permission |
 | Taking a name, with rooms and the log of it | are changes by themselves | is one change |
 | Somebody who says their own name again in a room | hears it alone | everybody there does, and nothing is different for them |
@@ -1539,6 +1544,7 @@ code, so that no client shows the old one. `/api/badges/custom/texts` has what a
 | Paying, the row and the badge | one after the other, and money is given back when the row fails | all of it or nothing |
 | Somebody who has too little | is charged before the file is written | the file is written first, and goes again |
 | A picture that is only grey | becomes lighter: Java reads grey otherwise than colour | stays as it is. No client sends one |
+| Somebody draws one anew twice at once | may lose the badge | has the last of them |
 | A file with a wrong checksum | is read | is not |
 | An error of the database when the codes of badges are read | leaves the texts empty until the hotel opens again | is one, and it is asked again |
 
@@ -1679,6 +1685,10 @@ Nobody has tried any of it in a real client.
 People can watch `YouTube` together in a room ([`cinema/`](../crates/server/src/cinema/mod.rs)). Its owner says whether that is done there, whoever has
 rights puts something on, and it goes when they leave. The hotel only passes on what is on and who is watching; it is the clients that show it.
 Screens, which are furniture, have nothing to do with it.
+
+The picnic show of the New Year ([`picnic.rs`](../crates/server/src/picnic.rs)) is passed on in the same way, and is not in the Java: with
+`:picnicshow` the owner of a room, or staff from level 4 up in any room, have the clients of everybody in it play a minute of fireworks (10332 asks,
+10331 tells). Whoever comes in during that minute is told how long it has been on, and sees the rest. Nothing of it is stored.
 
 A line of chat can be translated ([`translation/`](../crates/server/src/translation/mod.rs)). **It goes to Google for that**, by its page for everybody,
 unless `translate.google.enabled` is 0, which it is not to begin with. Two threads do the asking and 32 texts can wait for them, so the
@@ -1906,6 +1916,9 @@ wall that ends has only its first drawing; and `overlay` adds up.
 | The back of the hair, and sleeves, that the list of what is in which bundle leaves out | are missing on photos | are looked for in the bundles that have something else with the same number, as clients have loaded the bundle of the hair or the shirt |
 | Pictures from elsewhere on photos | anything Java reads | PNG, GIF and JPEG; a JPEG may differ by a shade, and grey ones are as they look |
 | How long pictures from elsewhere may take | one that is begun in time may take all of `camera.render.fetch.budget_ms` once more | all of them together take no longer than that |
+| A drawing that was not there, and a list of what is in which bundle that is written anew | is not looked for, or read, again until the hotel is opened anew | is looked for again within two minutes; the list is read again with the next photo |
+| A GIF that only has the part of it that there is something of | is that part, stretched | is all of it, as clients show it |
+| A room with more than 64 planes in sight, or a floor of more than 32 by 32 squares | has no photo, or a floor without a pattern | may have 512, and has the pattern up to 64 by 64 |
 | A photo in the room of whoever reports it | is looked for in the room | is looked for in the database |
 | A picture that is being written | is there half until it is done, and two of one room at once are mixed up | is written beside the old one and takes its place once it is whole |
 
@@ -1996,6 +2009,7 @@ needs that: here there are thirty small things that each ask one question.
 | says `Polaris 4.1.0` | says `Octane` | it is not that version |
 | takes all furniture out of a room for "Kick all", and leaves the people | shows the people out, but for its owner and staff, as `:kickall` does | that is what the button says, and what it asks before it does it |
 | deletes a room at once | says so once everybody is out and it is gone | the room is owned by its shard |
+| suggests a punishment for a ticket by the sanctions of the moderation tool alone, which mutes, kicks and bans from the window are not | has a sheet `user.punishments` that counts all of them | otherwise it suggests the first step for ever |
 | lets the ranks that are over end wherever they are | looks once more before it does | they may have been given anew just now |
 
 Whether the hotel is closed is said here or with `:maintenance`. The window counts down first, tells everybody how
@@ -2067,6 +2081,7 @@ databases with rows in them that go wrong in every way that the lists have, a ne
 | | The emulator | Here |
 |---|---|---|
 | The report | is in `logging`, below where it is started | is in `logging`, beside `config.ini` |
+| Furniture that is for sale, a disc in a jukebox, and what is written down of a sale | are taken for rows that go wrong, each time the hotel opens | are as they should be, and not said. Furniture of nobody that is not for sale still is |
 | An old hotel without an index on whose furniture something is | stays slow, and nothing is said | gets one when it opens |
 
 **What is over is cleared away** when the hotel opens, as the emulator does it: mutes and bans of rooms that have ended, favourites that are no longer there, and effects that have run out while nobody was in (`begin_anew`).
@@ -3728,6 +3743,7 @@ not unless it says so. It has nothing to do with wired but for the window for it
 | Whoever is moved by an effect and so walks onto something that has them moved again, and so on | ends when it is too deep, as here, or once so much was done | ends when it is too deep, however long |
 | Stacks that call each other more than ten deep | end without a word | end, and that is noted |
 | A pet that looks for its way to furniture | is not counted | is counted as work |
+| Walking onto furniture, for the trigger that waits for it | is the first step onto it | is that, or each step on it if the box says so: a number on its form and `eachStep` in its text, as the client of Habbo has it. A box that does not say so looks as the emulator's does |
 | Why an effect cannot wait | names the class of the box | names the box |
 | How deep the room is in something, in the monitor | is what it is in the middle of just then | is nothing, as it answers between two things |
 | Lines in the log that are long, in letters that take several bytes | are 200 all the same, which is more than a packet of ours holds | are fewer, from about 100 on |
@@ -3837,6 +3853,7 @@ yet. One thread draws them. What somebody has just made goes before those; when 
 
 | | The emulator | Here |
 |---|---|---|
+| A badge from long ago, whose code has a digit less for each part | has no picture, and is not on photos | has one, and is |
 | Parts whose folder is missing as the hotel opens | can be put right with `:update_guildparts` | need the hotel to be opened again |
 | The file | is what Java makes of the picture | has the same pixels, packed otherwise |
 

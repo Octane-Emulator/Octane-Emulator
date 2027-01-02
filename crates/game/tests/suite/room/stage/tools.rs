@@ -90,7 +90,9 @@ pub(super) fn in_words(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         _ => {
             let rest = body.peek_rest();
-            format!("holders in {} bytes", rest.len())
+            let (_, last) = rest.split_last_chunk::<8>().unwrap();
+            let number = |at: usize| i32::from_be_bytes(last[at..at + 4].try_into().unwrap());
+            format!("the last of its holders: {}={}", number(0), number(4))
         }
     }
 }

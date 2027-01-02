@@ -50,6 +50,42 @@ impl BadgeCode {
     pub fn parts(&self) -> &[Part] {
         &self.0
     }
+
+    /// A code from long ago, such as `b01024s05133t07012` or `b0503Xs09114`.
+    ///
+    /// It has two digits for the element, and `t` is a symbol whose number is a hundred more. Without a place there is an
+    /// `X`, or nothing, and the part goes to the first place. `None` for anything else, codes of today included.
+    #[must_use]
+    pub fn older(code: &str) -> Option<Self> {
+        let mut parts = Vec::new();
+        let mut rest = code.as_bytes();
+        while let [letter, after @ ..] = rest {
+            let digits = after.iter().take_while(|sign| sign.is_ascii_digit());
+            let (digits, after) = after.split_at_checked(digits.count())?;
+            let (family, more) = match letter {
+                b'b' => (Family::Base, 0),
+                b's' => (Family::Symbol, 0),
+                b't' => (Family::Symbol, 100),
+                _ => return None,
+            };
+            let (place, after) = match (digits, after) {
+                (&[.., place], _) if digits.len() == 5 => (number(&[place])?, after),
+                (_, [b'X', after @ ..]) if digits.len() == 4 => (0, after),
+                _ if digits.len() == 4 => (0, after),
+                _ => return None,
+            };
+            parts.push(Part {
+                family,
+                element: number(digits.get(..2)?)? + more,
+                colour: number(digits.get(2..4)?)?,
+                place: Place::of(place),
+            });
+            rest = after;
+        }
+        (1..=MOST_PARTS)
+            .contains(&parts.len())
+            .then_some(Self(parts))
+    }
 }
 
 impl FromStr for BadgeCode {

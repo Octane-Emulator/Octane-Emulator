@@ -184,7 +184,9 @@ impl<C: Client> Room<C> {
         if is_borrowed || self.wired.own_maker(id, holder).is_none() {
             return 0;
         }
-        let held: Vec<(Keeper, Held)> = self.wired.values.of(id).collect();
+        let held = self.wired.values.of(id);
+        let held = held.map(|one| self.as_of_today(id, one));
+        let held: Vec<(Keeper, Held)> = held.collect();
         let tables = self.wired.values.tables_of(id).into_iter();
         let nothing = |(keeper, _)| (keeper, Held::default());
         let is_table = self.makes_tables(id, holder);

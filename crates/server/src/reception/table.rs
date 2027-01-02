@@ -10,6 +10,7 @@ use super::records::{
     Renaming, Reset, Story, Template, Trait,
 };
 use crate::bundle::table::make_over;
+use crate::naming::table::{has_name, is_kept, keep_name};
 use crate::store::{MySqlStore, StoreError, if_there};
 
 const HOLDER: &str = "SELECT id, username, password, `rank`, access_token_version, mail, \
@@ -182,8 +183,12 @@ impl ReceptionRecords for MySqlStore {
             Trait::Name => "SELECT 1 FROM users WHERE username = ? LIMIT 1",
             Trait::Mail => "SELECT 1 FROM users WHERE mail = ? LIMIT 1",
         };
-        let found: Option<i32> = self.conn()?.exec_first(question, (value,))?;
-        Ok(found.is_some())
+        let mut conn = self.conn()?;
+        let found: Option<i32> = conn.exec_first(question, (value,))?;
+        if found.is_some() || what != Trait::Name {
+            return Ok(found.is_some());
+        }
+        is_kept(&mut conn, value, 0)
     }
 
     fn is_of_another(&self, what: Trait, value: &str, user: i32) -> Result<bool, StoreError> {
@@ -193,8 +198,12 @@ impl ReceptionRecords for MySqlStore {
             }
             Trait::Mail => "SELECT 1 FROM users WHERE mail = ? AND id <> ? LIMIT 1",
         };
-        let found: Option<i32> = self.conn()?.exec_first(question, (value, user))?;
-        Ok(found.is_some())
+        let mut conn = self.conn()?;
+        let found: Option<i32> = conn.exec_first(question, (value, user))?;
+        if found.is_some() || what != Trait::Name {
+            return Ok(found.is_some());
+        }
+        is_kept(&mut conn, value, user)
     }
 
     fn is_forbidden(&self, name: &str) -> Result<bool, StoreError> {
@@ -284,9 +293,30 @@ impl ReceptionRecords for MySqlStore {
         Ok(work.commit()?)
     }
 
-    fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError> {
+    fn rename(
+        &self,
+        user: i32,
+        name: &str,
+        now: i64,
+        pause: i64,
+        kept: i32,
+    ) -> Result<Renaming, StoreError> {
         let mut conn = self.conn()?;
         let mut work = conn.transaction(TxOpts::default())?;
+        let was: Option<String> = work.exec_first(
+            "SELECT username FROM users WHERE id = ? FOR UPDATE",
+            (user,),
+        )?;
+        if kept > 0 {
+            let count: Option<Option<i32>> = if_there(work.exec_first(
+                "SELECT COUNT(*) FROM users_reserved_names WHERE user_id = ? AND name <> ?",
+                (user, name),
+            ))?;
+            if count.flatten().unwrap_or(0) >= kept {
+                work.rollback()?;
+                return Ok(Renaming::Full);
+            }
+        }
         let renamed = work
             .exec_iter(
                 "UPDATE users SET username = ?, last_username_change = ?, auth_ticket = '', \
@@ -318,6 +348,10 @@ impl ReceptionRecords for MySqlStore {
             "UPDATE rooms_for_sale SET owner_name = ? WHERE user_id = ?",
             (name, user),
         ))?;
+        if let Some(was) = was.filter(|_| kept > 0) {
+            keep_name(&mut work, user, &was, now)?;
+        }
+        has_name(&mut work, user, name)?;
         work.exec_drop(END_FAMILIES, (user,))?;
         work.commit()?;
         Ok(Renaming::Done)
@@ -350,12 +384,17 @@ impl ReceptionRecords for MySqlStore {
              WHERE username = :name OR mail = :mail OR LOWER(username) = LOWER(:name) LIMIT 1",
             params! { "name" => &newcomer.name, "mail" => &newcomer.mail },
         )?;
-        Ok(other.map(|(name, mail)| {
-            let is_same = |one: &str, other: &str| one.to_lowercase() == other.to_lowercase();
-            Objection::Taken {
-                name: is_same(&name, &newcomer.name),
-                mail: mail.is_some_and(|mail| is_same(&mail, &newcomer.mail)),
-            }
+        let Some((name, mail)) = other else {
+            let is_kept = is_kept(&mut conn, &newcomer.name, 0)?;
+            return Ok(is_kept.then_some(Objection::Taken {
+                name: true,
+                mail: false,
+            }));
+        };
+        let is_same = |one: &str, other: &str| one.to_lowercase() == other.to_lowercase();
+        Ok(Some(Objection::Taken {
+            name: is_same(&name, &newcomer.name),
+            mail: mail.is_some_and(|mail| is_same(&mail, &newcomer.mail)),
         }))
     }
 

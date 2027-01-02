@@ -111,6 +111,7 @@ impl<C: Client> Room<C> {
             };
             let zone = &self.settings.wired.zone;
             let whole = self.wired.values.of(part.of);
+            let whole = whole.map(|one| self.as_of_today(part.of, one));
             let parts = whole.filter(|(keeper, _)| is_here(keeper));
             let parts = parts.filter_map(|(keeper, held)| {
                 let number = worked_out.value(&held, zone);
@@ -121,6 +122,7 @@ impl<C: Client> Room<C> {
         }
         if !self.wired.is_echo(id) {
             let held = self.wired.values.of(id);
+            let held = held.map(|one| self.as_of_today(id, one));
             return held.filter(|(keeper, _)| is_here(keeper)).collect();
         }
         match self.wired.echoed(id) {

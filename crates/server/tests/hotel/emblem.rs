@@ -118,6 +118,28 @@ async fn somebody_draws_a_badge_draws_it_anew_and_throws_it_away() {
 }
 
 #[tokio::test]
+async fn whoever_draws_one_anew_twice_at_once_keeps_it() {
+    let folder = Folder::new("emblems-at-once");
+    let (world, _client, pass) = hotel(&folder, 0).await;
+    let red = badge("Rood", [255, 0, 0, 255]);
+    let made = ask(&world, &pass, ("POST", CUSTOM), &red).await;
+    let one = format!("{CUSTOM}/{}", text(&made.body, "badgeId"));
+
+    let (first, second) = tokio::join!(
+        ask(&world, &pass, ("PUT", &one), &red),
+        ask(&world, &pass, ("PUT", &one), &red)
+    );
+    let mut answers = [first.status, second.status];
+    answers.sort_unstable();
+    assert_eq!(answers, [200, 404], "the other one is gone by then");
+    world.change(|tables| {
+        let drawn: Vec<String> = tables.emblems.iter().map(|one| one.code.clone()).collect();
+        assert_eq!(codes(tables), drawn);
+    });
+    assert_eq!(std::fs::read_dir(&folder.0).unwrap().count(), 1);
+}
+
+#[tokio::test]
 async fn a_badge_costs_what_it_costs() {
     let folder = Folder::new("paid-emblems");
     let (world, mut client, pass) = hotel(&folder, 15).await;

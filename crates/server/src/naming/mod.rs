@@ -2,7 +2,7 @@
 
 pub mod packet;
 pub mod records;
-mod table;
+pub(crate) mod table;
 
 use crate::house::Settings;
 
@@ -18,6 +18,8 @@ pub struct NamingCare {
     pub price: Option<i32>,
     /// How many days somebody keeps a name before they can pay for the next.
     pub pause: i64,
+    /// How many names they had before are kept from everybody else, or 0 to let those go.
+    pub kept: i32,
 }
 
 impl NamingCare {
@@ -28,6 +30,7 @@ impl NamingCare {
         Self {
             price: is_sold.then_some(price.max(0)),
             pause: pause.max(0),
+            kept: kept_names(settings),
         }
     }
 
@@ -53,6 +56,22 @@ impl NamingCare {
             Some(_) => None,
         }
     }
+}
+
+/// How many names that somebody had before are kept for them.
+pub(crate) fn kept_names(settings: &Settings) -> i32 {
+    settings
+        .number("users.name_change.reserved_names", 0)
+        .clamp(0, 100)
+}
+
+/// A name that somebody had before and nobody else can have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptName {
+    /// Its number.
+    pub id: i32,
+    /// The name.
+    pub name: String,
 }
 
 /// What is said of a name somebody would like.
@@ -101,6 +120,8 @@ pub enum Sale {
     Allowed = 4,
     /// It could not be written down.
     Failed = 5,
+    /// As many of their old names are kept as can be, and one has to go first.
+    Full = 6,
 }
 
 #[cfg(test)]
@@ -112,6 +133,7 @@ mod tests {
         let care = NamingCare {
             price: Some(5),
             pause: 2,
+            kept: 0,
         };
         let days = [0, 1, DAY, 2 * DAY - 1, 2 * DAY].map(|after| care.days_left(100, 100 + after));
         assert_eq!(days, [2, 2, 1, 1, 0]);

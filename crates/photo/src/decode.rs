@@ -96,14 +96,24 @@ fn gif(file: &[u8], fits: Fits<'_>) -> Result<Picture, NotAPicture> {
     let frame = decoder.next_frame_info().map_err(unreadable)?;
     let frame = frame.ok_or_else(|| unreadable("it is empty"))?;
     let (width, height) = (frame.width.into(), frame.height.into());
-    check((width, height), fits)?;
+    let corner = (frame.left.into(), frame.top.into());
     let is_laced = frame.interlaced;
+    let whole = (decoder.width().into(), decoder.height().into());
+    check((width, height), fits)?;
+    check(whole, fits)?;
     let bytes = frame_points(&mut decoder, (is_laced, height)).map_err(unreadable)?;
-    Ok(Picture {
+    let picture = Picture {
         width,
         height,
         points: points(&bytes, |point: Pixel| point),
-    })
+    };
+    // Only what there is something of may be in the file, with where that is. Clients show all of it.
+    if whole == (width, height) || whole.0 == 0 || whole.1 == 0 {
+        return Ok(picture);
+    }
+    let mut all = Picture::blank((whole.0.into(), whole.1.into()));
+    all.copy(&picture, corner);
+    Ok(all)
 }
 
 /// The points of the picture that comes next in a GIF, which may be laced and is this high.

@@ -110,6 +110,8 @@ struct Text {
     #[serde(skip_serializing_if = "Option::is_none")]
     trigger_mode: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    each_step: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     snapshots: Option<Vec<Watched>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     repeat_time: Option<i32>,
@@ -746,6 +748,9 @@ impl Source<'_> {
     fn trigger(&self, kind: TriggerKind) -> Trigger {
         match kind {
             TriggerKind::Says => Trigger::Says(self.keyword()),
+            TriggerKind::WalksOn if self.is_ticked(|text| &text.each_step) => {
+                Trigger::StepsOn(self.trigger_picks())
+            }
             TriggerKind::WalksOn => Trigger::WalksOn(self.trigger_picks()),
             TriggerKind::WalksOff => Trigger::WalksOff(self.trigger_picks()),
             TriggerKind::Clicks => Trigger::Clicks(self.trigger_picks()),
@@ -1724,6 +1729,10 @@ impl Text {
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
                 Self::with(picks)
             }
+            Trigger::StepsOn(picks) => Self {
+                each_step: Some(true),
+                ..Self::with(picks)
+            },
             Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                 let states = watch.states.iter().map(|(id, state)| Watched {
                     item_id: id.get(),

@@ -92,6 +92,7 @@ mod order;
 pub mod pages;
 pub mod permission;
 pub mod pet;
+pub mod picnic;
 pub mod poll;
 pub mod prize;
 pub mod profile;

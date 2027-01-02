@@ -9,6 +9,7 @@ use super::mail::MailCare;
 use super::robot::Turnstile;
 use super::signet::SealingCare;
 use crate::house::Settings;
+use crate::naming::kept_names;
 use crate::whisper::WhisperCare;
 use crate::wired::api::ApiCare;
 
@@ -77,6 +78,8 @@ pub struct ReceptionCare {
     pub reset_link: String,
     /// How many seconds it is at least between two names of the same person.
     pub between_names: i64,
+    /// How many names that somebody had before are kept for them.
+    pub kept_names: i32,
     /// What of the requests may be encrypted.
     pub whisper: WhisperCare,
     /// Whether what goes over the connections is sealed.
@@ -160,6 +163,7 @@ impl ReceptionCare {
             ),
             mail: MailCare::new(settings),
             reset_link: settings.text("password.reset.url", ""),
+            kept_names: kept_names(settings),
             between_names: settings
                 .number("rename.cooldown_days", 30_i64)
                 .max(0)

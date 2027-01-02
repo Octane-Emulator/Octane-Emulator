@@ -940,6 +940,17 @@ pub(super) struct Whereabouts(Vec<(Who, Position)>);
 impl<C: Client> Room<C> {
     /// Something has happened.
     pub(super) fn happen(&mut self, event: Event) {
+        let step = (event.cause == Cause::WalkedOn).then(|| Event {
+            cause: Cause::SteppedOn,
+            ..event.clone()
+        });
+        self.notice(event);
+        if let Some(step) = step {
+            self.notice(step);
+        }
+    }
+
+    fn notice(&mut self, event: Event) {
         if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
             return;
         }
@@ -1374,7 +1385,11 @@ impl<C: Client> Room<C> {
             let left = left.map(|item| item.item.id);
             let entered = entered.map(|item| item.item.id);
             if left == entered {
-                self.notice_footing(who, None, entered.filter(|_| is_new));
+                if is_new {
+                    self.notice_footing(who, None, entered);
+                } else if let Some(item) = entered.filter(|&item| self.is_told_of(who, item)) {
+                    self.happen(Event::new(Cause::SteppedOn, Some(who)).with(item));
+                }
                 continue;
             }
             self.come_onto(who, left, entered, |room| room.tread(who, from, to));
@@ -1405,25 +1420,25 @@ impl<C: Client> Room<C> {
         item.is_some_and(|item| item.definition.kind.nature.is_team_gate())
     }
 
+    /// Whether wired is told that somebody walks onto something. It is not of a tile that takes people somewhere, only of their
+    /// stepping off it, nor of what leaves them alone.
+    fn is_told_of(&self, who: Who, id: ItemId) -> bool {
+        let teleporter = self.teleporter_of(id);
+        let item = self.ground.arrangement.item(id);
+        !matches!(teleporter, Some(Teleporter::Tile | Teleporter::ClubTile))
+            && item.is_none_or(|item| item.definition.kind.noticed.begins)
+            && !self.is_harmless(who, id)
+    }
+
     /// Lets wired know that somebody is off something, or on something else, or both.
     fn notice_footing(&mut self, who: Who, left: Option<ItemId>, entered: Option<ItemId>) {
         for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
-            // It is not told of a tile that takes people somewhere, only of their stepping off it.
-            let is_silent = cause == Cause::WalkedOn
-                && item
-                    .and_then(|item| self.teleporter_of(item))
-                    .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
-            let is_unheard = |item| {
-                let item = self.ground.arrangement.item(item);
-                item.is_some_and(|item| !item.definition.kind.noticed.begins)
+            // It is never told of getting out of a trap.
+            let is_told = |item: &ItemId| match cause {
+                Cause::WalkedOff => !self.is_trap(*item),
+                _ => self.is_told_of(who, *item),
             };
-            // Nor of what leaves them alone, and never of getting out of a trap.
-            let is_silent = is_silent
-                || item.is_some_and(|item| match cause {
-                    Cause::WalkedOff => self.is_trap(item),
-                    _ => is_unheard(item) || self.is_harmless(who, item),
-                });
-            if let Some(item) = item.filter(|_| !is_silent) {
+            if let Some(item) = item.filter(is_told) {
                 self.happen(Event::new(cause, Some(who)).with(item));
                 if cause == Cause::WalkedOn {
                     self.notice_entry(who, item);

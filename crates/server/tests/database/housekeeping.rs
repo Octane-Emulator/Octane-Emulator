@@ -76,6 +76,7 @@ INSERT INTO wordfilter (`key`, replacement) VALUES ('rude', 'nice');
         (Sheet::Doubles, 1, 1),
         (Sheet::Names, 1, 1),
         (Sheet::Sanctions, 1, 1),
+        (Sheet::Punishments, 1, 1),
         (Sheet::Notes, 1, 1),
         (Sheet::TemporaryRank, 1, 1),
         (Sheet::ToursOf, 1, 1),
@@ -106,6 +107,30 @@ INSERT INTO wordfilter (`key`, replacement) VALUES ('rude', 'nice');
     let nobody = hotel.store.sheet(Sheet::Private, 9, NOW).unwrap();
     assert_eq!(nobody, None);
     assert_eq!(hotel.store.sheet(Sheet::VisitsTo, 9, NOW).unwrap(), None);
+}
+
+#[test]
+fn whatever_was_done_to_somebody_counts_once() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let count = |user| store_sheet(&hotel, Sheet::Punishments, user);
+    // One ban each, whether it is over or not.
+    assert_eq!([count(1), count(2), count(3)], [[["1"]], [["1"]], [["0"]]]);
+    hotel.run(
+        "
+INSERT INTO sanctions (habbo_id, sanction_level, reason, is_muted, mute_duration) VALUES (1, 2, 'Rude', '1', 3);
+INSERT INTO user_cautions (user_id, staff_id, type, reason, created_at) VALUES (1, 3, 'mute', 'Rude', 30);
+INSERT INTO sanctions (habbo_id, reason, trade_locked_until) VALUES (1, 'Scam', 1800000500);
+INSERT INTO sanctions (habbo_id, reason) VALUES (3, 'Before there were cautions');
+INSERT INTO housekeeping_log (timestamp, actor_id, actor_name, target_type, target_id, action, detail, success)
+    VALUES (1, 3, 'Bo', 'user', 1, 'user.mute', '', 1), (2, 3, 'Bo', 'user', 1, 'user.kick', '', 1),
+           (3, 3, 'Bo', 'user', 1, 'user.mute', '', 0), (4, 3, 'Bo', 'user', 1, 'user.ban', '', 1),
+           (5, 3, 'Bo', 'room', 1, 'user.kick', '', 1), (6, 3, 'Bo', 'user', 1, 'user.view_private', '', 1);
+",
+    );
+    // The ban, the caution that is a sanction too, the lock on trading, and a mute and a kick from the window.
+    assert_eq!([count(1), count(2), count(3)], [[["5"]], [["1"]], [["1"]]]);
 }
 
 fn store_sheet(hotel: &Fixture, sheet: Sheet, target: i32) -> Vec<Vec<String>> {

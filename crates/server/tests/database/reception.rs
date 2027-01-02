@@ -347,7 +347,7 @@ fn another_name_goes_on_their_rooms_and_not_twice_in_a_row() {
     let store = &hotel.store;
     let family = store.begin_family("family", 1, "10.0.0.1", (NOW, NOW + 100));
     family.unwrap();
-    let rename = |name, now| store.rename(1, name, now, 100).unwrap();
+    let rename = |name, now| store.rename(1, name, now, 100, 0).unwrap();
     assert_eq!(rename("Zoe", NOW), Renaming::Taken);
     assert_eq!(rename("Eve", NOW), Renaming::Done);
     assert_eq!(rename("Ida", NOW + 99), Renaming::TooSoon);
@@ -375,4 +375,32 @@ fn a_name_and_a_mail_can_be_of_another() {
     store.set_mail(2, "zoe@example.com").unwrap();
     let zoe = store.holder(2).unwrap().unwrap();
     assert_eq!((&*zoe.mail, zoe.renamed_at), ("zoe@example.com", 0));
+}
+
+#[test]
+fn a_name_that_is_kept_for_somebody_is_not_free() {
+    if Fixture::is_old() {
+        return;
+    }
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let rename = |user, name, now| store.rename(user, name, now, 0, 1).unwrap();
+    assert_eq!(rename(1, "Eve", NOW), Renaming::Done);
+    assert!(store.is_taken(Trait::Name, "ada").unwrap());
+    assert!(store.is_of_another(Trait::Name, "ada", 2).unwrap());
+    assert!(!store.is_of_another(Trait::Name, "ada", 1).unwrap());
+    let newcomer = newcomer("ADA", "new@example.com", 0);
+    assert_eq!(
+        store.objection(&newcomer, 0, false).unwrap(),
+        Some(Objection::Taken {
+            name: true,
+            mail: false
+        })
+    );
+    assert_eq!(rename(1, "Ida", NOW + 1), Renaming::Full);
+    assert_eq!(rename(1, "Ada", NOW + 1), Renaming::Done, "it is theirs");
+    let kept = "SELECT GROUP_CONCAT(name) FROM users_reserved_names";
+    assert_eq!(hotel.ask(kept), "Eve");
 }

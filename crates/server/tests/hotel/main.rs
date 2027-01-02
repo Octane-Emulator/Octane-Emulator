@@ -129,6 +129,7 @@ mod permission_memory;
 mod permissions;
 mod persons;
 mod pets;
+mod picnic;
 mod plants;
 mod polls;
 mod profile;

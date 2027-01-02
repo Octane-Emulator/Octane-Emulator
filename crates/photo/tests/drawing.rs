@@ -177,6 +177,9 @@ fn the_badge_of_a_guild_is_drawn_from_what_the_hotel_has_now() {
         hotel.assets.learn_badges(elements.clone());
         assert_eq!(hotel.draw(scene, None).unwrap().points, [looks; 8]);
     }
+    // A group from long ago has a code with a digit less.
+    let old = scene.replace("b001010", "b01010");
+    assert_eq!(hotel.draw(&old, None).unwrap().points, [BLUE; 8]);
 }
 
 /// A bundle with one drawing under each of these names, which is a single point of this colour.
@@ -229,6 +232,32 @@ fn the_back_of_the_hair_is_found_where_the_front_is() {
 }
 
 #[test]
+fn clothes_that_come_while_the_hotel_is_open_are_on_photos() {
+    let mut hotel = Hotel::new("clothes");
+    let folder = &hotel.folder;
+    let map = folder.join("map.json");
+    fs::write(folder.join("old.nitro"), bundle(BLUE, &["h_std_ch_1_2_0"])).unwrap();
+    let old = r#"{"id":"old","parts":[{"id":1,"type":"ch"}]}"#;
+    fs::write(&map, format!(r#"{{"libraries":[{old}]}}"#)).unwrap();
+    hotel.assets = Assets::new(Places {
+        figures: Some(folder.clone()),
+        figure_map: Some(map.clone()),
+        kept: 1 << 20,
+        longest: 1 << 20,
+        ..Places::default()
+    });
+    let shirt = |number: i32| {
+        let scene = format!(r#"{{"sprites":[{{"name":"h_std_ch_{number}_2_0","x":0,"y":0}}]}}"#);
+        hotel.draw(&scene, None).unwrap().points.first().copied()
+    };
+    assert_eq!(shirt(1), Some(BLUE));
+    fs::write(folder.join("new.nitro"), bundle(RED, &["h_std_ch_2_2_0"])).unwrap();
+    let new = r#"{"id":"new","parts":[{"id":2,"type":"ch"}]}"#;
+    fs::write(&map, format!(r#"{{"libraries":[{old},{new}]}}"#)).unwrap();
+    assert_eq!(shirt(2), Some(RED));
+}
+
+#[test]
 fn there_is_no_photo_when_the_time_is_up() {
     let hotel = Hotel::new("late");
     let scene = r#"{"sprites":[{"name":"flag","x":0,"y":0}]}"#;
@@ -261,6 +290,22 @@ fn a_scene_is_read_as_clients_may_write_it() {
     }
     let many = read(r#"{"sprites":[{},{},{},{}]}"#);
     assert_eq!(many, Err(NotAScene::TooMany("sprites")));
+}
+
+#[test]
+fn a_gif_is_as_large_as_it_says_and_not_as_what_is_in_it() {
+    let mut file = Vec::new();
+    let mut encoder = gif::Encoder::new(&mut file, 3, 2, &[255, 0, 0, 0, 0, 255]).unwrap();
+    let mut frame = gif::Frame::from_indexed_pixels(2, 1, vec![0, 1], None);
+    (frame.left, frame.top) = (1, 1);
+    encoder.write_frame(&frame).unwrap();
+    drop(encoder);
+    let picture = Picture::read(&file, |_, _| true).unwrap();
+    assert_eq!((picture.width, picture.height), (3, 2));
+    let rows = [[[0; 4]; 3], [[0; 4], RED, BLUE]];
+    assert_eq!(picture.points, rows.as_flattened());
+    let refused = Picture::read(&file, |width, _| width < 3);
+    assert!(matches!(refused, Err(NotAPicture::Size(3, 2))));
 }
 
 #[test]

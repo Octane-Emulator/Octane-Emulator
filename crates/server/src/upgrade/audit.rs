@@ -26,6 +26,27 @@ const SHOWN: usize = 3;
 const LONGEST_VALUE: usize = 160;
 const LONGEST_ERROR: usize = 300;
 
+/// Rows that the emulator's list takes for wrong and that the hotel itself makes, each with what is asked besides so that
+/// they are left out. `c` is the table that is looked through.
+const AS_IT_SHOULD: [(&str, &str); 5] = [
+    // What is for sale belongs to nobody until it is sold or taken back. Nobody else has anything of his.
+    (
+        "items.owner",
+        "NOT (c.`user_id` = -1 AND EXISTS (SELECT 1 FROM `marketplace_items` m \
+         WHERE m.`item_id` = c.`id` AND m.`state` <> 2))",
+    ),
+    // A disc in a jukebox is in no room.
+    (
+        "items.room",
+        "NOT (c.`room_id` = -1 AND EXISTS (SELECT 1 FROM `trax_playlist` t WHERE t.`item_id` = c.`id`))",
+    ),
+    // What is sold stays written down. It may be used up since, or sold again, and who sold it may be gone.
+    ("marketplace.item", SOLD),
+    ("marketplace.user", SOLD),
+    ("duplicates.marketplace-item", SOLD),
+];
+const SOLD: &str = "c.`state` <> 2";
+
 /// The keys the database sees to itself.
 const KEYS: &str = "SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME \
      FROM information_schema.KEY_COLUMN_USAGE \
@@ -269,6 +290,12 @@ fn listed(columns: &[String], write: impl Fn(&str) -> String, between: &str) -> 
     columns.collect::<Vec<_>>().join(between)
 }
 
+/// What is asked besides of one of the list, if anything.
+fn besides(id: &str) -> Option<&'static str> {
+    let mut known = AS_IT_SHOULD.iter();
+    known.find(|(check, _)| *check == id).map(|(_, it)| *it)
+}
+
 impl Relation {
     /// The rows that belong to nobody.
     fn rows(&self) -> String {
@@ -289,6 +316,7 @@ impl Relation {
             there
                 .chain(owned)
                 .chain(gone)
+                .chain(besides(&self.id).map(str::to_owned))
                 .collect::<Vec<_>>()
                 .join(" AND ")
         )
@@ -329,8 +357,14 @@ impl Relation {
 }
 
 impl Alone {
+    /// The rows of which no two may be the same.
+    fn rows(&self) -> String {
+        let besides = besides(&self.id).map(|it| format!(" WHERE {it}"));
+        format!("{} c{}", quoted(&self.table), besides.unwrap_or_default())
+    }
+
     fn find(&self, asker: &mut Asker<'_>) -> Result<Option<Finding>, mysql::Error> {
-        let (table, columns) = (quoted(&self.table), listed(&self.columns, quoted, ", "));
+        let (table, columns) = (self.rows(), listed(&self.columns, quoted, ", "));
         let count = asker.ask(&format!(
             "SELECT COUNT(*) AS duplicate_groups, COALESCE(SUM(group_size - 1), 0) AS affected_rows FROM (\
              SELECT COUNT(*) AS group_size FROM {table} GROUP BY {columns} HAVING COUNT(*) > 1) duplicate_sets"
