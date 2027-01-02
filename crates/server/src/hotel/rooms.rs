@@ -43,6 +43,7 @@ use crate::knowledge::Texts;
 use crate::link::{self, Networks};
 use crate::looks::Fitting;
 use crate::newcomer::pointer;
+use crate::picnic::Show;
 use crate::raid::Guard;
 use crate::raid::packet::may_protect;
 use crate::room::door::{self, Turned};
@@ -236,6 +237,8 @@ pub(super) struct OpenRoom {
     pub(super) amendments: HashMap<i32, Amendment>,
     /// The video that is on, and who is watching.
     pub(super) cinema: Cinema,
+    /// The picnic show that somebody has had played last.
+    pub(super) picnic: Option<Show>,
     /// Which place among what is on loan in it the next thing has.
     pub(super) next_loan: u16,
     /// How it is being closed, if it is. Nobody gets in any more.
@@ -822,6 +825,7 @@ impl Hotel {
                 &mut guest.account,
                 (open, self.house.raids.is_on),
                 rights,
+                now,
             ),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
@@ -899,6 +903,7 @@ impl Hotel {
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
                 cinema: Cinema::default(),
+                picnic: None,
                 next_loan,
                 closing: None,
             },
@@ -1360,6 +1365,7 @@ fn afterword(
     account: &mut Account,
     (open, looks_out): (&OpenRoom, bool),
     rights: Rights,
+    now: Moment,
 ) -> Vec<Packet> {
     let pads = soundboard.settings_for(&account.rank, open.record.soundboard);
     // The tour is where it is quiet.
@@ -1372,7 +1378,10 @@ fn afterword(
     let room = open.record.id;
     let button = looks_out.then(|| may_protect(room, rights == Rights::Owner));
     let button = button.and_then(Result::ok);
+    let picnic = open.picnic.as_ref();
+    let picnic = picnic.and_then(|show| show.for_latecomers(room, now.instant));
     super::cinema::on_entry(open)
+        .chain(picnic.and_then(Result::ok))
         .chain(pads.ok())
         .chain(button)
         .chain(sight)

@@ -54,6 +54,7 @@ fn names_are_judged_as_the_emulator_does() {
                 let care = NamingCare {
                     price: Some(1),
                     pause: number(row[3]).into(),
+                    kept: 0,
                 };
                 let days = care.days_left(number(row[1]).into(), number(row[2]).into());
                 assert_eq!(days, number(row[4]), "{line}");
@@ -62,6 +63,7 @@ fn names_are_judged_as_the_emulator_does() {
                 let care = NamingCare {
                     price: price(row[1]),
                     pause: 30,
+                    kept: 0,
                 };
                 let [cost, money] = [1, 3].map(|at| number(row[at]));
                 let sale = match care.refuses(row[4] == "1", number(row[2])) {

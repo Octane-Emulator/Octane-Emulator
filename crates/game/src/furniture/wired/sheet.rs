@@ -684,6 +684,8 @@ impl Sheet {
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
                 Self::with(picks)
             }
+            // The emulator sends no number at all where this is not ticked, and the client takes that for no.
+            Trigger::StepsOn(picks) => Self::with(picks).and(&[1]),
             Trigger::Toggled(watch) | Trigger::Changed(watch) => Self {
                 picks: watch.states.iter().map(|&(id, _)| id).collect(),
                 furni_sources: vec![watch.source.number()],

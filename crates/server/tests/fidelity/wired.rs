@@ -903,7 +903,13 @@ impl Bench {
                     || has_stray_number(&setup, &String::from_utf8_lossy(&body))
                     || has_stray_options(&setup, &String::from_utf8_lossy(&body))
                     || has_stray_source(&setup, &sources.unwrap_or_default());
-                self.setup = setup;
+                // That each step counts is more than the emulator can have a box say.
+                self.setup = match setup {
+                    Setup::Trigger(Trigger::StepsOn(picks)) => {
+                        Setup::Trigger(Trigger::WalksOn(picks))
+                    }
+                    setup => setup,
+                };
                 self.is_fresh = false;
                 Some(sheet::saved())
             }

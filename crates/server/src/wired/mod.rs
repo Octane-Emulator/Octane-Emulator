@@ -268,9 +268,26 @@ pub(crate) fn setups(
 
 #[cfg(test)]
 mod tests {
-    use octane_game::{Held, Keeper};
+    use octane_game::furniture::wired::{Picks, Setup, Trigger};
+    use octane_game::{Arrangement, Held, Keeper};
 
-    use super::dated;
+    use super::{dated, stored};
+
+    #[test]
+    fn whether_each_step_counts_is_kept() {
+        let back = |trigger: Trigger| {
+            let setup = Setup::Trigger(trigger);
+            let text = stored::write(&setup);
+            let read = stored::read(setup.kind(), &text, &Arrangement::default());
+            assert_eq!(read, Some(setup), "{text}");
+            text.contains("eachStep")
+        };
+        assert!(back(Trigger::StepsOn(Picks::default())));
+        assert!(
+            !back(Trigger::WalksOn(Picks::default())),
+            "as the emulator has it"
+        );
+    }
 
     #[test]
     fn what_has_no_time_was_got_just_now_but_by_the_room() {

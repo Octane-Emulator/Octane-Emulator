@@ -15,6 +15,7 @@ const SEEN_AS: u16 = 2182;
 const USER_DATA: u16 = 2725;
 const OFFER: u16 = 10_317;
 const SOLD: u16 = 10_319;
+const KEPT: u16 = 10_329;
 
 fn hotel(tables: &mut Tables) {
     rooms(tables);
@@ -87,6 +88,7 @@ async fn another_name_is_paid_for_once() {
         naming: NamingCare {
             price: Some(15),
             pause: 30,
+            kept: 0,
         },
         ..World::house()
     };
@@ -105,4 +107,49 @@ async fn another_name_is_paid_for_once() {
     world
         .keeps(|tables| tables.money.get(&(1, -1)).copied(), Some(5))
         .await;
+}
+
+#[tokio::test]
+async fn an_old_name_is_nobody_elses_until_it_is_let_go() {
+    let house = House {
+        naming: NamingCare {
+            price: Some(0),
+            pause: 0,
+            kept: 1,
+        },
+        ..World::house()
+    };
+    let world = World::open(house, |tables| {
+        hotel(tables);
+        with(tables, 2, |account| account.may_change_name = true);
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    ask(&mut one, 3950, "Grace").await;
+    one.until(CHECKED).await;
+    ask(&mut one, 2977, "Grace").await;
+    one.until(RENAMED).await;
+    one.say(10_328, |_| ()).await;
+    let told = one.until(KEPT).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!(body.read_i32().unwrap(), 1, "how many can be");
+    assert_eq!(body.read_i32().unwrap(), 1, "how many are");
+    let kept = body.read_i32().unwrap();
+    let old = body.read_string().unwrap().into_owned();
+
+    ask(&mut two, 3950, &old).await;
+    assert_eq!(number(&two.until(CHECKED).await), 5);
+    // Nobody lets go of what is somebody else's.
+    two.say(10_330, |body| body.write_i32(kept)).await;
+    assert_eq!(two.until(KEPT).await[..], [0, 0, 0, 1, 0, 0, 0, 0]);
+    ask(&mut two, 3950, &old).await;
+    assert_eq!(number(&two.until(CHECKED).await), 5);
+    // There is no place for another.
+    one.say(10_318, |_| ()).await;
+    assert_eq!(number(&one.until(SOLD).await), 6);
+
+    one.say(10_330, |body| body.write_i32(kept)).await;
+    assert_eq!(one.until(KEPT).await[..], [0, 0, 0, 1, 0, 0, 0, 0]);
+    ask(&mut two, 3950, &old).await;
+    assert_eq!(number(&two.until(CHECKED).await), 0);
 }

@@ -10,7 +10,7 @@ use octane_server::upgrade::{
 use crate::fixture::{Fixture, OLD_SCHEMA, SCHEMA};
 
 /// How many there are, and the first of them, which makes a new database.
-const COUNT: usize = 306;
+const COUNT: usize = 307;
 
 const HISTORY: &str = "SELECT COUNT(*) FROM flyway_schema_history";
 
@@ -309,7 +309,7 @@ fn a_new_database_is_made_and_kept_up() {
         return;
     };
     let status = upgrade::status(&hotel.access()).unwrap();
-    assert_eq!(status, "Schema state: EMPTY\nPending migrations: 306\n");
+    assert_eq!(status, "Schema state: EMPTY\nPending migrations: 307\n");
     let upgraded = bring(&hotel).unwrap();
     assert_eq!((upgraded.taken_over, upgraded.run.len()), (None, COUNT));
     assert_eq!(hotel.ask(HISTORY), COUNT.to_string());
@@ -350,7 +350,9 @@ fn larger_photos(hotel: &Fixture) {
                 "REPLACE INTO emulator_settings (`key`, `value`) VALUES ('camera.render.limits.{name}', '{value}');\n"
             ));
         }
-        forget(hotel, "'20270101100000'");
+        // The one after it makes a table, which would show that all before it have been run.
+        hotel.run("DROP TABLE users_reserved_names;\n");
+        forget(hotel, "'20270101100000', '20270101110000'");
         bring(hotel).unwrap();
         let limits = "SELECT GROUP_CONCAT(`value` ORDER BY FIELD(`key`, 'camera.render.limits.planes', \
                       'camera.render.limits.sprites', 'camera.render.limits.plane_texture_pixels')) \
@@ -548,14 +550,14 @@ fn a_hotel_without_a_history_is_taken_over_as_it_is() {
     let status = upgrade::status(&hotel.access()).unwrap();
     assert!(
         status.starts_with(
-            "Schema state: RECOGNISED_EXISTING\nAdoption: record baseline V20261226161000\nPending migrations: 13\n"
+            "Schema state: RECOGNISED_EXISTING\nAdoption: record baseline V20261226161000\nPending migrations: 14\n"
         ),
         "{status}"
     );
     let upgraded = bring(&hotel).unwrap();
     assert_eq!(upgraded.taken_over.unwrap().to_string(), "20261226161000");
-    assert_eq!(upgraded.run.len(), 13);
-    assert_eq!(hotel.ask(HISTORY), "14");
+    assert_eq!(upgraded.run.len(), 14);
+    assert_eq!(hotel.ask(HISTORY), "15");
     assert_eq!(bring(&hotel).unwrap(), Upgraded::default());
 
     // Without its history and a table it is ahead of what can be seen of the first of them.

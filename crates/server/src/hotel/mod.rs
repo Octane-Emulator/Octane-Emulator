@@ -84,6 +84,7 @@ mod papers;
 mod parcels;
 mod permissions;
 mod pets;
+mod picnic;
 mod polls;
 mod prizes;
 mod profile;
@@ -1390,6 +1391,7 @@ impl Hotel {
             Window::Calendar(request) => self.attend_calendar(id, request, now),
             Window::Earnings(request) => self.attend_earnings(id, request, now),
             Window::Cinema(request) => self.attend_cinema(id, &request),
+            Window::Picnic(request) => self.play_picnic(id, &request, now),
             Window::Translation(request) => self.attend_translation(id, request),
             Window::Arcade(request) => self.attend_arcade(id, request),
             Window::Composer(request) => self.attend_composer(id, request, now),

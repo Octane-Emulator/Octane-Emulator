@@ -47,6 +47,7 @@ use super::naming::{self, NamingRequest};
 use super::navigator::{self, NavigatorRequest};
 use super::newcomer::{self, NewcomerRequest};
 use super::pets::{self, PetRequest};
+use super::picnic::{self, PicnicRequest};
 use super::polls::{self, PollRequest};
 use super::profile::{self, ProfileRequest};
 use super::promises;
@@ -186,6 +187,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             sundry::pause_after(header),
             raid::pause_after(header),
             cinema::pause_after(header),
+            picnic::pause_after(header),
             translation::pause_after(header),
             composer::pause_after(header),
             music::pause_after(header),
@@ -215,6 +217,8 @@ pub enum Window {
     Earnings(EarningsRequest),
     /// The videos in a room.
     Cinema(CinemaRequest),
+    /// The picnic show over a room.
+    Picnic(PicnicRequest),
     /// The protection of a room.
     Raid(RaidRequest),
     /// Having something translated.
@@ -250,6 +254,9 @@ impl Window {
         }
         if let Some(request) = CinemaRequest::read(header, body)? {
             return Ok(Some(Self::Cinema(request)));
+        }
+        if let Some(request) = PicnicRequest::read(header, body)? {
+            return Ok(Some(Self::Picnic(request)));
         }
         if let Some(request) = TranslationRequest::read(header, body)? {
             return Ok(Some(Self::Translation(request)));

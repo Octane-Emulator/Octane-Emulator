@@ -27,6 +27,8 @@ impl Hotel {
             NamingRequest::Check(_) | NamingRequest::Take(_) => {}
             NamingRequest::Offer => self.offer_naming(id),
             NamingRequest::Buy => self.sell_naming(id, now),
+            NamingRequest::Kept => self.show_kept_names(id, None),
+            NamingRequest::LetGo(kept) => self.show_kept_names(id, Some(kept)),
         }
     }
 
@@ -42,7 +44,7 @@ impl Hotel {
         let asked = name.clone();
         self.ask_then(
             key(user),
-            move |store| Ok(is_own || store.is_called(&asked)?),
+            move |store| Ok(is_own || store.is_called(&asked, user)?),
             move |hotel, is_taken, now| match is_taken {
                 Ok(true) => {
                     let mut luck = luck();
@@ -86,10 +88,12 @@ impl Hotel {
         }
         let (was, wanted) = (old.clone(), name.clone());
         let at = now.seconds();
+        let keeps = self.house.naming.kept > 0;
         self.ask_then(
             key(user),
             move |store| {
-                Ok(!store.is_called(&wanted)? && store.take_name(user, &was, &wanted, at)?)
+                Ok(!store.is_called(&wanted, user)?
+                    && store.take_name(user, &was, &wanted, at, keeps)?)
             },
             move |hotel, is_theirs, _| {
                 let is_theirs = is_theirs.unwrap_or_else(|error| {
@@ -157,6 +161,26 @@ impl Hotel {
         );
     }
 
+    /// Shows somebody the names that are kept for them, once one of them is let go if they want that.
+    fn show_kept_names(&self, id: ConnectionId, let_go: Option<i32>) {
+        let Some(user) = self.guest(id).map(|guest| guest.account.id) else {
+            return;
+        };
+        self.ask_then(
+            key(user),
+            move |store| {
+                if let Some(kept) = let_go {
+                    store.let_go_of_name(user, kept)?;
+                }
+                store.kept_names(user)
+            },
+            move |hotel, names, _| match names {
+                Ok(names) => hotel.tell(id, packet::kept(hotel.house.naming.kept, &names)),
+                Err(error) => tracing::error!(user, %error, "nobody can say which names are kept"),
+            },
+        );
+    }
+
     fn sell_naming(&self, id: ConnectionId, now: Moment) {
         let Some(guest) = self.guest(id) else { return };
         let account = &guest.account;
@@ -177,6 +201,9 @@ impl Hotel {
                 }
                 if is_locked {
                     return Ok(Err(Sale::TooPoor));
+                }
+                if care.kept > 0 && has_all_kept(store.kept_names(user)?.len(), care.kept) {
+                    return Ok(Err(Sale::Full));
                 }
                 Ok(store.buy_naming(user, price)?.ok_or(Sale::TooPoor))
             },
@@ -203,6 +230,11 @@ impl Hotel {
             },
         );
     }
+}
+
+/// Whether no more names can be kept for somebody than these.
+pub(crate) fn has_all_kept(count: usize, most: i32) -> bool {
+    i32::try_from(count).unwrap_or(i32::MAX) >= most
 }
 
 /// Whether two names are the same, however large their letters are.

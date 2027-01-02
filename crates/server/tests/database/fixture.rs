@@ -16,9 +16,10 @@ pub(crate) const SCHEMA: &str = include_str!("schema.sql");
 pub(crate) const OLD_SCHEMA: &str = include_str!("../../../../Old_setup/export.sql");
 
 /// Those of [`SCHEMA`] that the old hotel has not had yet. The server does without them.
-const NOT_THERE_YET: [&str; 3] = [
+const NOT_THERE_YET: [&str; 4] = [
     "campaign_schedule",
     "users_pending_rewards",
+    "users_reserved_names",
     "wired_chest_notifications",
 ];
 

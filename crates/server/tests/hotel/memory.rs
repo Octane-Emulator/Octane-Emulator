@@ -327,6 +327,8 @@ pub(crate) struct Tables {
     pub(crate) called: Vec<(i32, String)>,
     /// When they last took another name.
     pub(crate) namings: HashMap<i32, i64>,
+    /// The names they had before that are kept for them, and for whom.
+    pub(crate) kept_names: Vec<(i32, octane_server::naming::KeptName)>,
     /// What is said of people.
     pub(crate) portraits: Vec<octane_server::profile::Portrait>,
     /// Whether they hide it, and whom they have a feeling for.

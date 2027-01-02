@@ -2,12 +2,13 @@
 
 use octane_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::{Sale, Verdict};
+use super::{KeptName, Sale, Verdict};
 
 const CHECKED: Header = Header::new(563);
 const RENAMED: Header = Header::new(118);
 const OFFER: Header = Header::new(10_317);
 const SOLD: Header = Header::new(10_319);
+const KEPT: Header = Header::new(10_329);
 
 /// What is said of a name somebody would like, and what they could be called instead.
 ///
@@ -59,5 +60,21 @@ pub fn offer(price: Option<i32>, days: i32, is_allowed: bool) -> Result<Packet, 
 pub fn sold(sale: Sale) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(SOLD);
     packet.write_i32(sale as i32);
+    Packet::seal(packet)
+}
+
+/// The names that somebody had before and that are kept for them, and how many can be.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn kept(most: i32, names: &[KeptName]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(KEPT);
+    packet.write_i32(most);
+    packet.write_i32(i32::try_from(names.len()).unwrap_or(i32::MAX));
+    for kept in names {
+        packet.write_i32(kept.id);
+        packet.write_string(&kept.name)?;
+    }
     Packet::seal(packet)
 }

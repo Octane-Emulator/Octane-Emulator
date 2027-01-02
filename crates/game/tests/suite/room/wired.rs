@@ -209,7 +209,7 @@ fn behaviour(setup: &Setup) -> &'static str {
     match setup.kind() {
         BoxKind::Trigger(_) => match setup {
             Setup::Trigger(Trigger::Says(_)) => "wf_trg_says_something",
-            Setup::Trigger(Trigger::WalksOn(_)) => "wf_trg_walks_on_furni",
+            Setup::Trigger(Trigger::WalksOn(_) | Trigger::StepsOn(_)) => "wf_trg_walks_on_furni",
             Setup::Trigger(Trigger::WalksOff(_)) => "wf_trg_walks_off_furni",
             Setup::Trigger(Trigger::Clicks(_)) => "wf_trg_click_furni",
             Setup::Trigger(Trigger::Toggled(_)) => "wf_trg_stuff_state",
@@ -911,6 +911,32 @@ fn furniture_is_compared_with_how_it_was() {
         ..Aspects::default()
     };
     assert!(is_met(false, snapshot(only_state, &elsewhere), 1));
+}
+
+#[test]
+fn a_form_says_whether_each_step_onto_furniture_counts() {
+    let heard = |numbers: Vec<i32>| {
+        let mut carpet = piece(CARPET, "default", 1, at(1, 1), 0.0);
+        Arc::make_mut(&mut carpet.item.definition).width = 2;
+        let on = Setup::Trigger(Trigger::WalksOn(picked(&[CARPET])));
+        let mut stage = Stage::around(vec![carpet], &[&[on, effect(tells("on"))]]);
+        let (owner, ear) = stage.enter_owner();
+        let form = Form {
+            numbers,
+            picks: vec![CARPET],
+            furni_sources: vec![100],
+            ..Form::default()
+        };
+        let form = Some(Box::new(form));
+        let set = WiredCommand::SetBox(owner, ItemId::new(10), Family::Trigger, form);
+        stage.room.apply(set.into());
+        settle(&mut stage.room, owner, at(3, 1));
+        let heard = ear.take();
+        heard.iter().filter(|line| *line == "0 whispers on").count()
+    };
+    assert_eq!(heard(vec![1]), 2);
+    assert_eq!(heard(vec![0]), 1);
+    assert_eq!(heard(vec![]), 1, "a client that does not ask");
 }
 
 #[test]

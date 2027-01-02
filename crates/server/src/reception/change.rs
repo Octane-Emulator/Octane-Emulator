@@ -191,12 +191,19 @@ impl Reception {
         }
 
         let user = holder.user;
-        match self
-            .store
-            .rename(user, &name, page.at, self.care.between_names)?
-        {
+        match self.store.rename(
+            user,
+            &name,
+            page.at,
+            self.care.between_names,
+            self.care.kept_names,
+        )? {
             Renaming::Done => {}
             Renaming::Taken => return Ok(wrong(409, "That username is already taken.")),
+            Renaming::Full => {
+                let error = "Release one of your reserved names in the hotel first.";
+                return Ok(wrong(409, error));
+            }
             Renaming::TooSoon => {
                 let error = "Rename already in progress \u{2014} please wait.";
                 return Ok(wrong(429, error));

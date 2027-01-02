@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use octane_game::furniture::wired::{
-    Being, Bidding, Check, Curve, Deed, Extra, Freeze, Push, Quantifier, Resume, Setup, Shape,
-    Spin, Trigger, UserSource,
+    Being, Bidding, Check, Curve, Deed, Extra, Freeze, Picks, Push, Quantifier, Resume, Setup,
+    Shape, Spin, Trigger, UserSource,
 };
 use octane_game::{Command, Direction, Position, Rests, Understanding, VisitId, WiredRules};
 use octane_runtime::Room as _;
@@ -411,17 +411,19 @@ fn a_condition_asks_how_people_are() {
 
 #[test]
 fn some_furniture_is_walked_onto_anew_at_each_step_over_it() {
-    let steps = |kind| {
+    let steps = |kind, trigger: fn(Picks) -> Trigger| {
         let mut pit = piece(PIT, kind, 1, at(1, 1), 0.0);
         Arc::make_mut(&mut pit.item.definition).width = 2;
         pit.item.state = "1".to_owned();
-        let on = Setup::Trigger(Trigger::WalksOn(picked(&[PIT])));
+        let on = Setup::Trigger(trigger(picked(&[PIT])));
         let mut stage = Stage::around(vec![pit], &[&[on, effect(tells("on"))]]);
         let (visit, ear) = enter(&mut stage.room, 2);
         settle(&mut stage.room, visit, at(3, 1));
         let heard = ear.take();
         heard.iter().filter(|line| *line == "0 whispers on").count()
     };
-    assert_eq!(steps("default"), 1);
-    assert_eq!(steps("gate"), 2, "a gate that is open");
+    assert_eq!(steps("default", Trigger::WalksOn), 1);
+    assert_eq!(steps("gate", Trigger::WalksOn), 2, "a gate that is open");
+    assert_eq!(steps("default", Trigger::StepsOn), 2, "each step");
+    assert_eq!(steps("gate", Trigger::StepsOn), 2, "and no step twice");
 }
