@@ -14,12 +14,13 @@ use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
 
 use octane_server::command::{Statistics, credits, for_the_house};
-use octane_server::rcon;
+use octane_server::{problems, rcon};
 
 use crate::opening::{Ready, Trouble};
 
 const HELP: &str = "  status        where the hotel is, and for how long it has been open
   info          how many are in, and what there is
+  errors        what has gone wrong so far, each once with how often
   rconcommands  what a website can ask over RCON
   thankyou      whom this is owed to
   stop          closes it; so do Ctrl-C and closing the window
@@ -72,6 +73,7 @@ enum Order {
     Nothing,
     Status,
     Info,
+    Errors,
     Wishes,
     Thanks,
     Stop,
@@ -85,6 +87,7 @@ impl Order {
             "" => Self::Nothing,
             "status" => Self::Status,
             "info" => Self::Info,
+            "errors" | "problems" => Self::Errors,
             "rconcommands" => Self::Wishes,
             "thankyou" => Self::Thanks,
             "stop" | "quit" | "exit" | "close" => Self::Stop,
@@ -201,6 +204,7 @@ impl<W: Write> Console<W> {
                         None => self.say("The hotel does not say."),
                     }
                 }
+                Order::Errors => self.tell(&problems::told()),
                 Order::Wishes => self.tell(&wishes),
                 Order::Thanks => self.tell(&credits().map(str::to_owned)),
                 Order::Stop => {

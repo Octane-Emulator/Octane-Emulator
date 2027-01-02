@@ -22,6 +22,7 @@ pub mod walking;
 mod wall_clock;
 
 pub use floor::{Direction, Layout, LayoutError, Position, Tells, Tile, TileState};
+pub use furniture::wired::sheet::WITH_KEYS;
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
 pub use room::filming::{gibberish, seen_from_outside};

@@ -13,7 +13,7 @@ use octane_server::config::{Config, ConfigError};
 use octane_server::rcon::RconCare;
 use octane_server::store::{MySqlStore, StoreError};
 use octane_server::upgrade::{self, Backup, OldRanks, Strictness, UpgradeError};
-use octane_server::{Doors, House, RunError, Settings, Window, run};
+use octane_server::{Doors, House, RunError, Settings, Window, problems, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
@@ -111,6 +111,8 @@ impl Ready {
 
     /// Reads the settings, reaches the database and takes the address.
     pub(crate) async fn make(wish: Wish) -> Result<Self, Trouble> {
+        let (version, system) = (octane_server::VERSION, env::consts::OS);
+        tracing::info!(version, system, "Octane-Emulator opens");
         let (house, store, bind, database, file) = spawn_blocking(move || prepare(wish))
             .await
             .map_err(|_| Trouble::Panicked)??;
@@ -144,6 +146,7 @@ impl Ready {
     pub(crate) async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), Trouble> {
         tracing::info!(address = %self.address, "the hotel is open");
         run(self.doors, self.house, Arc::new(self.store), shutdown).await?;
+        problems::sum_up();
         tracing::info!("the hotel is closed");
         Ok(())
     }
@@ -297,6 +300,7 @@ fn prepare(wish: Wish) -> Result<Prepared, Trouble> {
     let settings = Settings::new(config.settings(store.settings()?));
     let bind = said("OCTANE_BIND").unwrap_or_else(|| settings.bind());
     let house = House::new(&settings);
+    house.reports.take_hold();
     if house.keeps_tickets {
         tracing::warn!("debug_sso is on: a ticket stays good after it has been used");
     }

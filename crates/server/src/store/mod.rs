@@ -153,7 +153,7 @@ pub enum Login {
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     /// It could not be reached, or refused the question.
-    #[error("the database did not answer: {0}")]
+    #[error("{0}")]
     Database(#[from] octane_persistence::DatabaseError),
     /// A column is missing or holds something other than it should.
     #[error("the column `{column}` cannot be used: {problem}")]

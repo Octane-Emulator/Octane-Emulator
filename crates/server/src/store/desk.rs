@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 
+use tracing::Span;
+
 use super::change::{Change, Sheet};
 use super::{Store, StoreError};
 use crate::hotel::Message;
@@ -30,6 +32,8 @@ struct Errand {
     number: u64,
     what: &'static str,
     work: Work,
+    /// What was going on when it was given, so that whatever is reported of it says so.
+    about: Span,
 }
 
 /// What the threads have done so far.
@@ -160,7 +164,7 @@ impl Desk {
                     .unwrap_or(Err(StoreError::Panicked));
                 let problem = answer.as_ref().err().map(StoreError::sort);
                 // Nobody is left to hear it when the hotel has closed.
-                drop(inbox.send(into_message(answer)));
+                drop(inbox.send(into_message(answer).about(&Span::current())));
                 problem
             }),
         );
@@ -225,7 +229,13 @@ impl Desk {
         book.most_waiting = book.most_waiting.max(book.waiting);
         let number = book.given;
         drop(book);
-        let errand = Errand { number, what, work };
+        let about = Span::current();
+        let errand = Errand {
+            number,
+            what,
+            work,
+            about,
+        };
         let others = self.clerks.len().saturating_sub(1).max(1);
         let clerk = if key == ALONE {
             self.clerks.last()
@@ -254,14 +264,20 @@ impl Drop for Desk {
 }
 
 fn work(waiting: &Receiver<Errand>, store: &dyn Store, book: &Book) {
-    while let Ok(Errand { number, what, work }) = waiting.recv() {
+    while let Ok(errand) = waiting.recv() {
+        let Errand {
+            number,
+            what,
+            work,
+            about,
+        } = errand;
         {
             let mut book = open(book);
             book.waiting = book.waiting.saturating_sub(1);
             book.running = book.running.saturating_add(1);
         }
         let (at, began) = (SystemTime::now(), Instant::now());
-        let problem = work(store);
+        let problem = about.in_scope(|| work(store));
         let took = began.elapsed();
         let mut book = open(book);
         book.running = book.running.saturating_sub(1);

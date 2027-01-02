@@ -11,7 +11,7 @@ use octane_net::{
     Answers, Certificate, KeepaliveConfig, Origins, Ping, Proxies, Sealing, ServerConfig, Traffic,
     Web, serve,
 };
-use octane_protocol::WriteError;
+use octane_protocol::{Header, WriteError};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
@@ -20,6 +20,7 @@ use crate::emblem::page::Emblems;
 use crate::gauges::page::Gauges;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
+use crate::housekeeping::packet::RESULT;
 use crate::knowledge::Knowledge;
 use crate::likeness::AlbumCare;
 use crate::likeness::page::Likenesses;
@@ -87,6 +88,14 @@ impl From<TcpListener> for Doors {
     }
 }
 
+/// Packets to clients with something in them that is for nobody else.
+const SECRET: [Header; 4] = [
+    packet::LOGGED_IN,
+    RESULT,
+    octane_game::WITH_KEYS[0],
+    octane_game::WITH_KEYS[1],
+];
+
 /// Runs a hotel for whoever comes to its `doors`, until `shutdown` completes and everybody is out.
 ///
 /// # Errors
@@ -111,6 +120,7 @@ pub async fn run(
         rate_limit: house.pace,
         web_patience: house.web_patience,
         web_per_address: house.web_per_address,
+        secret: Arc::new(SECRET.into()),
         ..ServerConfig::default()
     };
     let reception = house.reception.clone();

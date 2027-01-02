@@ -94,6 +94,8 @@ pub struct ServerConfig {
     pub web_per_address: usize,
     /// Where it is counted what goes over the connections.
     pub traffic: Arc<Traffic>,
+    /// Packets to clients with something in them that is for nobody else, which is left out where packets are reported.
+    pub secret: Arc<HashSet<Header>>,
 }
 
 impl Default for ServerConfig {
@@ -113,6 +115,7 @@ impl Default for ServerConfig {
             web_patience: Duration::from_secs(30),
             web_per_address: 32,
             traffic: Arc::default(),
+            secret: Arc::default(),
         }
     }
 }

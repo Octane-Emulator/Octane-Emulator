@@ -63,6 +63,7 @@ use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
+use crate::reporting::Reports;
 use crate::respect::RespectCare;
 use crate::returning::ReturnCare;
 use crate::room::RoomRecord;
@@ -125,14 +126,14 @@ impl Settings {
     }
 
     /// Numbers with a `;` between each and the next. What is no number is left out.
-    fn numbers(&self, name: &str, default: &str) -> Vec<i32> {
+    pub(crate) fn numbers(&self, name: &str, default: &str) -> Vec<i32> {
         self.text(name, default)
             .split(';')
             .filter_map(|number| number.trim().parse().ok())
             .collect()
     }
 
-    fn read<T>(&self, name: &str, default: T, read: impl Fn(&str) -> Option<T>) -> T {
+    pub(crate) fn read<T>(&self, name: &str, default: T, read: impl Fn(&str) -> Option<T>) -> T {
         let Some(text) = self.0.get(name).map(|text| text.trim()) else {
             return default;
         };
@@ -213,6 +214,8 @@ pub struct House {
     pub lights_in_any_colour: bool,
     /// What may be written on notes.
     pub notes: NoteCare,
+    /// What is reported to whoever runs it.
+    pub reports: Reports,
     /// Whether those who look after the hotel can send packets of their own making to themselves.
     pub is_debugging: bool,
     /// Whether a crowd that does not exist can be brought into a room.
@@ -456,6 +459,7 @@ impl House {
             pace: pace(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
+            reports: Reports::read(settings),
             is_debugging: settings.flag("debug.mode", false),
             brings_crowds: settings.flag("debug_load", false),
             keeps_tickets: settings.flag("debug_sso", false),

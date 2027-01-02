@@ -95,7 +95,8 @@ const ROOM_DATA: Header = Header::new(2230);
 pub const ROOM_FLOOR: Header = Header::new(2300);
 /// A client asks to go to a room.
 pub const LOAD_ROOM: Header = Header::new(2312);
-const LOG_IN: Header = Header::new(2419);
+/// A client comes with a ticket.
+pub const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
 /// What an old client that is no web page asks for a key with, and gives its half of one with. It is shown out, as it
 /// is by the emulator unless that has been given keys for it.

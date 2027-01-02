@@ -16,7 +16,8 @@ const FORGET_FAVOURITE: Header = Header::new(309);
 const DELETE_ROOM: Header = Header::new(532);
 const CLASSIFY_ROOM: Header = Header::new(1265);
 const SET_HOME: Header = Header::new(1740);
-const SET_ROOM: Header = Header::new(1969);
+/// An owner says how their room is set, its password too.
+pub(crate) const SET_ROOM: Header = Header::new(1969);
 const PICK: Header = Header::new(1918);
 const COUNT_ROOMS: Header = Header::new(2128);
 const CREATE_ROOM: Header = Header::new(2752);

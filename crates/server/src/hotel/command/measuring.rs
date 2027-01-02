@@ -1,4 +1,4 @@
-//! What developers type: a packet of their own making, and a crowd to see how a client holds up.
+//! What developers type: a packet of their own making, what has gone wrong, and a crowd to see how a client holds up.
 
 use octane_game::furniture::Owner;
 use octane_game::{Command, LoadCommand};
@@ -6,7 +6,9 @@ use octane_protocol::{Header, Packet, PacketWriter};
 
 use super::{Outcome, Typist, number};
 use crate::command::Typed;
+use crate::command::packet::Window;
 use crate::hotel::Hotel;
+use crate::problems;
 
 /// Whoever may look after the hotel.
 const SUPPORTS: &str = "acc_supporttool";
@@ -75,6 +77,18 @@ impl Hotel {
         };
         self.tell(by.id, Ok(packet));
         Outcome::Done
+    }
+
+    /// Shows what has gone wrong since the hotel opened.
+    pub(super) fn list_problems(&self, by: &Typist) {
+        let mut told = problems::told_in_hotel();
+        if told.is_empty() {
+            told.push(
+                self.texts
+                    .say("commands.success.cmd_errors.none", problems::NONE),
+            );
+        }
+        self.tell(by.id, Window::Scroll.show_all(&told));
     }
 
     /// Has a crowd walk into the room, or go again.

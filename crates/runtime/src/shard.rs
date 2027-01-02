@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, error_span, info, warn};
 
 use crate::{CatchUp, Load, Next, Room, RoomId, Tick, schedule};
 
@@ -501,7 +501,8 @@ struct Panicked;
 /// This is the counterpart of the reference implementation's `catch (Throwable)` around a room
 /// cycle: one room must not be able to stop the rooms beside it, let alone the hotel.
 fn guard<T>(room: RoomId, what: &str, body: impl FnOnce() -> T) -> Result<T, Panicked> {
-    catch_unwind(AssertUnwindSafe(body)).map_err(|_| {
+    let room_span = error_span!("room", id = %room);
+    catch_unwind(AssertUnwindSafe(|| room_span.in_scope(body))).map_err(|_| {
         error!(room = %room, what, "room panicked");
         Panicked
     })

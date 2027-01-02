@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// How long the length and the header number of a packet are.
-const FRAME: usize = 6;
+pub(crate) const FRAME: usize = 6;
 
 /// What has gone over the connections since the hotel opened. What the rate limits kept out is not in it.
 #[derive(Debug, Default)]

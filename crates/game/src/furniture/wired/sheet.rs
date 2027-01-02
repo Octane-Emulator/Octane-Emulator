@@ -79,6 +79,8 @@ const EFFECT: Header = Header::new(1434);
 const OPEN: Header = Header::new(1830);
 const EXTRA: Header = Header::new(2168);
 const SELECTOR: Header = Header::new(2509);
+/// What may have a key in it, and so is never written down: the form of the box for programs, and what is told of a new one.
+pub const WITH_KEYS: [Header; 2] = [EXTRA, web::NEW_KEY];
 const MAKER: Header = Header::new(2955);
 
 /// The number of the part of a form that lists what can be written in a message for something else

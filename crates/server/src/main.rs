@@ -11,7 +11,7 @@
 //! | `OCTANE_DB_USER`, `OCTANE_DB_PASSWORD` | who to be there | `db.username` and `db.password`, or `polaris` and nothing |
 //! | `OCTANE_DB_NAME` | which one it is | `db.database`, or `polaris` |
 //! | `OCTANE_BIND` | the address to listen on | `ws.host` and `ws.port` in the settings |
-//! | `RUST_LOG` | what to report | `info` |
+//! | `RUST_LOG` | what to report | `debug.level` and `debug.mode` in the settings |
 //!
 //! Before it opens it brings the database up to date. What it is started with can say something else:
 //!
@@ -35,20 +35,16 @@ use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use octane_server::reporting;
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
-use tracing_subscriber::EnvFilter;
 
 use self::console::Console;
 use self::errand::Wish;
 use self::opening::{Ready, Trouble};
 
 fn main() -> ExitCode {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_ansi(can_show_colours())
-        .init();
+    reporting::begin(can_show_colours());
 
     let wish = match Wish::read(env::args().skip(1)) {
         Ok(wish) => wish,

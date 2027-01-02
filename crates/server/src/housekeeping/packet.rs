@@ -8,7 +8,8 @@ use crate::account::Rank;
 use crate::room::Access;
 
 const CITIZEN: Header = Header::new(9200);
-const RESULT: Header = Header::new(9201);
+/// What came of something, which may be a new password.
+pub(crate) const RESULT: Header = Header::new(9201);
 const ROOM: Header = Header::new(9202);
 const ROOMS: Header = Header::new(9203);
 const OVERVIEW: Header = Header::new(9204);
