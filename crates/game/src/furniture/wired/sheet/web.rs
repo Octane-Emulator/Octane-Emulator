@@ -8,7 +8,7 @@ use super::Sheet;
 use crate::furniture::ItemId;
 use crate::furniture::wired::web::{WebKey, WebKeys};
 
-const NEW_KEY: Header = Header::new(59);
+pub(super) const NEW_KEY: Header = Header::new(59);
 
 impl Sheet {
     /// `is_theirs` is whether whoever is shown it has the box.

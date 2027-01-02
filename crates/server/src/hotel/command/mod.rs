@@ -315,6 +315,7 @@ impl Hotel {
 
             Verb::Test => return self.send_as_written(by, typed),
             Verb::DebugLoad => self.bring_crowd(by, typed),
+            Verb::Errors => self.list_problems(by),
 
             Verb::Event => self.call_event(by, typed, now),
             Verb::EpicPopup => self.show_large(by, typed),

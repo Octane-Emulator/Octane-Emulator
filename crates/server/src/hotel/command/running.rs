@@ -555,6 +555,9 @@ impl Hotel {
     /// is only settled when the hotel opens stays as it is.
     fn be_run_as(&mut self, house: House, now: Moment) {
         let before = std::mem::replace(&mut self.house, house);
+        if before.reports != self.house.reports {
+            self.house.reports.take_hold();
+        }
         let payday = &mut self.house.payday;
         payday.next = payday.next_as_set(before.payday.next, now.seconds());
         self.editor.follow(&self.house.chat);

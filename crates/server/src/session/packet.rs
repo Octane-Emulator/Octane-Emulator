@@ -8,7 +8,8 @@ use crate::account::Ban;
 
 const ECHO: Header = Header::new(10);
 const AVAILABILITY: Header = Header::new(2033);
-const LOGGED_IN: Header = Header::new(2491);
+/// It has a token in it, to come back with.
+pub(crate) const LOGGED_IN: Header = Header::new(2491);
 const FIRST_OF_THE_DAY: Header = Header::new(793);
 const NOTICES: Header = Header::new(3284);
 const CUSTOMS: Header = Header::new(9477);

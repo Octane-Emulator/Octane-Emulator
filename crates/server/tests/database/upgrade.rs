@@ -10,7 +10,7 @@ use octane_server::upgrade::{
 use crate::fixture::{Fixture, OLD_SCHEMA, SCHEMA};
 
 /// How many there are, and the first of them, which makes a new database.
-const COUNT: usize = 307;
+const COUNT: usize = 309;
 
 const HISTORY: &str = "SELECT COUNT(*) FROM flyway_schema_history";
 
@@ -309,7 +309,7 @@ fn a_new_database_is_made_and_kept_up() {
         return;
     };
     let status = upgrade::status(&hotel.access()).unwrap();
-    assert_eq!(status, "Schema state: EMPTY\nPending migrations: 307\n");
+    assert_eq!(status, "Schema state: EMPTY\nPending migrations: 309\n");
     let upgraded = bring(&hotel).unwrap();
     assert_eq!((upgraded.taken_over, upgraded.run.len()), (None, COUNT));
     assert_eq!(hotel.ask(HISTORY), COUNT.to_string());
@@ -352,7 +352,10 @@ fn larger_photos(hotel: &Fixture) {
         }
         // The one after it makes a table, which would show that all before it have been run.
         hotel.run("DROP TABLE users_reserved_names;\n");
-        forget(hotel, "'20270101100000', '20270101110000'");
+        forget(
+            hotel,
+            "'20270101100000', '20270101110000', '20270102100000', '20270102110000'",
+        );
         bring(hotel).unwrap();
         let limits = "SELECT GROUP_CONCAT(`value` ORDER BY FIELD(`key`, 'camera.render.limits.planes', \
                       'camera.render.limits.sprites', 'camera.render.limits.plane_texture_pixels')) \
@@ -509,8 +512,9 @@ fn the_old_ranks_go(hotel: &Fixture) {
     let status = upgrade::status(&hotel.access()).unwrap();
     assert!(status.ends_with("Runtime schema: compatible\n"), "{status}");
 
+    // That one comes back below with what is run again, as all of them were taken away before.
     let held = "SELECT GROUP_CONCAT(CONCAT_WS(' ', permission_key, rank_1, rank_7, rank_12) ORDER BY permission_key) \
-                FROM permission_definitions";
+                FROM permission_definitions WHERE permission_key <> 'cmd_errors'";
     let before = hotel.ask_long(held);
     let named = ["20260721090000", "20260801090000"];
     forget(hotel, &format!("'{}'", named.join("', '")));
@@ -550,14 +554,14 @@ fn a_hotel_without_a_history_is_taken_over_as_it_is() {
     let status = upgrade::status(&hotel.access()).unwrap();
     assert!(
         status.starts_with(
-            "Schema state: RECOGNISED_EXISTING\nAdoption: record baseline V20261226161000\nPending migrations: 14\n"
+            "Schema state: RECOGNISED_EXISTING\nAdoption: record baseline V20261226161000\nPending migrations: 16\n"
         ),
         "{status}"
     );
     let upgraded = bring(&hotel).unwrap();
     assert_eq!(upgraded.taken_over.unwrap().to_string(), "20261226161000");
-    assert_eq!(upgraded.run.len(), 14);
-    assert_eq!(hotel.ask(HISTORY), "15");
+    assert_eq!(upgraded.run.len(), 16);
+    assert_eq!(hotel.ask(HISTORY), "17");
     assert_eq!(bring(&hotel).unwrap(), Upgraded::default());
 
     // Without its history and a table it is ahead of what can be seen of the first of them.

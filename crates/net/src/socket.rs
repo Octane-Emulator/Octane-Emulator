@@ -13,7 +13,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
-use octane_protocol::Packet;
+use octane_protocol::{Packet, Spelled};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use tokio::sync::watch;
@@ -35,6 +35,7 @@ use crate::policy::{self, CROSS_DOMAIN_POLICY, FirstByte};
 use crate::rate_limit::{GlobalLimit, RateLimiter, UnixSeconds, Verdict};
 use crate::server::ServerConfig;
 use crate::stream::{Packets, Received};
+use crate::traffic::FRAME;
 use crate::web::{Head, Line, Manner, WebReply};
 use crate::wire::Wire;
 
@@ -464,6 +465,19 @@ impl<'a, E: From<ConnectionEvent>> Conversation<'a, E> {
     }
 
     async fn write(&mut self, packet: Packet) -> Result<(), CloseReason> {
+        let header = packet.header();
+        let shown = if self.config.secret.contains(&header) {
+            None
+        } else {
+            packet.frame().get(FRAME..)
+        };
+        tracing::trace!(
+            target: "packets",
+            to = self.id.get(),
+            header = header.get(),
+            body = %Spelled(shown.unwrap_or(b"<a secret>")),
+            "sent"
+        );
         let bytes = Bytes::from_owner(packet);
         self.config.traffic.went(bytes.len());
         self.write_bytes(bytes).await

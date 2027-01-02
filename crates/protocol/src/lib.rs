@@ -47,6 +47,7 @@
 mod header;
 mod packet;
 mod reader;
+mod spelled;
 mod writer;
 
 pub mod frame;
@@ -55,4 +56,5 @@ pub use frame::{Frame, FrameError, MAX_BODY_LENGTH, MAX_FRAME_LENGTH};
 pub use header::Header;
 pub use packet::Packet;
 pub use reader::{PacketReader, ReadError};
+pub use spelled::Spelled;
 pub use writer::{PacketWriter, WriteError};

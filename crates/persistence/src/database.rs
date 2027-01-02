@@ -174,7 +174,7 @@ pub enum DatabaseError {
         maximum: usize,
     },
     /// The driver refused the settings or the server refused us.
-    #[error("the database could not be reached: {0}")]
+    #[error("{}: {}", what_failed(.0), plain(.0))]
     Driver(#[from] mysql::Error),
 }
 
@@ -184,6 +184,31 @@ pub struct Database {
     uses: Arc<Uses>,
 }
 
+/// The codes of a server that lets nobody in: too many are there, or the name, the password or the database is wrong.
+const SHUT: [u16; 5] = [1040, 1044, 1045, 1049, 1203];
+
+/// Whether the database was not there, or was and would not do what it was asked.
+fn what_failed(error: &mysql::Error) -> &'static str {
+    match error {
+        mysql::Error::MySqlError(error) if !SHUT.contains(&error.code) => {
+            "the database refused the statement"
+        }
+        _ => "the database could not be reached",
+    }
+}
+
+/// What the server said, if it said anything, and else what the driver says.
+fn plain(error: &mysql::Error) -> String {
+    match error {
+        mysql::Error::MySqlError(error) => error.to_string(),
+        error => error.to_string(),
+    }
+}
+
+/// The codes of what whoever asks may be ready for: a row that is there already, a table that an older database does not
+/// have, and two who wait for each other.
+const MAY_BE: [u16; 4] = [1062, 1146, 1205, 1213];
+
 /// The connections, and which statements over them are reported.
 #[derive(Debug)]
 struct Uses {
@@ -192,9 +217,13 @@ struct Uses {
 }
 
 impl Uses {
-    /// Reports a statement that was begun then, if it took long.
+    /// Reports a statement that was begun then, if it failed or took long.
+    #[track_caller]
     fn judge(&self, how: &str, statement: &str, begun: Instant, trouble: Option<&mysql::Error>) {
         let took = begun.elapsed();
+        if let Some(error) = trouble {
+            Self::report(statement, error, Location::caller());
+        }
         let Some(slowness) = self.slowness.filter(|slowness| took >= slowness.from) else {
             return;
         };
@@ -216,9 +245,20 @@ impl Uses {
             pool_idle = pool.open.saturating_sub(pool.active),
             pool_total = pool.open,
             pool_awaiting = pool.waiting,
+            asked_at = %Location::caller(),
             sql = slow::bare(statement, slowness.longest),
             "the database took long"
         );
+    }
+
+    /// Says which statement failed, without what was filled in. Whoever asked says what does not happen because of it.
+    fn report(statement: &str, error: &mysql::Error, asked_at: &Location<'_>) {
+        let sql = slow::bare(statement, Slowness::default().longest);
+        if matches!(error, mysql::Error::MySqlError(error) if MAY_BE.contains(&error.code)) {
+            tracing::debug!(target: "database.failed", error = plain(error), %asked_at, sql, "a statement failed, as it may");
+        } else {
+            tracing::warn!(target: "database.failed", error = plain(error), %asked_at, sql, "a statement failed");
+        }
     }
 }
 
@@ -362,6 +402,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec<T, S, P>(&mut self, statement: S, params: P) -> Result<Vec<T>, mysql::Error>
     where
         T: FromRow,
@@ -384,6 +425,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec_first<T, S, P>(
         &mut self,
         statement: S,
@@ -410,6 +452,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec_drop<S, P>(&mut self, statement: S, params: P) -> Result<(), mysql::Error>
     where
         S: AsRef<str>,
@@ -431,6 +474,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec_batch<S, P, I>(&mut self, statement: S, params: I) -> Result<(), mysql::Error>
     where
         S: AsRef<str>,
@@ -454,6 +498,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec_map<T, S, P, F, U>(
         &mut self,
         statement: S,
@@ -482,6 +527,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec_fold<T, S, P, U, F>(
         &mut self,
         statement: S,
@@ -511,6 +557,7 @@ impl<C: Queryable> Prepared<C> {
     /// # Errors
     ///
     /// Whatever the database says.
+    #[track_caller]
     pub fn exec_iter<S, P>(
         &mut self,
         statement: S,

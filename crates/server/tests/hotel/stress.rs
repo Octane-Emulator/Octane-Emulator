@@ -224,3 +224,23 @@ async fn developers_send_themselves_packets_of_their_own() {
     talk(&mut two, ":test 4242 i:7").await;
     assert_eq!(heard(&mut one).await, ":test 4242 i:7");
 }
+
+#[tokio::test]
+async fn what_has_gone_wrong_is_shown_to_whoever_may_see_it() {
+    const NOTES: u16 = 2035;
+    let world = World::with(|tables| {
+        hotel(tables);
+        with(tables, 1, |account| grant(account, "cmd_errors"));
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    talk(&mut one, ":errors").await;
+    let shown = one.until(NOTES).await;
+    assert!(String::from_utf8_lossy(&shown).contains("Nothing has gone wrong so far."));
+
+    let mut two = world.log_in(2).await;
+    two.go_to(1).await;
+    talk(&mut two, ":errors").await;
+    told(&mut two, "You do not have permission to use this command.").await;
+}

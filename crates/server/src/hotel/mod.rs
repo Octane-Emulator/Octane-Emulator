@@ -137,9 +137,10 @@ use octane_game::{
     VisitId,
 };
 use octane_net::{ConnectionEvent, ConnectionId, Outbound, Source};
-use octane_protocol::Header;
+use octane_protocol::{Header, Spelled};
 use octane_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use octane_session::{ConnectionLimits, Visitor};
+use tracing::{Span, error_span};
 
 use crate::account::{Ban, Ranks};
 use crate::achievement::Achievements;
@@ -180,6 +181,7 @@ use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, Window, packet};
+use crate::session::{LOAD_ROOM, LOG_IN, SET_ROOM};
 use crate::shop::{Assortment, Shop};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, Login, Store, StoreError};
@@ -217,6 +219,8 @@ const CLERKS: usize = 9;
 /// Something the hotel has to know.
 #[derive(Debug)]
 pub enum Message {
+    /// Something that came of what was going on then, which is reported with it.
+    About(Span, Box<Message>),
     /// Something happened on a connection.
     Connection(ConnectionEvent),
     /// The reception has to know something, for a web page.
@@ -1009,7 +1013,7 @@ impl Hotel {
         self.desk
             .ask(ledger::MOVABLES, |_| Ok(()), |_| Message::Settled);
         while let Ok(message) = messages.recv() {
-            match message {
+            match message.bare() {
                 Message::Settled => break,
                 Message::Chest(news) => self.chest_moved(*news, Moment::now()),
                 // There is no room any more to put it in.
@@ -1092,6 +1096,16 @@ impl Hotel {
     }
 
     fn handle(&mut self, message: Message, now: Moment) {
+        match message {
+            Message::About(what, message) => what.in_scope(|| self.handle(*message, now)),
+            Message::Ordered(order, by) => {
+                error_span!("rcon").in_scope(|| self.do_for_site(*order, by, now));
+            }
+            message => self.hear(message, now),
+        }
+    }
+
+    fn hear(&mut self, message: Message, now: Moment) {
         match message {
             Message::Connection(event) => self.connection(event, now),
             Message::TicketChecked { offered, login } => self.ticket_checked(offered, login, now),
@@ -1189,8 +1203,8 @@ impl Hotel {
             Message::Learnt(id, subject, lesson) => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
             Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),
-            Message::Ordered(order, by) => self.do_for_site(*order, by, now),
-            Message::Settled | Message::Close => {}
+            // The first two are done by now.
+            Message::About(..) | Message::Ordered(..) | Message::Settled | Message::Close => {}
         }
     }
 
@@ -1278,6 +1292,7 @@ impl Hotel {
         body: &[u8],
         now: Moment,
     ) -> Option<Request> {
+        self.report(id, header, body);
         let may_ask = self.sessions.get_mut(&id)?.may_ask(header, now.instant);
         may_ask.then(|| understand(id, header, body)).flatten()
     }
@@ -1286,6 +1301,13 @@ impl Hotel {
         let Some(request) = self.asked(id, header, body, now) else {
             return;
         };
+        let user = self.guest(id).map(|guest| guest.account.id);
+        let _about =
+            error_span!("packet", header = header.get(), connection = id.get(), user).entered();
+        self.do_as_asked(id, request, now);
+    }
+
+    fn do_as_asked(&mut self, id: ConnectionId, request: Request, now: Moment) {
         match request {
             Request::Release(release) => self.is_of_release(id, release),
             Request::Echo(number) => self.tell(id, packet::echo(number)),
@@ -1386,6 +1408,19 @@ impl Hotel {
         }
     }
 
+    /// Reports a packet to whoever looks for a fault, if the settings say so.
+    fn report(&self, id: ConnectionId, header: Header, body: &[u8]) {
+        let shown = Spelled(shown(header, body));
+        tracing::trace!(target: "packets", from = id.get(), header = header.get(), body = %shown, "came");
+        let headers = &self.house.reports.headers;
+        if headers.contains(&i32::from(header.get()))
+            && let Some(guest) = self.guest(id)
+        {
+            let user = guest.account.name.as_str();
+            tracing::info!(user, header = header.get(), body = %shown, "a player has sent this");
+        }
+    }
+
     fn attend_window(&mut self, id: ConnectionId, asked: Window, now: Moment) {
         match asked {
             Window::Calendar(request) => self.attend_calendar(id, request, now),
@@ -1416,17 +1451,59 @@ fn open_shop(assortment: Assortment, catalogue: &Catalogue, house: &House) -> Sh
     shop
 }
 
+impl Message {
+    /// This, as something that came of what is going on, if anybody is to hear of that.
+    pub(crate) fn about(self, what: &Span) -> Self {
+        if what.is_none() {
+            self
+        } else {
+            Self::About(what.clone(), Box::new(self))
+        }
+    }
+
+    /// The message itself.
+    fn bare(self) -> Self {
+        match self {
+            Self::About(_, message) => message.bare(),
+            message => message,
+        }
+    }
+}
+
+/// What is reported of a packet of a client: all of it, unless there is a ticket or a password in it.
+const fn shown(header: Header, body: &[u8]) -> &[u8] {
+    match header {
+        LOG_IN | LOAD_ROOM | SET_ROOM => b"<a secret>",
+        _ => body,
+    }
+}
+
 /// What a client asks for, if it is anything the hotel knows.
 fn understand(id: ConnectionId, header: Header, body: &[u8]) -> Option<Request> {
     match Request::read(header, body) {
         Ok(Some(request)) => Some(request),
         Ok(None) => {
-            tracing::trace!(connection = id.get(), header = header.get(), "unknown");
+            let shown = Spelled(body);
+            tracing::trace!(target: "packets::unknown", from = id.get(), header = header.get(), body = %shown, "unknown");
             None
         }
         Err(error) => {
             tracing::debug!(connection = id.get(), header = header.get(), %error, "cut short");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LOAD_ROOM, LOG_IN, SET_ROOM, shown};
+    use octane_protocol::Header;
+
+    #[test]
+    fn a_ticket_or_a_password_is_not_reported() {
+        for header in [LOG_IN, LOAD_ROOM, SET_ROOM] {
+            assert_eq!(shown(header, b"sesame"), b"<a secret>");
+        }
+        assert_eq!(shown(Header::new(1314), b"hello"), b"hello");
     }
 }
